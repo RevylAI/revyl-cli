@@ -587,12 +587,14 @@ that disk, with the serial number and hardware UUID the computer had before.
 A save is on that Mac first and is then copied off it right away at
 a capped rate, usually within a few minutes: list and get show a stopped
 computer as "saved on host" until the copy is done and "saved off host" after.
-Until then, losing that Mac loses the save, and a start on that Mac stops the
-copy and boots from its local disk. A start runs on the Mac holding the save
+Until then, losing that Mac loses the save, and a start on that Mac boots from
+its local disk while the copy goes on. A start runs on the Mac holding the save
 while it is online, waiting to start like a create when it is busy. When that
 Mac is offline, a save copied off host starts on another Mac, and one still
 only on its host fails with saved_disk_unavailable. If a start never becomes
-active, the computer is stopped again with its disk unchanged. A saved disk is
+active, the computer is stopped again with its disk unchanged; when that start
+was on the Mac holding a save not yet copied off, later starts fail with
+saved_disk_unavailable until the copy is done, then start on another Mac. A saved disk is
 kept until you delete the computer. Some saves still end: one made by an older
 Mac runtime ends 30 days after it was made, and one whose stop could not ready
 the disk ends with the sign-in window the computer was created with. Start
