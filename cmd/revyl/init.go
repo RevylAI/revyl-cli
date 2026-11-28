@@ -362,12 +362,10 @@ func runInit(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	projectIDGenerated := false
 	if strings.TrimSpace(initProjectID) == "" && existingCanonical != nil {
 		initProjectID = existingCanonical.Project.ID
 	} else if strings.TrimSpace(initProjectID) == "" {
 		initProjectID = uuid.NewString()
-		projectIDGenerated = true
 	}
 
 	writeState := &initConfigWriteState{
@@ -417,7 +415,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	// In non-interactive mode we stop after creating the config.
 	if initNonInteractive {
 		ui.PrintDim("You can edit settings anytime in .revyl/config.yaml")
-		printCreatedFiles(cmd, cfg.Project.ID, projectIDGenerated)
+		printCreatedFiles()
 		printHotReloadInfo(cwd, cfg)
 		printInitNextSteps(cfg, !initHasLocalCredentials())
 		return nil
@@ -482,7 +480,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	if !continueToAuth {
 		printInitSummary(cfg)
-		printCreatedFiles(cmd, cfg.Project.ID, projectIDGenerated)
+		printCreatedFiles()
 		printHotReloadInfo(cwd, cfg)
 		printInitNextSteps(cfg, !initHasLocalCredentials())
 		return nil
@@ -498,7 +496,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 		ui.Println()
 		ui.PrintWarning("Skipping remaining steps (require authentication)")
 		ui.Println()
-		printCreatedFiles(cmd, cfg.Project.ID, projectIDGenerated)
+		printCreatedFiles()
 		printHotReloadInfo(cwd, cfg)
 		printInitNextSteps(cfg, true)
 		return nil
@@ -691,8 +689,6 @@ func runInit(cmd *cobra.Command, args []string) error {
 		summaryItems[1].Detail = userInfo.Email
 	}
 	ui.PrintWizardSummary(summaryItems)
-	ui.Println()
-	printInitProjectState(cmd, cfg.Project.ID, projectIDGenerated && !configureGithub)
 	ui.Println()
 
 	printHotReloadInfo(cwd, cfg)
@@ -4406,6 +4402,7 @@ func resolveAppIDForRuntimePlatform(cfg *initConfigDraft, runtimePlatform string
 	return ""
 }
 
+// printCreatedFiles prints the list of files created during init.
 // printInitSummary prints a concise detection summary after lightweight init.
 func printInitSummary(cfg *initConfigDraft) {
 	ui.Println()
@@ -4662,79 +4659,16 @@ func syncTestYAML(ctx context.Context, client *api.Client, cfg *config.ProjectCo
 	}
 }
 
-func printCreatedFiles(cmd *cobra.Command, projectID string, projectIDGenerated bool) {
-	ui.PrintSuccess("Wrote local project files:")
-	ui.PrintInfo("  .revyl/config.yaml    - Project configuration (project.id %s)", projectID)
+func printCreatedFiles() {
+	ui.PrintSuccess("Project initialized!")
+	ui.Println()
+	ui.PrintInfo("Created:")
+	ui.PrintInfo("  .revyl/config.yaml    - Project configuration")
 	ui.PrintInfo("  .revyl/tests/         - Local test definitions")
 	ui.PrintInfo("  .revyl/.gitignore     - Git ignore rules")
 	ui.Println()
-	printInitProjectState(cmd, projectID, projectIDGenerated)
-	ui.Println()
 	ui.PrintDim("Commit .revyl/config.yaml, .revyl/tests/, .revyl/modules/ and .revyl/scripts/; other .revyl files are local-only.")
 	ui.Println()
-}
-
-// printInitProjectState says whether Revyl has the project that
-// .revyl/config.yaml names, reading it from Revyl unless init just generated
-// the project.id, and how to create it when Revyl has none.
-func printInitProjectState(cmd *cobra.Command, projectID string, projectIDGenerated bool) {
-	createLead := "Create it with"
-	if projectIDGenerated {
-		ui.PrintWarning("project.id %s is new and exists only in .revyl/config.yaml; Revyl has no project with it yet", projectID)
-	} else {
-		present, err := readInitProjectPresence(cmd)
-		switch {
-		case err != nil:
-			ui.PrintWarning("Could not confirm that Revyl has project %s: %v", projectID, err)
-			ui.PrintInfo("  Check with: %s", cliRecoveryCommand("config", "validate"))
-			createLead = "If Revyl has no such project, create it with"
-		case present:
-			ui.PrintSuccess("Linked to Revyl project %s", projectID)
-			return
-		default:
-			ui.PrintWarning("Revyl has no project with project.id %s yet", projectID)
-		}
-	}
-	push := cliRecoveryCommand("config", "push")
-	if !initHasLocalCredentials() {
-		push = cliRecoveryCommand("auth", "login") + ", then " + push
-	}
-	ui.PrintInfo("  %s: %s (the repository must be connected to Revyl: %s, or %s for GitLab)",
-		createLead,
-		push,
-		cliRecoveryCommand("github", "connect"),
-		cliRecoveryCommand("gitlab", "connect"),
-	)
-	ui.PrintDim("  Pushing .revyl/config.yaml to the default branch of a connected repository also creates it.")
-	ui.PrintDim("  Until it exists, project features such as session profiles fail with project_not_found.")
-}
-
-func readInitProjectPresence(cmd *cobra.Command) (bool, error) {
-	token, err := readActiveConfigToken()
-	if err != nil {
-		return false, fmt.Errorf("Revyl authentication could not be read; run %q", cliRecoveryCommand("auth", "status"))
-	}
-	if strings.TrimSpace(token) == "" {
-		return false, fmt.Errorf("not signed in; run %q", cliRecoveryCommand("auth", "login"))
-	}
-	resolved, err := resolveProjectConfiguration()
-	if err != nil {
-		return false, err
-	}
-	client := projectConfigurationClientForCommand(cmd, token)
-	current, err := readRemoteProjectConfiguration(cmd, client, resolved)
-	if err != nil {
-		return false, actionableProjectConfigurationAPIError(
-			cmd.Context(),
-			client,
-			resolved.locator,
-			resolved.local.Authored.Project.ID,
-			err,
-			cliRecoveryCommand("config", "validate"),
-			resolved.local,
-		)
-	}
-	return current.State == api.ProjectConfigurationReadResponseStatePresent, nil
 }
 
 func printHotReloadDeferredUntilBuildSetup() {

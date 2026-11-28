@@ -285,9 +285,8 @@ command device clear-text --json --s= --session-id= --target= --x= --y=
 command device back --json --s= --session-id=
 command device key --json --key= --s= --session-id=
 command device shake --json --s= --session-id=
-command device install --all-branches --app-id= --app-url= --branch= --build-selection= --build-version-id= --bundle-id= --clean --json --s= --session-id=
-command device uninstall --bundle-id= --json --s= --session-id=
-command device launch --bundle-id= --json --launch-arg= --launch-env= --s= --session-id=
+command device install --all-branches --app-id= --app-url= --branch= --build-selection= --build-version-id= --bundle-id= --json --s= --session-id=
+command device launch --bundle-id= --json --s= --session-id=
 command device home --json --s= --session-id=
 command device kill-app --json --s= --session-id=
 command device open-app --app= --json --s= --session-id=
@@ -319,9 +318,6 @@ command device push apns --s= --session-id=
 command device set-fold-state --json --s= --session-id=
 command device permissions
 command device permissions set --bundle-id= --json --s= --session-id=
-command device record
-command device record start --json --s= --session-id=
-command device record stop --json --output= --recording-id= --s= --session-id=
 command device state --json --s= --session-id=
 command device state list
 command device state snapshot
@@ -341,7 +337,7 @@ command computer snapshot list --limit=
 command computer snapshot get
 command computer snapshot delete --yes
 command computer extend --timeout=
-command computer get --full
+command computer get
 command computer stop
 command computer report --format= --interval= --timeout= --watch
 command computer hosting
@@ -372,7 +368,7 @@ command dev --app-id= --branch= --build --build-profile= --build-selection= --bu
 command dev auth
 command dev auth refresh --json --s= --session-id=
 command dev start --app-id= --branch= --build --build-profile= --build-selection= --build-version-id= --computer= --detach --device-runner= --force-hot-reload --json --launch-arg= --launch-arg-set= --launch-var= --no-build --no-inherited-launch-vars --no-open --open --platform= --port= --prewarm-timeout= --ready-timeout= --remote --seed-latest --session-profile= --timeout= --tunnel=
-command dev rebuild --clean --json --timeout= --wait
+command dev rebuild --json --timeout= --wait
 command dev status --timeout= --wait-ready
 command dev attach
 command dev list

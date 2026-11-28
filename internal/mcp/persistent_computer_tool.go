@@ -72,7 +72,7 @@ Actions:
   list            - List the organization's persistent computers, newest first. Params: limit (1-100, default 25), offset (skip that many to read the next page)
   get             - Show one computer: state (starting, running, stopping while it saves, stopped), run_session_id of its current run, and durable once the save is off its Mac. Params: computer_id (required)
   start           - Start a stopped computer as a new run. Params: computer_id (required), timeout_seconds, without_inference
-  stop            - Stop the computer and save its disk. Params: computer_id (required), wait (wait up to 2 minutes for the save, or for a start it ends)
+  stop            - Stop the computer and save its disk. Params: computer_id (required), wait (wait up to 2 minutes for the save)
   delete          - Delete the computer and its saved disk for good; its snapshots stay. Params: computer_id (required), confirm (required, true)
   snapshot_save   - Name a stopped, durable computer's save as a snapshot that create can copy. Anyone in the organization can use it. Params: computer_id (required), name (required), description
   snapshot_list   - List the organization's snapshots, newest first. Params: limit (1-100, default 25), offset
@@ -189,15 +189,12 @@ func (s *Server) runPersistentComputerAction(ctx context.Context, action string,
 		if status == nil {
 			return PersistentComputerOutput{Message: "The run stopped. It isn't a persistent computer, so its disk wasn't kept."}, nil
 		}
-		if params.Wait {
+		if params.Wait && status.State == api.PersistentComputerStatusStateStopping {
 			waitCtx, cancel := context.WithTimeout(ctx, persistentComputerSaveWait)
 			defer cancel()
-			if status, err = s.apiClient.AwaitPersistentComputer(waitCtx, status, api.PersistentComputerStatusStateStopping, api.PersistentComputerStatusStateStarting); err != nil {
+			if status, err = s.apiClient.AwaitPersistentComputer(waitCtx, status, api.PersistentComputerStatusStateStopping); err != nil {
 				return PersistentComputerOutput{}, err
 			}
-		}
-		if status.State == api.PersistentComputerStatusStateStarting {
-			return PersistentComputerOutput{Computer: status, Message: "Its start is still ending. Check with action get until state is stopped."}, nil
 		}
 		if status.State == api.PersistentComputerStatusStateStopping {
 			return PersistentComputerOutput{Computer: status, Message: "Its Mac is still saving the disk. Check with action get until state is stopped."}, nil

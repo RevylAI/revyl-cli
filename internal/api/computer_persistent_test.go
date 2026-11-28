@@ -22,38 +22,34 @@ func TestPersistentComputerStopWaitRereadsUntilTheDiskIsSaved(t *testing.T) {
 	previous := computerPersistentPollInterval
 	computerPersistentPollInterval = time.Millisecond
 	t.Cleanup(func() { computerPersistentPollInterval = previous })
-	for _, settling := range []PersistentComputerStatusState{PersistentComputerStatusStateStopping, PersistentComputerStatusStateStarting} {
-		t.Run(string(settling), func(t *testing.T) {
-			var mu sync.Mutex
-			var requests []string
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				mu.Lock()
-				defer mu.Unlock()
-				requests = append(requests, r.Method+" "+r.URL.Path)
-				body := computerValidReportJSON()
-				body["persistent"] = computerPersistentJSON(string(settling), nil)
-				if len(requests) > 2 {
-					body["persistent"] = computerPersistentJSON("stopped", "2026-10-10T00:04:00Z")
-				}
-				_ = json.NewEncoder(w).Encode(body)
-			}))
-			defer server.Close()
-			client := NewClientWithBaseURL("fixture-key", server.URL)
+	var mu sync.Mutex
+	var requests []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		requests = append(requests, r.Method+" "+r.URL.Path)
+		body := computerValidReportJSON()
+		body["persistent"] = computerPersistentJSON("stopping", nil)
+		if len(requests) > 2 {
+			body["persistent"] = computerPersistentJSON("stopped", "2026-10-10T00:04:00Z")
+		}
+		_ = json.NewEncoder(w).Encode(body)
+	}))
+	defer server.Close()
+	client := NewClientWithBaseURL("fixture-key", server.URL)
 
-			report, status, err := client.StopComputerRun(context.Background(), computerValidationID)
-			if err != nil || report.ComputerSessionId != computerValidationID || status == nil || status.State != settling {
-				t.Fatalf("stop returned %v, %v, %v", report, status, err)
-			}
-			status, err = client.AwaitPersistentComputer(context.Background(), status, PersistentComputerStatusStateStopping, PersistentComputerStatusStateStarting)
+	report, status, err := client.StopComputerRun(context.Background(), computerValidationID)
+	if err != nil || report.ComputerSessionId != computerValidationID || status == nil || status.State != PersistentComputerStatusStateStopping {
+		t.Fatalf("stop returned %v, %v, %v", report, status, err)
+	}
+	status, err = client.AwaitPersistentComputer(context.Background(), status, PersistentComputerStatusStateStopping)
 
-			if err != nil || status.State != PersistentComputerStatusStateStopped || status.SavedAt == nil {
-				t.Fatalf("stop wait returned %v, %v", status, err)
-			}
-			path := "/api/v1/computer-runs/" + computerValidationID.String()
-			if want := []string{"POST " + path + "/stop", "GET " + path, "GET " + path}; len(requests) != len(want) || requests[0] != want[0] || requests[1] != want[1] || requests[2] != want[2] {
-				t.Fatalf("stop wait sent %v, want %v", requests, want)
-			}
-		})
+	if err != nil || status.State != PersistentComputerStatusStateStopped || status.SavedAt == nil {
+		t.Fatalf("stop wait returned %v, %v", status, err)
+	}
+	path := "/api/v1/computer-runs/" + computerValidationID.String()
+	if want := []string{"POST " + path + "/stop", "GET " + path, "GET " + path}; len(requests) != len(want) || requests[0] != want[0] || requests[1] != want[1] || requests[2] != want[2] {
+		t.Fatalf("stop wait sent %v, want %v", requests, want)
 	}
 }
 

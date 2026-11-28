@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -296,8 +295,8 @@ func (c *Client) DeleteComputer(ctx context.Context, id uuid.UUID) error {
 	return errComputerResponse
 }
 
-func (c *Client) AwaitPersistentComputer(ctx context.Context, status *PersistentComputerStatus, waiting ...PersistentComputerStatusState) (*PersistentComputerStatus, error) {
-	for slices.Contains(waiting, status.State) {
+func (c *Client) AwaitPersistentComputer(ctx context.Context, status *PersistentComputerStatus, waiting PersistentComputerStatusState) (*PersistentComputerStatus, error) {
+	for status.State == waiting {
 		select {
 		case <-ctx.Done():
 			return status, nil

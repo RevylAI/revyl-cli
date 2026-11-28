@@ -118,8 +118,8 @@ func TestPersistentComputerStopReportsASaveStillRunningAtTheBound(t *testing.T) 
 	t.Cleanup(func() { persistentComputerSaveWait = previous })
 	for _, test := range []struct {
 		state       string
-		wantMessage string
-	}{{"stopping", "still saving"}, {"starting", "start is still ending"}, {"stopped", ""}} {
+		wantMessage bool
+	}{{"stopping", true}, {"stopped", false}} {
 		t.Run(test.state, func(t *testing.T) {
 			s, backend := newPersistentComputerServer(t, func(string, string, map[string]any) (int, any) {
 				return http.StatusOK, persistentComputerTestReport(persistentComputerTestID, persistentComputerTestStatus(persistentComputerTestID, test.state))
@@ -131,7 +131,7 @@ func TestPersistentComputerStopReportsASaveStillRunningAtTheBound(t *testing.T) 
 
 			computer, _ := output["computer"].(map[string]any)
 			message, _ := output["message"].(string)
-			if computer["state"] != test.state || (test.wantMessage == "") != (message == "") || !strings.Contains(message, test.wantMessage) {
+			if computer["state"] != test.state || strings.Contains(message, "still saving") != test.wantMessage {
 				t.Fatalf("stop output = %v", output)
 			}
 			if backend.requests[0] != "POST /api/v1/computer-runs/"+persistentComputerTestID+"/stop" {
