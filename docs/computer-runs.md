@@ -366,7 +366,8 @@ Without `--wait` it returns while the computer is still `stopping`;
 `--wait-timeout` (default 10m, 1s to 30m, only with `--wait`) bounds that wait;
 a computer still stopping then exits 124, and its disk stays on its Mac.
 Stopping a computer that is still starting ends that start and leaves its disk
-as it was. Reaching the end of a run's lifetime also stops the computer and
+as it was; `stop --wait` waits for that start to end too and exits 0 once the
+computer is stopped, or 124 if it is still ending its start at `--wait-timeout`. Reaching the end of a run's lifetime also stops the computer and
 keeps its disk. A persistent run starts saving 3 minutes before its
 `expires_at`, so a run lasts about 3 minutes less than its lifetime, and a
 lifetime under 5 minutes stops almost as soon as the computer is running, and
