@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -309,7 +310,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			if err != nil || !wait {
 				return status, err
 			}
-			return awaitPersistentComputer(ctx, cmd, client, invocation, status, api.PersistentComputerStatusStateStarting, "waiting for the computer to become active")
+			return awaitPersistentComputer(ctx, cmd, client, invocation, status, "waiting for the computer to become active", api.PersistentComputerStatusStateStarting)
 		})
 	}
 	command.AddCommand(start)
@@ -394,7 +395,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			leaf.Flags().Int("limit", 25, fmt.Sprintf("How many sessions to show (1-%d)", api.ComputerListMaxLimit))
 		}
 		if action == "stop" {
-			leaf.Flags().Bool("wait", false, "On a persistent computer, wait until its disk is saved; exits non-zero if it is not stopped by --wait-timeout")
+			leaf.Flags().Bool("wait", false, "On a persistent computer, wait until its disk is saved, or its start ends; exits non-zero if it is not stopped by --wait-timeout")
 			leaf.Flags().Duration("wait-timeout", 10*time.Minute, "How long --wait waits for the disk to be saved (1s-30m)")
 		}
 		if action == "report" {
@@ -452,7 +453,11 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 						}
 						ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 						defer cancel()
-						return awaitPersistentComputer(ctx, cmd, client, invocation, persistent, api.PersistentComputerStatusStateStopping, "waiting for the computer's disk to be saved")
+						waitText := "waiting for the computer's disk to be saved"
+						if persistent.State == api.PersistentComputerStatusStateStarting {
+							waitText = "waiting for the computer's start to end"
+						}
+						return awaitPersistentComputer(ctx, cmd, client, invocation, persistent, waitText, api.PersistentComputerStatusStateStopping, api.PersistentComputerStatusStateStarting)
 					}
 					if err != nil || !api.ComputerRunUnsettled(api.InspectComputerReport(*report)) {
 						return report, err
@@ -582,12 +587,14 @@ that disk, with the serial number and hardware UUID the computer had before.
 A save is on that Mac first and is then copied off it right away at
 a capped rate, usually within a few minutes: list and get show a stopped
 computer as "saved on host" until the copy is done and "saved off host" after.
-Until then, losing that Mac loses the save, and a start on that Mac stops the
-copy and boots from its local disk. A start runs on the Mac holding the save
+Until then, losing that Mac loses the save, and a start on that Mac boots from
+its local disk while the copy goes on. A start runs on the Mac holding the save
 while it is online, waiting to start like a create when it is busy. When that
 Mac is offline, a save copied off host starts on another Mac, and one still
 only on its host fails with saved_disk_unavailable. If a start never becomes
-active, the computer is stopped again with its disk unchanged. A saved disk is
+active, the computer is stopped again with its disk unchanged; when that start
+was on the Mac holding a save not yet copied off, later starts fail with
+saved_disk_unavailable until the copy is done, then start on another Mac. A saved disk is
 kept until you delete the computer. Some saves still end: one made by an older
 Mac runtime ends 30 days after it was made, and one whose stop could not ready
 the disk ends with the sign-in window the computer was created with. Start
@@ -725,13 +732,13 @@ type computerDeleteResult struct {
 }
 
 // awaitPersistentComputer waits until ctx ends while a persistent computer is
-// still in the waiting state, returning its latest status.
-func awaitPersistentComputer(ctx context.Context, cmd *cobra.Command, client *api.Client, invocation *computerInvocation, status *api.PersistentComputerStatus, waiting api.PersistentComputerStatusState, waitText string) (*api.PersistentComputerStatus, error) {
+// still in a waiting state, returning its latest status.
+func awaitPersistentComputer(ctx context.Context, cmd *cobra.Command, client *api.Client, invocation *computerInvocation, status *api.PersistentComputerStatus, waitText string, waiting ...api.PersistentComputerStatusState) (*api.PersistentComputerStatus, error) {
 	invocation.waited = true
-	if status.State == waiting {
+	if slices.Contains(waiting, status.State) {
 		fmt.Fprintln(cmd.ErrOrStderr(), waitText)
 	}
-	status, err := client.AwaitPersistentComputer(ctx, status, waiting)
+	status, err := client.AwaitPersistentComputer(ctx, status, waiting...)
 	if err == nil && cmd.Context().Err() != nil {
 		return nil, cmd.Context().Err()
 	}
@@ -1364,6 +1371,8 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			switch {
 			case cmd.Name() == "stop" && result.State == api.PersistentComputerStatusStateStopping:
 				exitCode, exitMessage = 124, "computer is still stopping at --wait-timeout: its save isn't confirmed, and its disk stays on its Mac for recovery. Check it with revyl computer get; contact support@revyl.ai if it stays stopping"
+			case cmd.Name() == "stop" && result.State == api.PersistentComputerStatusStateStarting:
+				exitCode, exitMessage = 124, "computer is still ending its start at --wait-timeout; check it with revyl computer get until it is stopped"
 			case cmd.Name() == "start" && result.State == api.PersistentComputerStatusStateStarting:
 				exitCode, exitMessage = 124, "computer is still starting at --wait-timeout; check it with revyl computer get, or stop it"
 			case cmd.Name() == "start" && result.State == api.PersistentComputerStatusStateStopped:
