@@ -385,7 +385,7 @@ that Mac loses the save.
 ID stays, the run gets a new `run_session_id`, and the serial number and
 hardware UUID are the ones the computer had before. Memory and running
 processes don't survive a stop, so a start is a cold boot. `start` takes
-`--display` and `--timeout` (1m to 24h, default 2h) for the new run, as create
+`--display` and `--timeout` (1m up to the server's cap, 24h today; default 2h) for the new run, as create
 does, and `--wait` with `--wait-timeout` (default 10m, 1s to 30m); a computer
 still starting at that timeout exits 124 and keeps starting. A start goes to
 the Mac that holds the save while it is online, and waits like a create when
@@ -951,10 +951,12 @@ revyl device navigate http://localhost:3000
 
 ## Bounds and output
 
-A new run lives 2 hours from creation, or `--timeout` (1m..24h) when create sets
-it. When no host serves a lifetime that long yet, create answers
-`lifetime_unsupported` (HTTP 409) without creating anything; its
-`max_timeout_seconds` is the longest lifetime a live host serves, and the CLI
+A new run lives 2 hours from creation, or `--timeout` (at least 1m) when create
+sets it. The CLI checks only that lower bound and whole seconds; the server caps
+the lifetime, at 24 hours today. When the lifetime passes that cap, or no host
+serves a lifetime that long yet, create answers `lifetime_unsupported` (HTTP
+409) without creating anything; its `max_timeout_seconds` is the longest
+lifetime the server allows and a live host serves, and the CLI
 prints it as the largest `--timeout` to retry with. `revyl computer extend C1 --timeout DURATION` moves `expires_at` to at least
 DURATION from now, never earlier and never past 24 hours from creation; repeating
 it is safe. Extending past two hours counts toward the limit of 2 long computers

@@ -48,7 +48,7 @@ var persistentComputerRefusals = map[string]string{
 	"persistent_computers_not_enabled": "Persistent computers aren't enabled for this organization; they are included in paid plans. Don't retry.",
 	"computer_not_persistent":          "This computer isn't persistent. Create one with action create.",
 	"saved_disk_unavailable":           "The Mac holding this computer's save is offline and the save isn't copied off it yet, or no Mac can start it right now. The disk stays saved; try start again later.",
-	"saved_disk_expired":               "This computer's saved disk can no longer start: it ends within 24 hours, the longest a run lasts. Delete it with action delete, then create a new computer.",
+	"saved_disk_expired":               "This computer's saved disk can no longer start: it ends sooner than the longest a run can last. Delete it with action delete, then create a new computer.",
 	"computer_not_stopped":             "Only a stopped computer can be snapshotted. Stop it with action stop and wait true, then save the snapshot.",
 	"saved_disk_not_durable":           "This computer's save is still only on its Mac. Wait until action get shows durable true, then save the snapshot.",
 	"snapshot_name_taken":              "The organization already has a snapshot with this name. Pick another name, or delete the old snapshot first.",

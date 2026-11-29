@@ -89,7 +89,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().String("os", "macos", "Computer OS")
 	create.Flags().String("id", "", "Proposed computer UUID (generated once when omitted)")
 	create.Flags().String("display", "", "Display size in pixels as WIDTHxHEIGHT, fixed at boot: even width 800-1920 and even height 600-1080 (default 1280x800)")
-	create.Flags().Duration("timeout", 0, "Lifetime from creation (the API's timeout_seconds), whole seconds from 1m to 24h (default 2h)")
+	create.Flags().Duration("timeout", 0, "Lifetime from creation (the API's timeout_seconds), whole seconds from 1m up to the server's cap, 24h today (default 2h)")
 	create.Flags().Bool("wait", false, "Wait until the computer is active; exits non-zero if it ends or is still starting at --wait-timeout")
 	create.Flags().Duration("wait-timeout", 2*time.Minute, "How long --wait waits, counted from the create request (1s-30m); 10m by default with --session-profile")
 	create.Flags().String("session-profile", "", computerSessionProfileFlagUsage)
@@ -262,7 +262,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	command.AddCommand(listComputers)
 	start := &cobra.Command{Use: "start C1", Short: "Boot a stopped persistent computer from its saved disk", Long: "Boot a stopped persistent computer from its saved disk as a new run.\n\n" + computerPersistentHelp}
 	start.Flags().String("display", "", "Display size in pixels as WIDTHxHEIGHT, fixed at boot: even width 800-1920 and even height 600-1080 (default 1280x800)")
-	start.Flags().Duration("timeout", 0, "Lifetime of the new run from the start (the API's timeout_seconds), whole seconds from 1m to 24h (default 2h): it starts saving its disk 3m before it ends")
+	start.Flags().Duration("timeout", 0, "Lifetime of the new run from the start (the API's timeout_seconds), whole seconds from 1m up to the server's cap, 24h today (default 2h): it starts saving its disk 3m before it ends")
 	start.Flags().Bool("no-inference", false, "Start this run without a host model even though the computer was created with --inference, when no host with one is up; later starts ask for it again")
 	start.Flags().Bool("wait", false, "Wait until the computer is running; exits non-zero if it is not by --wait-timeout")
 	start.Flags().Duration("wait-timeout", 10*time.Minute, "How long --wait waits (1s-30m)")
@@ -348,7 +348,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	command.AddCommand(deleteComputer)
 	command.AddCommand(newComputerSnapshotCommand())
 	extend := &cobra.Command{Use: "extend C1", Short: "Keep a running computer alive longer"}
-	extend.Flags().Duration("timeout", 0, "Keep it running at least this long from now (the API's timeout_seconds), whole seconds from 1m to 24h; never past 24h from creation")
+	extend.Flags().Duration("timeout", 0, "Keep it running at least this long from now (the API's timeout_seconds), whole seconds from 1m; never past the server's cap from creation, 24h today")
 	extend.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 1 {
@@ -598,12 +598,12 @@ saved_disk_unavailable until the copy is done, then start on another Mac. A save
 kept until you delete the computer. Some saves still end: one made by an older
 Mac runtime ends 30 days after it was made, and one whose stop could not ready
 the disk ends with the sign-in window the computer was created with. Start
-refuses such a save with saved_disk_expired in its last 24 hours, the longest a
-started run can last. Reaching its lifetime end also stops a computer and keeps
+refuses such a save with saved_disk_expired once it ends sooner than the longest
+a started run can last. Reaching its lifetime end also stops a computer and keeps
 its disk. Only delete removes the disk; deleting a computer leaves its
 snapshots, and each keeps the save it names until you delete the snapshot.`
 
-const computerStartRunConflict = "This computer's last run hasn't finished stopping: Revyl may still be recording the disk its Mac saved. When that report is delayed this usually clears within 15 minutes, but a computer with no save off host to fall back on can wait until 24 hours 15 minutes after that run started. The disk is kept; try start again shortly, check it with revyl computer get, or remove it with revyl computer delete, which still works."
+const computerStartRunConflict = "This computer's last run hasn't finished stopping: Revyl may still be recording the disk its Mac saved. When that report is delayed this usually clears within 15 minutes, but a computer with no save off host to fall back on can wait until 15 minutes after the longest that run could have lasted. The disk is kept; try start again shortly, check it with revyl computer get, or remove it with revyl computer delete, which still works."
 
 var computerPersistentRefusals = map[string]string{
 	"persistent_computers_not_enabled": "Persistent computers need a paid plan. Upgrade this organization's plan to use them.",
@@ -1015,8 +1015,8 @@ func computerUUIDOrNew(value string) (uuid.UUID, error) {
 }
 
 func computerLifetimeSeconds(lifetime time.Duration) (int, error) {
-	if lifetime < time.Minute || lifetime > 24*time.Hour || lifetime%time.Second != 0 {
-		return 0, errors.New("--timeout must be whole seconds from 1m to 24h")
+	if lifetime < time.Minute || lifetime%time.Second != 0 {
+		return 0, errors.New("--timeout must be whole seconds, at least 1m")
 	}
 	return int(lifetime / time.Second), nil
 }

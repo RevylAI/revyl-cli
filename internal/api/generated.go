@@ -1795,7 +1795,7 @@ const (
 	ComputerAPIErrorMessageNoComputerHostCanRunThatLongYetSeeMaxTimeoutSeconds                         ComputerAPIErrorMessage = "No computer host can run that long yet; see max_timeout_seconds."
 	ComputerAPIErrorMessagePersistentComputersNeedAPaidPlanUpgradeThisOrganizationsPlanToUseThem       ComputerAPIErrorMessage = "Persistent computers need a paid plan. Upgrade this organization's plan to use them."
 	ComputerAPIErrorMessagePlainArgvpathAreNoLongerAcceptedUpgradeYourClientToSendArgvB64pathB64       ComputerAPIErrorMessage = "Plain argv/path are no longer accepted; upgrade your client to send argv_b64/path_b64."
-	ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To86400                               ComputerAPIErrorMessage = "timeout_seconds must be whole seconds from 60 to 86400."
+	ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To345600                              ComputerAPIErrorMessage = "timeout_seconds must be whole seconds from 60 to 345600."
 )
 
 // Valid indicates whether the value is a known member of the ComputerAPIErrorMessage enum.
@@ -1811,7 +1811,7 @@ func (e ComputerAPIErrorMessage) Valid() bool {
 		return true
 	case ComputerAPIErrorMessagePlainArgvpathAreNoLongerAcceptedUpgradeYourClientToSendArgvB64pathB64:
 		return true
-	case ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To86400:
+	case ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To345600:
 		return true
 	default:
 		return false
@@ -9573,7 +9573,7 @@ type ComputerRunCreate struct {
 	// configuration.
 	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
 
-	// TimeoutSeconds Lifetime in seconds from creation, 60-86400. Omit for the default 7200.
+	// TimeoutSeconds Lifetime in seconds from creation, 60-345600; one past the service's current lifetime ceiling is refused with lifetime_unsupported, whose max_timeout_seconds names the longest it serves. Omit for the default 7200.
 	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
 }
 
@@ -9582,7 +9582,7 @@ type ComputerRunCreateOs string
 
 // ComputerRunExtend defines model for ComputerRunExtend.
 type ComputerRunExtend struct {
-	// TimeoutSeconds Keep the computer running at least this many seconds from now, never past 86400 seconds from creation. Never shortens the current deadline.
+	// TimeoutSeconds Keep the computer running at least this many seconds from now, never past the service's current lifetime ceiling from creation; a timeout past that ceiling is refused with lifetime_unsupported. Never shortens the current deadline.
 	TimeoutSeconds int `json:"timeout_seconds"`
 }
 

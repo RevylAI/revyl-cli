@@ -316,7 +316,7 @@ func TestComputerStartRefusesALifetimeCreateWouldRefuse(t *testing.T) {
 	_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 	}, "start", persistentComputerID, "--timeout", "30s")
-	if err == nil || requests != 0 || !strings.Contains(err.Error(), "--timeout must be whole seconds from 1m to 24h") {
+	if err == nil || requests != 0 || !strings.Contains(err.Error(), "--timeout must be whole seconds, at least 1m") {
 		t.Fatalf("start with a 30s lifetime sent %d requests: %v", requests, err)
 	}
 }
