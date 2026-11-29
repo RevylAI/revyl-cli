@@ -2347,7 +2347,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Only for a persistent computer: the computer across its runs. Its state is the computer's own, the one to start, stop or snapshot by; the report's state and failure_reason describe only the run its run_session_id names, so a start that never became active leaves that run failed while this state is stopped."
         },
         "release": {
           "default": "pending",

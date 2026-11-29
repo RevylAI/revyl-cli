@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strconv"
 	"strings"
@@ -228,8 +229,13 @@ func writeComputerScreenOutput(cmd *cobra.Command, value any, jsonOutput bool) e
 		}
 		out, _ := cmd.Flags().GetString("out")
 		if out != "" {
-			if os.WriteFile(out, data, 0600) != nil {
-				return errors.New("computer PNG could not be saved; take another screenshot to save it")
+			if err := os.WriteFile(out, data, 0600); err != nil {
+				reason := err
+				var pathErr *fs.PathError
+				if errors.As(err, &pathErr) {
+					reason = pathErr.Err
+				}
+				return fmt.Errorf("--out %s: %w (a local file error; the computer call succeeded)", computerPrintable(out), reason)
 			}
 			if !jsonOutput {
 				fmt.Fprintf(cmd.ErrOrStderr(), "Saved %s (%dx%d)\n", computerPrintable(out), screenshot.Width, screenshot.Height)

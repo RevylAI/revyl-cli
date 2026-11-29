@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/png"
 	"net/http"
@@ -189,6 +190,25 @@ func TestComputerScreenshotZoomAndJSON(t *testing.T) {
 	}
 	if saved, err := os.ReadFile(path); err != nil || !bytes.Equal(saved, data) {
 		t.Fatal("screenshot PNG was not saved")
+	}
+}
+
+func TestComputerScreenshotUnwritableOutNamesLocalPathError(t *testing.T) {
+	data := cliScreenFixture(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"width":2,"height":1,"observed_at":"2026-10-19T00:00:00Z","png":"` + base64.StdEncoding.EncodeToString(data) + `","cursor":null}`))
+	}))
+	defer server.Close()
+	t.Setenv("REVYL_BACKEND_URL", server.URL)
+	t.Setenv("REVYL_API_KEY", "fixture-key")
+	path := filepath.Join(t.TempDir(), "missing-dir", "shot.png")
+	_, _, err := executeComputerScreen(t, "screenshot", uuid.NewString(), "--out", path)
+	if err == nil {
+		t.Fatal("unwritable --out succeeded")
+	}
+	message := err.Error()
+	if !errors.Is(err, os.ErrNotExist) || !strings.Contains(message, path) || strings.Contains(message, "take another screenshot") {
+		t.Fatalf("error = %q", message)
 	}
 }
 

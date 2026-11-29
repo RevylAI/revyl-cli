@@ -356,7 +356,13 @@ computer's ID for life. Commands that take a computer ID, such as
 `sessions` and `extend`, accept it and act on the current run; on a persistent
 computer, `get` adds a `persistent` object with
 its state, `run_session_id`, `saved_at`, `durable` and
-`saved_disk_expires_at`.
+`saved_disk_expires_at`. With `--json` these fields are only under
+`persistent` (`.persistent.durable`, not `.durable`), and `list --persistent`
+returns the same object for each computer. The top-level `state` and
+`failure_reason` of `get` describe only the current run, the one
+`persistent.run_session_id` names: a start that never became active leaves that
+run `failed` while the computer is `stopped` on its disk. Use `persistent.state`
+to decide whether to start, stop or snapshot a persistent computer.
 
 `stop` ends the current run and saves the disk on the Mac it runs on.
 Without `--wait` it returns while the computer is still `stopping`;
@@ -529,7 +535,7 @@ Without `--json`, the CLI prints the sentence below in place of the code; with
 | `saved_disk_not_durable` | 409 | `snapshot save` before the save is off host. | Wait until `list --persistent` shows `saved off host`, then save. |
 | `snapshot_name_taken` | 409 | Another live snapshot in your organization has that name. | Pick another name, or delete the old snapshot first. |
 | `saved_disk_unavailable` | 503 | The Mac holding the save is offline and the save isn't off host yet, or no Mac can start it right now. | The disk stays saved; start again later. |
-| `run_conflict` | 409 | `start` while the last run is still finishing its save. | Start again shortly, or check the computer with `get`. `delete` still works. |
+| `run_conflict` | 409 | `start` while the last run is still finishing its save, or within a minute of a stop while the save is only on its Mac and that Mac finishes the stop. | Start again shortly, or check the computer with `get`. `delete` still works. |
 | `saved_disk_expired` | 409 | `start` or `snapshot save` on a save in its last 24 hours. | Delete the computer and create a new one. |
 | `snapshot_expired` | 409 | `create --from-snapshot` on a snapshot whose save is in its last 24 hours. | Save a new snapshot from a recently stopped computer. |
 | `inaccessible` | 404 | No computer or live snapshot in your organization has that ID or name. | Check it with `list --persistent` or `snapshot list`. |
