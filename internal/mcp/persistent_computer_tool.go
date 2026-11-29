@@ -18,20 +18,23 @@ var persistentComputerSaveWait = 2 * time.Minute
 
 const persistentComputerListLimit = 25
 
-var persistentComputerActions = []string{"create", "list", "get", "start", "stop", "delete", "snapshot_save", "snapshot_list", "snapshot_get", "snapshot_delete"}
+var persistentComputerActions = []string{"create", "list", "get", "start", "stop", "delete", "rename", "snapshot_save", "snapshot_list", "snapshot_get", "snapshot_delete"}
 
 type PersistentComputerParams struct {
-	ComputerID       string `json:"computer_id,omitempty"`
-	FromSnapshot     string `json:"from_snapshot,omitempty"`
-	TimeoutSeconds   *int   `json:"timeout_seconds,omitempty"`
-	WithoutInference bool   `json:"without_inference,omitempty"`
-	Wait             bool   `json:"wait,omitempty"`
-	Confirm          bool   `json:"confirm,omitempty"`
-	Name             string `json:"name,omitempty"`
-	Description      string `json:"description,omitempty"`
-	Snapshot         string `json:"snapshot,omitempty"`
-	Limit            int    `json:"limit,omitempty"`
-	Offset           int    `json:"offset,omitempty"`
+	ComputerID       string            `json:"computer_id,omitempty"`
+	ComputerName     string            `json:"computer_name,omitempty"`
+	Labels           map[string]string `json:"labels,omitempty"`
+	Clear            bool              `json:"clear,omitempty"`
+	FromSnapshot     string            `json:"from_snapshot,omitempty"`
+	TimeoutSeconds   *int              `json:"timeout_seconds,omitempty"`
+	WithoutInference bool              `json:"without_inference,omitempty"`
+	Wait             bool              `json:"wait,omitempty"`
+	Confirm          bool              `json:"confirm,omitempty"`
+	Name             string            `json:"name,omitempty"`
+	Description      string            `json:"description,omitempty"`
+	Snapshot         string            `json:"snapshot,omitempty"`
+	Limit            int               `json:"limit,omitempty"`
+	Offset           int               `json:"offset,omitempty"`
 }
 
 type PersistentComputerOutput struct {
@@ -52,12 +55,13 @@ var persistentComputerRefusals = map[string]string{
 	"computer_not_stopped":             "Only a stopped computer can be snapshotted. Stop it with action stop and wait true, then save the snapshot.",
 	"saved_disk_not_durable":           "This computer's save is still only on its Mac. Wait until action get shows durable true, then save the snapshot.",
 	"snapshot_name_taken":              "The organization already has a snapshot with this name. Pick another name, or delete the old snapshot first.",
+	"computer_name_taken":              "Another live computer in the organization has this name. Start that computer with computer_name, or pick another name.",
 	"snapshot_expired":                 "This snapshot's saved disk has ended, so it can't create a computer. Save a new snapshot of a recently stopped computer.",
 	"persistent_computer_limit":        "The organization has as many persistent computers as it may keep. Delete one it no longer needs with action delete, then try again.",
 	"snapshot_limit":                   "The organization has as many snapshots as it may keep. Delete one it no longer needs with action snapshot_delete, then save again.",
 	"run_conflict":                     "This computer's last run hasn't finished stopping. The disk is kept; try start again in a few minutes, or check it with action get.",
 	"inference_unavailable":            "No Mac with its own vision model is up, so this computer did not start. Retry later, or start it with without_inference true.",
-	"inaccessible":                     "No persistent computer or snapshot with that ID or name is in this organization.",
+	"inaccessible":                     "No persistent computer or snapshot with that ID or name is in this organization. List computers with action list.",
 }
 
 func (s *Server) registerManagePersistentComputersTool() {
@@ -65,16 +69,17 @@ func (s *Server) registerManagePersistentComputersTool() {
 		Name: "manage_persistent_computers",
 		Description: `Manage persistent Mac computers: a computer whose disk is kept when it stops, so it starts again later under the same computer_id. Use the "action" param to select an operation.
 
-Each start is a cold boot from the saved disk: files and installed apps survive, memory and running apps don't. A run lasts timeout_seconds (2 hours by default) and starts saving its disk 3 minutes before it ends. Stop the computer when your session ends. Saved disks bill as storage and snapshots are capped per organization, so offer to delete copies the user no longer needs. Delete actions are permanent and need confirm true; call them only when the user agrees.
+Name a computer at create, or later with rename, to address it by computer_name instead of computer_id wherever an action takes one; names are unique among the organization's live computers and a delete frees them. Each start is a cold boot from the saved disk: files and installed apps survive, memory and running apps don't. A run lasts timeout_seconds (2 hours by default) and starts saving its disk 3 minutes before it ends. Stop the computer when your session ends. Saved disks bill as storage and snapshots are capped per organization, so offer to delete copies the user no longer needs. Delete actions are permanent and need confirm true; call them only when the user agrees.
 
 Actions:
-  create          - Create and boot a new persistent computer. Params: from_snapshot (snapshot ID or name to copy), timeout_seconds
-  list            - List the organization's persistent computers, newest first. Params: limit (1-100, default 25), offset (skip that many to read the next page)
-  get             - Show one computer: state (starting, running, stopping while it saves, stopped), run_session_id of its current run, and durable once the save is off its Mac. Params: computer_id (required)
-  start           - Start a stopped computer as a new run. Params: computer_id (required), timeout_seconds, without_inference
-  stop            - Stop the computer and save its disk. Params: computer_id (required), wait (wait up to 2 minutes for the save, or for a start it ends)
-  delete          - Delete the computer and its saved disk for good; its snapshots stay. Params: computer_id (required), confirm (required, true)
-  snapshot_save   - Name a stopped, durable computer's save as a snapshot that create can copy. Anyone in the organization can use it. Params: computer_id (required), name (required), description
+  create          - Create and boot a new persistent computer. Params: from_snapshot (snapshot ID or name to copy), timeout_seconds, computer_name (its name), labels (up to 16 string KEY: VALUE pairs)
+  list            - List the organization's persistent computers, newest first. Params: computer_name (only that one), labels (only those carrying every one), limit (1-100, default 25), offset (skip that many to read the next page)
+  get             - Show one computer: name, labels, state (starting, running, stopping while it saves, stopped), run_session_id of its current run, and durable once the save is off its Mac. Params: computer_id, computer_name (one of the two, required)
+  start           - Start a stopped computer as a new run. Params: computer_id, computer_name (one of the two, required), timeout_seconds, without_inference
+  stop            - Stop the computer and save its disk. Params: computer_id, computer_name (one of the two, required), wait (wait up to 2 minutes for the save, or for a start it ends)
+  delete          - Delete the computer and its saved disk for good; its snapshots stay. Params: computer_id, computer_name (one of the two, required), confirm (required, true)
+  rename          - Set or change the computer's name, or remove it. Params: computer_id, computer_name (one of the two, required), name (the new name), clear (true removes the name instead)
+  snapshot_save   - Name a stopped, durable computer's save as a snapshot that create can copy. Anyone in the organization can use it. Params: computer_id, computer_name (one of the two, required), name (required), description
   snapshot_list   - List the organization's snapshots, newest first. Params: limit (1-100, default 25), offset
   snapshot_get    - Show one snapshot. Params: snapshot (ID or name, required)
   snapshot_delete - Delete a snapshot for good; computers created from it keep their disks. Params: snapshot (required), confirm (required, true)`,
@@ -116,6 +121,19 @@ func (s *Server) runPersistentComputerAction(ctx context.Context, action string,
 		if params.FromSnapshot != "" {
 			request.FromSnapshot = &params.FromSnapshot
 		}
+		if params.ComputerName != "" {
+			if !api.ValidComputerName(params.ComputerName) {
+				return PersistentComputerOutput{}, errors.New("computer_name must be " + api.ComputerNameRule)
+			}
+			request.Name = &params.ComputerName
+		}
+		if len(params.Labels) > 0 {
+			labels := make(map[string]interface{}, len(params.Labels))
+			for key, value := range params.Labels {
+				labels[key] = value
+			}
+			request.Labels = &labels
+		}
 		properties["entity_id"] = id.String()
 		if _, err := s.apiClient.CreateComputerRun(ctx, request); err != nil {
 			return PersistentComputerOutput{}, err
@@ -131,7 +149,7 @@ func (s *Server) runPersistentComputerAction(ctx context.Context, action string,
 			limit = persistentComputerListLimit
 		}
 		if action == "list" {
-			list, err := s.apiClient.ListPersistentComputers(ctx, limit, params.Offset)
+			list, err := s.apiClient.FindPersistentComputers(ctx, limit, params.Offset, params.ComputerName, params.Labels)
 			if err != nil {
 				return PersistentComputerOutput{}, err
 			}
@@ -160,9 +178,54 @@ func (s *Server) runPersistentComputerAction(ctx context.Context, action string,
 		return PersistentComputerOutput{Deleted: true}, nil
 	}
 
-	id, err := uuid.Parse(strings.TrimSpace(params.ComputerID))
-	if err != nil || id == uuid.Nil {
-		return PersistentComputerOutput{}, errors.New("computer_id is required: the persistent computer's UUID")
+	reference, err := persistentComputerReference(params)
+	if err != nil {
+		return PersistentComputerOutput{}, err
+	}
+	if reference.Name != "" {
+		properties["computer_addressed_by"] = "name"
+	}
+	switch action {
+	case "start":
+		status, err := s.apiClient.StartComputerByReference(ctx, reference, api.PersistentComputerStartRequest{TimeoutSeconds: params.TimeoutSeconds, WithoutInference: params.WithoutInference})
+		if err != nil {
+			return PersistentComputerOutput{}, err
+		}
+		properties["entity_id"] = status.ComputerId.String()
+		return PersistentComputerOutput{Computer: status, Message: "The computer is cold booting from its saved disk as run run_session_id; keep using computer_id or computer_name to stop, snapshot or delete it."}, nil
+	case "delete":
+		if !params.Confirm {
+			return PersistentComputerOutput{}, errors.New("delete removes the computer and its saved disk for good; pass confirm true once the user agrees")
+		}
+		if reference.Name == "" {
+			properties["entity_id"] = reference.ID.String()
+		}
+		if err := s.apiClient.DeleteComputerByReference(ctx, reference); err != nil {
+			return PersistentComputerOutput{}, err
+		}
+		return PersistentComputerOutput{Deleted: true}, nil
+	case "rename":
+		var name *string
+		switch {
+		case params.Clear && params.Name != "":
+			return PersistentComputerOutput{}, errors.New("rename takes a new name or clear true, not both")
+		case !params.Clear && params.Name == "":
+			return PersistentComputerOutput{}, errors.New("rename needs name, the new name, or clear true to remove it")
+		case !params.Clear:
+			name = &params.Name
+		}
+		status, err := s.apiClient.RenameComputer(ctx, reference, name)
+		if err != nil {
+			return PersistentComputerOutput{}, err
+		}
+		properties["entity_id"] = status.ComputerId.String()
+		return PersistentComputerOutput{Computer: status}, nil
+	}
+	id := reference.ID
+	if reference.Name != "" {
+		if id, err = s.apiClient.ResolvePersistentComputer(ctx, reference.Name); err != nil {
+			return PersistentComputerOutput{}, err
+		}
 	}
 	properties["entity_id"] = id.String()
 	switch action {
@@ -175,12 +238,6 @@ func (s *Server) runPersistentComputerAction(ctx context.Context, action string,
 			return PersistentComputerOutput{}, errors.New(persistentComputerRefusals["computer_not_persistent"])
 		}
 		return PersistentComputerOutput{Computer: detail.Persistent}, nil
-	case "start":
-		status, err := s.apiClient.StartComputer(ctx, id, api.PersistentComputerStartRequest{TimeoutSeconds: params.TimeoutSeconds, WithoutInference: params.WithoutInference})
-		if err != nil {
-			return PersistentComputerOutput{}, err
-		}
-		return PersistentComputerOutput{Computer: status, Message: "The computer is cold booting from its saved disk as run run_session_id; keep using computer_id to stop, snapshot or delete it."}, nil
 	case "stop":
 		_, status, err := s.apiClient.StopComputerRun(ctx, id)
 		if err != nil {
@@ -203,14 +260,6 @@ func (s *Server) runPersistentComputerAction(ctx context.Context, action string,
 			return PersistentComputerOutput{Computer: status, Message: "Its Mac is still saving the disk. Check with action get until state is stopped."}, nil
 		}
 		return PersistentComputerOutput{Computer: status}, nil
-	case "delete":
-		if !params.Confirm {
-			return PersistentComputerOutput{}, errors.New("delete removes the computer and its saved disk for good; pass confirm true once the user agrees")
-		}
-		if err := s.apiClient.DeleteComputer(ctx, id); err != nil {
-			return PersistentComputerOutput{}, err
-		}
-		return PersistentComputerOutput{Deleted: true}, nil
 	default:
 		if strings.TrimSpace(params.Name) == "" {
 			return PersistentComputerOutput{}, errors.New("name is required: 1-64 letters, digits, '.', '_' or '-'")
@@ -218,4 +267,22 @@ func (s *Server) runPersistentComputerAction(ctx context.Context, action string,
 		snapshot, err := s.apiClient.SaveComputerSnapshot(ctx, id, strings.TrimSpace(params.Name), params.Description)
 		return PersistentComputerOutput{Snapshot: snapshot}, err
 	}
+}
+
+func persistentComputerReference(params PersistentComputerParams) (api.ComputerReference, error) {
+	idText, name := strings.TrimSpace(params.ComputerID), strings.TrimSpace(params.ComputerName)
+	switch {
+	case idText != "" && name != "":
+		return api.ComputerReference{}, errors.New("give computer_id or computer_name, not both")
+	case name != "":
+		if !api.ValidComputerName(name) {
+			return api.ComputerReference{}, errors.New("computer_name must be " + api.ComputerNameRule)
+		}
+		return api.ComputerReference{Name: name}, nil
+	}
+	id, err := uuid.Parse(idText)
+	if err != nil || id == uuid.Nil {
+		return api.ComputerReference{}, errors.New("computer_id or computer_name is required: the persistent computer's UUID or name")
+	}
+	return api.ComputerReference{ID: id}, nil
 }

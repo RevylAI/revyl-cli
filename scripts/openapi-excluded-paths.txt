@@ -31,8 +31,8 @@
 
 # Persistent computers are an internal preview gated to Revyl's own
 # organizations, so their routes stay off the public generated surface and use
-# handwritten CLI transport models. DELETE shares its path with the allowlisted
-# computer read and is omitted from the allowlist instead.
+# handwritten CLI transport models. DELETE and PATCH (rename) share their path
+# with the allowlisted computer read and are omitted from the allowlist instead.
 /api/v1/computer-runs/persistent
 /api/v1/computer-runs/%s/start
 /api/v1/computer-runs/%s/snapshots

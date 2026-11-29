@@ -47,6 +47,7 @@ type computerInvocation struct {
 	sessionProfilePick sessionprofile.PickSource
 	sessionScriptSent  bool
 	execOptions        bool
+	addressedByName    bool
 	fileKind           string
 }
 
@@ -75,7 +76,7 @@ Drive it (x and y are screenshot pixels):
   revyl computer exec ID -- uname -a        run a program on it
 
 Also: extend, hosting, inference, sessions, report, export, files, process, and for
-persistent computers start, delete and snapshot; each has --help.
+persistent computers start, delete, rename and snapshot; each has --help.
 --json prints machine-readable output; a failure prints error and, when Revyl named one, error_code.
 
 macOS computers come with Pro: revyl billing add-card unlocks them, and free minutes still cover macOS.
@@ -98,6 +99,8 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().Bool("persistent", false, "Keep the whole disk when it stops or reaches its lifetime end, so it can start again under the same ID (macOS only)")
 	create.Flags().String("from-snapshot", "", "Create a persistent macOS computer whose disk starts as this snapshot's (ID or name); it does not take the snapshot's computer's --inference, so pass --inference again for that")
 	create.Flags().Bool("inference", false, "Place the computer on a host with its own vision model loaded, so instruction, validation and extract run on it (macOS only)")
+	create.Flags().String("name", "", "With --persistent or --from-snapshot: a name unique among your organization's live computers, which start, get, stop and delete take in place of the ID")
+	create.Flags().StringArray("label", nil, "With --persistent or --from-snapshot: a KEY=VALUE label, repeatable; list --persistent --label filters on it")
 	create.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 0 {
@@ -123,6 +126,18 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			inference, _ := cmd.Flags().GetBool("inference")
 			if inference && osName != "macos" {
 				return nil, errors.New("--inference requires --os macos")
+			}
+			name, _ := cmd.Flags().GetString("name")
+			labelFlags, _ := cmd.Flags().GetStringArray("label")
+			labels, err := computerLabels(labelFlags)
+			if err != nil {
+				return nil, err
+			}
+			if (cmd.Flags().Changed("name") || labels != nil) && !persistent && fromSnapshot == "" {
+				return nil, errors.New("--name and --label require --persistent or --from-snapshot")
+			}
+			if cmd.Flags().Changed("name") && !api.ValidComputerName(name) {
+				return nil, errors.New("--name must be " + api.ComputerNameRule)
 			}
 			explicitWait, _ := cmd.Flags().GetBool("wait")
 			waitTimeout, _ := cmd.Flags().GetDuration("wait-timeout")
@@ -181,6 +196,16 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			}
 			if inference {
 				request.Inference = &inference
+			}
+			if name != "" {
+				request.Name = &name
+			}
+			if labels != nil {
+				wireLabels := make(map[string]interface{}, len(labels))
+				for key, value := range labels {
+					wireLabels[key] = value
+				}
+				request.Labels = &wireLabels
 			}
 			request.SessionProfileSource, request.SessionProfileFiles = profile.Source, profile.Files
 			if runsProfile {
@@ -243,18 +268,30 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	listComputers := &cobra.Command{Use: "list", Short: "Show your organization's newest computers"}
 	listComputers.Flags().Int("limit", 25, fmt.Sprintf("How many computers to show (1-%d)", api.ComputerListMaxLimit))
 	listComputers.Flags().Bool("persistent", false, "Show persistent computers, stopped ones included")
+	listComputers.Flags().String("name", "", "With --persistent: only the computer with this name")
+	listComputers.Flags().StringArray("label", nil, "With --persistent: only computers carrying this KEY=VALUE label; repeat to require more")
 	listComputers.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(*computerInvocation) (any, error) {
 			if len(args) != 0 {
 				return nil, errors.New("computer list does not accept positional arguments")
 			}
 			limit, _ := cmd.Flags().GetInt("limit")
+			persistent, _ := cmd.Flags().GetBool("persistent")
+			name, _ := cmd.Flags().GetString("name")
+			labelFlags, _ := cmd.Flags().GetStringArray("label")
+			labels, err := computerLabels(labelFlags)
+			if err != nil {
+				return nil, err
+			}
+			if (name != "" || labels != nil) && !persistent {
+				return nil, errors.New("--name and --label require --persistent")
+			}
 			client, err := computerClient(cmd)
 			if err != nil {
 				return nil, err
 			}
-			if persistent, _ := cmd.Flags().GetBool("persistent"); persistent {
-				return client.ListPersistentComputers(cmd.Context(), limit, 0)
+			if persistent {
+				return client.FindPersistentComputers(cmd.Context(), limit, 0, name, labels)
 			}
 			return client.ListComputerRuns(cmd.Context(), limit)
 		})
@@ -269,13 +306,16 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	start.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 1 {
-				return nil, errors.New("computer start requires exactly one computer UUID")
+				return nil, errors.New("computer start requires exactly one computer UUID or name")
 			}
-			id, err := parseComputerUUID(args[0])
+			reference, err := parseComputerReference(args[0])
 			if err != nil {
 				return nil, err
 			}
-			invocation.ComputerSessionID = id.String()
+			invocation.ComputerSessionID = reference.ID.String()
+			if reference.Name != "" {
+				invocation.ComputerSessionID, invocation.addressedByName = "", true
+			}
 			wait, timeout, err := computerWaitFlags(cmd)
 			if err != nil {
 				return nil, err
@@ -306,7 +346,10 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 				ctx, cancel = context.WithTimeout(ctx, timeout)
 				defer cancel()
 			}
-			status, err := client.StartComputer(ctx, id, request)
+			status, err := client.StartComputerByReference(ctx, reference, request)
+			if err == nil {
+				invocation.ComputerSessionID = status.ComputerId.String()
+			}
 			if err != nil || !wait {
 				return status, err
 			}
@@ -319,18 +362,21 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	deleteComputer.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 1 {
-				return nil, errors.New("computer delete requires exactly one computer UUID")
+				return nil, errors.New("computer delete requires exactly one computer UUID or name")
 			}
-			id, err := parseComputerUUID(args[0])
+			reference, err := parseComputerReference(args[0])
 			if err != nil {
 				return nil, err
 			}
-			invocation.ComputerSessionID = id.String()
+			invocation.ComputerSessionID = reference.ID.String()
+			if reference.Name != "" {
+				invocation.ComputerSessionID, invocation.addressedByName = "", true
+			}
 			if yes, _ := cmd.Flags().GetBool("yes"); !yes {
 				if !ui.IsInputTTY() {
 					return nil, errors.New("computer delete removes the saved disk for good; pass --yes to confirm")
 				}
-				confirmed, err := ui.PromptConfirm(fmt.Sprintf("Delete computer %s and its saved disk? This can't be undone.", id), false)
+				confirmed, err := ui.PromptConfirm(fmt.Sprintf("Delete computer %s and its saved disk? This can't be undone.", reference), false)
 				if err != nil || !confirmed {
 					return nil, errors.New("computer delete canceled; nothing was deleted")
 				}
@@ -339,13 +385,48 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			if err != nil {
 				return nil, err
 			}
-			if err := client.DeleteComputer(cmd.Context(), id); err != nil {
+			if err := client.DeleteComputerByReference(cmd.Context(), reference); err != nil {
 				return nil, err
 			}
-			return &computerDeleteResult{ComputerID: id.String(), State: "deleted"}, nil
+			result := &computerDeleteResult{State: "deleted", Name: reference.Name}
+			if reference.Name == "" {
+				result.ComputerID = reference.ID.String()
+			}
+			return result, nil
 		})
 	}
 	command.AddCommand(deleteComputer)
+	rename := &cobra.Command{Use: "rename C1 [NAME]", Short: "Name, rename or unname a persistent computer", Long: "Set a persistent computer's name, which start, get, stop and delete take in\nplace of its ID. Names are unique among your organization's live computers;\ndeleting a computer frees its name. --clear removes the name.\n\n  revyl computer rename C1 build-mac\n  revyl computer rename build-mac ci-mac\n  revyl computer rename ci-mac --clear"}
+	rename.Flags().Bool("clear", false, "Remove the computer's name")
+	rename.RunE = func(cmd *cobra.Command, args []string) error {
+		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
+			clear, _ := cmd.Flags().GetBool("clear")
+			if clear && len(args) != 1 || !clear && len(args) != 2 {
+				return nil, errors.New("computer rename takes a computer UUID or name and a new name, or --clear")
+			}
+			reference, err := parseComputerReference(args[0])
+			if err != nil {
+				return nil, err
+			}
+			var name *string
+			if !clear {
+				if !api.ValidComputerName(args[1]) {
+					return nil, errors.New("the new name must be " + api.ComputerNameRule)
+				}
+				name = &args[1]
+			}
+			client, err := computerClient(cmd)
+			if err != nil {
+				return nil, err
+			}
+			status, err := client.RenameComputer(cmd.Context(), reference, name)
+			if err == nil {
+				invocation.ComputerSessionID = status.ComputerId.String()
+			}
+			return status, err
+		})
+	}
+	command.AddCommand(rename)
 	command.AddCommand(newComputerSnapshotCommand())
 	extend := &cobra.Command{Use: "extend C1", Short: "Keep a running computer alive longer"}
 	extend.Flags().Duration("timeout", 0, "Keep it running at least this long from now (the API's timeout_seconds), whole seconds from 1m; never past the server's cap from creation, 24h today")
@@ -420,6 +501,13 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 					return nil, errors.New("computer command requires exactly one computer UUID")
 				}
 				id, err := parseComputerUUID(args[0])
+				var client *api.Client
+				if err != nil && (action == "get" || action == "stop") && api.ValidComputerName(args[0]) {
+					if client, err = computerClient(cmd); err == nil {
+						id, err = client.ResolvePersistentComputer(cmd.Context(), args[0])
+						invocation.addressedByName = true
+					}
+				}
 				if err != nil {
 					return nil, err
 				}
@@ -429,9 +517,10 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 						return nil, err
 					}
 				}
-				client, err := computerClient(cmd)
-				if err != nil {
-					return nil, err
+				if client == nil {
+					if client, err = computerClient(cmd); err != nil {
+						return nil, err
+					}
 				}
 				switch action {
 				case "get":
@@ -580,6 +669,10 @@ const computerPersistentHelp = `Persistent computers are included in paid plans;
 plan gets persistent_computers_not_enabled. An organization keeps at most 100 snapshots unless
 Revyl raised its limit.
 A persistent computer (create --persistent, macOS only) keeps one ID for life.
+create --name NAME, or rename, gives it a name unique among your
+organization's live computers, which start, get, stop and delete take in place
+of the ID; deleting it frees the name. create --label KEY=VALUE labels it, and
+list --persistent --name or --label finds it again.
 Stop saves its whole disk on the Mac it runs on: files, brew installs and other
 system changes; stop --wait waits until that save is confirmed. Memory and
 running processes do not survive, so a start is a cold boot of a new run from
@@ -613,6 +706,7 @@ var computerPersistentRefusals = map[string]string{
 	"computer_not_stopped":             "Only a stopped computer can be snapshotted. Stop it with revyl computer stop --wait, then save the snapshot.",
 	"saved_disk_not_durable":           "This computer's save is still only on its Mac. Wait until revyl computer get shows it saved off host, then save the snapshot.",
 	"snapshot_name_taken":              "Your organization already has a snapshot with this name. Pick another name, or delete the old snapshot first.",
+	"computer_name_taken":              "Another live computer in your organization has this name. Start that computer by its name, or pick another name.",
 	"snapshot_expired":                 "This snapshot's saved disk has reached its end, so it can't start a computer: it was made by an older Mac runtime, which kept saves 30 days, or by a stop that could not ready the disk. Save a new snapshot of a recently stopped computer.",
 	"persistent_computer_limit":        "Your organization has as many persistent computers as it may keep. Delete one you no longer need, then try again.",
 	"snapshot_limit":                   "Your organization has as many snapshots as it may keep. Delete one you no longer need, then save again.",
@@ -727,7 +821,8 @@ type computerSnapshotDeleteResult struct {
 }
 
 type computerDeleteResult struct {
-	ComputerID string `json:"computer_id"`
+	ComputerID string `json:"computer_id,omitempty"`
+	Name       string `json:"name,omitempty"`
 	State      string `json:"state"`
 }
 
@@ -1007,6 +1102,37 @@ func parseComputerUUID(value string) (uuid.UUID, error) {
 	return id, nil
 }
 
+// parseComputerReference reads a persistent computer's canonical UUID or its name.
+func parseComputerReference(value string) (api.ComputerReference, error) {
+	if _, err := uuid.Parse(value); err == nil {
+		id, err := parseComputerUUID(value)
+		return api.ComputerReference{ID: id}, err
+	}
+	if !api.ValidComputerName(value) {
+		return api.ComputerReference{}, errors.New("a computer is named by its canonical UUID or its name: " + api.ComputerNameRule)
+	}
+	return api.ComputerReference{Name: value}, nil
+}
+
+// computerLabels reads repeated KEY=VALUE flags; nil when none were given.
+func computerLabels(flags []string) (map[string]string, error) {
+	if len(flags) == 0 {
+		return nil, nil
+	}
+	if len(flags) > api.ComputerMaxLabels {
+		return nil, fmt.Errorf("a computer takes at most %d labels", api.ComputerMaxLabels)
+	}
+	labels := make(map[string]string, len(flags))
+	for _, flag := range flags {
+		key, value, ok := strings.Cut(flag, "=")
+		if _, seen := labels[key]; !ok || seen || !api.ValidComputerLabelText(key) || !api.ValidComputerLabelText(value) {
+			return nil, fmt.Errorf("--label %q must be KEY=VALUE with a key used once, each 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit", flag)
+		}
+		labels[key] = value
+	}
+	return labels, nil
+}
+
 func computerUUIDOrNew(value string) (uuid.UUID, error) {
 	if value == "" {
 		return uuid.New(), nil
@@ -1126,6 +1252,9 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 	performance, isPerformance := value.(*computerPerformanceResult)
 	if invocation.ComputerSessionID != "" {
 		completion.Properties["entity_id"] = invocation.ComputerSessionID
+	}
+	if invocation.addressedByName {
+		completion.Properties["computer_addressed_by"] = "name"
 	}
 	if cmd.Name() == "create" && invocation.ComputerSessionID != "" {
 		completion.Properties["computer_display_preset"], completion.Properties["computer_display_size"] = computerDisplayAnalytics(invocation.createdDisplay)
@@ -1402,6 +1531,10 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		completion.DomainStatus = result.State
 		if jsonOutput {
 			if err := writeComputerJSON(cmd.OutOrStdout(), result, api.ComputerMaxResponseJSON); err != nil {
+				return err
+			}
+		} else if result.Name != "" {
+			if _, err := fmt.Fprintf(cmd.OutOrStdout(), "name=%s state=%s\n", result.Name, result.State); err != nil {
 				return err
 			}
 		} else if _, err := fmt.Fprintf(cmd.OutOrStdout(), "computer_id=%s state=%s\n", result.ComputerID, result.State); err != nil {

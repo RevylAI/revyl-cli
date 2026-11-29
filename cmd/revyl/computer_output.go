@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -284,8 +286,22 @@ func persistentComputerStateText(computer api.PersistentComputerStatus) string {
 	return fmt.Sprintf("%s (%s %s)", computer.State, persistentComputerSaveWhere(computer), computerTime(*computer.SavedAt))
 }
 
+func computerLabelText(labels map[string]string) string {
+	pairs := make([]string, 0, len(labels))
+	for _, key := range slices.Sorted(maps.Keys(labels)) {
+		pairs = append(pairs, key+"="+labels[key])
+	}
+	return strings.Join(pairs, ",")
+}
+
 func writePersistentComputerStatus(writer io.Writer, computer *api.PersistentComputerStatus) error {
 	line := fmt.Sprintf("computer_id=%s state=%s run_session_id=%s", computer.ComputerId, computer.State, computer.RunSessionId)
+	if computer.Name != nil {
+		line += " name=" + *computer.Name
+	}
+	if computer.Labels != nil && len(*computer.Labels) > 0 {
+		line += " labels=" + computerLabelText(*computer.Labels)
+	}
 	if computer.SavedAt != nil {
 		line += fmt.Sprintf(" saved_at=%s durable=%t", computer.SavedAt.UTC().Format(time.RFC3339), computer.Durable)
 	}
@@ -301,7 +317,7 @@ func writePersistentComputerList(writer io.Writer, list *api.PersistentComputerL
 		_, err := fmt.Fprintln(writer, "No persistent computers yet. Start one with: revyl computer create --os macos --persistent")
 		return err
 	}
-	rows := [][]string{{"ID", "STATE", "SAVED", "SAVE EXPIRES", "CREATED"}}
+	rows := [][]string{{"ID", "NAME", "STATE", "SAVED", "SAVE EXPIRES", "CREATED"}}
 	for _, computer := range list.Computers {
 		saved, expires := "-", "-"
 		if computer.SavedAt != nil {
@@ -310,7 +326,11 @@ func writePersistentComputerList(writer io.Writer, list *api.PersistentComputerL
 		if computer.SavedDiskExpiresAt != nil {
 			expires = computerTime(*computer.SavedDiskExpiresAt)
 		}
-		rows = append(rows, []string{computer.ComputerId.String(), persistentComputerListState(computer), saved, expires, computerTime(computer.CreatedAt)})
+		name := "-"
+		if computer.Name != nil {
+			name = *computer.Name
+		}
+		rows = append(rows, []string{computer.ComputerId.String(), name, persistentComputerListState(computer), saved, expires, computerTime(computer.CreatedAt)})
 	}
 	if err := writeComputerTable(writer, rows); err != nil {
 		return err

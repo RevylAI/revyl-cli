@@ -186,12 +186,13 @@ func TestComputerListPersistentShowsWhereEachSaveIs(t *testing.T) {
 		if r.URL.Path != "/api/v1/computer-runs/persistent" || r.URL.RawQuery != "limit=25" {
 			t.Errorf("unexpected request: %s?%s", r.URL.Path, r.URL.RawQuery)
 		}
-		fmt.Fprintf(w, `{"computers":[%s,%s,%s],"total":3,"limit":25,"offset":0}`, persistentComputerStatusJSON("running"), stoppedComputerJSON("22222222-2222-4222-8222-222222222222", false), stoppedComputerJSON("44444444-4444-4444-8444-444444444444", true))
+		named := strings.Replace(stoppedComputerJSON("44444444-4444-4444-8444-444444444444", true), `"state"`, `"name":"build-mac","labels":{"owner":"e2e"},"state"`, 1)
+		fmt.Fprintf(w, `{"computers":[%s,%s,%s],"total":3,"limit":25,"offset":0}`, persistentComputerStatusJSON("running"), stoppedComputerJSON("22222222-2222-4222-8222-222222222222", false), named)
 	}, "list", "--persistent")
-	want := `ID                                    STATE                     SAVED                    SAVE EXPIRES             CREATED
-11111111-1111-4111-8111-111111111111  running                   -                        -                        2026-10-10 00:00:00 UTC
-22222222-2222-4222-8222-222222222222  stopped (saved on host)   2026-10-11 08:00:00 UTC  2036-10-08 08:00:00 UTC  2026-10-09 00:00:00 UTC
-44444444-4444-4444-8444-444444444444  stopped (saved off host)  2026-10-11 08:00:00 UTC  2036-10-08 08:00:00 UTC  2026-10-09 00:00:00 UTC
+	want := `ID                                    NAME       STATE                     SAVED                    SAVE EXPIRES             CREATED
+11111111-1111-4111-8111-111111111111  -          running                   -                        -                        2026-10-10 00:00:00 UTC
+22222222-2222-4222-8222-222222222222  -          stopped (saved on host)   2026-10-11 08:00:00 UTC  2036-10-08 08:00:00 UTC  2026-10-09 00:00:00 UTC
+44444444-4444-4444-8444-444444444444  build-mac  stopped (saved off host)  2026-10-11 08:00:00 UTC  2036-10-08 08:00:00 UTC  2026-10-09 00:00:00 UTC
 `
 	if err != nil || stdout != want {
 		t.Fatalf("list --persistent printed\n%s\nwant\n%s(%v)", stdout, want, err)
@@ -318,5 +319,136 @@ func TestComputerStartRefusesALifetimeCreateWouldRefuse(t *testing.T) {
 	}, "start", persistentComputerID, "--timeout", "30s")
 	if err == nil || requests != 0 || !strings.Contains(err.Error(), "--timeout must be whole seconds, at least 1m") {
 		t.Fatalf("start with a 30s lifetime sent %d requests: %v", requests, err)
+	}
+}
+
+func namedComputerStatusJSON(name string) string {
+	return strings.Replace(persistentComputerStatusJSON("stopped"), `"state"`, fmt.Sprintf(`"name":%q,"labels":{"owner":"e2e"},"state"`, name), 1)
+}
+
+func TestComputerCreateSendsANameAndLabelsOnlyForAPersistentComputer(t *testing.T) {
+	var body map[string]json.RawMessage
+	_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusTooManyRequests)
+	}, "create", "--persistent", "--name", "build-mac", "--label", "owner=e2e", "--label", "run=41")
+	if err == nil || string(body["name"]) != `"build-mac"` || string(body["labels"]) != `{"owner":"e2e","run":"41"}` {
+		t.Fatalf("create sent name %s labels %s (%v)", body["name"], body["labels"], err)
+	}
+	for _, args := range [][]string{
+		{"create", "--name", "build-mac"},
+		{"create", "--persistent", "--name", persistentComputerID},
+		{"create", "--persistent", "--label", "owner"},
+		{"create", "--persistent", "--label", "owner=a", "--label", "owner=b"},
+	} {
+		reached := false
+		_, _, err := runPersistentComputerCommand(t, func(http.ResponseWriter, *http.Request) { reached = true }, args...)
+		if err == nil || reached {
+			t.Errorf("%v reached the backend or succeeded (%v)", args, err)
+		}
+	}
+}
+
+func TestComputerStartAndDeleteByNameAddressTheNamedComputer(t *testing.T) {
+	var paths []string
+	stdout, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.Method+" "+r.URL.Path)
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprint(w, strings.Replace(namedComputerStatusJSON("build-mac"), `"stopped"`, `"starting"`, 1))
+	}, "start", "build-mac")
+	if err != nil || !strings.Contains(stdout, "name=build-mac") {
+		t.Fatalf("start printed %q (%v)", stdout, err)
+	}
+	stdout, _, err = runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.Method+" "+r.URL.Path)
+		w.WriteHeader(http.StatusNoContent)
+	}, "delete", "build-mac", "--yes")
+	if err != nil || stdout != "name=build-mac state=deleted\n" {
+		t.Fatalf("delete printed %q (%v)", stdout, err)
+	}
+	want := []string{"POST /api/v1/computer-runs/build-mac/start", "DELETE /api/v1/computer-runs/build-mac"}
+	if strings.Join(paths, ",") != strings.Join(want, ",") {
+		t.Fatalf("requests %v, want %v", paths, want)
+	}
+}
+
+func TestComputerStartByNameRefusesAnAnswerForAnotherComputer(t *testing.T) {
+	_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, namedComputerStatusJSON("someone-else"))
+	}, "start", "build-mac")
+	if err == nil {
+		t.Fatal("start accepted the status of a computer with another name")
+	}
+}
+
+func TestComputerGetByNameResolvesTheNameAndReadsThatComputer(t *testing.T) {
+	var paths []string
+	_, _, _ = runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path+"?"+r.URL.RawQuery)
+		if r.URL.Path == "/api/v1/computer-runs/persistent" {
+			fmt.Fprintf(w, `{"computers":[%s],"total":1,"limit":1,"offset":0}`, namedComputerStatusJSON("build-mac"))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}, "get", "build-mac")
+	want := []string{"/api/v1/computer-runs/persistent?limit=1&name=build-mac", "/api/v1/computer-runs/" + persistentComputerID + "?"}
+	if strings.Join(paths, ",") != strings.Join(want, ",") {
+		t.Fatalf("requests %v, want %v", paths, want)
+	}
+}
+
+func TestComputerNameLookupRefusesABackendThatIgnoresTheNameFilter(t *testing.T) {
+	reads := 0
+	_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		reads++
+		fmt.Fprintf(w, `{"computers":[%s],"total":7,"limit":1,"offset":0}`, persistentComputerStatusJSON("stopped"))
+	}, "stop", "build-mac")
+	if err == nil || !strings.Contains(err.Error(), "doesn't filter") || reads != 1 {
+		t.Fatalf("stop by name on an old backend: %v after %d reads", err, reads)
+	}
+}
+
+func TestComputerListFiltersByNameAndLabels(t *testing.T) {
+	var query string
+	stdout, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		fmt.Fprintf(w, `{"computers":[%s],"total":1,"limit":25,"offset":0}`, namedComputerStatusJSON("build-mac"))
+	}, "list", "--persistent", "--name", "build-mac", "--label", "owner=e2e", "--json")
+	if err != nil || query != "limit=25&label=owner%3De2e&name=build-mac" || !strings.Contains(stdout, `"labels"`) {
+		t.Fatalf("list sent %q and printed %q (%v)", query, stdout, err)
+	}
+	if _, _, err := runPersistentComputerCommand(t, func(http.ResponseWriter, *http.Request) {}, "list", "--label", "owner=e2e"); err == nil {
+		t.Fatal("list accepted --label without --persistent")
+	}
+}
+
+func TestComputerRenameSetsAndClearsTheName(t *testing.T) {
+	var bodies []string
+	handler := func(name string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			raw, _ := io.ReadAll(r.Body)
+			bodies = append(bodies, r.Method+" "+r.URL.Path+" "+string(raw))
+			if name == "" {
+				fmt.Fprint(w, persistentComputerStatusJSON("stopped"))
+				return
+			}
+			fmt.Fprint(w, namedComputerStatusJSON(name))
+		}
+	}
+	if _, _, err := runPersistentComputerCommand(t, handler("ci-mac"), "rename", "build-mac", "ci-mac"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := runPersistentComputerCommand(t, handler(""), "rename", persistentComputerID, "--clear"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`PATCH /api/v1/computer-runs/build-mac {"name":"ci-mac"}`, `PATCH /api/v1/computer-runs/` + persistentComputerID + ` {"name":null}`}
+	if strings.Join(bodies, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("rename sent\n%s\nwant\n%s", strings.Join(bodies, "\n"), strings.Join(want, "\n"))
+	}
+	if _, _, err := runPersistentComputerCommand(t, handler("x"), "rename", "build-mac", persistentComputerID); err == nil {
+		t.Fatal("rename accepted a UUID as a name")
 	}
 }

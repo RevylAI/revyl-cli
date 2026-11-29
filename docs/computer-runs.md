@@ -427,6 +427,47 @@ If persistent computers are turned off for your organization, `list --persistent
 `snapshot list`, `snapshot get` and both deletes keep working, so you can still
 clean up what you saved.
 
+### Names and labels
+
+A persistent computer can have a name, so scripts and agents find the same Mac
+again without keeping their own map from names to IDs. A snapshot is a
+different thing: `--from-snapshot` creates a new computer, while a name
+addresses the live computer and its latest disk.
+
+```sh
+revyl computer create --persistent --name build-mac --label owner=e2e --label run=41 --wait
+revyl computer start build-mac --wait
+revyl computer get build-mac
+revyl computer stop build-mac --wait
+revyl computer rename build-mac ci-mac
+revyl computer rename ci-mac --clear
+revyl computer list --persistent --label owner=e2e
+revyl computer delete build-mac --yes
+```
+
+- **Names** are 1-64 letters, digits, `.`, `_` or `-`, start with a letter or
+  digit, are never a UUID, and are never `persistent` or `snapshots`. A name is
+  unique among your organization's live computers: a create or rename to a name
+  another live computer holds is refused with `computer_name_taken`, and
+  deleting a computer frees its name. `create --name` and `rename` set it;
+  `rename --clear` removes it. Computers created before names existed have none
+  until you rename them.
+- **Where a name works:** `start`, `get`, `stop`, `delete` and `rename` take a
+  name wherever they take the computer's ID. Other commands, such as `exec` and
+  the screen commands, still take the ID; `get NAME --json` shows it as
+  `persistent.computer_id`.
+- **Labels** are up to 16 `KEY=VALUE` pairs given at create with repeated
+  `--label`, each key and value written like a name. They can't be changed
+  later. `list --persistent --label KEY=VALUE` shows only computers carrying
+  every label given, and `list --persistent --name NAME` only the computer with
+  that name.
+- **Output:** `list --persistent` has a `NAME` column, and status lines add
+  `name=…` and `labels=…`; with `--json`, `name` is null for a computer without
+  one and `labels` is `{}` without labels.
+- **Older servers:** a server that predates names refuses a name with
+  `invalid_request`, and the CLI says to use the ID. A list filter it ignores
+  is reported as an error rather than shown unfiltered.
+
 ### Snapshots
 
 A snapshot names a stopped persistent computer's current saved disk under a
@@ -531,6 +572,7 @@ Without `--json`, the CLI prints the sentence below in place of the code; with
 | `persistent_computers_not_enabled` | 403 | Your organization isn't on a paid plan. Create, start and snapshot save refuse; reads and deletes still work. | Upgrade the organization's plan. |
 | `snapshot_limit` | 429 | The organization already keeps its maximum of snapshots. | Delete one you no longer need, then save again. |
 | `computer_not_persistent` | 409 | `start`, `delete` or `snapshot save` named a computer created without `--persistent`. | Use `stop` for an ordinary computer; it is deleted when it stops. |
+| `computer_name_taken` | 409 | `create --name` or `rename` chose a name another live computer in your organization has. Nothing is created or renamed. | Start that computer by its name, or pick another name. |
 | `computer_not_stopped` | 409 | `snapshot save` on a computer that isn't `stopped`. | Run `revyl computer stop C1 --wait`, then save. |
 | `saved_disk_not_durable` | 409 | `snapshot save` before the save is off host. | Wait until `list --persistent` shows `saved off host`, then save. |
 | `snapshot_name_taken` | 409 | Another live snapshot in your organization has that name. | Pick another name, or delete the old snapshot first. |

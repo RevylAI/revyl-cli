@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -275,23 +277,101 @@ type PersistentComputerStartRequest struct {
 	WithoutInference bool                 `json:"without_inference,omitempty"`
 }
 
+var computerNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// ComputerMaxLabels is how many labels a persistent computer may carry.
+const ComputerMaxLabels = 16
+
+// ValidComputerLabelText reports whether a label key or value is well formed.
+func ValidComputerLabelText(value string) bool {
+	return computerNamePattern.MatchString(value)
+}
+
+// ComputerNameRule is the rule ValidComputerName checks, worded for errors.
+const ComputerNameRule = "1-64 letters, digits, '.', '_' or '-', starting with a letter or digit, not a UUID, and not persistent or snapshots"
+
+// ValidComputerName reports whether name can name a persistent computer: a
+// name never parses as a UUID or shadows a static computer route.
+func ValidComputerName(name string) bool {
+	if _, err := uuid.Parse(name); err == nil || name == "persistent" || name == "snapshots" {
+		return false
+	}
+	return computerNamePattern.MatchString(name)
+}
+
+// ComputerReference is a persistent computer's ID or name, as a path names it.
+type ComputerReference struct {
+	ID   uuid.UUID
+	Name string
+}
+
+func (r ComputerReference) String() string {
+	if r.Name != "" {
+		return r.Name
+	}
+	return r.ID.String()
+}
+
+func (r ComputerReference) names(status PersistentComputerStatus) bool {
+	if r.Name != "" {
+		return status.Name != nil && *status.Name == r.Name
+	}
+	return status.ComputerId == r.ID
+}
+
 func (c *Client) StartComputer(ctx context.Context, id uuid.UUID, request PersistentComputerStartRequest) (*PersistentComputerStatus, error) {
+	return c.StartComputerByReference(ctx, ComputerReference{ID: id}, request)
+}
+
+func (c *Client) StartComputerByReference(ctx context.Context, reference ComputerReference, request PersistentComputerStartRequest) (*PersistentComputerStatus, error) {
 	var body any
 	if request.Display != nil || request.TimeoutSeconds != nil || request.WithoutInference {
 		body = request
 	}
-	response, err := c.doComputerMutationOnce(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/start", id), body, id.String(), DefaultTimeout)
-	return readPersistentComputerStatus(response, err, id)
+	response, err := c.doComputerMutationOnce(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/start", reference), body, reference.String(), DefaultTimeout)
+	status, err := readPersistentComputerStatus(response, err, reference)
+	return status, nameUnsupported(reference, err)
+}
+
+// RenameComputer sets a persistent computer's name, or removes it when name is nil.
+func (c *Client) RenameComputer(ctx context.Context, reference ComputerReference, name *string) (*PersistentComputerStatus, error) {
+	if name != nil && !ValidComputerName(*name) {
+		return nil, errors.New("computer name must be " + ComputerNameRule)
+	}
+	response, err := c.doComputerRequestOnce(ctx, http.MethodPatch, fmt.Sprintf("/api/v1/computer-runs/%s", reference), map[string]*string{"name": name}, reference.String(), DefaultTimeout)
+	body, err := readComputerBody(response, err)
+	if err != nil {
+		return nil, nameUnsupported(reference, err)
+	}
+	var status PersistentComputerStatus
+	if response.StatusCode != http.StatusOK || validateComputerResponseSchema(body, "PersistentComputerStatus") != nil || decodeComputerJSON(body, &status) != nil || reference.Name == "" && status.ComputerId != reference.ID || (name == nil) != (status.Name == nil) || name != nil && *status.Name != *name {
+		return nil, errComputerResponse
+	}
+	return &status, nil
+}
+
+// nameUnsupported explains the refusal a backend that predates computer names
+// gives a name where it expects an ID.
+func nameUnsupported(reference ComputerReference, err error) error {
+	var refusal *APIError
+	if reference.Name != "" && errors.As(err, &refusal) && (refusal.Code == "invalid_request" || refusal.StatusCode == http.StatusMethodNotAllowed) {
+		refusal.Hint = "This Revyl API doesn't take computer names yet; use the computer's ID."
+	}
+	return err
 }
 
 func (c *Client) DeleteComputer(ctx context.Context, id uuid.UUID) error {
-	response, err := c.doComputerRequestOnce(ctx, http.MethodDelete, fmt.Sprintf("/api/v1/computer-runs/%s", id), nil, id.String(), 310*time.Second)
+	return c.DeleteComputerByReference(ctx, ComputerReference{ID: id})
+}
+
+func (c *Client) DeleteComputerByReference(ctx context.Context, reference ComputerReference) error {
+	response, err := c.doComputerRequestOnce(ctx, http.MethodDelete, fmt.Sprintf("/api/v1/computer-runs/%s", reference), nil, reference.String(), 310*time.Second)
 	if err == nil && response.StatusCode == http.StatusNoContent {
 		response.Body.Close()
 		return nil
 	}
 	if _, err = readComputerBody(response, err); err != nil {
-		return err
+		return nameUnsupported(reference, err)
 	}
 	return errComputerResponse
 }
@@ -328,13 +408,36 @@ type PersistentComputerListResponse struct {
 }
 
 func (c *Client) ListPersistentComputers(ctx context.Context, limit, offset int) (*PersistentComputerListResponse, error) {
+	return c.FindPersistentComputers(ctx, limit, offset, "", nil)
+}
+
+// FindPersistentComputers lists persistent computers, only the one named name
+// when it is set, and only those carrying every label in labels.
+func (c *Client) FindPersistentComputers(ctx context.Context, limit, offset int, name string, labels map[string]string) (*PersistentComputerListResponse, error) {
 	if limit < 1 || limit > ComputerListMaxLimit {
 		return nil, fmt.Errorf("computer list limit must be from 1 to %d", ComputerListMaxLimit)
 	}
 	if offset < 0 {
 		return nil, errors.New("computer list offset must not be negative")
 	}
-	response, err := c.doComputerRead(ctx, computerPageQuery("/api/v1/computer-runs/persistent", limit, offset))
+	if name != "" && !ValidComputerName(name) {
+		return nil, errors.New("computer name must be " + ComputerNameRule)
+	}
+	query := url.Values{}
+	if name != "" {
+		query.Set("name", name)
+	}
+	for _, key := range slices.Sorted(maps.Keys(labels)) {
+		if !ValidComputerLabelText(key) || !ValidComputerLabelText(labels[key]) {
+			return nil, errors.New("computer labels must be KEY=VALUE, each 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit")
+		}
+		query.Add("label", key+"="+labels[key])
+	}
+	path := computerPageQuery("/api/v1/computer-runs/persistent", limit, offset)
+	if len(query) > 0 {
+		path += "&" + query.Encode()
+	}
+	response, err := c.doComputerRead(ctx, path)
 	body, err := readComputerBody(response, err)
 	if err != nil {
 		return nil, err
@@ -351,7 +454,40 @@ func (c *Client) ListPersistentComputers(ctx context.Context, limit, offset int)
 			return nil, errComputerResponse
 		}
 	}
+	for _, computer := range list.Computers {
+		if name != "" && (computer.Name == nil || *computer.Name != name) || !carriesLabels(computer, labels) {
+			return nil, errors.New("this Revyl API doesn't filter computers by name or label yet")
+		}
+	}
 	return &list, nil
+}
+
+func carriesLabels(computer PersistentComputerStatus, labels map[string]string) bool {
+	for key, value := range labels {
+		if computer.Labels == nil || (*computer.Labels)[key] != value {
+			return false
+		}
+	}
+	return true
+}
+
+// ResolvePersistentComputer is the ID of the live persistent computer a
+// reference names: the ID itself, or the computer with that name.
+func (c *Client) ResolvePersistentComputer(ctx context.Context, reference string) (uuid.UUID, error) {
+	if id, err := uuid.Parse(reference); err == nil {
+		return id, nil
+	}
+	if !ValidComputerName(reference) {
+		return uuid.Nil, errors.New("a computer is named by its UUID or its name: " + ComputerNameRule)
+	}
+	list, err := c.FindPersistentComputers(ctx, 1, 0, reference, nil)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if len(list.Computers) == 0 {
+		return uuid.Nil, &APIError{StatusCode: http.StatusNotFound, Code: "inaccessible", Message: fmt.Sprintf("no persistent computer named %q is in this organization", reference), Hint: "List them with revyl computer list --persistent."}
+	}
+	return list.Computers[0].ComputerId, nil
 }
 
 type ComputerSnapshot struct {
@@ -485,13 +621,13 @@ func decodeComputerSnapshot(body []byte, snapshot *ComputerSnapshot) error {
 	return nil
 }
 
-func readPersistentComputerStatus(response *http.Response, requestErr error, id uuid.UUID) (*PersistentComputerStatus, error) {
+func readPersistentComputerStatus(response *http.Response, requestErr error, reference ComputerReference) (*PersistentComputerStatus, error) {
 	body, err := readComputerBody(response, requestErr)
 	if err != nil {
 		return nil, err
 	}
 	var status PersistentComputerStatus
-	if response.StatusCode != http.StatusOK || validateComputerResponseSchema(body, "PersistentComputerStatus") != nil || decodeComputerJSON(body, &status) != nil || status.ComputerId != id {
+	if response.StatusCode != http.StatusOK || validateComputerResponseSchema(body, "PersistentComputerStatus") != nil || decodeComputerJSON(body, &status) != nil || !reference.names(status) {
 		return nil, errComputerResponse
 	}
 	return &status, nil

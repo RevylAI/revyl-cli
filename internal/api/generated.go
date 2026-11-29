@@ -1589,6 +1589,7 @@ func (e ComputerAPIErrorCode) Valid() bool {
 
 // Defines values for ComputerAPIErrorDetail0.
 const (
+	ComputerAPIErrorDetail0ComputerNameTaken       ComputerAPIErrorDetail0 = "computer_name_taken"
 	ComputerAPIErrorDetail0ComputerNotPersistent   ComputerAPIErrorDetail0 = "computer_not_persistent"
 	ComputerAPIErrorDetail0ComputerNotStopped      ComputerAPIErrorDetail0 = "computer_not_stopped"
 	ComputerAPIErrorDetail0EvidenceConflict        ComputerAPIErrorDetail0 = "evidence_conflict"
@@ -1629,6 +1630,8 @@ const (
 // Valid indicates whether the value is a known member of the ComputerAPIErrorDetail0 enum.
 func (e ComputerAPIErrorDetail0) Valid() bool {
 	switch e {
+	case ComputerAPIErrorDetail0ComputerNameTaken:
+		return true
 	case ComputerAPIErrorDetail0ComputerNotPersistent:
 		return true
 	case ComputerAPIErrorDetail0ComputerNotStopped:
@@ -9541,8 +9544,14 @@ type ComputerRunCreate struct {
 	FromSnapshot *string `json:"from_snapshot,omitempty"`
 
 	// Inference macOS only: place the computer on a host whose own vision model is loaded, so its instruction, validation and extract steps run on that model. Refused with inference_unavailable when no such host is up. A persistent computer created this way keeps the request: each later start is placed on such a host too, and refused with inference_unavailable when none is up unless that start sets without_inference. The computer's inference field says whether its host's model answers.
-	Inference *bool               `json:"inference,omitempty"`
-	Os        ComputerRunCreateOs `json:"os"`
+	Inference *bool `json:"inference,omitempty"`
+
+	// Labels Persistent computers only: up to 16 labels, each key and value 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit. The persistent list filters on them.
+	Labels *map[string]interface{} `json:"labels,omitempty"`
+
+	// Name Persistent computers only: a name unique among the organization's live computers, which start, get, stop and delete take in place of the ID. 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit, not a UUID, and not persistent or snapshots. Refused with computer_name_taken when a live computer has it; a delete frees it.
+	Name *string             `json:"name,omitempty"`
+	Os   ComputerRunCreateOs `json:"os"`
 
 	// Persistent Keep this computer's disk when it stops or reaches its lifetime end, so it can start again later under the same ID. Memory and running processes do not survive a stop.
 	Persistent *bool `json:"persistent,omitempty"`
@@ -11828,9 +11837,15 @@ type PaginatedBuildsWithJobsResponse_Items_Item struct {
 // `durable` is true once its current save is copied off the host that saved
 // it, so losing that host no longer loses the save.
 type PersistentComputerStatus struct {
-	ComputerId   openapi_types.UUID `json:"computer_id"`
-	CreatedAt    time.Time          `json:"created_at"`
-	Durable      bool               `json:"durable"`
+	ComputerId openapi_types.UUID `json:"computer_id"`
+	CreatedAt  time.Time          `json:"created_at"`
+	Durable    bool               `json:"durable"`
+
+	// Labels The labels it was created with, which the persistent list filters on.
+	Labels *map[string]string `json:"labels,omitempty"`
+
+	// Name Its name, which start, get, stop and delete take in place of computer_id. Null when it has none.
+	Name         *string            `json:"name,omitempty"`
 	RunSessionId openapi_types.UUID `json:"run_session_id"`
 	SavedAt      *time.Time         `json:"saved_at"`
 

@@ -2900,6 +2900,26 @@
           "title": "Durable",
           "type": "boolean"
         },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The labels it was created with, which the persistent list filters on.",
+          "title": "Labels",
+          "type": "object"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its name, which start, get, stop and delete take in place of computer_id. Null when it has none.",
+          "title": "Name"
+        },
         "run_session_id": {
           "format": "uuid",
           "title": "Run Session Id",
