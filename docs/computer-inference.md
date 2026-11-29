@@ -5,8 +5,8 @@ vision model loaded. The computer's plain-language steps and clicks by
 description are then answered by that model, next to the computer, instead of
 only by Revyl's hosted grounding, and app sessions inside the computer can use
 it too. Code inside the computer gets its own way to prompt the model, an
-OpenAI-compatible endpoint that `revyl computer inference` opens. No host serves
-that endpoint yet, so for now the command reports it unavailable (see
+OpenAI-compatible endpoint that `revyl computer inference` opens, and it waits
+behind the computer's own steps (see
 [Prompt the model from inside the computer](#prompt-the-model-from-inside-the-computer)).
 
 Local inference is macOS only and is included in paid plans. In an
@@ -130,9 +130,9 @@ code running inside it can prompt the model directly. The endpoint's address
 works only from inside that computer, and its API key works only for that
 computer until it stops.
 
-**Current availability:** no host serves the endpoint yet. Until one does, the
-command reports the endpoint unavailable with `host_unsupported` ("this
-computer's host doesn't serve an inference endpoint yet") and exits 1.
+A computer on a host that doesn't serve the endpoint yet gets
+`host_unsupported` ("this computer's host doesn't serve an inference endpoint
+yet") and the command exits 1.
 
 ```bash
 revyl computer inference "$C1"            # Base URL, API key, model, output cap, usage so far
@@ -154,6 +154,68 @@ eval "$(revyl computer inference --env)"  # inside the computer: sets OPENAI_BAS
 | `model_unavailable` | The model isn't answering right now. Retry shortly. |
 
 A computer that isn't running is refused with `screen_input_unavailable`.
+
+### Prompt it
+
+With the OpenAI Python SDK, which reads `OPENAI_BASE_URL` and `OPENAI_API_KEY`
+itself:
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI()
+answer = client.chat.completions.create(
+    model=os.environ["OPENAI_MODEL"],
+    messages=[{"role": "user", "content": "Summarize this log line: disk full on /var"}],
+    max_tokens=256,
+)
+print(answer.choices[0].message.content)
+```
+
+With curl:
+
+```bash
+curl -s "$OPENAI_BASE_URL/chat/completions" \
+  -H "Authorization: Bearer $OPENAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{\"model\": \"$OPENAI_MODEL\", \"messages\": [{\"role\": \"user\", \"content\": \"Say hi\"}]}"
+```
+
+Only `POST /v1/chat/completions` (including `"stream": true`) and
+`GET /v1/models` are forwarded. Images go in `image_url` parts as `data:`
+URLs only; a remote image URL is refused.
+
+### Endpoint limits
+
+- `max_tokens` defaults to 1,024, and a higher value is lowered to 4,096.
+- A request body is at most 8 MiB, with at most 8 images.
+- One generation runs at most 120 seconds.
+- One prompt per computer at a time.
+- The computer's own steps go first. A step that needs the model cancels a
+  running prompt, which ends with `503 preempted` and a `Retry-After` header.
+- A streamed answer has already sent `200`, so a stream that is cut short
+  ends with one last `data:` event holding `{"error": {"code": ...}}` (for
+  example `preempted`, `generation_timeout`, `revoked` or
+  `model_unavailable`) and no `[DONE]`. Treat a stream without `[DONE]` as
+  unfinished, and retry a `preempted` one after about 2 seconds. A client that
+  stops reading a stream loses it once a step needs the model.
+
+The table lists the HTTP errors a request gets before its answer starts.
+
+| HTTP | Error | What to do |
+| --- | --- | --- |
+| 401 | `invalid_api_key` | The API key is missing or wrong, or the computer has stopped. Run `revyl computer inference` again on a running computer. |
+| 404 | | Only `/v1/chat/completions` and `/v1/models` are forwarded. |
+| 400 | `unsupported_field` | The request used a field or content the endpoint doesn't forward, such as a remote image URL. Remove it. |
+| 400 | `invalid_request` | The body isn't a valid chat completion request. |
+| 413 | `request_too_large` | The body is over 8 MiB. Send smaller or fewer images. |
+| 429 | `busy` | Another prompt on this computer is running, or the model stayed busy for 30 seconds. Retry. |
+| 503 | `preempted` | One of the computer's steps needed the model. Retry after `Retry-After` seconds. |
+| 503 | `revoked` | The computer is stopping, so its key no longer works. |
+| 503 | `model_unavailable` | The model isn't answering right now. Retry shortly. |
+| 502 | `model_error` | The model answered with an error. Retry once; if it repeats, change the request. |
+| 504 | `generation_timeout` | The generation ran past 120 seconds. Ask for fewer tokens. |
 
 ## Limits
 

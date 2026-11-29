@@ -717,8 +717,8 @@ What uses the model on a computer created with `--inference`:
   far; `--json` prints `available` with those fields, or `reason`; `--env`
   prints `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `OPENAI_MODEL` export lines
   for `eval` and can't be combined with `--json`. It exits 1 when the endpoint
-  is unavailable: `host_unsupported` (no host serves the endpoint yet, which is
-  every host today), `computer_inference_off` or `model_unavailable`. A
+  is unavailable: `host_unsupported` (the computer's host doesn't serve the
+  endpoint yet), `computer_inference_off` or `model_unavailable`. A
   computer that isn't running is refused with `screen_input_unavailable`, and
   an older backend answers HTTP 404.
 
