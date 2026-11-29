@@ -1562,8 +1562,12 @@ func (s *Server) handleDeviceType(ctx context.Context, req *mcp.CallToolRequest,
 		}
 	}
 	body := map[string]interface{}{"x": rc.X, "y": rc.Y, "text": text, "clear_first": clearFirst}
-	if rc.Session.Platform == "web" && input.TextEnv != "" {
-		body["password_only"] = true
+	if input.TextEnv != "" {
+		if rc.Session.Platform == "web" {
+			body["password_only"] = true
+		} else {
+			body["redact_text"] = true
+		}
 	}
 	response, err := s.sessionMgr.WorkerRequestOnSession(ctx, rc.Session, "/input", rc.workerBody(body))
 	latency := float64(time.Since(start).Milliseconds())

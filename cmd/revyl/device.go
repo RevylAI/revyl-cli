@@ -1951,8 +1951,12 @@ var deviceTypeCmd = &cobra.Command{
 		}
 		clearFirst, _ := cmd.Flags().GetBool("clear-first")
 		body := map[string]interface{}{"x": x, "y": y, "text": text, "clear_first": clearFirst}
-		if session.Platform == "web" && textEnv != "" {
-			body["password_only"] = true
+		if textEnv != "" {
+			if session.Platform == "web" {
+				body["password_only"] = true
+			} else {
+				body["redact_text"] = true
+			}
 		}
 		if screenToken != "" {
 			body["screen_token"] = screenToken

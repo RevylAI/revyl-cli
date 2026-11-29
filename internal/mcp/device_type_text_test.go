@@ -146,6 +146,14 @@ func TestDeviceTypePasswordOnlyTransportScope(t *testing.T) {
 					} else if present {
 						t.Error("ordinary Web or phone input changed its request contract")
 					}
+					redactText, present := body["redact_text"]
+					if platform != "web" && envInput {
+						if redactText != true {
+							t.Error("phone environment input omitted report redaction")
+						}
+					} else if present {
+						t.Error("Web or inline input requested report redaction")
+					}
 					if _, present := body["text_env"]; present {
 						t.Error("input transported the environment variable name")
 					}
