@@ -548,6 +548,112 @@
       "title": "ComputerDiskSample",
       "type": "object"
     },
+    "ComputerExecErrorEvent": {
+      "description": "The last event of a stream that ended without a result. When the exec\nstarted, read its outcome by operation ID.",
+      "properties": {
+        "detail": {
+          "enum": [
+            "inaccessible",
+            "invalid_request",
+            "request_conflict",
+            "run_conflict",
+            "owner_unavailable",
+            "run_closed",
+            "operation_limit",
+            "invalid_handle",
+            "operation_not_found",
+            "evidence_conflict",
+            "evidence_unavailable",
+            "start_failed",
+            "screen_control_held",
+            "screen_control_lost",
+            "screen_input_unavailable",
+            "screen_input_uncertain",
+            "screen_unavailable",
+            "screen_text_unsupported",
+            "screen_point_outside",
+            "screen_key_unsupported",
+            "screen_target_not_found",
+            "screen_target_unavailable",
+            "exec_options_unsupported",
+            "exec_stream_unsupported",
+            "computer_not_persistent",
+            "saved_disk_unavailable",
+            "saved_disk_expired",
+            "computer_not_stopped",
+            "saved_disk_not_durable",
+            "snapshot_name_taken",
+            "computer_name_taken",
+            "snapshot_expired",
+            "extend_unsupported",
+            "step_engine_unavailable",
+            "step_engine_busy",
+            "inference_unavailable",
+            "session_profile_running",
+            "transfer_not_found"
+          ],
+          "title": "Detail",
+          "type": "string"
+        },
+        "type": {
+          "const": "error",
+          "default": "error",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail"
+      ],
+      "title": "ComputerExecErrorEvent",
+      "type": "object"
+    },
+    "ComputerExecHeartbeatEvent": {
+      "description": "Sent while an exec prints nothing, so idle connections stay open.",
+      "properties": {
+        "type": {
+          "const": "heartbeat",
+          "default": "heartbeat",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "ComputerExecHeartbeatEvent",
+      "type": "object"
+    },
+    "ComputerExecOutputEvent": {
+      "properties": {
+        "data": {
+          "contentEncoding": "base64",
+          "contentMediaType": "application/octet-stream",
+          "description": "Padded URL-safe base64 bytes, at most 65,536 decoded bytes.",
+          "maxLength": 87384,
+          "minLength": 1,
+          "title": "Data",
+          "type": "string"
+        },
+        "stream": {
+          "enum": [
+            "stdout",
+            "stderr"
+          ],
+          "title": "Stream",
+          "type": "string"
+        },
+        "type": {
+          "const": "output",
+          "default": "output",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stream",
+        "data"
+      ],
+      "title": "ComputerExecOutputEvent",
+      "type": "object"
+    },
     "ComputerExecResult": {
       "properties": {
         "exit_code": {
@@ -586,6 +692,58 @@
       ],
       "title": "ComputerExecResult",
       "type": "object"
+    },
+    "ComputerExecResultEvent": {
+      "description": "The last event of a stream that ran. The exec result's stdout and stderr\nare empty: its output was the stream's output events, and is not kept.",
+      "properties": {
+        "output_truncated": {
+          "default": false,
+          "description": "Output past 67,108,864 bytes, or that the reader fell too far behind to receive, was dropped.",
+          "title": "Output Truncated",
+          "type": "boolean"
+        },
+        "response": {
+          "$ref": "#/$defs/ComputerCommandResponse"
+        },
+        "type": {
+          "const": "result",
+          "default": "result",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "title": "ComputerExecResultEvent",
+      "type": "object"
+    },
+    "ComputerExecStreamEventLine": {
+      "description": "One line of an exec stream: output, heartbeat, then a result or an error.",
+      "discriminator": {
+        "mapping": {
+          "error": "#/$defs/ComputerExecErrorEvent",
+          "heartbeat": "#/$defs/ComputerExecHeartbeatEvent",
+          "output": "#/$defs/ComputerExecOutputEvent",
+          "result": "#/$defs/ComputerExecResultEvent"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ComputerExecOutputEvent"
+        },
+        {
+          "$ref": "#/$defs/ComputerExecHeartbeatEvent"
+        },
+        {
+          "$ref": "#/$defs/ComputerExecResultEvent"
+        },
+        {
+          "$ref": "#/$defs/ComputerExecErrorEvent"
+        }
+      ],
+      "title": "ComputerExecStreamEventLine"
     },
     "ComputerExecSummary": {
       "properties": {

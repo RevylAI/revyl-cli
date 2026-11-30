@@ -641,13 +641,7 @@ func (c *Client) SubmitComputerOperation(ctx context.Context, request ComputerCo
 	if err != nil {
 		return nil, err
 	}
-	wait := computerOperationWait
-	if command, _ := request.Command.ValueByDiscriminator(); command != nil {
-		if exec, ok := command.(ComputerExec); ok && exec.TimeoutMs != nil {
-			wait = max(wait, time.Duration(*exec.TimeoutMs)*time.Millisecond+computerOperationWaitMargin)
-		}
-	}
-	ctx, cancel := context.WithTimeout(ctx, wait)
+	ctx, cancel := context.WithTimeout(ctx, computerOperationWaitFor(request))
 	defer cancel()
 	operationID := ComputerOperationID(request.ComputerSessionId, request.RequestId)
 	response, err := c.doComputerMutationOnce(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/operations", request.ComputerSessionId), wireRequest, request.RequestId.String(), computerOperationWait, map[string]string{"Prefer": "respond-async"})
@@ -704,6 +698,16 @@ func (c *Client) SubmitComputerOperation(ctx context.Context, request ComputerCo
 		}
 	}
 	return result, nil
+}
+
+func computerOperationWaitFor(request ComputerCommandRequest) time.Duration {
+	wait := computerOperationWait
+	if command, _ := request.Command.ValueByDiscriminator(); command != nil {
+		if exec, ok := command.(ComputerExec); ok && exec.TimeoutMs != nil {
+			wait = max(wait, time.Duration(*exec.TimeoutMs)*time.Millisecond+computerOperationWaitMargin)
+		}
+	}
+	return wait
 }
 
 func (c *Client) GetComputerOperation(ctx context.Context, id, operationID uuid.UUID) (*ComputerCommandResponse, error) {

@@ -1595,6 +1595,7 @@ const (
 	ComputerAPIErrorDetail0EvidenceConflict        ComputerAPIErrorDetail0 = "evidence_conflict"
 	ComputerAPIErrorDetail0EvidenceUnavailable     ComputerAPIErrorDetail0 = "evidence_unavailable"
 	ComputerAPIErrorDetail0ExecOptionsUnsupported  ComputerAPIErrorDetail0 = "exec_options_unsupported"
+	ComputerAPIErrorDetail0ExecStreamUnsupported   ComputerAPIErrorDetail0 = "exec_stream_unsupported"
 	ComputerAPIErrorDetail0ExtendUnsupported       ComputerAPIErrorDetail0 = "extend_unsupported"
 	ComputerAPIErrorDetail0Inaccessible            ComputerAPIErrorDetail0 = "inaccessible"
 	ComputerAPIErrorDetail0InferenceUnavailable    ComputerAPIErrorDetail0 = "inference_unavailable"
@@ -1642,6 +1643,8 @@ func (e ComputerAPIErrorDetail0) Valid() bool {
 	case ComputerAPIErrorDetail0EvidenceUnavailable:
 		return true
 	case ComputerAPIErrorDetail0ExecOptionsUnsupported:
+		return true
+	case ComputerAPIErrorDetail0ExecStreamUnsupported:
 		return true
 	case ComputerAPIErrorDetail0ExtendUnsupported:
 		return true
@@ -2115,6 +2118,150 @@ func (e ComputerCommandResponseEvidence) Valid() bool {
 	case ComputerCommandResponseEvidencePending:
 		return true
 	case ComputerCommandResponseEvidenceRecorded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ComputerExecErrorEventDetail.
+const (
+	ComputerExecErrorEventDetailComputerNameTaken       ComputerExecErrorEventDetail = "computer_name_taken"
+	ComputerExecErrorEventDetailComputerNotPersistent   ComputerExecErrorEventDetail = "computer_not_persistent"
+	ComputerExecErrorEventDetailComputerNotStopped      ComputerExecErrorEventDetail = "computer_not_stopped"
+	ComputerExecErrorEventDetailEvidenceConflict        ComputerExecErrorEventDetail = "evidence_conflict"
+	ComputerExecErrorEventDetailEvidenceUnavailable     ComputerExecErrorEventDetail = "evidence_unavailable"
+	ComputerExecErrorEventDetailExecOptionsUnsupported  ComputerExecErrorEventDetail = "exec_options_unsupported"
+	ComputerExecErrorEventDetailExecStreamUnsupported   ComputerExecErrorEventDetail = "exec_stream_unsupported"
+	ComputerExecErrorEventDetailExtendUnsupported       ComputerExecErrorEventDetail = "extend_unsupported"
+	ComputerExecErrorEventDetailInaccessible            ComputerExecErrorEventDetail = "inaccessible"
+	ComputerExecErrorEventDetailInferenceUnavailable    ComputerExecErrorEventDetail = "inference_unavailable"
+	ComputerExecErrorEventDetailInvalidHandle           ComputerExecErrorEventDetail = "invalid_handle"
+	ComputerExecErrorEventDetailInvalidRequest          ComputerExecErrorEventDetail = "invalid_request"
+	ComputerExecErrorEventDetailOperationLimit          ComputerExecErrorEventDetail = "operation_limit"
+	ComputerExecErrorEventDetailOperationNotFound       ComputerExecErrorEventDetail = "operation_not_found"
+	ComputerExecErrorEventDetailOwnerUnavailable        ComputerExecErrorEventDetail = "owner_unavailable"
+	ComputerExecErrorEventDetailRequestConflict         ComputerExecErrorEventDetail = "request_conflict"
+	ComputerExecErrorEventDetailRunClosed               ComputerExecErrorEventDetail = "run_closed"
+	ComputerExecErrorEventDetailRunConflict             ComputerExecErrorEventDetail = "run_conflict"
+	ComputerExecErrorEventDetailSavedDiskExpired        ComputerExecErrorEventDetail = "saved_disk_expired"
+	ComputerExecErrorEventDetailSavedDiskNotDurable     ComputerExecErrorEventDetail = "saved_disk_not_durable"
+	ComputerExecErrorEventDetailSavedDiskUnavailable    ComputerExecErrorEventDetail = "saved_disk_unavailable"
+	ComputerExecErrorEventDetailScreenControlHeld       ComputerExecErrorEventDetail = "screen_control_held"
+	ComputerExecErrorEventDetailScreenControlLost       ComputerExecErrorEventDetail = "screen_control_lost"
+	ComputerExecErrorEventDetailScreenInputUnavailable  ComputerExecErrorEventDetail = "screen_input_unavailable"
+	ComputerExecErrorEventDetailScreenInputUncertain    ComputerExecErrorEventDetail = "screen_input_uncertain"
+	ComputerExecErrorEventDetailScreenKeyUnsupported    ComputerExecErrorEventDetail = "screen_key_unsupported"
+	ComputerExecErrorEventDetailScreenPointOutside      ComputerExecErrorEventDetail = "screen_point_outside"
+	ComputerExecErrorEventDetailScreenTargetNotFound    ComputerExecErrorEventDetail = "screen_target_not_found"
+	ComputerExecErrorEventDetailScreenTargetUnavailable ComputerExecErrorEventDetail = "screen_target_unavailable"
+	ComputerExecErrorEventDetailScreenTextUnsupported   ComputerExecErrorEventDetail = "screen_text_unsupported"
+	ComputerExecErrorEventDetailScreenUnavailable       ComputerExecErrorEventDetail = "screen_unavailable"
+	ComputerExecErrorEventDetailSessionProfileRunning   ComputerExecErrorEventDetail = "session_profile_running"
+	ComputerExecErrorEventDetailSnapshotExpired         ComputerExecErrorEventDetail = "snapshot_expired"
+	ComputerExecErrorEventDetailSnapshotNameTaken       ComputerExecErrorEventDetail = "snapshot_name_taken"
+	ComputerExecErrorEventDetailStartFailed             ComputerExecErrorEventDetail = "start_failed"
+	ComputerExecErrorEventDetailStepEngineBusy          ComputerExecErrorEventDetail = "step_engine_busy"
+	ComputerExecErrorEventDetailStepEngineUnavailable   ComputerExecErrorEventDetail = "step_engine_unavailable"
+	ComputerExecErrorEventDetailTransferNotFound        ComputerExecErrorEventDetail = "transfer_not_found"
+)
+
+// Valid indicates whether the value is a known member of the ComputerExecErrorEventDetail enum.
+func (e ComputerExecErrorEventDetail) Valid() bool {
+	switch e {
+	case ComputerExecErrorEventDetailComputerNameTaken:
+		return true
+	case ComputerExecErrorEventDetailComputerNotPersistent:
+		return true
+	case ComputerExecErrorEventDetailComputerNotStopped:
+		return true
+	case ComputerExecErrorEventDetailEvidenceConflict:
+		return true
+	case ComputerExecErrorEventDetailEvidenceUnavailable:
+		return true
+	case ComputerExecErrorEventDetailExecOptionsUnsupported:
+		return true
+	case ComputerExecErrorEventDetailExecStreamUnsupported:
+		return true
+	case ComputerExecErrorEventDetailExtendUnsupported:
+		return true
+	case ComputerExecErrorEventDetailInaccessible:
+		return true
+	case ComputerExecErrorEventDetailInferenceUnavailable:
+		return true
+	case ComputerExecErrorEventDetailInvalidHandle:
+		return true
+	case ComputerExecErrorEventDetailInvalidRequest:
+		return true
+	case ComputerExecErrorEventDetailOperationLimit:
+		return true
+	case ComputerExecErrorEventDetailOperationNotFound:
+		return true
+	case ComputerExecErrorEventDetailOwnerUnavailable:
+		return true
+	case ComputerExecErrorEventDetailRequestConflict:
+		return true
+	case ComputerExecErrorEventDetailRunClosed:
+		return true
+	case ComputerExecErrorEventDetailRunConflict:
+		return true
+	case ComputerExecErrorEventDetailSavedDiskExpired:
+		return true
+	case ComputerExecErrorEventDetailSavedDiskNotDurable:
+		return true
+	case ComputerExecErrorEventDetailSavedDiskUnavailable:
+		return true
+	case ComputerExecErrorEventDetailScreenControlHeld:
+		return true
+	case ComputerExecErrorEventDetailScreenControlLost:
+		return true
+	case ComputerExecErrorEventDetailScreenInputUnavailable:
+		return true
+	case ComputerExecErrorEventDetailScreenInputUncertain:
+		return true
+	case ComputerExecErrorEventDetailScreenKeyUnsupported:
+		return true
+	case ComputerExecErrorEventDetailScreenPointOutside:
+		return true
+	case ComputerExecErrorEventDetailScreenTargetNotFound:
+		return true
+	case ComputerExecErrorEventDetailScreenTargetUnavailable:
+		return true
+	case ComputerExecErrorEventDetailScreenTextUnsupported:
+		return true
+	case ComputerExecErrorEventDetailScreenUnavailable:
+		return true
+	case ComputerExecErrorEventDetailSessionProfileRunning:
+		return true
+	case ComputerExecErrorEventDetailSnapshotExpired:
+		return true
+	case ComputerExecErrorEventDetailSnapshotNameTaken:
+		return true
+	case ComputerExecErrorEventDetailStartFailed:
+		return true
+	case ComputerExecErrorEventDetailStepEngineBusy:
+		return true
+	case ComputerExecErrorEventDetailStepEngineUnavailable:
+		return true
+	case ComputerExecErrorEventDetailTransferNotFound:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ComputerExecOutputEventStream.
+const (
+	ComputerExecOutputEventStreamStderr ComputerExecOutputEventStream = "stderr"
+	ComputerExecOutputEventStreamStdout ComputerExecOutputEventStream = "stdout"
+)
+
+// Valid indicates whether the value is a known member of the ComputerExecOutputEventStream enum.
+func (e ComputerExecOutputEventStream) Valid() bool {
+	switch e {
+	case ComputerExecOutputEventStreamStderr:
+		return true
+	case ComputerExecOutputEventStreamStdout:
 		return true
 	default:
 		return false
@@ -9016,6 +9163,32 @@ type ComputerExec struct {
 	TimeoutMs *int    `json:"timeout_ms,omitempty"`
 }
 
+// ComputerExecErrorEvent The last event of a stream that ended without a result. When the exec
+// started, read its outcome by operation ID.
+type ComputerExecErrorEvent struct {
+	Detail ComputerExecErrorEventDetail `json:"detail"`
+	Type   string                       `json:"type,omitempty"`
+}
+
+// ComputerExecErrorEventDetail defines model for ComputerExecErrorEvent.Detail.
+type ComputerExecErrorEventDetail string
+
+// ComputerExecHeartbeatEvent Sent while an exec prints nothing, so idle connections stay open.
+type ComputerExecHeartbeatEvent struct {
+	Type string `json:"type,omitempty"`
+}
+
+// ComputerExecOutputEvent defines model for ComputerExecOutputEvent.
+type ComputerExecOutputEvent struct {
+	// Data Padded URL-safe base64 bytes, at most 65,536 decoded bytes.
+	Data   string                        `json:"data"`
+	Stream ComputerExecOutputEventStream `json:"stream"`
+	Type   string                        `json:"type,omitempty"`
+}
+
+// ComputerExecOutputEventStream defines model for ComputerExecOutputEvent.Stream.
+type ComputerExecOutputEventStream string
+
 // ComputerExecRequest defines model for ComputerExecRequest.
 type ComputerExecRequest struct {
 	// ArgvB64 Each argument is padded URL-safe base64 of UTF-8 text; standard base64 is also accepted. Decoded argv plus stdin is bounded to 16,384 bytes.
@@ -9043,6 +9216,30 @@ type ComputerExecResult struct {
 
 	// Stdout Padded URL-safe base64 bytes, bounded to 1,048,576 decoded bytes; standard base64 input is also accepted.
 	Stdout *string `json:"stdout,omitempty"`
+}
+
+// ComputerExecResultEvent The last event of a stream that ran. The exec result's stdout and stderr
+// are empty: its output was the stream's output events, and is not kept.
+type ComputerExecResultEvent struct {
+	// OutputTruncated Output past 67,108,864 bytes, or that the reader fell too far behind to receive, was dropped.
+	OutputTruncated *bool                   `json:"output_truncated,omitempty"`
+	Response        ComputerCommandResponse `json:"response"`
+	Type            string                  `json:"type,omitempty"`
+}
+
+// ComputerExecStreamEventLine One line of an exec stream: output, heartbeat, then a result or an error.
+type ComputerExecStreamEventLine struct {
+	union json.RawMessage
+}
+
+// ComputerExecStreamRequest An exec whose output streams back as newline-delimited JSON events.
+type ComputerExecStreamRequest struct {
+	Command           ComputerExecRequest `json:"command"`
+	ComputerSessionId openapi_types.UUID  `json:"computer_session_id"`
+	RequestId         openapi_types.UUID  `json:"request_id"`
+
+	// Stdin Stdin for the exec; leave command.stdin empty when it is set.
+	Stdin *string `json:"stdin,omitempty"`
 }
 
 // ComputerExecSummary defines model for ComputerExecSummary.
@@ -16016,6 +16213,9 @@ type CommitComputerFileUploadApiV1ComputerRunsComputerSessionIdFilesUploadsTrans
 // SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPostJSONRequestBody defines body for SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPost for application/json ContentType.
 type SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPostJSONRequestBody = ComputerOperationRequest
 
+// StreamComputerExecApiV1ComputerRunsComputerSessionIdOperationsStreamPostJSONRequestBody defines body for StreamComputerExecApiV1ComputerRunsComputerSessionIdOperationsStreamPost for application/json ContentType.
+type StreamComputerExecApiV1ComputerRunsComputerSessionIdOperationsStreamPostJSONRequestBody = ComputerExecStreamRequest
+
 // CreateCliDeviceAuthorizationEndpointApiV1EntityUsersCliDeviceAuthorizationsPostJSONRequestBody defines body for CreateCliDeviceAuthorizationEndpointApiV1EntityUsersCliDeviceAuthorizationsPost for application/json ContentType.
 type CreateCliDeviceAuthorizationEndpointApiV1EntityUsersCliDeviceAuthorizationsPostJSONRequestBody = CreateCLIDeviceAuthorizationRequest
 
@@ -21110,6 +21310,155 @@ func (t ComputerCommandResponse_Execution) MarshalJSON() ([]byte, error) {
 }
 
 func (t *ComputerCommandResponse_Execution) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsComputerExecOutputEvent returns the union data inside the ComputerExecStreamEventLine as a ComputerExecOutputEvent
+func (t ComputerExecStreamEventLine) AsComputerExecOutputEvent() (ComputerExecOutputEvent, error) {
+	var body ComputerExecOutputEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromComputerExecOutputEvent overwrites any union data inside the ComputerExecStreamEventLine as the provided ComputerExecOutputEvent
+func (t *ComputerExecStreamEventLine) FromComputerExecOutputEvent(v ComputerExecOutputEvent) error {
+	v.Type = "output"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeComputerExecOutputEvent performs a merge with any union data inside the ComputerExecStreamEventLine, using the provided ComputerExecOutputEvent
+func (t *ComputerExecStreamEventLine) MergeComputerExecOutputEvent(v ComputerExecOutputEvent) error {
+	v.Type = "output"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsComputerExecHeartbeatEvent returns the union data inside the ComputerExecStreamEventLine as a ComputerExecHeartbeatEvent
+func (t ComputerExecStreamEventLine) AsComputerExecHeartbeatEvent() (ComputerExecHeartbeatEvent, error) {
+	var body ComputerExecHeartbeatEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromComputerExecHeartbeatEvent overwrites any union data inside the ComputerExecStreamEventLine as the provided ComputerExecHeartbeatEvent
+func (t *ComputerExecStreamEventLine) FromComputerExecHeartbeatEvent(v ComputerExecHeartbeatEvent) error {
+	v.Type = "heartbeat"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeComputerExecHeartbeatEvent performs a merge with any union data inside the ComputerExecStreamEventLine, using the provided ComputerExecHeartbeatEvent
+func (t *ComputerExecStreamEventLine) MergeComputerExecHeartbeatEvent(v ComputerExecHeartbeatEvent) error {
+	v.Type = "heartbeat"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsComputerExecResultEvent returns the union data inside the ComputerExecStreamEventLine as a ComputerExecResultEvent
+func (t ComputerExecStreamEventLine) AsComputerExecResultEvent() (ComputerExecResultEvent, error) {
+	var body ComputerExecResultEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromComputerExecResultEvent overwrites any union data inside the ComputerExecStreamEventLine as the provided ComputerExecResultEvent
+func (t *ComputerExecStreamEventLine) FromComputerExecResultEvent(v ComputerExecResultEvent) error {
+	v.Type = "result"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeComputerExecResultEvent performs a merge with any union data inside the ComputerExecStreamEventLine, using the provided ComputerExecResultEvent
+func (t *ComputerExecStreamEventLine) MergeComputerExecResultEvent(v ComputerExecResultEvent) error {
+	v.Type = "result"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsComputerExecErrorEvent returns the union data inside the ComputerExecStreamEventLine as a ComputerExecErrorEvent
+func (t ComputerExecStreamEventLine) AsComputerExecErrorEvent() (ComputerExecErrorEvent, error) {
+	var body ComputerExecErrorEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromComputerExecErrorEvent overwrites any union data inside the ComputerExecStreamEventLine as the provided ComputerExecErrorEvent
+func (t *ComputerExecStreamEventLine) FromComputerExecErrorEvent(v ComputerExecErrorEvent) error {
+	v.Type = "error"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeComputerExecErrorEvent performs a merge with any union data inside the ComputerExecStreamEventLine, using the provided ComputerExecErrorEvent
+func (t *ComputerExecStreamEventLine) MergeComputerExecErrorEvent(v ComputerExecErrorEvent) error {
+	v.Type = "error"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ComputerExecStreamEventLine) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ComputerExecStreamEventLine) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "error":
+		return t.AsComputerExecErrorEvent()
+	case "heartbeat":
+		return t.AsComputerExecHeartbeatEvent()
+	case "output":
+		return t.AsComputerExecOutputEvent()
+	case "result":
+		return t.AsComputerExecResultEvent()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t ComputerExecStreamEventLine) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ComputerExecStreamEventLine) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

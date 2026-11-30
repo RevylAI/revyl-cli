@@ -85,6 +85,8 @@ revyl computer sessions "$C1" --limit 10
 revyl computer get "$C1" --json
 revyl computer exec "$C1" --timeout 30s --request-id "$R1" -- git status
 revyl computer exec "$C1" --stdin input.bin --json -- tool arg
+revyl computer exec "$C1" --stream --timeout 45m -- make test | tee test.log
+revyl computer exec "$C1" --stream --json -- make test
 revyl computer exec "$C1" --timeout 45m --cwd app --env CI=1 --env NPM_TOKEN -- make test
 revyl computer files write "$C1" notes.txt --from local.bin --json
 revyl computer files read "$C1" notes.txt > downloaded.bin
@@ -310,9 +312,37 @@ If you interrupt it or the connection drops, the command keeps running: read its
 result with `operation get C1 O1` (exit 75 while it is still running), see it
 in `process list` and stop it with `process terminate`. Nothing replays it.
 While it runs, `files read` and `files stat` answer beside it, so you can follow
-a log it writes; other execs and file writes wait until it ends. Exec output
+a log it writes. Up to 8 execs run at the same time on one computer; a ninth
+waits until one ends, and on a host that predates concurrent execs each exec
+waits for the one before it. A file write waits until no exec is running. Buffered exec output
 keeps only the first 1 MiB, so send a long build's output to a file and read the
-end of it, for example `-- /bin/zsh -lc 'make test > test.log 2>&1; status=$?; tail -n 200 test.log; exit $status'`.
+end of it, for example `-- /bin/zsh -lc 'make test > test.log 2>&1; status=$?; tail -n 200 test.log; exit $status'`,
+or stream it.
+
+When stdout is a terminal and `--json` is not set, `exec` streams: stdout and
+stderr print to their own streams as the command writes them, followed by the
+same `operation_id=... outcome=... evidence=...` line and exit code as a buffered
+exec. `--stream` streams anyway, for example into a pipe; `--no-stream` waits and
+prints the output once the command ends, as `exec` does by default when stdout is
+not a terminal or `--json` is set. `--stream --json` prints each stream event as
+one JSON line as it arrives: `{"type":"output","stream":"stdout","data":"..."}`
+(`stderr` for stderr; `data` is padded URL-safe base64), `{"type":"heartbeat"}`
+while the command prints nothing, then a final
+`{"type":"result","response":{...},"output_truncated":false}` holding the
+operation result, or `{"type":"error","detail":"<code>"}`. The exit code follows
+the result as in buffered mode.
+
+A streamed exec takes up to 1,048,576 bytes (1 MiB) of `--stdin` and streams up
+to 64 MiB of output. Output past that, or more than the connection keeps up with,
+is dropped: `output_truncated` is `true`, and without `--json` a note on stderr
+says so. Streamed output is not stored, so reading the operation later with
+`operation get` returns its outcome and exit code with empty stdout and stderr.
+If the stream ends without a result, the command may have run or still be
+running: the CLI exits 1 with `owner_unavailable` and names the `operation get`
+command that reads its outcome. A backend or computer that can't stream yet makes
+the CLI run the exec buffered instead, printing its usual output (with `--json`,
+the single operation result); when `--stdin` is larger than buffered exec accepts,
+the CLI stops with an error instead and nothing runs.
 
 Run long work as one long `exec`. Don't rely on a process you start in the
 background with `&` or `nohup` to keep running after its `exec` returns. A
@@ -1059,8 +1089,10 @@ authoritative. Operations accept
 `--timeout 1ms..5m` (`exec` up to `60m`; default 30s), additionally bounded by run
 lifetime. Exec accepts at most 64 arguments, 64 environment variables named
 `[A-Za-z_][A-Za-z0-9_]*`, and 16,384 total UTF-8 bytes of argv, stdin, working
-directory and environment names and values. Exec keeps the
-first 1,048,576 bytes (1 MiB) of combined stdout/stderr; the command still runs to
+directory and environment names and values; a streamed exec sends stdin
+separately, up to 1,048,576 bytes. Buffered exec keeps the
+first 1,048,576 bytes (1 MiB) of combined stdout/stderr, and streamed exec up to
+64 MiB; the command still runs to
 completion and reports its real exit code, and later output is dropped. Reads accept
 `--max-bytes 1..1048576`, writes accept at most 65,536 bytes, `upload` and
 `download` move at most 1 GiB (1,073,741,824 bytes), and process lists
@@ -1072,10 +1104,11 @@ the selected `--timeout` and command cancellation. Oversize inputs fail rather
 than silently truncate.
 
 `--json` writes one JSON value (one per poll with performance `--watch`). Operation responses preserve typed results,
-including padded URL-safe base64 binary fields. Without JSON, exec writes exact
+including padded URL-safe base64 binary fields; `exec --stream --json` instead
+writes one JSON event per line. Without JSON, exec writes exact
 stdout/stderr bytes to their corresponding streams; file read writes exact bytes
 to stdout. Identity/outcome notices go to stderr, including a note when exec output
-reached the 1 MiB limit. JSON and ATIF reports always emit JSON,
+reached the 1 MiB limit or a streamed exec dropped output. JSON and ATIF reports always emit JSON,
 including the server's ATIF projection; the CLI has no separate ATIF exporter.
 Performance reports use a human-readable table unless `--json` is set.
 

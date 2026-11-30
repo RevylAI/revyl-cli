@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
@@ -49,6 +50,7 @@ type computerInvocation struct {
 	execOptions        bool
 	addressedByName    bool
 	fileKind           string
+	streamedJSON       bool
 }
 
 type computerPerformanceResult struct {
@@ -631,7 +633,10 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 	operation.AddCommand(getOperation)
 	command.AddCommand(operation)
 	exec := newComputerOperationCommand("exec C1 -- PROGRAM [ARG...]", "Execute structured argv inside the selected computer", "exec")
-	exec.Flags().String("stdin", "", "Read bounded stdin from a local file or -")
+	exec.Flags().String("stdin", "", "Read stdin from a local file or -: up to 16384 bytes with argv, or 1 MiB when streaming")
+	exec.Flags().Bool("stream", false, "Print stdout and stderr as the command runs (default when stdout is a terminal and --json is not set); with --json, print each stream event as a JSON line")
+	exec.Flags().Bool("no-stream", false, "Print output only once the command ends")
+	exec.MarkFlagsMutuallyExclusive("stream", "no-stream")
 	exec.Flags().String("cwd", "", "Working directory: absolute, or relative to /Users/computer/workspace (default)")
 	exec.Flags().StringArray("env", nil, "Set NAME=VALUE in the command's environment, or NAME to copy a local variable without printing it (repeatable)")
 	exec.Flags().Lookup("timeout").Usage = "Command timeout (1ms-60m); timeout does not imply rollback"
@@ -971,21 +976,30 @@ func newComputerOperationCommand(use, short, kind string) *cobra.Command {
 			}
 			timeoutMs := int(duration / time.Millisecond)
 			request := api.ComputerCommandRequest{ComputerSessionId: id, RequestId: requestID}
+			var streamExec bool
+			var stdin []byte
 			switch kind {
 			case "exec":
 				if len(args) < 2 || cmd.ArgsLenAtDash() != 1 {
 					return nil, errors.New("exec requires C1 followed by -- and structured argv")
 				}
+				streamExec = computerExecStreams(cmd)
 				stdinPath, _ := cmd.Flags().GetString("stdin")
-				var stdin []byte
+				stdinLimit := api.ComputerMaxCommandBytes
+				if streamExec {
+					stdinLimit = api.ComputerMaxStreamStdinBytes
+				}
 				if stdinPath != "" {
-					stdin, err = readComputerLocalInput(cmd, stdinPath, api.ComputerMaxCommandBytes, duration)
+					stdin, err = readComputerLocalInput(cmd, stdinPath, stdinLimit, duration)
 					if err != nil {
 						return nil, err
 					}
 				}
-				encoded := api.EncodeComputerBytes(stdin)
-				exec := api.ComputerExec{Argv: args[1:], Stdin: &encoded, TimeoutMs: &timeoutMs}
+				exec := api.ComputerExec{Argv: args[1:], TimeoutMs: &timeoutMs}
+				if !streamExec {
+					encoded := api.EncodeComputerBytes(stdin)
+					exec.Stdin = &encoded
+				}
 				if argv := strings.Join(exec.Argv, " "); strings.Contains(argv, "Library/LaunchAgents") && !strings.Contains(argv, computerAccountLaunchAgents) {
 					fmt.Fprintf(cmd.ErrOrStderr(), "revyl: exec runs with HOME=/Users/computer/workspace, but macOS loads LaunchAgents at login only from %s\n", computerAccountLaunchAgents)
 				}
@@ -1064,10 +1078,67 @@ func newComputerOperationCommand(use, short, kind string) *cobra.Command {
 			if err != nil {
 				return nil, err
 			}
+			if streamExec {
+				return streamComputerExec(cmd, client, request, stdin, invocation)
+			}
 			return client.SubmitComputerOperation(cmd.Context(), request)
 		})
 	}
 	return command
+}
+
+// computerExecStreams says whether exec streams its output: --stream or
+// --no-stream when given, else when stdout is a terminal without --json.
+func computerExecStreams(cmd *cobra.Command) bool {
+	if cmd.Flags().Changed("stream") || cmd.Flags().Changed("no-stream") {
+		stream, _ := cmd.Flags().GetBool("stream")
+		return stream
+	}
+	jsonOutput, _ := cmd.Flags().GetBool("json")
+	stdout, ok := cmd.OutOrStdout().(*os.File)
+	return !jsonOutput && ok && term.IsTerminal(int(stdout.Fd()))
+}
+
+// streamComputerExec runs an exec with its output streamed, writing chunks to
+// stdout and stderr, or each event line with --json, as they arrive. When the
+// backend or computer cannot stream, it runs the exec buffered instead.
+func streamComputerExec(cmd *cobra.Command, client *api.Client, request api.ComputerCommandRequest, stdin []byte, invocation *computerInvocation) (any, error) {
+	jsonOutput, _ := cmd.Flags().GetBool("json")
+	result, err := client.StreamComputerExec(cmd.Context(), request, stdin, func(event api.ComputerExecStreamEvent) error {
+		if jsonOutput {
+			invocation.streamedJSON = true
+			if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s\n", event.Line); err != nil {
+				return errors.New("computer output could not be written")
+			}
+			return nil
+		}
+		switch event.Stream {
+		case "stdout":
+			return writeComputerOutput(cmd.OutOrStdout(), event.Data, len(event.Data))
+		case "stderr":
+			return writeComputerOutput(cmd.ErrOrStderr(), event.Data, len(event.Data))
+		}
+		return nil
+	})
+	if err == nil {
+		return result, nil
+	}
+	if !errors.Is(err, api.ErrComputerExecStreamUnsupported) {
+		return nil, err
+	}
+	exec, _ := request.Command.AsComputerExec()
+	encoded := api.EncodeComputerBytes(stdin)
+	exec.Stdin = &encoded
+	if api.ValidateComputerExec(exec) != nil {
+		return nil, fmt.Errorf("%w, and without streaming exec takes at most %d bytes of argv, stdin, working directory and environment together; send less stdin, or upload it with revyl computer files write first", api.ErrComputerExecStreamUnsupported, api.ComputerMaxCommandBytes)
+	}
+	if err := request.Command.FromComputerExec(exec); err != nil {
+		return nil, errors.New("computer request could not be encoded")
+	}
+	if cmd.Flags().Changed("stream") {
+		fmt.Fprintln(cmd.ErrOrStderr(), "revyl: this Revyl backend or computer can't stream exec output yet; the output prints when the command ends")
+	}
+	return client.SubmitComputerOperation(cmd.Context(), request)
 }
 
 // computerExecEnv reads --env entries: NAME=VALUE, or NAME to copy that local
@@ -1259,6 +1330,10 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 	value, err := run(invocation)
 	completion := analytics.CommandCompletion{Domain: "computer", Properties: map[string]any{}}
 	performance, isPerformance := value.(*computerPerformanceResult)
+	streamed, isStreamed := value.(*api.ComputerExecStreamResult)
+	if isStreamed {
+		value = &streamed.Response
+	}
 	if invocation.ComputerSessionID != "" {
 		completion.Properties["entity_id"] = invocation.ComputerSessionID
 	}
@@ -1302,7 +1377,7 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			completion.DomainStatus = "unconfirmed"
 		}
 		analytics.SetCommandCompletion(cmd.Context(), completion)
-		if jsonOutput && !(isPerformance && performance.Watch) {
+		if jsonOutput && !(isPerformance && performance.Watch) && !invocation.streamedJSON {
 			if errors.As(err, &refusal) && refusal.BillingURL != "" {
 				invocation.BillingURL, invocation.BillingAction = refusal.BillingURL, string(refusal.BillingAction)
 				invocation.NextStep = billingRefusalGuidance(cmd.Context(), refusal.BillingAction, refusal.UpgradeBenefits)
@@ -1367,7 +1442,14 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		if exitCode == 0 && result.Evidence != "recorded" {
 			exitCode = 74
 		}
-		if !jsonOutput && (info.Kind == "exec" || info.Kind == "file_read") {
+		if isStreamed {
+			if !jsonOutput {
+				if streamed.OutputTruncated {
+					fmt.Fprintln(cmd.ErrOrStderr(), "revyl: some output was dropped: past 64 MiB, or more than this connection kept up with (write it to a file in the computer and read that)")
+				}
+				fmt.Fprintf(cmd.ErrOrStderr(), "\noperation_id=%s outcome=%s evidence=%s\n", result.OperationId, info.Outcome, result.Evidence)
+			}
+		} else if !jsonOutput && (info.Kind == "exec" || info.Kind == "file_read") {
 			stdout := info.Stdout
 			if info.Kind == "file_read" {
 				stdout = info.Data

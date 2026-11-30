@@ -26,6 +26,7 @@ def computer_validation_schema(spec: dict[str, Any]) -> dict[str, Any]:
         "ComputerReport",
         "ComputerReportDetail",
         "ComputerCommandResponse",
+        "ComputerExecStreamEventLine",
         "ComputerRunListResponse",
         "ComputerPerformanceReport",
         "ComputerHostingCapability",
