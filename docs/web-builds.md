@@ -238,6 +238,16 @@ but not the log. Values of the variables injected through `run.env_keys` and
 `run.secret_names`, and token-shaped strings such as JWTs and signed-URL
 signatures, are redacted before the output leaves the session.
 
+### When the site's certificate is invalid
+
+If the site serves an SSL certificate that doesn't match its domain, has
+expired, or is self-signed, the browser refuses to open it and the session fails
+with the certificate error, for example `net::ERR_CERT_COMMON_NAME_INVALID`. To
+open the site anyway, turn on **Ignore certificate errors** under **Browser** in
+the app's General settings. Every Web session for the app then ignores
+certificate errors, including test runs and explorations, but not Web sessions
+on a computer. Turn it on only for sites you trust.
+
 ## Run a test
 
 ```bash
