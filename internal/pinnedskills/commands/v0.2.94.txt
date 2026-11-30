@@ -184,6 +184,29 @@ command agent
 command agent proof --all-branches --branch= --build-id= --build-selection= --no-wait --platform= --prompt= --prompt-file= --timeout=
 command agent status
 command agent cancel
+command automation
+command automation create --action-type= --description= --name= --no-enable --test=
+command automation get
+command automation list --cursor= --limit= --only-disabled --only-enabled --search= --trigger-type=
+command automation update --action-type= --description= --name= --test=
+command automation enable
+command automation disable
+command automation delete --yes
+command automation apply
+command automation trigger
+command automation trigger add --cron= --pull-request-author= --pull-request-base-branch= --pull-request-label= --pull-request-repository= --timezone= --trigger-type=
+command automation trigger get
+command automation trigger update --cron= --pull-request-author= --pull-request-base-branch= --pull-request-label= --pull-request-repository= --remove-filter= --timezone=
+command automation trigger remove
+command automation trigger rotate-incoming-webhook-url
+command automation run
+command automation run start --idempotency-key= --no-wait --wait-timeout=
+command automation run wait --wait-timeout=
+command automation run get
+command automation run list --automation= --automation-trigger-id= --cursor= --limit= --produced-test-execution-id= --run-status= --trigger-type=
+command automation run cancel
+command automation trigger-types
+command automation action-types
 command config
 command config path
 command config show
@@ -330,19 +353,20 @@ command device state userdefaults --key=
 command device state sqlite --param=
 command device scroll --amount= --direction= --json --s= --session-id= --target= --x= --y=
 command device select --json --s= --session-id= --target= --x= --y=
+command device tunnel --json --s= --selector= --session-id=
 command computer --json
-command computer create --branch= --display= --from-checkout --id= --inference --os= --session-profile= --timeout= --wait --wait-timeout=
-command computer list --limit=
-command computer start --display= --timeout= --wait --wait-timeout=
+command computer create --branch= --display= --from-checkout --from-snapshot= --id= --inference --os= --persistent --session-profile= --timeout= --wait --wait-timeout=
+command computer list --limit= --persistent
+command computer start --display= --no-inference --timeout= --wait --wait-timeout=
 command computer delete --yes
 command computer snapshot
-command computer snapshot save --name=
+command computer snapshot save --description= --name=
 command computer snapshot list --limit=
 command computer snapshot get
 command computer snapshot delete --yes
 command computer extend --timeout=
 command computer get --full
-command computer stop
+command computer stop --wait --wait-timeout=
 command computer report --format= --interval= --timeout= --watch
 command computer hosting
 command computer sessions --limit=
@@ -358,6 +382,7 @@ command computer process
 command computer process list --max-items= --request-id= --timeout=
 command computer process inspect --request-id= --timeout=
 command computer process terminate --request-id= --timeout=
+command computer tunnel --json --selector=
 command computer screenshot --out= --zoom=
 command computer click --button= --count= --mods= --out= --target= --x= --y=
 command computer move --out= --x= --y=
@@ -368,6 +393,7 @@ command computer key --hold= --key= --out=
 command computer instruction --engine=
 command computer validation --engine=
 command computer extract --engine=
+command computer inference --env
 command dev --app-id= --branch= --build --build-profile= --build-selection= --build-version-id= --computer= --context= --detach --device-runner= --force-hot-reload --json --launch-arg= --launch-arg-set= --launch-var= --no-build --no-inherited-launch-vars --no-open --open --platform= --port= --prewarm-timeout= --ready-timeout= --remote --seed-latest --session-profile= --timeout= --tunnel=
 command dev auth
 command dev auth refresh --json --s= --session-id=
