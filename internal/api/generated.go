@@ -4422,6 +4422,30 @@ func (e ExecutionModeConfigInitialAppearance) Valid() bool {
 	}
 }
 
+// Defines values for ExecutionModeConfigInitialDisplaySize.
+const (
+	ExecutionModeConfigInitialDisplaySizeDefault ExecutionModeConfigInitialDisplaySize = "default"
+	ExecutionModeConfigInitialDisplaySizeLarge   ExecutionModeConfigInitialDisplaySize = "large"
+	ExecutionModeConfigInitialDisplaySizeLargest ExecutionModeConfigInitialDisplaySize = "largest"
+	ExecutionModeConfigInitialDisplaySizeSmall   ExecutionModeConfigInitialDisplaySize = "small"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionModeConfigInitialDisplaySize enum.
+func (e ExecutionModeConfigInitialDisplaySize) Valid() bool {
+	switch e {
+	case ExecutionModeConfigInitialDisplaySizeDefault:
+		return true
+	case ExecutionModeConfigInitialDisplaySizeLarge:
+		return true
+	case ExecutionModeConfigInitialDisplaySizeLargest:
+		return true
+	case ExecutionModeConfigInitialDisplaySizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExplorationLaneStatus.
 const (
 	ExplorationLaneStatusBlocked   ExplorationLaneStatus = "blocked"
@@ -11924,11 +11948,20 @@ type ExecutionModeConfig struct {
 	// InitialAppearance Initial system appearance of a simulator or emulator: 'light' or 'dark'.
 	InitialAppearance *ExecutionModeConfigInitialAppearance `json:"initial_appearance,omitempty"`
 
+	// InitialBoldText Start an Android 12 (API 31) or later emulator with bold text on.
+	InitialBoldText *bool `json:"initial_bold_text,omitempty"`
+
+	// InitialDisplaySize Initial Android display size, one of the device's own display size steps: 'small', 'default', 'large' or 'largest'.
+	InitialDisplaySize *ExecutionModeConfigInitialDisplaySize `json:"initial_display_size,omitempty"`
+
 	// InitialFoldState Value of a ``set_fold_state`` step: which panel of a foldable is lit.
 	InitialFoldState *DeviceFoldState `json:"initial_fold_state,omitempty"`
 
 	// InitialFontSize Initial device font size: a numeric scale between 0.5 and 2.0, or on iOS a content size code (xs, s, m, l, xl, xxl, xxxl, ax-m to ax-xxxl). Stored as text, for example '1.3' or 'xl'.
 	InitialFontSize *string `json:"initial_font_size,omitempty"`
+
+	// InitialIncreaseContrast Start an iOS simulator with Increase Contrast on, or an Android emulator with high contrast text on.
+	InitialIncreaseContrast *bool `json:"initial_increase_contrast,omitempty"`
 
 	// InitialLocale Initial device locale identifier, for example 'en_US' or 'fr_FR'
 	InitialLocale *string `json:"initial_locale,omitempty"`
@@ -11938,6 +11971,9 @@ type ExecutionModeConfig struct {
 
 	// InitialOrientation Initial device orientation: 'portrait' or 'landscape'
 	InitialOrientation *string `json:"initial_orientation,omitempty"`
+
+	// InitialReduceMotion Start an Android emulator with animations removed.
+	InitialReduceMotion *bool `json:"initial_reduce_motion,omitempty"`
 
 	// NetworkCapture Attach an in-process TLS-capture agent to the (debuggable) app under test to record decrypted HTTP traffic. On by default (no-op/graceful on non-debuggable apps or attach failure); set False to disable as a per-run kill switch.
 	NetworkCapture *bool `json:"network_capture,omitempty"`
@@ -11954,6 +11990,9 @@ type ExecutionModeConfig struct {
 
 // ExecutionModeConfigInitialAppearance Initial system appearance of a simulator or emulator: 'light' or 'dark'.
 type ExecutionModeConfigInitialAppearance string
+
+// ExecutionModeConfigInitialDisplaySize Initial Android display size, one of the device's own display size steps: 'small', 'default', 'large' or 'largest'.
+type ExecutionModeConfigInitialDisplaySize string
 
 // ExplorationCancelResponse defines model for ExplorationCancelResponse.
 type ExplorationCancelResponse struct {
@@ -14194,6 +14233,8 @@ type ReportLaunchStartSetting struct {
 
 	// Label The setting's row name under the report's Start Settings heading; a device setting is named by its key without an initial_ prefix.
 	Label string `json:"label"`
+
+	// Value The setting's value as the report shows it; an on/off setting reads On or Off.
 	Value string `json:"value"`
 }
 

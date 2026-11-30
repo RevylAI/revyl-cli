@@ -505,6 +505,59 @@ func TestAtlasBriefCarriesInlineFiltersByDefaultAndGraphOnRequest(t *testing.T) 
 	}
 }
 
+func TestToolSearchFindsAccessibilitySettings(t *testing.T) {
+	catalog, err := toolcatalog.Build(rootCmd, investigationToolSpecs())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		query string
+		want  []string
+	}{
+		{"accessibility", []string{"sessions.report", "sessions.a11y", "reports.get"}},
+		{"a11y", []string{"sessions.a11y"}},
+		{"text size", []string{"sessions.report", "sessions.a11y", "reports.get"}},
+		{"font size", []string{"sessions.report", "sessions.a11y", "reports.get"}},
+		{"dark mode", []string{"sessions.report", "sessions.a11y", "reports.get"}},
+		{"contrast", []string{"sessions.report", "sessions.a11y", "reports.get"}},
+		{"bold text", []string{"sessions.report", "sessions.a11y", "reports.get"}},
+		{"accessibility settings a session started with", []string{"sessions.report", "reports.get"}},
+		{"bigger", []string{"sessions.a11y"}},
+		{"larger", []string{"sessions.a11y"}},
+		{"zoom", []string{"sessions.a11y"}},
+		{"scale the UI", []string{"sessions.a11y"}},
+		{"everything on screen", []string{"sessions.a11y"}},
+		{"animations", []string{"sessions.a11y"}},
+		{"dark mode", []string{"sessions.a11y"}},
+	} {
+		t.Run(tc.query, func(t *testing.T) {
+			found := map[string]bool{}
+			for _, match := range searchInvestigationTools(catalog, tc.query) {
+				found[match.Name] = true
+			}
+			for _, name := range tc.want {
+				if !found[name] {
+					t.Errorf("search %q did not find %s; found %v", tc.query, name, found)
+				}
+			}
+		})
+	}
+}
+
+func TestAccessibilitySettingsToolOnlyReads(t *testing.T) {
+	tool, err := findInvestigationTool(rootCmd, "sessions.a11y")
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, err := tool.Arguments(map[string]any{"session_id": "00000000-0000-4000-8000-000000000001"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tool.ReadOnly || strings.Join(args[:3], " ") != "device a11y get" {
+		t.Fatalf("sessions.a11y read_only=%v argv=%v, want a read-only device a11y get", tool.ReadOnly, args)
+	}
+}
+
 func TestToolSearchIncludesSchemasOnlyForNarrowMatches(t *testing.T) {
 	catalog, err := toolcatalog.Build(rootCmd, investigationToolSpecs())
 	if err != nil {

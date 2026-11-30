@@ -149,7 +149,7 @@ func TestDeviceSetFontSizeReportsTheWorkersRefusal(t *testing.T) {
 const (
 	fontSizeShapeRefusal       = `font size must be an Android scale from 0.5 to 2.0 (1.0 is the default, 2.0 is 200%%) or an iOS content size code (xs, s, m, l, xl, xxl, xxxl, ax-m, ax-l, ax-xl, ax-xxl, ax-xxxl); got %q`
 	fontSizeAndroidCodeRefusal = `font size "ax-xxxl" is an iOS content size code, which Android does not accept; pass a scale from 0.5 to 2.0 instead, for example 2.0 for 200%`
-	fontSizeIOSScaleRefusal    = `font size %q is a scale, which iOS does not apply as a percentage; pass a content size code instead, ax-xxxl for the largest or l for the default`
+	fontSizeIOSScaleRefusal    = `font size %q is a scale, which iOS does not apply as a percentage; pass a content size code instead: no code is exactly 200%%, ax-l puts body text at about 194%% of the default and ax-xl at about 235%%, ax-xxxl is the largest and l the default`
 	appearanceRefusal          = `appearance must be 'light' or 'dark'; got "sepia"`
 )
 

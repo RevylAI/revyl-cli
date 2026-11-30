@@ -44,6 +44,25 @@ Use this as the default Revyl skill when workflows should be expressed as `revyl
 4. Runs, sessions, and uploads use detected Git context only when automatic Git branch detection is enabled in the app's Build branches settings; when disabled, they use the app's default branch. Explicit branches, exact builds, saved selections, and All branches remain authoritative. Use `revyl build which --app <app>` to explain automatic selection and its reason; this does not inspect a test or workflow's saved choice.
 5. Follow Billing and limits below whenever Revyl prints a billing link, a usage notice, or a queued start.
 
+## Device accessibility settings
+
+Start an iOS simulator or Android emulator with text size, appearance and accessibility settings already applied, or change them on a running session, without opening the Settings app.
+
+```bash
+revyl device start --platform android --font-size 2.0 --appearance dark --bold-text --reduce-motion --display-size largest --increase-contrast
+revyl device start --platform ios --font-size ax-xl --appearance dark --increase-contrast
+revyl device a11y set --bold-text=false --display-size default --session-id "$SESSION_ID"
+revyl device a11y get --session-id "$SESSION_ID" --json
+revyl device a11y reset --session-id "$SESSION_ID"
+```
+
+- **Text size:** Android takes a scale from 0.5 to 2.0, where 2.0 is exactly 200% and the largest. iOS takes a content size code from `xs` to `ax-xxxl` (`l` is the default) and has no exact 200% step: `ax-l` puts body text at about 194% of the default and `ax-xl` at about 235%. For a 200% text-size check, use `2.0` on Android; on iOS `ax-xl` is the first code at or above 200% for body text, and `ax-l` is just under. Each platform refuses the other's form.
+- **Platform limits:** `--increase-contrast` works on both. `--bold-text` (Android 12, API 31, or later), `--reduce-motion` and `--display-size` (`small`, `default`, `large`, `largest`; it scales everything on screen, and its steps depend on the screen) are Android only. Physical iPhones skip the start flags and refuse `a11y`; Web sessions and sessions inside a computer refuse both. The CLI refuses a bad value or platform before it starts or contacts a device, and the API refuses an iOS start with bold text, reduce motion or display size with a 422 and the same message.
+- **`a11y set`** changes only the settings you name; `--flag=false` turns one off. `a11y reset` returns everything to the defaults.
+- **`a11y get --json`** reads what the device holds now: `font_size` (string, a scale such as `"2.0"` or a code such as `"ax-xl"`), `appearance` (string, `light` or `dark`), `increase_contrast` (boolean), and `bold_text` (boolean), `reduce_motion` (boolean), `display_size` (string) and `display_density_dpi` (integer), which are `null` on an iOS simulator. `display_size` is also `null` when an Android density matches none of the steps.
+- **Missing display size step:** a small screen can lack `large` and `largest`. Every other setting still applies when one fails. `a11y set` applies the rest, then fails with an error naming what applied and why the step failed, such as `set bold text and increase contrast, but setting display size failed: This screen has no largest display size; Android offers default, small here`. A start does not fail: the worker logs the failure and applies every other setting, yet the report still lists the display size, so confirm with `a11y get`.
+- **Evidence:** `revyl device report --session-id <id> --json` lists what the session started with in `launch_start_settings`, each entry with `kind`, `key`, `label` and `value`, such as `{"kind": "device_setting", "key": "initial_bold_text", "label": "Bold text", "value": "On"}`. `--no-steps` keeps it. The keys are `initial_locale` (`fr_FR`), `initial_location` (`37.774900,-122.419400`), `initial_orientation` (`portrait` or `landscape`), `initial_font_size` (`2.0` or `ax-xl`), `initial_fold_state` (`folded` or `unfolded`), `initial_appearance` (`light` or `dark`), `initial_bold_text`, `initial_reduce_motion` and `initial_increase_contrast` (`On`), and `initial_display_size` (`small` to `largest`); bold text, reduce motion and display size are Android only. A setting not set has no entry, the field is missing when the session started with none, and an entry records what the start asked for, not what the device confirmed.
+
 ## Billing and limits
 
 Free minutes arrive every month, with no card, on 2 devices at once. Pro keeps work running past them and runs 10 devices at once. `revyl billing status --json` has the organization's real numbers.

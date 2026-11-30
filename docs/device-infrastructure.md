@@ -65,19 +65,106 @@ revyl device start --platform android --app-id YOUR_ANDROID_APP_ID --font-size 2
 
 On iOS, `--font-size` takes a content size code: `xs`, `s`, `m`, `l`, `xl`,
 `xxl`, `xxxl`, `ax-m`, `ax-l`, `ax-xl`, `ax-xxl`, or `ax-xxxl`, where `l` is
-the default size and `ax-xxxl` the largest. On Android it takes a scale from 0.5
-to 2.0, where 1.0 is the default size and 2.0 is 200%. Each platform refuses the
+the default size and `ax-xxxl` the largest. No iOS code is exactly 200% of the
+default. Body text is 17 pt at `l`, 33 pt at `ax-l` (about 194%), 40 pt at
+`ax-xl` (about 235%), and 53 pt at `ax-xxxl` (about 312%), per the
+[Dynamic Type sizes in Apple's Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/typography#Specifications). On Android it takes a scale from 0.5 to 2.0, where 1.0 is the default
+size and 2.0 is exactly 200% and the largest. For a 200% text-size check, use `2.0` on Android; on iOS `ax-xl` is the first
+code at or above 200% for body text, and `ax-l` is just under. Each platform refuses the
 other's form with an error that names what to pass instead. A start that names
 no platform, and no app, build or device that sets one, is an iOS start.
 `--appearance` takes `light` or `dark`. The CLI refuses any other value before
 it starts a device. Revyl applies both before it
 launches the app, so the app's first screen renders with them, and they last
-for that session only. Physical iPhones keep their own settings, and Web
-sessions and sessions inside a computer refuse both flags. The session report
+for that session only. A physical iPhone starts with its own settings: Revyl
+skips these flags there and the report records none of them. Web sessions and
+sessions inside a computer refuse both flags. The session report
 shows the values a session started with under **Info**, in **Start Settings**,
 and records changes made during the session. `revyl device report --json` lists
 the same values in `launch_start_settings`, each with its `kind`, `key`, `label`,
 and `value`, and leaves the field out when the session set none.
+
+To start with accessibility settings on as well, add `--bold-text`,
+`--reduce-motion`, `--display-size`, and `--increase-contrast`:
+
+```bash
+revyl device start --platform android --app-id YOUR_ANDROID_APP_ID --bold-text --reduce-motion --display-size largest --increase-contrast
+revyl device start --platform ios --app-id YOUR_IOS_APP_ID --font-size ax-xxxl --increase-contrast
+```
+
+`--increase-contrast` turns on Increase Contrast on an iOS simulator and high
+contrast text on an Android emulator. Bold text, reduce motion, and display size
+are Android settings: an iOS start refuses them, whatever their value, because
+the simulator offers no way to set them. The API refuses them the same way, with
+a 422 and the CLI's message, so a caller that starts devices without the CLI
+gets the same answer, and a running iOS simulator refuses them mid-session. Bold text needs Android 12 (API 31) or later. Reduce motion
+turns off window, transition, and animator animations. `--display-size` takes
+`small`, `default`, `large`, or `largest`, the steps Android's Display size
+setting offers. Display size scales everything on screen, not only text, and
+which steps exist depends on the screen: Android computes them from each
+screen's own density, so `large` is the first step above the default and
+`largest` the biggest one that screen allows. These flags follow the same rules
+as `--font-size`: the CLI refuses a bad value before it starts a device, they
+last for that session only, a physical iPhone skips them and the report records
+none of them, and Web sessions and sessions inside a computer refuse them.
+
+Android offers `large` and `largest` only on a screen big enough for a larger
+step, so a small screen can have neither. Every other setting still applies
+when one fails. On a running session,
+`revyl device a11y set --bold-text --display-size largest --increase-contrast`
+then turns on bold text and increase contrast and fails with an error that
+names what applied and the steps the screen has:
+`setting the accessibility settings failed: set bold text and increase contrast, but setting display size failed: This screen has no largest display size; Android offers default, small here`.
+A start does not fail this way: the worker logs each setting that failed and
+starts the session with every other setting applied, while the report still
+lists the display size the start asked for. Check with `revyl device a11y get`
+when it matters.
+
+Known limit: on an Android session whose display size is not `default`, each
+screenshot still records the scale of the default display size, for example
+2.625 rather than 3.375 for `largest` on a 420 dpi screen. Screen comparison
+and Atlas read that recorded scale, so a session at a larger display size is
+compared as if it ran at the default one. The worker will record the applied
+density's scale once the backend that accepts scales up to 4 is live.
+
+The report lists them in **Start Settings** as Bold text, Reduce motion,
+Display size, and Increase contrast. For an Android session started with
+`--font-size 2.0 --appearance dark --bold-text --display-size largest`,
+`revyl device report --json` includes:
+
+```json
+"launch_start_settings": [
+  {"kind": "font_size", "key": "initial_font_size", "label": "Font size", "value": "2.0"},
+  {"kind": "device_setting", "key": "initial_appearance", "label": "Appearance", "value": "dark"},
+  {"kind": "device_setting", "key": "initial_bold_text", "label": "Bold text", "value": "On"},
+  {"kind": "device_setting", "key": "initial_display_size", "label": "Display size", "value": "largest"}
+]
+```
+
+Each entry has a `kind`, a `key`, a `label` and a `value`. These are all the
+keys a start can record:
+
+| Key | Kind | Value |
+| --- | --- | --- |
+| `initial_locale` | `locale` | The locale identifier as given, such as `fr_FR` |
+| `initial_location` | `location` | Latitude and longitude with six decimals, such as `37.774900,-122.419400` |
+| `initial_orientation` | `orientation` | `portrait` or `landscape` |
+| `initial_font_size` | `font_size` | An Android scale such as `2.0`, or an iOS content size code such as `ax-xl` |
+| `initial_fold_state` | `fold_state` | `folded` or `unfolded`, on supported foldables only |
+| `initial_appearance` | `device_setting` | `light` or `dark` |
+| `initial_bold_text` | `device_setting` | `On`, Android only |
+| `initial_reduce_motion` | `device_setting` | `On`, Android only |
+| `initial_display_size` | `device_setting` | `small`, `default`, `large` or `largest`, Android only |
+| `initial_increase_contrast` | `device_setting` | `On` |
+
+The labels are Locale, Location, Orientation, Font size and Fold state, and a
+device setting's label is its key without `initial_`, such as `Bold text`. A
+setting the session did not set, or an on/off setting it left off, has no
+entry; `launch_start_settings` is missing when the session started with none,
+and a physical iPhone records none. An entry records what the start asked for,
+so read `revyl device a11y get` for what the device holds now.
+`revyl device report --no-steps --json` keeps `launch_start_settings` and leaves
+out only the steps and their actions.
 
 When `REVYL_COMPUTER_ID` is set, mobile `device start` uses that computer and
 the configured app's detected branch build. Pass `--app-id` or
@@ -395,6 +482,54 @@ prints nothing on stdout. With `--json`, `set-appearance dark` prints:
 
 `set-font-size ax-xxxl` prints the same shape with `"font_size": "ax-xxxl"`. Web
 sessions and physical iPhones refuse both commands.
+
+`revyl device a11y` reads, changes, and resets text size, appearance, and the
+accessibility settings of a running session in one place:
+
+```bash
+revyl device a11y set --font-size 2.0 --bold-text --display-size largest --session-id "$SESSION_ID"
+revyl device a11y set --reduce-motion=false --display-size default --session-id "$SESSION_ID"
+revyl device a11y get --session-id "$SESSION_ID" --json
+revyl device a11y reset --session-id "$SESSION_ID"
+```
+
+`a11y set` takes `--font-size` and `--appearance` with the same values as
+`set-font-size` and `set-appearance`, plus the four start flags. It changes only
+the settings you name; pass `--bold-text=false`, for example, to turn one off.
+The platform rules match the start flags. The CLI looks up the session first,
+then refuses any setting its platform cannot apply before it contacts the
+device. With `--json` it prints `"status": "set"` and each setting
+it changed. When a setting fails, the CLI still applies the others, and the
+error names each one that failed and each one that applied. `a11y get --json` prints what the device reports now:
+
+```json
+{
+  "font_size": "2.0",
+  "appearance": "light",
+  "bold_text": true,
+  "reduce_motion": false,
+  "display_size": "largest",
+  "display_density_dpi": 540,
+  "increase_contrast": false
+}
+```
+
+| Key | Type | `null` when |
+| --- | --- | --- |
+| `font_size` | string | Never: a scale such as `"2.0"` on Android, a content size code such as `"ax-xl"` on iOS |
+| `appearance` | string | Never: `light` or `dark` |
+| `bold_text` | boolean | On an iOS simulator |
+| `reduce_motion` | boolean | On an iOS simulator |
+| `display_size` | string: `small`, `default`, `large` or `largest` | On an iOS simulator, and on Android when the density matches none of the steps |
+| `display_density_dpi` | integer | On an iOS simulator |
+| `increase_contrast` | boolean | Never |
+
+`a11y reset` returns text size, appearance, and every
+accessibility setting to the defaults. An Android emulator resets them, and any
+locale the session changed, when the session stops; an iOS simulator is deleted
+when it stops. Physical iPhones and Web sessions refuse the `a11y` commands, and
+a session whose worker predates these settings refuses them with an error that
+says to start a new session.
 
 For supported foldable devices, see [live fold-state control](https://docs.revyl.com/reference/cli#live-fold-state).
 

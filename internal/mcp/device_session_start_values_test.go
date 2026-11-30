@@ -85,6 +85,66 @@ func TestStartSessionForwardsAnAndroidFontScale(t *testing.T) {
 	}
 }
 
+func TestStartSessionForwardsAccessibilitySettings(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		opts StartSessionOptions
+		want string
+	}{
+		{"every Android setting", StartSessionOptions{Platform: "android", InitialBoldText: boolPtr(true), InitialReduceMotion: boolPtr(true), InitialDisplaySize: " Largest ", InitialIncreaseContrast: boolPtr(true)}, `"run_config":{"execution_mode":{"initial_bold_text":true,"initial_reduce_motion":true,"initial_display_size":"largest","initial_increase_contrast":true}}`},
+		{"increase contrast on iOS", StartSessionOptions{Platform: "ios", InitialIncreaseContrast: boolPtr(true)}, `"run_config":{"execution_mode":{"initial_increase_contrast":true}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if body := startDeviceRequestBody(t, tc.opts); !strings.Contains(body, tc.want) {
+				t.Fatalf("start_device body = %s, want it to contain %s", body, tc.want)
+			}
+		})
+	}
+}
+
+func TestStartSessionRefusesAccessibilitySettingsItCannotApply(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/telemetry/cli-traces" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		t.Errorf("unexpected API call %s %s", r.Method, r.URL.Path)
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	for _, tc := range []struct {
+		name string
+		opts StartSessionOptions
+		want string
+	}{
+		{"bold text on iOS", StartSessionOptions{Platform: "ios", InitialBoldText: boolPtr(true)}, "bold text is not available on an iOS simulator"},
+		{"bold text off on iOS", StartSessionOptions{Platform: "ios", InitialBoldText: boolPtr(false)}, "bold text is not available on an iOS simulator"},
+		{"reduce motion on iOS", StartSessionOptions{Platform: "ios", InitialReduceMotion: boolPtr(true)}, "reduce motion is not available on an iOS simulator"},
+		{"reduce motion off on iOS", StartSessionOptions{Platform: "ios", InitialReduceMotion: boolPtr(false)}, "reduce motion is not available on an iOS simulator"},
+		{"display size on iOS", StartSessionOptions{Platform: "ios", InitialDisplaySize: "large"}, "display size is an Android setting; iOS has no display size"},
+		{"unknown display size", StartSessionOptions{Platform: "android", InitialDisplaySize: "huge"}, `display size must be small, default, large or largest; got "huge"`},
+		{"web bold text", StartSessionOptions{Platform: "web", AppID: webFixtureAppID, InitialBoldText: boolPtr(true)}, "bold_text is not available on platform web"},
+		{"web increase contrast", StartSessionOptions{Platform: "web", AppID: webFixtureAppID, InitialIncreaseContrast: boolPtr(true)}, "increase_contrast is not available on platform web"},
+		{"web increase contrast off", StartSessionOptions{Platform: "web", AppID: webFixtureAppID, InitialIncreaseContrast: boolPtr(false)}, "increase_contrast is not available on platform web"},
+		{"web bold text off", StartSessionOptions{Platform: "web", AppID: webFixtureAppID, InitialBoldText: boolPtr(false)}, "bold_text is not available on platform web"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())
+			_, _, err := mgr.StartSession(context.Background(), tc.opts)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("StartSession() error = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestStartSessionRefusesFontSizeAndAppearanceItCannotApply(t *testing.T) {
 	t.Parallel()
 
@@ -104,7 +164,7 @@ func TestStartSessionRefusesFontSizeAndAppearanceItCannotApply(t *testing.T) {
 		want string
 	}{
 		{"unknown appearance", StartSessionOptions{Platform: "ios", InitialAppearance: "sepia"}, `appearance must be 'light' or 'dark'; got "sepia"`},
-		{"font scale on iOS", StartSessionOptions{Platform: "ios", InitialFontSize: "2.0"}, `font size "2.0" is a scale, which iOS does not apply as a percentage; pass a content size code instead, ax-xxxl for the largest or l for the default`},
+		{"font scale on iOS", StartSessionOptions{Platform: "ios", InitialFontSize: "2.0"}, `font size "2.0" is a scale, which iOS does not apply as a percentage; pass a content size code instead: no code is exactly 200%, ax-l puts body text at about 194% of the default and ax-xl at about 235%, ax-xxxl is the largest and l the default`},
 		{"content size code on Android", StartSessionOptions{Platform: "android", InitialFontSize: "ax-xxxl"}, `font size "ax-xxxl" is an iOS content size code, which Android does not accept; pass a scale from 0.5 to 2.0 instead, for example 2.0 for 200%`},
 		{"web font size", StartSessionOptions{Platform: "web", AppID: webFixtureAppID, InitialFontSize: "1.3"}, "font_size is not available on platform web"},
 		{"web appearance", StartSessionOptions{Platform: "web", AppID: webFixtureAppID, InitialAppearance: "dark"}, "appearance is not available on platform web"},

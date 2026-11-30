@@ -18,6 +18,52 @@ type DeviceSetAppearanceRequest struct {
 	Appearance string `json:"appearance"`
 }
 
+// DeviceAccessibilitySettingsRequest names the accessibility settings to change
+// on a running simulator or emulator; nil and empty fields stay as they are.
+type DeviceAccessibilitySettingsRequest struct {
+	BoldText         *bool  `json:"bold_text,omitempty"`
+	ReduceMotion     *bool  `json:"reduce_motion,omitempty"`
+	DisplaySize      string `json:"display_size,omitempty"`
+	IncreaseContrast *bool  `json:"increase_contrast,omitempty"`
+}
+
+// DeviceAccessibilitySettings is what a running simulator or emulator reports;
+// a setting its platform does not have is null.
+type DeviceAccessibilitySettings struct {
+	FontSize          string  `json:"font_size"`
+	Appearance        string  `json:"appearance"`
+	BoldText          *bool   `json:"bold_text"`
+	ReduceMotion      *bool   `json:"reduce_motion"`
+	DisplaySize       *string `json:"display_size"`
+	DisplayDensityDPI *int    `json:"display_density_dpi"`
+	IncreaseContrast  bool    `json:"increase_contrast"`
+}
+
+func ParseDeviceDisplaySize(value string) (string, error) {
+	displaySize := strings.ToLower(strings.TrimSpace(value))
+	if !ExecutionModeConfigInitialDisplaySize(displaySize).Valid() {
+		return "", fmt.Errorf("display size must be small, default, large or largest; got %q", strings.TrimSpace(value))
+	}
+	return displaySize, nil
+}
+
+// CheckDeviceAccessibilitySettingsPlatform refuses accessibility settings the
+// platform cannot apply. An empty platform refuses nothing.
+func CheckDeviceAccessibilitySettingsPlatform(platform string, boldText, reduceMotion bool, displaySize string) error {
+	if !strings.EqualFold(strings.TrimSpace(platform), "ios") {
+		return nil
+	}
+	switch {
+	case boldText:
+		return fmt.Errorf("bold text is not available on an iOS simulator, which has no simctl option for it; it works on Android 12 (API 31) or later")
+	case reduceMotion:
+		return fmt.Errorf("reduce motion is not available on an iOS simulator, which has no simctl option for it; it works on Android")
+	case strings.TrimSpace(displaySize) != "":
+		return fmt.Errorf("display size is an Android setting; iOS has no display size")
+	}
+	return nil
+}
+
 func ParseDeviceAppearance(value string) (string, error) {
 	appearance := strings.ToLower(strings.TrimSpace(value))
 	if !ExecutionModeConfigInitialAppearance(appearance).Valid() {
@@ -41,7 +87,7 @@ func ParseDeviceFontSize(value, platform string) (string, error) {
 		return "", fmt.Errorf("font size must be an Android scale from 0.5 to 2.0 (1.0 is the default, 2.0 is 200%%) or an iOS content size code (%s); got %q", strings.Join(iosFontSizeCodes, ", "), fontSize)
 	}
 	if strings.EqualFold(strings.TrimSpace(platform), "ios") {
-		return "", fmt.Errorf("font size %q is a scale, which iOS does not apply as a percentage; pass a content size code instead, ax-xxxl for the largest or l for the default", fontSize)
+		return "", fmt.Errorf("font size %q is a scale, which iOS does not apply as a percentage; pass a content size code instead: no code is exactly 200%%, ax-l puts body text at about 194%% of the default and ax-xl at about 235%%, ax-xxxl is the largest and l the default", fontSize)
 	}
 	return fontSize, nil
 }

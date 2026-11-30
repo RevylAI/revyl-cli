@@ -3905,6 +3905,14 @@ type DeviceExecutionModeConfig struct {
 	InitialFontSize string `json:"initial_font_size,omitempty"`
 
 	InitialAppearance string `json:"initial_appearance,omitempty"`
+
+	InitialBoldText bool `json:"initial_bold_text,omitempty"`
+
+	InitialReduceMotion bool `json:"initial_reduce_motion,omitempty"`
+
+	InitialDisplaySize string `json:"initial_display_size,omitempty"`
+
+	InitialIncreaseContrast bool `json:"initial_increase_contrast,omitempty"`
 }
 
 // StartDevice starts a device session and returns the augmented StartDeviceResult.
@@ -5483,7 +5491,7 @@ func proxyWorkerMethodForAction(action string) string {
 		base = action[:idx]
 	}
 	switch base {
-	case "screenshot", "health", "device_info", "step_status", "install_status", "hierarchy", "performance_metrics", "network_requests", "device_logs", "logs", "requests", "tabs":
+	case "screenshot", "health", "device_info", "step_status", "install_status", "hierarchy", "performance_metrics", "network_requests", "device_logs", "logs", "requests", "tabs", "accessibility_settings":
 		return http.MethodGet
 	default:
 		return http.MethodPost

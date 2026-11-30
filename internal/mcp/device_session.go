@@ -361,6 +361,11 @@ type StartSessionOptions struct {
 	InitialFontSize    string
 	InitialAppearance  string
 
+	InitialBoldText         *bool
+	InitialReduceMotion     *bool
+	InitialDisplaySize      string
+	InitialIncreaseContrast *bool
+
 	// IdleTimeout overrides the platform default idle timeout when non-zero.
 	IdleTimeout time.Duration
 
@@ -404,8 +409,8 @@ func ValidateComputerSessionStart(opts StartSessionOptions, platform, computerSe
 	if platform != "ios" && (len(opts.LaunchVars) > 0 || len(opts.LaunchArgSets) > 0 || len(opts.LaunchEnv) > 0 || len(opts.LaunchArguments) > 0) {
 		return fmt.Errorf("only iOS sessions inside a computer accept launch variables, arguments and environment; omit them")
 	}
-	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialLocale) != "" || strings.TrimSpace(opts.InitialFontSize) != "" || strings.TrimSpace(opts.InitialAppearance) != "" {
-		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, orientation, locale, font size and appearance")
+	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialLocale) != "" || strings.TrimSpace(opts.InitialFontSize) != "" || strings.TrimSpace(opts.InitialAppearance) != "" || opts.InitialBoldText != nil || opts.InitialReduceMotion != nil || strings.TrimSpace(opts.InitialDisplaySize) != "" || opts.InitialIncreaseContrast != nil {
+		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, orientation, locale, font size, appearance and accessibility settings")
 	}
 	if opts.SessionProfile.Runs() {
 		return fmt.Errorf("a session inside a computer starts without a session profile; pick none")
@@ -585,7 +590,14 @@ func (m *DeviceSessionManager) StartSession(
 	initialLocale := strings.TrimSpace(opts.InitialLocale)
 	initialFontSize := strings.TrimSpace(opts.InitialFontSize)
 	initialAppearance := strings.TrimSpace(opts.InitialAppearance)
-	if opts.SkipAppInstall || initialOrientation != "" || initialLocale != "" || initialFontSize != "" || initialAppearance != "" {
+	initialDisplaySize := strings.TrimSpace(opts.InitialDisplaySize)
+	if err := api.CheckDeviceAccessibilitySettingsPlatform(platform, opts.InitialBoldText != nil, opts.InitialReduceMotion != nil, initialDisplaySize); err != nil {
+		return -1, nil, err
+	}
+	initialBoldText := opts.InitialBoldText != nil && *opts.InitialBoldText
+	initialReduceMotion := opts.InitialReduceMotion != nil && *opts.InitialReduceMotion
+	initialIncreaseContrast := opts.InitialIncreaseContrast != nil && *opts.InitialIncreaseContrast
+	if opts.SkipAppInstall || initialOrientation != "" || initialLocale != "" || initialFontSize != "" || initialAppearance != "" || initialBoldText || initialReduceMotion || initialDisplaySize != "" || initialIncreaseContrast {
 		executionMode := &api.DeviceExecutionModeConfig{
 			SkipAppInstall: opts.SkipAppInstall,
 		}
@@ -612,6 +624,16 @@ func (m *DeviceSessionManager) StartSession(
 			}
 			executionMode.InitialAppearance = appearance
 		}
+		if initialDisplaySize != "" {
+			displaySize, err := api.ParseDeviceDisplaySize(initialDisplaySize)
+			if err != nil {
+				return -1, nil, err
+			}
+			executionMode.InitialDisplaySize = displaySize
+		}
+		executionMode.InitialBoldText = initialBoldText
+		executionMode.InitialReduceMotion = initialReduceMotion
+		executionMode.InitialIncreaseContrast = initialIncreaseContrast
 		req.RunConfig = &api.DeviceRunConfig{
 			ExecutionMode: executionMode,
 		}

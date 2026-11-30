@@ -14,9 +14,11 @@ var deviceSetFontSizeCmd = &cobra.Command{
 	Long: `Set the system text size without opening the Settings app.
 
 On iOS pass a content size code: xs, s, m, l, xl, xxl, xxxl, ax-m, ax-l, ax-xl,
-ax-xxl or ax-xxxl, where l is the default size and ax-xxxl the largest. On
-Android pass a scale from 0.5 to 2.0, where 1.0 is the default size and 2.0 is
-200%. Each platform refuses the other's form.`,
+ax-xxl or ax-xxxl, where l is the default size and ax-xxxl the largest. No iOS
+code is exactly 200%: ax-l puts body text at about 194% of the default and
+ax-xl at about 235%. On Android pass a scale from 0.5 to 2.0, where 1.0 is the
+default size and 2.0 is exactly 200% and the largest. For a 200% text-size check, use 2.0 on Android; on iOS ax-xl is the first code at or above 200% for body text, and ax-l is just under.
+Each platform refuses the other's form.`,
 	Example: `  revyl device set-font-size ax-xxxl --session-id <ios-session-id> --json
   revyl device set-font-size 1.3 --session-id <android-session-id>`,
 	Args: cobra.ExactArgs(1),

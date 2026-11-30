@@ -1019,6 +1019,7 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
   revyl device start --platform ios --json
   revyl device start --platform ios --font-size ax-xxxl --appearance dark
   revyl device start --platform android --font-size 2.0 --appearance dark
+  revyl device start --platform android --bold-text --reduce-motion --display-size largest --increase-contrast
   revyl device start --platform ios --open=false`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		recordSetupRef(cmd)
@@ -1038,6 +1039,20 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 				return err
 			}
 			initialAppearance = parsed
+		}
+		initialBoldText := changedBoolFlag(cmd, "bold-text")
+		initialReduceMotion := changedBoolFlag(cmd, "reduce-motion")
+		initialIncreaseContrast := changedBoolFlag(cmd, "increase-contrast")
+		initialDisplaySize, _ := cmd.Flags().GetString("display-size")
+		if strings.TrimSpace(initialDisplaySize) != "" {
+			parsed, err := api.ParseDeviceDisplaySize(initialDisplaySize)
+			if err != nil {
+				return err
+			}
+			initialDisplaySize = parsed
+		}
+		if err := api.CheckDeviceAccessibilitySettingsPlatform(platform, initialBoldText != nil, initialReduceMotion != nil, initialDisplaySize); err != nil {
+			return err
 		}
 		if !cmd.Flags().Changed("platform") {
 			inferred, err := inferDeviceStartPlatform(cmd)
@@ -1070,6 +1085,13 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 		if deviceName, _ := cmd.Flags().GetString("device-name"); strings.TrimSpace(initialFontSize) != "" && deviceName == "" && computerSessionID == "" {
 			if startPlatform, err := normalizeDeviceStartPlatform(platform); err == nil {
 				if _, err := api.ParseDeviceFontSize(initialFontSize, startPlatform); err != nil {
+					return err
+				}
+			}
+		}
+		if deviceName, _ := cmd.Flags().GetString("device-name"); deviceName == "" && computerSessionID == "" {
+			if startPlatform, err := normalizeDeviceStartPlatform(platform); err == nil {
+				if err := api.CheckDeviceAccessibilitySettingsPlatform(startPlatform, initialBoldText != nil, initialReduceMotion != nil, initialDisplaySize); err != nil {
 					return err
 				}
 			}
@@ -1233,6 +1255,9 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 				return err
 			}
 		}
+		if err := api.CheckDeviceAccessibilitySettingsPlatform(platform, initialBoldText != nil, initialReduceMotion != nil, initialDisplaySize); err != nil {
+			return err
+		}
 		if selectedDeviceModel != "" && !jsonOutput {
 			ui.PrintInfo("Device: %s", devicetargets.FormatPairLabel(devicetargets.DevicePair{
 				Model: selectedDeviceModel, Runtime: selectedOsVersion,
@@ -1290,6 +1315,10 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 			InitialOrientation:         initialOrientation,
 			InitialFontSize:            initialFontSize,
 			InitialAppearance:          initialAppearance,
+			InitialBoldText:            initialBoldText,
+			InitialReduceMotion:        initialReduceMotion,
+			InitialDisplaySize:         initialDisplaySize,
+			InitialIncreaseContrast:    initialIncreaseContrast,
 			IdleTimeout:                time.Duration(timeout) * time.Second,
 			DeviceModel:                selectedDeviceModel,
 			OsVersion:                  selectedOsVersion,
@@ -2828,6 +2857,11 @@ var deviceReportCmd = &cobra.Command{
 Use --session-id (or -s with a session ID) to fetch a report by session ID
 directly without needing to attach first.
 
+With --json the report includes launch_start_settings: the settings the session
+started with, such as locale, text size, appearance and accessibility settings,
+each with its kind, key, label and value. --no-steps keeps launch_start_settings;
+it leaves out only the steps and their actions.
+
 	Examples:
 	  revyl device report                                          # active session
 	  revyl device report --session-id e2b927a6-723f-4ddb-...      # by ID
@@ -4268,8 +4302,12 @@ func init() {
 	deviceStartCmd.Flags().StringArray("launch-env", nil, "Inline launch environment variable as KEY=VALUE applied to the app launch (repeatable; overrides --launch-var). On platform web, NAME alone sends the local variable NAME as a secret")
 	deviceStartCmd.Flags().String("locale", "", "Initial device locale identifier (e.g. en_US, fr_FR)")
 	deviceStartCmd.Flags().String("orientation", "", "Initial device orientation (portrait or landscape)")
-	deviceStartCmd.Flags().String("font-size", "", "Initial text size: on an iOS simulator a content size code (xs, s, m, l, xl, xxl, xxxl, ax-m to ax-xxxl; l is the default), on an Android emulator a scale from 0.5 to 2.0 (1.0 is the default, 2.0 is 200%)")
+	deviceStartCmd.Flags().String("font-size", "", "Initial text size: on an iOS simulator a content size code (xs, s, m, l, xl, xxl, xxxl, ax-m to ax-xxxl; l is the default, and no code is exactly 200%: ax-l puts body text at about 194% of the default and ax-xl at about 235%), on an Android emulator a scale from 0.5 to 2.0 (1.0 is the default, 2.0 is exactly 200% and the largest). For a 200% text-size check, use 2.0 on Android; on iOS ax-xl is the first code at or above 200% for body text, and ax-l is just under")
 	deviceStartCmd.Flags().String("appearance", "", "Initial appearance on an iOS simulator or Android emulator (light or dark)")
+	deviceStartCmd.Flags().Bool("bold-text", false, "Start an Android 12 (API 31) or later emulator with bold text on; iOS simulators refuse it")
+	deviceStartCmd.Flags().Bool("reduce-motion", false, "Start an Android emulator with animations removed (all three animation scales at 0); iOS simulators refuse it")
+	deviceStartCmd.Flags().String("display-size", "", "Initial Android display size, one of Android's own steps: small, default, large or largest; iOS simulators refuse it")
+	deviceStartCmd.Flags().Bool("increase-contrast", false, "Start with Increase Contrast on an iOS simulator, or high contrast text on an Android emulator")
 	deviceStartCmd.Flags().Bool("json", false, "Output as JSON")
 	deviceStartCmd.Flags().Bool("device", false, "Interactively select device model and OS version")
 	deviceStartCmd.Flags().String("device-model", "", "Target device model (e.g. \"iPhone 16\")")
@@ -4537,7 +4575,7 @@ func init() {
 	deviceCmd.AddCommand(deviceReportCmd)
 	sessionFlag(deviceReportCmd)
 	deviceReportCmd.Flags().Bool("json", false, "Output as JSON")
-	deviceReportCmd.Flags().Bool("no-steps", false, "Read report summary without step details")
+	deviceReportCmd.Flags().Bool("no-steps", false, "Read report summary without step details; launch_start_settings stays")
 	deviceReportCmd.Flags().Bool("no-actions", false, "Read step outcomes without individual action payloads")
 	deviceReportCmd.Flags().String("artifact", "", "Artifact to fetch: perf, network, or trace")
 	deviceReportCmd.Flags().Bool("download", false, "Download the selected artifact to a local file")

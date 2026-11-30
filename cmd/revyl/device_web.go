@@ -36,7 +36,7 @@ func parseWebViewport(raw string) (*api.DeviceWebViewport, error) {
 }
 
 func runWebDeviceStart(cmd *cobra.Command) error {
-	for _, name := range []string{"app-url", "app-link", "launch-var", "launch-arg-set", "launch-arg", "no-inherited-launch-vars", "locale", "orientation", "font-size", "appearance", "device", "device-model", "os-version", "device-name"} {
+	for _, name := range []string{"app-url", "app-link", "launch-var", "launch-arg-set", "launch-arg", "no-inherited-launch-vars", "locale", "orientation", "font-size", "appearance", "bold-text", "reduce-motion", "display-size", "increase-contrast", "device", "device-model", "os-version", "device-name"} {
 		if cmd.Flags().Changed(name) {
 			return fmt.Errorf("--%s is not available on platform web", name)
 		}
