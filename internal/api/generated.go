@@ -2251,6 +2251,7 @@ const (
 	ComputerAPIErrorDetail0ExecOptionsUnsupported  ComputerAPIErrorDetail0 = "exec_options_unsupported"
 	ComputerAPIErrorDetail0ExecStreamUnsupported   ComputerAPIErrorDetail0 = "exec_stream_unsupported"
 	ComputerAPIErrorDetail0ExtendUnsupported       ComputerAPIErrorDetail0 = "extend_unsupported"
+	ComputerAPIErrorDetail0HostUnavailable         ComputerAPIErrorDetail0 = "host_unavailable"
 	ComputerAPIErrorDetail0Inaccessible            ComputerAPIErrorDetail0 = "inaccessible"
 	ComputerAPIErrorDetail0InferenceUnavailable    ComputerAPIErrorDetail0 = "inference_unavailable"
 	ComputerAPIErrorDetail0InvalidHandle           ComputerAPIErrorDetail0 = "invalid_handle"
@@ -2301,6 +2302,8 @@ func (e ComputerAPIErrorDetail0) Valid() bool {
 	case ComputerAPIErrorDetail0ExecStreamUnsupported:
 		return true
 	case ComputerAPIErrorDetail0ExtendUnsupported:
+		return true
+	case ComputerAPIErrorDetail0HostUnavailable:
 		return true
 	case ComputerAPIErrorDetail0Inaccessible:
 		return true
@@ -2376,6 +2379,7 @@ const (
 	ComputerAPIErrorDetail1ComputerNotEnabled            ComputerAPIErrorDetail1 = "computer_not_enabled"
 	ComputerAPIErrorDetail1DisplayUnsupported            ComputerAPIErrorDetail1 = "display_unsupported"
 	ComputerAPIErrorDetail1Forbidden                     ComputerAPIErrorDetail1 = "forbidden"
+	ComputerAPIErrorDetail1HostPinForbidden              ComputerAPIErrorDetail1 = "host_pin_forbidden"
 	ComputerAPIErrorDetail1InferenceNotEnabled           ComputerAPIErrorDetail1 = "inference_not_enabled"
 	ComputerAPIErrorDetail1LifetimeUnsupported           ComputerAPIErrorDetail1 = "lifetime_unsupported"
 	ComputerAPIErrorDetail1PersistentComputerLimit       ComputerAPIErrorDetail1 = "persistent_computer_limit"
@@ -2402,6 +2406,8 @@ func (e ComputerAPIErrorDetail1) Valid() bool {
 	case ComputerAPIErrorDetail1DisplayUnsupported:
 		return true
 	case ComputerAPIErrorDetail1Forbidden:
+		return true
+	case ComputerAPIErrorDetail1HostPinForbidden:
 		return true
 	case ComputerAPIErrorDetail1InferenceNotEnabled:
 		return true
@@ -2791,6 +2797,7 @@ const (
 	ComputerExecErrorEventDetailExecOptionsUnsupported  ComputerExecErrorEventDetail = "exec_options_unsupported"
 	ComputerExecErrorEventDetailExecStreamUnsupported   ComputerExecErrorEventDetail = "exec_stream_unsupported"
 	ComputerExecErrorEventDetailExtendUnsupported       ComputerExecErrorEventDetail = "extend_unsupported"
+	ComputerExecErrorEventDetailHostUnavailable         ComputerExecErrorEventDetail = "host_unavailable"
 	ComputerExecErrorEventDetailInaccessible            ComputerExecErrorEventDetail = "inaccessible"
 	ComputerExecErrorEventDetailInferenceUnavailable    ComputerExecErrorEventDetail = "inference_unavailable"
 	ComputerExecErrorEventDetailInvalidHandle           ComputerExecErrorEventDetail = "invalid_handle"
@@ -2841,6 +2848,8 @@ func (e ComputerExecErrorEventDetail) Valid() bool {
 	case ComputerExecErrorEventDetailExecStreamUnsupported:
 		return true
 	case ComputerExecErrorEventDetailExtendUnsupported:
+		return true
+	case ComputerExecErrorEventDetailHostUnavailable:
 		return true
 	case ComputerExecErrorEventDetailInaccessible:
 		return true

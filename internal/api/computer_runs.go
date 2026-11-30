@@ -36,11 +36,31 @@ var computerReleasePollInterval = time.Second
 var computerPersistentPollInterval = 2 * time.Second
 
 func (c *Client) CreateComputerRun(ctx context.Context, request ComputerRunCreate) (*ComputerReport, error) {
+	return c.CreateComputerRunOnHost(ctx, request, "")
+}
+
+// CreateComputerRunOnHost pins the computer to host unless it is empty; only the server decides who may pin.
+func (c *Client) CreateComputerRunOnHost(ctx context.Context, request ComputerRunCreate, host string) (*ComputerReport, error) {
 	if request.ComputerSessionId == uuid.Nil || request.Os != "macos" && request.Os != "linux" {
 		return nil, fmt.Errorf("computer creation requires a nonzero UUID and a supported OS")
 	}
-	response, err := c.doComputerMutationOnce(ctx, "/api/v1/computer-runs", request, request.ComputerSessionId.String(), DefaultTimeout)
+	response, err := c.doComputerMutationOnce(ctx, computerHostPath("/api/v1/computer-runs", host), request, request.ComputerSessionId.String(), DefaultTimeout)
 	return readComputerReport(response, err, request.ComputerSessionId)
+}
+
+var computerHostLabelPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,40}$`)
+
+const ComputerHostLabelRule = "1-40 letters, digits or hyphens"
+
+func ValidComputerHostLabel(host string) bool {
+	return computerHostLabelPattern.MatchString(host)
+}
+
+func computerHostPath(path, host string) string {
+	if host == "" {
+		return path
+	}
+	return path + "?" + url.Values{"host": {host}}.Encode()
 }
 
 func (c *Client) GetComputerRun(ctx context.Context, id uuid.UUID) (*ComputerReportDetail, error) {
@@ -324,12 +344,27 @@ func (c *Client) StartComputer(ctx context.Context, id uuid.UUID, request Persis
 }
 
 func (c *Client) StartComputerByReference(ctx context.Context, reference ComputerReference, request PersistentComputerStartRequest) (*PersistentComputerStatus, error) {
+	return c.StartComputerByReferenceOnHost(ctx, reference, request, "")
+}
+
+// StartComputerByReferenceOnHost pins the start to host unless it is empty. The pin
+// travels in the body, which a backend that cannot honor it refuses instead of ignoring.
+func (c *Client) StartComputerByReferenceOnHost(ctx context.Context, reference ComputerReference, request PersistentComputerStartRequest, host string) (*PersistentComputerStatus, error) {
 	var body any
-	if request.Display != nil || request.TimeoutSeconds != nil || request.WithoutInference {
+	if host != "" {
+		body = struct {
+			PersistentComputerStartRequest
+			Host string `json:"host"`
+		}{request, host}
+	} else if request.Display != nil || request.TimeoutSeconds != nil || request.WithoutInference {
 		body = request
 	}
 	response, err := c.doComputerMutationOnce(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/start", reference), body, reference.String(), DefaultTimeout)
 	status, err := readPersistentComputerStatus(response, err, reference)
+	var refusal *APIError
+	if host != "" && errors.As(err, &refusal) && refusal.Code == "invalid_request" {
+		refusal.Hint = "Nothing was started. If this Revyl API can't pin a computer start to a host yet, that is why; retry without --host."
+	}
 	return status, nameUnsupported(reference, err)
 }
 

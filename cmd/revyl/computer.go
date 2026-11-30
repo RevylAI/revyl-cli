@@ -30,6 +30,21 @@ const computerSessionProfileFlagUsage = "Session profile from .revyl/config.yaml
 // computer to start and its session profile to finish.
 const computerSessionProfileWait = 10 * time.Minute
 
+const computerHostFlagUsage = "Internal Revyl-staff host pin: run only on the host with this label; the server refuses other organizations"
+
+func addComputerHostFlag(command *cobra.Command) {
+	command.Flags().String("host", "", computerHostFlagUsage)
+	_ = command.Flags().MarkHidden("host")
+}
+
+func computerHostFlag(cmd *cobra.Command) (string, error) {
+	host, _ := cmd.Flags().GetString("host")
+	if host != "" && !api.ValidComputerHostLabel(host) {
+		return "", errors.New("--host must be " + api.ComputerHostLabelRule)
+	}
+	return host, nil
+}
+
 const computerSessionProfileUnsupportedHint = "This Revyl backend doesn't support session profiles on computers yet; start the computer without --session-profile."
 
 type computerInvocation struct {
@@ -103,6 +118,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().Bool("inference", false, "Place the computer on a host with its own vision model loaded, so instruction, validation and extract run on it (macOS only)")
 	create.Flags().String("name", "", "With --persistent or --from-snapshot: a name unique among your organization's live computers, which start, get, stop and delete take in place of the ID")
 	create.Flags().StringArray("label", nil, "With --persistent or --from-snapshot: a KEY=VALUE label, repeatable; list --persistent --label filters on it")
+	addComputerHostFlag(create)
 	create.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 0 {
@@ -178,6 +194,10 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 					warnShortPersistentLifetime(cmd.ErrOrStderr(), seconds)
 				}
 			}
+			host, err := computerHostFlag(cmd)
+			if err != nil {
+				return nil, err
+			}
 			idText, _ := cmd.Flags().GetString("id")
 			id, err := computerUUIDOrNew(idText)
 			if err != nil {
@@ -229,7 +249,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 				ctx, cancel = context.WithTimeout(ctx, waitTimeout)
 				defer cancel()
 			}
-			report, err := client.CreateComputerRun(ctx, request)
+			report, err := client.CreateComputerRunOnHost(ctx, request, host)
 			var refusal *api.APIError
 			if request.SessionProfile != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" {
 				refusal.Hint = computerSessionProfileUnsupportedHint
@@ -305,6 +325,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	start.Flags().Bool("no-inference", false, "Start this run without a host model even though the computer was created with --inference, when no host with one is up; later starts ask for it again")
 	start.Flags().Bool("wait", false, "Wait until the computer is running; exits non-zero if it is not by --wait-timeout")
 	start.Flags().Duration("wait-timeout", 10*time.Minute, "How long --wait waits (1s-30m)")
+	addComputerHostFlag(start)
 	start.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 1 {
@@ -324,6 +345,10 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			}
 			displayText, _ := cmd.Flags().GetString("display")
 			display, err := computerDisplaySize(displayText)
+			if err != nil {
+				return nil, err
+			}
+			host, err := computerHostFlag(cmd)
 			if err != nil {
 				return nil, err
 			}
@@ -348,7 +373,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 				ctx, cancel = context.WithTimeout(ctx, timeout)
 				defer cancel()
 			}
-			status, err := client.StartComputerByReference(ctx, reference, request)
+			status, err := client.StartComputerByReferenceOnHost(ctx, reference, request, host)
 			if err == nil {
 				invocation.ComputerSessionID = status.ComputerId.String()
 			}

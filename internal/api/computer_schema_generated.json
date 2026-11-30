@@ -565,6 +565,7 @@
             "evidence_conflict",
             "evidence_unavailable",
             "start_failed",
+            "host_unavailable",
             "screen_control_held",
             "screen_control_lost",
             "screen_input_unavailable",
