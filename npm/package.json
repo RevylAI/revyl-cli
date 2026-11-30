@@ -1,6 +1,6 @@
 {
   "name": "@revyl/cli",
-  "version": "0.2.109",
+  "version": "0.2.110",
   "description": "Verification infrastructure for cloud agents",
   "keywords": [
     "revyl",
@@ -14,7 +14,8 @@
   "homepage": "https://revyl.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/RevylAI/revyl-cli"
+    "url": "git+https://github.com/RevylAI/revyl-cli.git",
+    "directory": "npm"
   },
   "license": "MIT",
   "author": "Revyl <support@revyl.ai>",
@@ -22,13 +23,8 @@
     "revyl": "bin/revyl.js"
   },
   "files": [
-    "bin",
-    "scripts",
-    "package.json"
+    "bin"
   ],
-  "scripts": {
-    "postinstall": "node scripts/install.js"
-  },
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
