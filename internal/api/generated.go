@@ -1224,12 +1224,15 @@ func (e BuildStepType) Valid() bool {
 // Defines values for CLIClientSource.
 const (
 	CLIClientSourceCursorPlugin CLIClientSource = "cursor_plugin"
+	CLIClientSourceVerify       CLIClientSource = "verify"
 )
 
 // Valid indicates whether the value is a known member of the CLIClientSource enum.
 func (e CLIClientSource) Valid() bool {
 	switch e {
 	case CLIClientSourceCursorPlugin:
+		return true
+	case CLIClientSourceVerify:
 		return true
 	default:
 		return false
