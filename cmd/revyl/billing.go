@@ -46,8 +46,8 @@ Pro keeps you running after the month's free minutes, on 10 devices at once.
 'revyl billing status' shows how many your organization runs now.
 
   No monthly fee
-  $20 credit, charged when you add a card
-  Auto-recharge $20 when credit drops under $5
+  $5 credit, charged when you add a card
+  Auto-recharge $10 when credit drops under $2
   Steps up as you use more. Set your own amount any time.
   No monthly limit unless you set one
 
@@ -131,7 +131,7 @@ func composeBillingAddCard(ctx context.Context, devMode bool) billingAddCardOutp
 	if benefits := output.UpgradeBenefits; benefits != nil {
 		devicesNow, devicesPayg = &benefits.ConcurrentDevicesNow, &benefits.ConcurrentDevicesPayg
 	}
-	output.Message = billingstatus.AddCardLine(devicesNow, devicesPayg, output.URL) + "\n" + billingstatus.PaygPrices(readDeviceRates(ctx))
+	output.Message = billingstatus.AddCardLine(devicesNow, devicesPayg, plan.ProOfferTerms, output.URL) + "\n" + billingstatus.PaygPrices(readDeviceRates(ctx), plan.ProOfferTerms)
 	return output
 }
 

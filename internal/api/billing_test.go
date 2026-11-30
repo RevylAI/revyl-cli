@@ -18,7 +18,7 @@ func TestPaymentRequiredWithBillingLinkNamesTheStepOnce(t *testing.T) {
 		want   string
 	}{
 		{"add card, link in detail", BillingActionAddCard, "Free minutes used up for this month.\\nUpgrade to Pro to keep running ($20 credit, charged when you add a card): " + testBillingURL, ""},
-		{"add card", BillingActionAddCard, "Billing access is required.", "Upgrade to Pro to keep running ($20 credit, charged when you add a card): " + testBillingURL},
+		{"add card", BillingActionAddCard, "Billing access is required.", "Upgrade to Pro to keep running ($5 credit, charged when you add a card): " + testBillingURL},
 		{"top up", BillingActionTopUp, "Billing access is required.", "Top up: " + testBillingURL},
 		{"update card", BillingActionUpdateCard, "Billing access is required.", "Update card: " + testBillingURL},
 		{"raise limit", BillingActionRaiseLimit, "Billing access is required.", "Raise the limit: " + testBillingURL},
@@ -65,7 +65,7 @@ func TestStartDeviceCarriesBillingNoticeAndConcurrencyLink(t *testing.T) {
 		{
 			name:      "concurrency message without the link",
 			body:      `{"status":"cancelled","platform":"ios","error":"Concurrency limit reached.","billing_url":"` + testBillingURL + `"}`,
-			wantError: "Concurrency limit reached.\nUpgrade to Pro to run more devices at once ($20 credit, charged when you add a card): " + testBillingURL,
+			wantError: "Concurrency limit reached.\nUpgrade to Pro to run more devices at once ($5 credit, charged when you add a card): " + testBillingURL,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

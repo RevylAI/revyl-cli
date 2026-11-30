@@ -12232,7 +12232,10 @@ type PlanInfo struct {
 	PlanStatus  *string      `json:"plan_status,omitempty"`
 
 	// PrepaidBalanceUsd Unspent prepaid credit; null unless on prepaid Pro.
-	PrepaidBalanceUsd      *float32                        `json:"prepaid_balance_usd,omitempty"`
+	PrepaidBalanceUsd *float32 `json:"prepaid_balance_usd,omitempty"`
+
+	// ProOfferTerms What enrolling in Pro charges and refills, before the organization changes anything.
+	ProOfferTerms          *ProOfferTerms                  `json:"pro_offer_terms,omitempty"`
 	ScheduledBillingPeriod *PlanInfoScheduledBillingPeriod `json:"scheduled_billing_period,omitempty"`
 	ScheduledPlan          *string                         `json:"scheduled_plan,omitempty"`
 
@@ -12287,6 +12290,18 @@ type PlatformTargetConfig struct {
 
 	// DefaultPair A device model + runtime combination.
 	DefaultPair DevicePair `json:"default_pair"`
+}
+
+// ProOfferTerms What enrolling in Pro charges and refills, before the organization changes anything.
+type ProOfferTerms struct {
+	// AutoRechargeAmountUsd Prepaid credit each default refill buys.
+	AutoRechargeAmountUsd int `json:"auto_recharge_amount_usd"`
+
+	// AutoRechargeThresholdUsd The balance under which the default refill runs.
+	AutoRechargeThresholdUsd float32 `json:"auto_recharge_threshold_usd"`
+
+	// StartingCreditUsd Prepaid credit bought at checkout when the card is added.
+	StartingCreditUsd int `json:"starting_credit_usd"`
 }
 
 // ProjectBuildCache Canonical build-cache meaning shared by configuration contracts.

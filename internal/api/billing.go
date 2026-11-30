@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 
@@ -88,7 +89,16 @@ func readBillingResponseFields(body []byte) billingResponseFields {
 	return fields
 }
 
-const AddCardCharge = "$20 credit, charged when you add a card"
+const AddCardCharge = "$5 credit, charged when you add a card"
+
+// AddCardChargeFor states the credit Pro starts with, from the plan's terms
+// when the backend reports them.
+func AddCardChargeFor(terms *ProOfferTerms) string {
+	if terms == nil {
+		return AddCardCharge
+	}
+	return fmt.Sprintf("$%d credit, charged when you add a card", terms.StartingCreditUsd)
+}
 
 func BillingNextStep(action BillingAction, billingURL string) string {
 	switch action {

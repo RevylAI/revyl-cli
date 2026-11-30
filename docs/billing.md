@@ -17,14 +17,14 @@ revyl billing add-card --no-open     # Print the link instead
 | Also billed per minute | Web, from the free minutes    | Web $0.05, Mac computer $0.05 |
 | Computer storage       | No persistent computers       | $0.04 per GB-month, from the same credit           |
 | Devices at once        | 2                             | 10                                                  |
-| Charged                | Nothing                       | $20 credit, charged when you add a card             |
+| Charged                | Nothing                       | $5 credit, charged when you add a card              |
 
 **Enterprise:** let's talk. Email [support@revyl.ai](mailto:support@revyl.ai).
 
-- **Pro:** you are on Pro once a card is on file. $20 buys about 266 device minutes on iOS or Android.
+- **Pro:** you are on Pro once a card is on file. $5 buys about 66 device minutes on iOS or Android.
 - **Device minute at $0.075:** iOS and Android, devices and builds.
 - **Up to 1,200:** AI usage, web and computers draw from the same monthly allowance.
-- **Auto-recharge:** $20 when credit drops under $5. Steps up as you use more. Set your own amount any time, or turn it off.
+- **Auto-recharge:** $10 when credit drops under $2. Steps up as you use more. Set your own amount any time, or turn it off.
 - **Monthly limit:** none unless you set one. With a limit set, auto-recharge stays at its amount.
 - **Cancel Pro:** owners and admins cancel from Billing settings. You move to Free right away, auto-recharge turns off and the credit you bought stays. A credit pack bought in the last 14 days and never used can be refunded to its card as you cancel.
 - **macOS computers** come with Pro. Add a card to unlock them; your 1,200 free minutes still cover macOS.
@@ -48,8 +48,8 @@ Rates            iOS Simulator     $0.075/min
 With Pro         Keep running after free minutes
                  2 → 10 devices at once
                  No monthly fee
-                 $20 credit, charged when you add a card
-                 Auto-recharge $20 when credit drops under $5
+                 $5 credit, charged when you add a card
+                 Auto-recharge $10 when credit drops under $2
                  Steps up as you use more. Set your own amount any time.
                  No monthly limit unless you set one
 
@@ -66,7 +66,7 @@ This period      96 sessions, 1020 min, $31.50
 Devices at once  10
                  Need more than 10? Talk to us: https://cal.com/landseer-enga/book-a-demo
 Credit           $12.50
-Auto-recharge    $20 when credit drops under $5
+Auto-recharge    $10 when credit drops under $2
                  Steps up as you use more. Set your own amount any time.
 Monthly limit    none unless you set one
 Rates            iOS Simulator     $0.075/min

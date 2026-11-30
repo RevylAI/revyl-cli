@@ -27,8 +27,8 @@ const (
 // The Pro offer names Pro's auto-recharge defaults before the organization
 // has an auto-recharge setting the CLI could read instead.
 const (
-	paygAutoTopUpAmountUSD    = 20
-	paygAutoTopUpThresholdUSD = 5
+	paygAutoTopUpAmountUSD    = 10
+	paygAutoTopUpThresholdUSD = 2
 )
 
 // stepUpDisclosure follows every auto-recharge amount that can rise on its own.
@@ -43,29 +43,42 @@ const noMonthlyLimit = "No monthly limit unless you set one"
 // AddCardLine is the Pro offer with what it charges and its link: what Pro
 // unblocks, more devices at once when the plan reports both counts, and the
 // credit charged when the card is added.
-func AddCardLine(devicesNow, devicesPayg *int, addCardURL string) string {
-	return fmt.Sprintf("%s: %s", addCardOffer(devicesNow, devicesPayg), addCardURL)
+func AddCardLine(devicesNow, devicesPayg *int, terms *api.ProOfferTerms, addCardURL string) string {
+	return fmt.Sprintf("%s: %s", addCardOffer(devicesNow, devicesPayg, terms), addCardURL)
 }
 
-func addCardOffer(devicesNow, devicesPayg *int) string {
+func addCardOffer(devicesNow, devicesPayg *int, terms *api.ProOfferTerms) string {
 	offer := "Upgrade to Pro to keep running"
 	if devicesNow != nil && devicesPayg != nil && *devicesPayg > *devicesNow {
 		offer += fmt.Sprintf(", with %d devices at once instead of %d", *devicesPayg, *devicesNow)
 	}
-	return offer + " (" + api.AddCardCharge + ")"
+	return offer + " (" + api.AddCardChargeFor(terms) + ")"
 }
 
 // PaygPrices is what Pro costs, in two lines: the rates after the free
 // minutes and that nothing limits the month, then the auto-recharge rule with
 // its step-up disclosure.
-func PaygPrices(rates []api.RateCardItem) string {
+func PaygPrices(rates []api.RateCardItem, terms *api.ProOfferTerms) string {
 	prices := virtualDeviceRates(rates)
 	if prices == "" {
 		prices = "billed per device minute"
 	}
 	return fmt.Sprintf(
-		"After free minutes: %s. %s.\nAuto-recharge: $%d when credit drops under $%d. %s",
-		prices, noMonthlyLimit, paygAutoTopUpAmountUSD, paygAutoTopUpThresholdUSD, stepUpDisclosure,
+		"After free minutes: %s. %s.\nAuto-recharge: %s. %s",
+		prices, noMonthlyLimit, autoRechargeRule(terms), stepUpDisclosure,
+	)
+}
+
+// autoRechargeRule is Pro's default refill, from the plan's terms when the
+// backend reports them.
+func autoRechargeRule(terms *api.ProOfferTerms) string {
+	if terms == nil {
+		return fmt.Sprintf("$%d when credit drops under $%d", paygAutoTopUpAmountUSD, paygAutoTopUpThresholdUSD)
+	}
+	return fmt.Sprintf(
+		"$%d when credit drops under $%s",
+		terms.AutoRechargeAmountUsd,
+		strconv.FormatFloat(float64(terms.AutoRechargeThresholdUsd), 'f', -1, 32),
 	)
 }
 
@@ -74,7 +87,7 @@ func PaygPrices(rates []api.RateCardItem) string {
 // afterwards, and it always ends with RefusalAgentLine.
 func RefusalGuidance(action api.BillingAction, rates []api.RateCardItem, benefits *api.UpgradeBenefits) string {
 	if action == api.BillingActionAddCard {
-		return PaygPrices(rates) + "\n" + RefusalAgentLine(action, benefits)
+		return PaygPrices(rates, nil) + "\n" + RefusalAgentLine(action, benefits)
 	}
 	return RefusalAgentLine(action, benefits)
 }
@@ -271,6 +284,9 @@ type Status struct {
 	// report it.
 	ConcurrentDevices     *int `json:"concurrent_devices"`
 	ConcurrentDevicesPayg *int `json:"concurrent_devices_payg"`
+	// ProOfferTerms is what upgrading to Pro charges and refills, while the
+	// organization can upgrade and the backend reports it.
+	ProOfferTerms *api.ProOfferTerms `json:"pro_offer_terms,omitempty"`
 	// Unavailable names the reads that failed, whose fields are null.
 	Unavailable []string `json:"unavailable,omitempty"`
 }
@@ -357,6 +373,7 @@ func Compose(reads Reads, devMode bool) (Status, error) {
 	}
 	if CanUpgradeToPro(plan.PlanInfo) {
 		status.AddCardURL = api.AddCardURL(devMode, reads.OrganizationID)
+		status.ProOfferTerms = plan.ProOfferTerms
 	}
 	for _, name := range []string{"credits", "summary", "rates", "usage_cap"} {
 		if reads.Errors[name] != nil {
@@ -520,8 +537,8 @@ func Write(w io.Writer, status Status) {
 		row("", fmt.Sprintf("%d → %d devices at once", *status.ConcurrentDevices, *payg))
 	}
 	row("", "No monthly fee")
-	row("", api.AddCardCharge)
-	row("", fmt.Sprintf("Auto-recharge $%d when credit drops under $%d", paygAutoTopUpAmountUSD, paygAutoTopUpThresholdUSD))
+	row("", api.AddCardChargeFor(status.ProOfferTerms))
+	row("", "Auto-recharge "+autoRechargeRule(status.ProOfferTerms))
 	row("", stepUpDisclosure)
 	row("", noMonthlyLimit)
 	fmt.Fprintf(w, "\nUpgrade to Pro: %s\n", status.AddCardURL)
