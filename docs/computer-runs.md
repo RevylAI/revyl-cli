@@ -209,9 +209,26 @@ directory. Relative file-operation paths also start there: `notes.txt` means
 `/Users/computer/workspace/notes.txt`, not `/Users/computer/notes.txt`.
 The workspace's `Library/Keychains` is a link to the account's login keychains,
 so an app started from `exec`, such as Chrome, finds its keychain instead of
-asking for one. Command-line tools that `exec` runs directly, such as
-`security`, run outside the desktop session and don't see the login keychain.
-To run one in the desktop session, wrap it in a shell like this:
+asking for one.
+
+While `computer` is logged in to the desktop, which it is unless you turn
+automatic login off, a computer started from a current image runs each `exec`
+command inside that desktop session. Screen & System Audio Recording,
+Accessibility, and Automation of System Events, Finder, TextEdit, Safari,
+Terminal and Chrome for Testing are already allowed for those commands, so
+`screencapture`, screenshot tools, AppleScript UI scripting through System
+Events and accessibility automation run without a permission prompt:
+
+```bash
+revyl computer exec "$C1" -- screencapture -x /Users/computer/workspace/screen.png
+```
+
+`DYLD_*` variables you pass with `--env` don't reach a command in the desktop
+session. A computer from an older image, including a persistent computer whose
+disk was saved before this change, runs `exec` commands outside the desktop
+session: they can't capture the screen or drive the UI, and command-line tools
+such as `security` don't see the login keychain. To run one in the desktop
+session there, wrap it in a shell like this:
 
 ```bash
 revyl computer exec "$C1" -- /bin/zsh -lc \
