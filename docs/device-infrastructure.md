@@ -435,7 +435,7 @@ routes. If the session loses the tunnel
 within about a minute. The CLI and the session's forwarder reconnect on their
 own when the relay restarts. A second tunnel on the same session replaces the
 first: the first CLI then stops with an error, and stopping it leaves the
-second in place. For a Mac computer and the
+second in place. For a Revyl computer and the
 sessions it hosts, use `revyl computer tunnel` (see
 [Computer runs](computer-runs.md)).
 

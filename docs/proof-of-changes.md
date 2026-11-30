@@ -47,9 +47,10 @@ silently dropping them.
 
 ## Prove on a Mac
 
-`pr_review.proof_of_changes.macos` also proves each pull request on a Mac
-computer, prepared at the pull request head by a session profile. The agent may
-use the whole Mac and run any of the project's session profiles there; optional
+`pr_review.proof_of_changes.macos` also proves each pull request in a Revyl
+computer, a macOS workspace prepared at the pull request head by a session
+profile. The agent builds, runs and tests the change there and may run any of
+the project's session profiles; optional
 targets name starting points Revyl checks first:
 
 ```yaml
@@ -117,7 +118,7 @@ Revyl reads which session profiles exist from the project's published
 configuration, the default branch's or the last `revyl config push`, while
 each profile's script comes from the pull request's head, so a profile added in
 a pull request runs in proofs only after it merges.
-See [Proof on a Mac](https://docs.revyl.com/agents/proof-mac) for who can use
+See [Proof on macOS](https://docs.revyl.com/agents/proof-mac) for who can use
 it, the profile script, the profiles the agent can run during the proof,
 examples, and what each Inconclusive cause means.
 

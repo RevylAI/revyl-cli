@@ -1,6 +1,6 @@
-# Local inference on Mac computers
+# Local inference on Revyl computers
 
-A Mac computer created with local inference runs on a host that has its own
+A Revyl computer created with local inference runs on a host that has its own
 vision model loaded. The computer's plain-language steps and clicks by
 description are then answered by that model, next to the computer, instead of
 only by Revyl's hosted grounding, and app sessions inside the computer can use
@@ -12,9 +12,9 @@ behind the computer's own steps (see
 Local inference is macOS only and is included in paid plans. In an
 organization on the Free plan, `create --inference` is refused with
 `inference_not_enabled` (HTTP 403) and nothing is created; upgrade the
-organization's plan to use it. A computer created with `--inference` bills Mac
-computer time like any other computer; local inference has no meter or price of
-its own.
+organization's plan to use it. A computer created with `--inference` bills its
+agent session time like any other computer; local inference is included in the
+session, with no separate meter.
 
 This page walks through it end to end. [Local inference](computer-runs.md#local-inference)
 in the computer runs guide is the reference for every flag, result field and

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.113-9D61FF" alt="Version" /></a>
+  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.114-9D61FF" alt="Version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/RevylAI/homebrew-tap"><img src="https://img.shields.io/badge/brew-RevylAI/tap/revyl-orange" alt="Homebrew" /></a>
   <a href="https://pypi.org/project/revyl/"><img src="https://img.shields.io/pypi/v/revyl" alt="PyPI" /></a>
@@ -17,7 +17,7 @@
 
 ---
 
-Revyl is verification infrastructure for cloud agents. Coding agents check each change on Revyl's web browsers, iOS simulators, Android emulators and macOS computers, and Atlas keeps a record of the app's screens and flows. Teams can also write tests in natural language. Revyl supports Expo / React Native / Flutter / native builds and integrates with your CI pipeline and AI coding tools.
+Revyl is verification infrastructure for cloud agents. Coding agents check each change on Revyl's web browsers, iOS simulators, Android emulators and macOS workspaces, and Atlas keeps a record of the app's screens and flows. Teams can also write tests in natural language. Revyl supports Expo / React Native / Flutter / native builds and integrates with your CI pipeline and AI coding tools.
 
 ## For coding agents
 

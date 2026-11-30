@@ -1,12 +1,13 @@
 # Computer runs
 
-`revyl computer` and `revyl device start --computer` run on macOS computers,
-which come with Pro. Add a card with `revyl billing add-card` to unlock them;
-your 1,200 free device minutes a month still cover macOS. On the Free plan,
+`revyl computer` and `revyl device start --computer` run in Revyl computers,
+macOS workspaces where an agent builds, runs and tests apps. They come with Pro.
+Add a card with `revyl billing add-card` to unlock them; your 1,200 free device
+minutes a month still cover their sessions. On the Free plan,
 `revyl computer create` returns `computer_not_enabled` (HTTP 403) without
 creating anything until a card is added, and prints the Billing link that adds
 one (for a member, the link to send an owner or admin); with `--json` that link
-is `billing_url` beside `billing_action`. Other paid plans that include macOS
+is `billing_url` beside `billing_action`. Other paid plans that include Revyl
 computers keep them; if yours doesn't, contact support@revyl.ai.
 
 `revyl computer` addresses an explicit computer-run UUID. It does not select an
@@ -32,7 +33,7 @@ also needs the payer's compute credits and fails with a billing error
 create, run operations on or stop a computer (`forbidden`). A computer keeps that slot until its cleanup is confirmed, so a
 computer that reads `failed`, `owner_lost` or `stopped` with release `unknown`
 still holds it. `revyl computer stop` on that computer frees the slot once its
-cleanup can be confirmed. macOS computers can host iOS and Web app sessions
+cleanup can be confirmed. Revyl computers can host iOS and Web app sessions
 when their hosting capability includes those platforms.
 
 Partner connection credentials can create, read, stop and run operations on
@@ -200,7 +201,7 @@ A profile still running at the timeout makes create stop the computer and exit
 pass `--session-profile none`. Other refusals, such as a profile the project
 doesn't define, print Revyl's sentence.
 
-[Session profiles on a Mac computer](https://docs.revyl.com/devices/session-profiles#on-a-mac-computer)
+[Session profiles in a Revyl computer](https://docs.revyl.com/devices/session-profiles#on-a-mac-computer)
 describes where and how the script runs, which outputs apply, and how the
 repository is checked out. App sessions started inside the computer still run
 no profile.
@@ -398,7 +399,7 @@ An ordinary computer is deleted when it stops. A persistent computer keeps its
 whole disk instead, so it can start again later under the same ID with your
 files, Homebrew installs, repositories, LaunchAgents, simulators and other
 system changes in place. Persistent computers are macOS only.
-[Persistent Mac computers](https://docs.revyl.com/computers/persistent) has a
+[Persistent computers](https://docs.revyl.com/computers/persistent) has a
 quickstart and guides for coding agents, CI from a snapshot and troubleshooting.
 
 ```sh
@@ -489,7 +490,7 @@ computer and create a new one. `saved_disk_expires_at` is when that begins: it
 shows in the `SAVE EXPIRES` column of `list --persistent`, the `Save expires`
 row of `get`, and the `start` and `stop` lines. A computer created from a
 snapshot that hasn't saved its own disk yet shows the snapshot's. It is empty
-before a first save otherwise, and for a save that never ends. A persistent computer bills Mac computer time like
+before a first save otherwise, and for a save that never ends. A persistent computer bills agent session time like
 any other computer, only while a run is running. Its saved disk and snapshots
 bill as [storage](#storage-pricing).
 
@@ -579,7 +580,7 @@ snapshot ID or name; `delete` asks for confirmation in a terminal and needs
 `state=deleted`; its name stops resolving once it is deleted, so deleting it
 again by name answers `inaccessible`.
 
-`create --from-snapshot S1` (an ID or name) creates a new persistent macOS
+`create --from-snapshot S1` (an ID or name) creates a new persistent Revyl
 computer whose disk starts as the snapshot's. It implies `--persistent` and
 gets its own ID. Create as many
 computers from one snapshot as you need; each is independent. When the new
@@ -615,8 +616,8 @@ changes a computer already created from it.
 
 Saved disks and snapshots bill at $0.04 per GB-month,
 with no free allowance.
-They're one line, Computer storage, charged to the same credit as Mac computer
-minutes. A GB is 1,000,000,000 bytes.
+They're one line, Computer storage, charged to the same credit as computer
+session time. A GB is 1,000,000,000 bytes.
 
 - **What counts:** each persistent computer's current saved disk, plus the
   saves your snapshots keep. Each stored chunk counts once, even when several
@@ -629,7 +630,7 @@ minutes. A GB is 1,000,000,000 bytes.
 - **Measured:** once a day, in UTC. Each day adds that day's GB divided by the
   number of days in the month, so a month bills your average stored GB.
 - **Where to see it:** Billing & Usage in the Revyl app shows Computer storage
-  beside computer minutes.
+  beside Computers usage.
 - **To reduce it:** `snapshot delete` the snapshots and `delete` the persistent
   computers you no longer need; they stop counting from the next daily
   measurement. A snapshot of a deleted computer keeps that one save until you
@@ -791,7 +792,7 @@ that found the target. The hosted MCP's `device_instruction` and
 
 ### Local inference
 
-[Local inference on Mac computers](computer-inference.md) walks through this
+[Local inference on Revyl computers](computer-inference.md) walks through this
 end to end. This section is the reference.
 
 Local inference is included in paid plans. In an organization on the Free plan,
@@ -874,8 +875,9 @@ The local model clicks only a point it has checked. A point it cannot confirm, a
 statement it cannot settle and a value it cannot read are `uncertain`, never a
 pass. An uncertain instruction clicks nothing.
 
-A computer created with `--inference` bills Mac computer time like any other
-computer; local inference has no meter or price of its own.
+A computer created with `--inference` bills its agent session time like any
+other computer; local inference is included in the session, with no separate
+meter.
 
 | Code | HTTP | When | What to do |
 | --- | --- | --- | --- |
@@ -986,7 +988,7 @@ computer. The choice is fixed when the session starts. See
 
 ### Coding agents inside a computer
 
-A Mac computer carries a guide for coding agents at
+A Revyl computer carries a guide for coding agents at
 `/opt/revyl/computer-guide.md`. The image writes it when it is built, from what
 that image can host: the iPhone models and iOS runtime its hosted sessions run,
 the browser, and how many of each run at once. `xcrun simctl list` in the

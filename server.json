@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.revyl/revyl",
   "title": "Revyl",
-  "description": "iOS simulators, Android emulators, web browsers and macOS computers for agents to verify their work",
+  "description": "iOS simulators, Android emulators, web browsers and macOS workspaces for agents to verify their work",
   "websiteUrl": "https://revyl.com",
   "repository": {
     "url": "https://github.com/RevylAI/revyl-cli",
