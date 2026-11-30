@@ -55,9 +55,9 @@ func addComputerScreenCommands(parent *cobra.Command) {
 		command.RunE = func(cmd *cobra.Command, args []string) error {
 			return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 				if len(args) != 1 {
-					return nil, errors.New("computer screen command requires exactly one computer UUID")
+					return nil, errors.New("computer screen command requires exactly one computer UUID or name")
 				}
-				id, err := parseComputerUUID(args[0])
+				id, err := resolveComputerID(cmd, invocation, args[0])
 				if err != nil {
 					return nil, err
 				}

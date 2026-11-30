@@ -433,9 +433,9 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	extend.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 1 {
-				return nil, errors.New("computer command requires exactly one computer UUID")
+				return nil, errors.New("computer command requires exactly one computer UUID or name")
 			}
-			id, err := parseComputerUUID(args[0])
+			id, err := resolveComputerID(cmd, invocation, args[0])
 			if err != nil {
 				return nil, err
 			}
@@ -498,16 +498,9 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 		leaf.RunE = func(cmd *cobra.Command, args []string) error {
 			return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 				if len(args) != 1 {
-					return nil, errors.New("computer command requires exactly one computer UUID")
+					return nil, errors.New("computer command requires exactly one computer UUID or name")
 				}
-				id, err := parseComputerUUID(args[0])
-				var client *api.Client
-				if err != nil && (action == "get" || action == "stop") && api.ValidComputerName(args[0]) {
-					if client, err = computerClient(cmd); err == nil {
-						id, err = client.ResolvePersistentComputer(cmd.Context(), args[0])
-						invocation.addressedByName = true
-					}
-				}
+				id, err := resolveComputerID(cmd, invocation, args[0])
 				if err != nil {
 					return nil, err
 				}
@@ -517,10 +510,9 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 						return nil, err
 					}
 				}
-				if client == nil {
-					if client, err = computerClient(cmd); err != nil {
-						return nil, err
-					}
+				client, err := computerClient(cmd)
+				if err != nil {
+					return nil, err
 				}
 				switch action {
 				case "get":
@@ -582,9 +574,9 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 	export.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 1 {
-				return nil, errors.New("computer export requires exactly one computer UUID")
+				return nil, errors.New("computer export requires exactly one computer UUID or name")
 			}
-			id, err := parseComputerUUID(args[0])
+			id, err := resolveComputerID(cmd, invocation, args[0])
 			if err != nil {
 				return nil, err
 			}
@@ -610,9 +602,9 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 	getOperation.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 2 {
-				return nil, errors.New("operation get requires computer and operation UUIDs")
+				return nil, errors.New("operation get requires a computer UUID or name and an operation UUID")
 			}
-			id, err := parseComputerUUID(args[0])
+			id, err := resolveComputerID(cmd, invocation, args[0])
 			if err != nil {
 				return nil, err
 			}
@@ -651,6 +643,7 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 	write.Flags().String("from", "", "Read local input from a file or - (required)")
 	files.AddCommand(read, write, newComputerOperationCommand("stat C1 PATH", "Read typed file metadata", "file_stat"))
 	command.AddCommand(files)
+	addComputerFileTransferCommands(command)
 	process := &cobra.Command{Use: "process", Short: "Inspect and terminate only run-owned process handles", RunE: computerHelp}
 	list := newComputerOperationCommand("list C1", "List run-owned process handles", "process_list")
 	list.Flags().Int("max-items", api.ComputerMaxItems, "Maximum process handles (1-64)")
@@ -740,9 +733,9 @@ func newComputerSnapshotCommand() *cobra.Command {
 	save.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 1 {
-				return nil, errors.New("computer snapshot save requires exactly one computer UUID")
+				return nil, errors.New("computer snapshot save requires exactly one computer UUID or name")
 			}
-			id, err := parseComputerUUID(args[0])
+			id, err := resolveComputerID(cmd, invocation, args[0])
 			if err != nil {
 				return nil, err
 			}
@@ -955,9 +948,9 @@ func newComputerOperationCommand(use, short, kind string) *cobra.Command {
 	command.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) == 0 {
-				return nil, errors.New("an explicit computer UUID is required")
+				return nil, errors.New("an explicit computer UUID or name is required")
 			}
-			id, err := parseComputerUUID(args[0])
+			id, err := resolveComputerID(cmd, invocation, args[0])
 			if err != nil {
 				return nil, err
 			}
@@ -1015,7 +1008,7 @@ func newComputerOperationCommand(use, short, kind string) *cobra.Command {
 				err = request.Command.FromComputerExec(exec)
 			case "file_read", "file_write", "file_stat":
 				if len(args) != 2 {
-					return nil, errors.New("file operation requires computer UUID and guest-relative path")
+					return nil, errors.New("file operation requires a computer UUID or name and a guest-relative path")
 				}
 				if err := api.ValidateComputerPath(args[1]); err != nil {
 					return nil, err
@@ -1041,7 +1034,7 @@ func newComputerOperationCommand(use, short, kind string) *cobra.Command {
 				}
 			case "process_list":
 				if len(args) != 1 {
-					return nil, errors.New("process list requires exactly one computer UUID")
+					return nil, errors.New("process list requires exactly one computer UUID or name")
 				}
 				limit, _ := cmd.Flags().GetInt("max-items")
 				err = request.Command.FromComputerProcessList(api.ComputerProcessList{MaxItems: &limit, TimeoutMs: &timeoutMs})
@@ -1092,6 +1085,22 @@ func computerExecEnv(entries []string) (map[string]string, error) {
 		env[name] = value
 	}
 	return env, nil
+}
+
+// resolveComputerID reads a computer's canonical UUID, or resolves a live
+// persistent computer's name to that computer's ID.
+func resolveComputerID(cmd *cobra.Command, invocation *computerInvocation, value string) (uuid.UUID, error) {
+	if _, err := uuid.Parse(value); err == nil || !api.ValidComputerName(value) {
+		return parseComputerUUID(value)
+	}
+	client, err := computerClient(cmd)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if invocation != nil {
+		invocation.addressedByName = true
+	}
+	return client.ResolvePersistentComputer(cmd.Context(), value)
 }
 
 func parseComputerUUID(value string) (uuid.UUID, error) {
@@ -1643,6 +1652,44 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			}
 		} else if err := writeComputerExport(cmd.ErrOrStderr(), result); err != nil {
 			return err
+		}
+	case *computerTransferResult:
+		completion.DomainStatus = result.State
+		analytics.SetCommandCompletion(cmd.Context(), completion)
+		switch {
+		case result.State == string(api.ComputerFileTransferStatePending):
+			exitCode, exitMessage = 124, fmt.Sprintf("computer %s %s is still running inside the computer after 10 minutes", result.Direction, result.TransferID)
+			if result.Direction == "upload" {
+				exitMessage += fmt.Sprintf("; check the file with revyl computer files stat %s %s before retrying, since a retry starts a new transfer", result.ComputerSessionID, computerPrintable(result.RemotePath))
+			} else {
+				exitMessage += "; retry the download once it has had time to finish"
+			}
+		case result.State != string(api.ComputerFileTransferStateSucceeded):
+			exitCode, exitMessage = 1, "computer "+result.Direction+" failed: "+result.ErrorCode
+			if reason, ok := computerTransferErrors[result.ErrorCode]; ok {
+				exitMessage += ": " + reason
+			}
+			switch result.ErrorCode {
+			case "timed_out":
+				exitCode = 124
+			case "unknown":
+				exitCode = 125
+			}
+		}
+		if jsonOutput {
+			if err := writeComputerJSON(cmd.OutOrStdout(), result, api.ComputerMaxResponseJSON); err != nil {
+				return err
+			}
+		} else if result.State == string(api.ComputerFileTransferStateSucceeded) {
+			from, to := result.LocalPath, result.RemotePath
+			if result.Direction == "download" {
+				from, to = to, from
+			}
+			size := 0
+			if result.SizeBytes != nil {
+				size = *result.SizeBytes
+			}
+			fmt.Fprintf(cmd.ErrOrStderr(), "%sed %s to %s (%d bytes)\n", map[string]string{"upload": "Upload", "download": "Download"}[result.Direction], computerPrintable(from), computerPrintable(to), size)
 		}
 	case *computerInvocation:
 		completion.DomainStatus = "pending"

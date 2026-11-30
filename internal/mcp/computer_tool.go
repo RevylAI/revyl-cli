@@ -12,6 +12,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 )
 
@@ -28,7 +29,8 @@ var computerActions = []string{
 }
 
 type ComputerToolInput struct {
-	ComputerSessionID string   `json:"computer_session_id" jsonschema:"required,Computer run UUID to target exactly."`
+	ComputerSessionID string   `json:"computer_session_id,omitempty" jsonschema:"Computer run UUID to target exactly; give it or computer_name."`
+	ComputerName      string   `json:"computer_name,omitempty" jsonschema:"A persistent computer's name, in place of computer_session_id: its current run."`
 	Action            string   `json:"action" jsonschema:"required,Operation: screenshot zoom left_click right_click middle_click double_click triple_click mouse_move left_click_drag left_mouse_down left_mouse_up scroll type key hold_key wait or cursor_position."`
 	Coordinate        []int    `json:"coordinate,omitempty" jsonschema:"Screenshot-space [x,y] coordinate."`
 	StartCoordinate   []int    `json:"start_coordinate,omitempty" jsonschema:"Screenshot-space [x,y] drag start coordinate."`
@@ -54,7 +56,7 @@ func (s *Server) registerComputerTool() {
 	tool := &mcp.Tool{
 		Meta:        screenshotAppToolMeta(),
 		Name:        "computer",
-		Description: "Anthropic-style desktop control on an exact computer_session_id. Coordinates use screenshot pixels (1280x720 for 1920x1080), unchanged by zoom. Returns PNG and cursor. Click/scroll text accepts Shift/Control/Option/Command; type accepts any Unicode text up to 500 chars/1500 UTF-8 bytes; newline/tab are the only control chars. hold_key clamps to 5s and accepts one chord; waits clamp to 10s. Never retry uncertain input; screenshot first.",
+		Description: "Anthropic-style desktop control on an exact computer_session_id, or a persistent computer named by computer_name. Coordinates use screenshot pixels (1280x720 for 1920x1080), unchanged by zoom. Returns PNG and cursor. Click/scroll text accepts Shift/Control/Option/Command; type accepts any Unicode text up to 500 chars/1500 UTF-8 bytes; newline/tab are the only control chars. hold_key clamps to 5s and accepts one chord; waits clamp to 10s. Never retry uncertain input; screenshot first.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:           "Control Computer Screen",
 			OpenWorldHint:   boolPtr(true),
@@ -119,9 +121,10 @@ func computerToolInputSchema() map[string]any {
 	}
 	return map[string]any{
 		"type": "object", "additionalProperties": false,
-		"required": []string{"computer_session_id", "action"},
+		"required": []string{"action"},
 		"properties": map[string]any{
 			"computer_session_id": map[string]any{"type": "string", "minLength": 1, "maxLength": 128},
+			"computer_name":       map[string]any{"type": "string", "minLength": 1, "maxLength": 64},
 			"action":              map[string]any{"type": "string", "enum": computerActions},
 			"coordinate":          coordinate,
 			"start_coordinate":    coordinate,
@@ -145,11 +148,11 @@ func (s *Server) handleComputer(
 			Error: failure.Message,
 		}, nil
 	}
-	id, err := uuid.Parse(strings.TrimSpace(input.ComputerSessionID))
-	if err != nil || id == uuid.Nil {
-		return computerToolFailure(errors.New("computer_session_id must be a nonzero UUID"))
-	}
 	if err := validateComputerToolInput(input); err != nil {
+		return computerToolFailure(err)
+	}
+	id, err := s.computerToolTarget(ctx, input)
+	if err != nil {
 		return computerToolFailure(err)
 	}
 
@@ -189,6 +192,27 @@ func (s *Server) handleComputer(
 	}
 	output.Width, output.Height = screenshot.Width, screenshot.Height
 	return nativeImageResult(image), output, nil
+}
+
+// computerToolTarget is the exact run computer_session_id names, or the ID of
+// the persistent computer computer_name names, whose current run the API acts on.
+func (s *Server) computerToolTarget(ctx context.Context, input ComputerToolInput) (uuid.UUID, error) {
+	idText, name := strings.TrimSpace(input.ComputerSessionID), strings.TrimSpace(input.ComputerName)
+	switch {
+	case idText != "" && name != "":
+		return uuid.Nil, errors.New("give computer_session_id or computer_name, not both")
+	case name != "":
+		if !api.ValidComputerName(name) {
+			return uuid.Nil, errors.New("computer_name must be " + api.ComputerNameRule)
+		}
+		analytics.SetMCPToolCallProperties(ctx, map[string]interface{}{"computer_addressed_by": "name"})
+		return s.apiClient.ResolvePersistentComputer(ctx, name)
+	}
+	id, err := uuid.Parse(idText)
+	if err != nil || id == uuid.Nil {
+		return uuid.Nil, errors.New("computer_session_id must be a nonzero UUID, or give computer_name")
+	}
+	return id, nil
 }
 
 func computerToolFailure(err error) (*mcp.CallToolResult, ComputerToolOutput, error) {

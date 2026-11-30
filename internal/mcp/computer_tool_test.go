@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http"
@@ -232,6 +233,34 @@ func TestComputerToolInvalidInputErrorsDoNotEchoSecretsOrCoordinates(t *testing.
 				t.Fatalf("invalid input error echoed caller data: %s", encoded)
 			}
 		}
+	}
+}
+
+func TestComputerToolTargetsANamedPersistentComputer(t *testing.T) {
+	fixture := computerToolScreenshotFixture(t)
+	var paths []string
+	server := newComputerToolTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/v1/computer-runs/persistent" {
+			fmt.Fprintf(w, `{"computers":[{"computer_id":%q,"name":"build-mac","state":"running","run_session_id":%q,"saved_at":null,"durable":false,"created_at":"2026-10-10T00:00:00Z"}],"total":1,"limit":1,"offset":0}`, computerToolSessionID, computerToolSessionID)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(fixture)
+	})
+
+	result := callServerTool(t, server, "computer", map[string]any{"action": "screenshot", "computer_name": "build-mac"})
+	both := callServerTool(t, server, "computer", map[string]any{"action": "screenshot", "computer_name": "build-mac", "computer_session_id": computerToolSessionID})
+
+	if result.IsError {
+		t.Fatalf("screenshot by name failed: %+v", result)
+	}
+	want := []string{"/api/v1/computer-runs/persistent", "/api/v1/computer-runs/" + computerToolSessionID + "/screen/screenshot"}
+	if !reflect.DeepEqual(paths, want) {
+		t.Fatalf("requests %v, want %v", paths, want)
+	}
+	if !both.IsError {
+		t.Fatal("a call naming both computer_session_id and computer_name was accepted")
 	}
 }
 

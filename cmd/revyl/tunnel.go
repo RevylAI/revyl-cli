@@ -514,7 +514,11 @@ reachable through the tunnel. A tunnel carries TCP only.`,
 }
 
 func runComputerTunnel(cmd *cobra.Command, args []string) error {
-	id, err := parseComputerUUID(args[0])
+	invocation := &computerInvocation{}
+	id, err := resolveComputerID(cmd, invocation, args[0])
+	if invocation.addressedByName {
+		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "tunnel", Properties: map[string]any{"computer_addressed_by": "name"}})
+	}
 	if err != nil {
 		return err
 	}

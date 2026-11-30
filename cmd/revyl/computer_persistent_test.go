@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/testutil"
 )
 
@@ -384,19 +386,32 @@ func TestComputerStartByNameRefusesAnAnswerForAnotherComputer(t *testing.T) {
 	}
 }
 
-func TestComputerGetByNameResolvesTheNameAndReadsThatComputer(t *testing.T) {
-	var paths []string
-	_, _, _ = runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		paths = append(paths, r.URL.Path+"?"+r.URL.RawQuery)
-		if r.URL.Path == "/api/v1/computer-runs/persistent" {
-			fmt.Fprintf(w, `{"computers":[%s],"total":1,"limit":1,"offset":0}`, namedComputerStatusJSON("build-mac"))
-			return
-		}
-		w.WriteHeader(http.StatusNotFound)
-	}, "get", "build-mac")
-	want := []string{"/api/v1/computer-runs/persistent?limit=1&name=build-mac", "/api/v1/computer-runs/" + persistentComputerID + "?"}
-	if strings.Join(paths, ",") != strings.Join(want, ",") {
-		t.Fatalf("requests %v, want %v", paths, want)
+func TestComputerCommandsByNameResolveTheNameAndAddressThatComputer(t *testing.T) {
+	for _, args := range [][]string{
+		{"get", "build-mac"},
+		{"exec", "build-mac", "--", "true"},
+		{"files", "stat", "build-mac", "notes.txt"},
+		{"screenshot", "build-mac"},
+		{"extend", "build-mac", "--timeout", "1h"},
+		{"snapshot", "save", "build-mac", "--name", "golden"},
+	} {
+		t.Run(args[0], func(t *testing.T) {
+			var paths []string
+			_, _, _ = runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+				paths = append(paths, r.URL.Path)
+				if r.URL.Path == "/api/v1/computer-runs/persistent" {
+					if r.URL.Query().Get("name") != "build-mac" {
+						t.Errorf("lookup query %q", r.URL.RawQuery)
+					}
+					fmt.Fprintf(w, `{"computers":[%s],"total":1,"limit":1,"offset":0}`, namedComputerStatusJSON("build-mac"))
+					return
+				}
+				w.WriteHeader(http.StatusNotFound)
+			}, args...)
+			if len(paths) != 2 || paths[0] != "/api/v1/computer-runs/persistent" || !strings.HasPrefix(paths[1], "/api/v1/computer-runs/"+persistentComputerID) {
+				t.Fatalf("requests %v, want the name lookup and then a request for %s", paths, persistentComputerID)
+			}
+		})
 	}
 }
 
@@ -450,5 +465,38 @@ func TestComputerRenameSetsAndClearsTheName(t *testing.T) {
 	}
 	if _, _, err := runPersistentComputerCommand(t, handler("x"), "rename", "build-mac", persistentComputerID); err == nil {
 		t.Fatal("rename accepted a UUID as a name")
+	}
+}
+
+func TestComputerTunnelToAnUnknownNameRecordsTheNameAddressedFailure(t *testing.T) {
+	testutil.SetHomeDir(t, t.TempDir())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"computers":[],"total":0,"limit":1,"offset":0}`)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("REVYL_BACKEND_URL", server.URL)
+	t.Setenv("REVYL_API_KEY", "fixture-key")
+	root := &cobra.Command{Use: "revyl", SilenceUsage: true, SilenceErrors: true}
+	root.AddCommand(newComputerCommand())
+	args := []string{"computer", "tunnel", "gone-mac", "3000"}
+	leaf, _, err := root.Find(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload analytics.TelemetryPayload
+	run := analytics.NewWithFlusher(analytics.Config{}, func(got analytics.TelemetryPayload) { payload = got }).StartCommand(leaf, args[2:])
+	root.SetContext(analytics.ContextWithCommandRun(context.Background(), run))
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs(args)
+	err = root.Execute()
+	run.Complete(err)
+	run.Flush()
+	if err == nil || len(payload.Events) == 0 {
+		t.Fatalf("tunnel to an unknown name: %v with %d events", err, len(payload.Events))
+	}
+	terminal := payload.Events[len(payload.Events)-1]
+	if terminal.Event != analytics.CliCommandFailedEvent || terminal.Properties["computer_addressed_by"] != "name" {
+		t.Fatalf("terminal event %s lost name addressing: %+v", terminal.Event, terminal.Properties)
 	}
 }

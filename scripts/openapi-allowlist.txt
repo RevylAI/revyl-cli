@@ -232,6 +232,12 @@ POST /api/v1/computer-runs/{computer_session_id}/inference/endpoint
 GET /api/v1/computer-runs/{computer_session_id}/sessions
 POST /api/v1/computer-runs/{computer_session_id}/extend
 POST /api/v1/computer-runs/{computer_session_id}/stop
+POST /api/v1/computer-runs/{computer_session_id}/files/uploads
+POST /api/v1/computer-runs/{computer_session_id}/files/uploads/{transfer_id}/commit
+GET /api/v1/computer-runs/{computer_session_id}/files/uploads/{transfer_id}
+POST /api/v1/computer-runs/{computer_session_id}/files/downloads
+GET /api/v1/computer-runs/{computer_session_id}/files/downloads/{transfer_id}
+DELETE /api/v1/computer-runs/{computer_session_id}/files/downloads/{transfer_id}
 
 GET /api/v1/apps/{app_id}/branches
 GET /api/v1/apps/{app_id}/branches/{branch_id}

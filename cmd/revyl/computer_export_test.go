@@ -198,7 +198,7 @@ func TestComputerExportRejectsInvalidArgumentsBeforeDispatch(t *testing.T) {
 	t.Setenv("REVYL_API_KEY", "")
 	for _, args := range [][]string{
 		{"--format", "atif", uuid.NewString()},
-		{"not-a-uuid"},
+		{"not a uuid"},
 		{uuid.Nil.String()},
 		{},
 		{uuid.NewString(), uuid.NewString()},

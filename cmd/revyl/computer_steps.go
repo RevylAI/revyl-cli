@@ -24,7 +24,7 @@ func addComputerStepCommands(parent *cobra.Command) {
 		command.Flags().String("engine", "auto", "Who answers: local (the computer's own model), hosted (Revyl's hosted grounding), or auto (local first, hosted as the fallback)")
 		command.RunE = func(cmd *cobra.Command, args []string) error {
 			return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
-				id, err := parseComputerUUID(args[0])
+				id, err := resolveComputerID(cmd, invocation, args[0])
 				if err != nil {
 					return nil, err
 				}

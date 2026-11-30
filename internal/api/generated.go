@@ -1625,6 +1625,7 @@ const (
 	ComputerAPIErrorDetail0StartFailed             ComputerAPIErrorDetail0 = "start_failed"
 	ComputerAPIErrorDetail0StepEngineBusy          ComputerAPIErrorDetail0 = "step_engine_busy"
 	ComputerAPIErrorDetail0StepEngineUnavailable   ComputerAPIErrorDetail0 = "step_engine_unavailable"
+	ComputerAPIErrorDetail0TransferNotFound        ComputerAPIErrorDetail0 = "transfer_not_found"
 )
 
 // Valid indicates whether the value is a known member of the ComputerAPIErrorDetail0 enum.
@@ -1701,6 +1702,8 @@ func (e ComputerAPIErrorDetail0) Valid() bool {
 	case ComputerAPIErrorDetail0StepEngineBusy:
 		return true
 	case ComputerAPIErrorDetail0StepEngineUnavailable:
+		return true
+	case ComputerAPIErrorDetail0TransferNotFound:
 		return true
 	default:
 		return false
@@ -2169,6 +2172,84 @@ func (e ComputerFileStatSummaryFileKind) Valid() bool {
 	case ComputerFileStatSummaryFileKindDirectory:
 		return true
 	case ComputerFileStatSummaryFileKindFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ComputerFileTransferDirection.
+const (
+	ComputerFileTransferDirectionDownload ComputerFileTransferDirection = "download"
+	ComputerFileTransferDirectionUpload   ComputerFileTransferDirection = "upload"
+)
+
+// Valid indicates whether the value is a known member of the ComputerFileTransferDirection enum.
+func (e ComputerFileTransferDirection) Valid() bool {
+	switch e {
+	case ComputerFileTransferDirectionDownload:
+		return true
+	case ComputerFileTransferDirectionUpload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ComputerFileTransferErrorCode.
+const (
+	ComputerFileTransferErrorCodeAccessDenied   ComputerFileTransferErrorCode = "access_denied"
+	ComputerFileTransferErrorCodeNotAFile       ComputerFileTransferErrorCode = "not_a_file"
+	ComputerFileTransferErrorCodeNotFound       ComputerFileTransferErrorCode = "not_found"
+	ComputerFileTransferErrorCodeSizeMismatch   ComputerFileTransferErrorCode = "size_mismatch"
+	ComputerFileTransferErrorCodeTimedOut       ComputerFileTransferErrorCode = "timed_out"
+	ComputerFileTransferErrorCodeTooLarge       ComputerFileTransferErrorCode = "too_large"
+	ComputerFileTransferErrorCodeTransferFailed ComputerFileTransferErrorCode = "transfer_failed"
+	ComputerFileTransferErrorCodeUnknown        ComputerFileTransferErrorCode = "unknown"
+	ComputerFileTransferErrorCodeWriteFailed    ComputerFileTransferErrorCode = "write_failed"
+)
+
+// Valid indicates whether the value is a known member of the ComputerFileTransferErrorCode enum.
+func (e ComputerFileTransferErrorCode) Valid() bool {
+	switch e {
+	case ComputerFileTransferErrorCodeAccessDenied:
+		return true
+	case ComputerFileTransferErrorCodeNotAFile:
+		return true
+	case ComputerFileTransferErrorCodeNotFound:
+		return true
+	case ComputerFileTransferErrorCodeSizeMismatch:
+		return true
+	case ComputerFileTransferErrorCodeTimedOut:
+		return true
+	case ComputerFileTransferErrorCodeTooLarge:
+		return true
+	case ComputerFileTransferErrorCodeTransferFailed:
+		return true
+	case ComputerFileTransferErrorCodeUnknown:
+		return true
+	case ComputerFileTransferErrorCodeWriteFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ComputerFileTransferState.
+const (
+	ComputerFileTransferStateFailed    ComputerFileTransferState = "failed"
+	ComputerFileTransferStatePending   ComputerFileTransferState = "pending"
+	ComputerFileTransferStateSucceeded ComputerFileTransferState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ComputerFileTransferState enum.
+func (e ComputerFileTransferState) Valid() bool {
+	switch e {
+	case ComputerFileTransferStateFailed:
+		return true
+	case ComputerFileTransferStatePending:
+		return true
+	case ComputerFileTransferStateSucceeded:
 		return true
 	default:
 		return false
@@ -8982,6 +9063,12 @@ type ComputerFailed struct {
 // ComputerFailedErrorCode defines model for ComputerFailed.ErrorCode.
 type ComputerFailedErrorCode string
 
+// ComputerFileDownloadCreate defines model for ComputerFileDownloadCreate.
+type ComputerFileDownloadCreate struct {
+	// PathB64 Padded URL-safe base64 of a UTF-8 guest-relative path to a regular file of at most 1,073,741,824 bytes.
+	PathB64 string `json:"path_b64"`
+}
+
 // ComputerFileRead defines model for ComputerFileRead.
 type ComputerFileRead struct {
 	Kind      string `json:"kind,omitempty"`
@@ -9048,6 +9135,57 @@ type ComputerFileStatSummary struct {
 
 // ComputerFileStatSummaryFileKind defines model for ComputerFileStatSummary.FileKind.
 type ComputerFileStatSummaryFileKind string
+
+// ComputerFileTransfer One upload into or download out of a computer's guest.
+//
+// A failed transfer names its cause in `error_code`. A succeeded download
+// carries `download_url` until `download_expires_at`; delete the download
+// once its bytes are fetched.
+type ComputerFileTransfer struct {
+	Direction         ComputerFileTransferDirection `json:"direction"`
+	DownloadExpiresAt *time.Time                    `json:"download_expires_at,omitempty"`
+
+	// DownloadUrl Presigned HTTPS GET URL for a succeeded download; a credential, so never log it.
+	DownloadUrl *string                        `json:"download_url,omitempty"`
+	ErrorCode   *ComputerFileTransferErrorCode `json:"error_code,omitempty"`
+	SizeBytes   *int                           `json:"size_bytes,omitempty"`
+	State       ComputerFileTransferState      `json:"state"`
+	TransferId  openapi_types.UUID             `json:"transfer_id"`
+}
+
+// ComputerFileTransferDirection defines model for ComputerFileTransfer.Direction.
+type ComputerFileTransferDirection string
+
+// ComputerFileTransferErrorCode defines model for ComputerFileTransfer.ErrorCode.
+type ComputerFileTransferErrorCode string
+
+// ComputerFileTransferState defines model for ComputerFileTransfer.State.
+type ComputerFileTransferState string
+
+// ComputerFileUpload A staged upload: PUT the file's bytes to `upload_url`, then commit it to a guest path.
+type ComputerFileUpload struct {
+	ExpiresAt  time.Time          `json:"expires_at"`
+	SizeBytes  int                `json:"size_bytes"`
+	TransferId openapi_types.UUID `json:"transfer_id"`
+
+	// UploadUrl Presigned HTTPS URL. PUT exactly size_bytes bytes to it with that Content-Length before expires_at; it is a credential, so never log it.
+	UploadUrl string `json:"upload_url"`
+}
+
+// ComputerFileUploadCommit defines model for ComputerFileUploadCommit.
+type ComputerFileUploadCommit struct {
+	// Append Append the uploaded bytes to the file, creating it when absent, instead of replacing it.
+	Append *bool `json:"append,omitempty"`
+
+	// PathB64 Padded URL-safe base64 of a UTF-8 guest-relative path, bounded to 1,024 decoded bytes; missing parent directories are created.
+	PathB64 string `json:"path_b64"`
+}
+
+// ComputerFileUploadCreate defines model for ComputerFileUploadCreate.
+type ComputerFileUploadCreate struct {
+	// SizeBytes Exact size of the file to upload, at most 1,073,741,824 bytes.
+	SizeBytes int `json:"size_bytes"`
+}
 
 // ComputerFileWrite defines model for ComputerFileWrite.
 type ComputerFileWrite struct {
@@ -15865,6 +16003,15 @@ type CreateComputerRunApiV1ComputerRunsPostJSONRequestBody = ComputerRunCreate
 
 // ExtendComputerRunApiV1ComputerRunsComputerSessionIdExtendPostJSONRequestBody defines body for ExtendComputerRunApiV1ComputerRunsComputerSessionIdExtendPost for application/json ContentType.
 type ExtendComputerRunApiV1ComputerRunsComputerSessionIdExtendPostJSONRequestBody = ComputerRunExtend
+
+// CreateComputerFileDownloadApiV1ComputerRunsComputerSessionIdFilesDownloadsPostJSONRequestBody defines body for CreateComputerFileDownloadApiV1ComputerRunsComputerSessionIdFilesDownloadsPost for application/json ContentType.
+type CreateComputerFileDownloadApiV1ComputerRunsComputerSessionIdFilesDownloadsPostJSONRequestBody = ComputerFileDownloadCreate
+
+// CreateComputerFileUploadApiV1ComputerRunsComputerSessionIdFilesUploadsPostJSONRequestBody defines body for CreateComputerFileUploadApiV1ComputerRunsComputerSessionIdFilesUploadsPost for application/json ContentType.
+type CreateComputerFileUploadApiV1ComputerRunsComputerSessionIdFilesUploadsPostJSONRequestBody = ComputerFileUploadCreate
+
+// CommitComputerFileUploadApiV1ComputerRunsComputerSessionIdFilesUploadsTransferIdCommitPostJSONRequestBody defines body for CommitComputerFileUploadApiV1ComputerRunsComputerSessionIdFilesUploadsTransferIdCommitPost for application/json ContentType.
+type CommitComputerFileUploadApiV1ComputerRunsComputerSessionIdFilesUploadsTransferIdCommitPostJSONRequestBody = ComputerFileUploadCommit
 
 // SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPostJSONRequestBody defines body for SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPost for application/json ContentType.
 type SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPostJSONRequestBody = ComputerOperationRequest

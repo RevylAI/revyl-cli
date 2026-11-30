@@ -36,7 +36,7 @@ eval. Exits 1 when the computer has no endpoint to offer.`,
 	command.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) > 1 {
-				return nil, errors.New("computer inference takes at most one computer UUID")
+				return nil, errors.New("computer inference takes at most one computer UUID or name")
 			}
 			value := strings.TrimSpace(os.Getenv("REVYL_COMPUTER_ID"))
 			if len(args) == 1 {
@@ -45,7 +45,7 @@ eval. Exits 1 when the computer has no endpoint to offer.`,
 			if value == "" {
 				return nil, errors.New("computer inference needs a computer UUID, or REVYL_COMPUTER_ID inside a computer")
 			}
-			id, err := parseComputerUUID(value)
+			id, err := resolveComputerID(cmd, invocation, value)
 			if err != nil {
 				return nil, err
 			}

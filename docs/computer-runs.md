@@ -89,6 +89,8 @@ revyl computer exec "$C1" --timeout 45m --cwd app --env CI=1 --env NPM_TOKEN -- 
 revyl computer files write "$C1" notes.txt --from local.bin --json
 revyl computer files read "$C1" notes.txt > downloaded.bin
 revyl computer files stat "$C1" notes.txt --json
+revyl computer upload "$C1" build.tgz app/build.tgz --json
+revyl computer download "$C1" app/dist.zip dist.zip --json
 revyl computer process list "$C1" --json
 revyl computer process inspect "$C1" "$HANDLE" --json
 revyl computer process terminate "$C1" "$HANDLE" --json
@@ -322,16 +324,37 @@ exec timeout over `5m` with `exec_options_unsupported` (HTTP 409) and runs
 nothing. Run the same command through a shell instead, for example
 `-- /bin/zsh -lc 'cd app && CI=1 make test'`.
 
-`files write` takes 65,536 bytes per call. To upload a larger file, write it in
-parts and join them, then compare checksums:
+`files write` takes 65,536 bytes per call. To move a larger file, use
+`upload` and `download`, which stream up to 1 GiB through Revyl's storage
+instead of the operation request:
 
 ```sh
-split -b 65536 build.tgz part.
-revyl computer exec "$C1" -- mkdir -p upload
-for part in part.*; do revyl computer files write "$C1" "upload/$part" --from "$part"; done
-revyl computer exec "$C1" -- /bin/sh -c 'cat upload/part.* > build.tgz && rm -r upload && shasum -a 256 build.tgz'
-shasum -a 256 build.tgz
+revyl computer upload "$C1" build.tgz app/build.tgz
+revyl computer upload "$C1" more.log logs/run.log --append
+revyl computer download "$C1" app/dist.zip dist.zip
 ```
+
+`upload` creates missing directories and replaces the remote file, or adds to
+its end with `--append`; an append writes a new copy and swaps it in, so an
+interrupted append leaves the file as it was. Both refuse a path through a
+symlink with `access_denied`, as the file commands do. `download` copies only a regular file and replaces the
+local file only once every byte has arrived. Each runs as one exec operation
+inside the computer, bounded by five minutes, and fails with an `error_code`
+such as `not_found`, `too_large`, `transfer_failed`, `size_mismatch` or
+`timed_out`; a timeout exits 124. The CLI waits up to 10 minutes; a transfer
+still running then also exits 124 and names its transfer ID, and an upload's
+remote file is worth checking with `files stat` before a retry. An upload's staged copy is deleted once it
+settles, and the CLI deletes a download's copy after fetching it. Revyl's
+storage also expires abandoned copies automatically after about a day, as a
+backstop rather than a deadline. Through the API, `POST
+/api/v1/computer-runs/{id}/files/uploads` returns a presigned `upload_url` for
+an exact `size_bytes`; `PUT` the bytes there, then `POST
+.../files/uploads/{transfer_id}/commit` with `path_b64` and `append`. `POST
+.../files/downloads` with `path_b64` answers a `download_url` once the transfer
+succeeds; `DELETE .../files/downloads/{transfer_id}` when the bytes are
+fetched. A transfer still running answers `state: pending`; read it with `GET
+.../files/uploads/{transfer_id}` or `GET .../files/downloads/{transfer_id}`
+until it settles. Presigned URLs are credentials: keep them out of logs.
 
 ## Persistent computers
 
@@ -469,10 +492,13 @@ revyl computer delete build-mac --yes
   deleting a computer frees its name. `create --name` and `rename` set it;
   `rename --clear` removes it. Computers created before names existed have none
   until you rename them.
-- **Where a name works:** `start`, `get`, `stop`, `delete` and `rename` take a
-  name wherever they take the computer's ID. Other commands, such as `exec` and
-  the screen commands, still take the ID; `get NAME --json` shows it as
-  `persistent.computer_id`.
+- **Where a name works:** every `revyl computer` command that takes a
+  computer's ID also takes its name, such as `start`, `get`, `stop`, `delete`,
+  `rename`, `exec`, `files`, `process`, the screen commands, `extend`, `tunnel`
+  and `snapshot save`, and acts on the computer's current run as the ID does.
+  `start`, `delete` and `rename` send the name to the API; the others first
+  look the name up with `list --persistent --name`. `revyl mcp serve`'s
+  `computer` tool takes `computer_name` in place of `computer_session_id`.
 - **Labels** are up to 16 `KEY=VALUE` pairs given at create with repeated
   `--label`, each key and value written like a name. They can't be changed
   later. `list --persistent --label KEY=VALUE` shows only computers carrying
@@ -482,8 +508,9 @@ revyl computer delete build-mac --yes
   `name=…` and `labels=…`; with `--json`, `name` is null for a computer without
   one and `labels` is `{}` without labels.
 - **Older servers:** a server that predates names refuses a name with
-  `invalid_request`, and the CLI says to use the ID. A list filter it ignores
-  is reported as an error rather than shown unfiltered.
+  `invalid_request`, and the CLI says to use the ID. A name lookup or list
+  filter it ignores is reported as an error rather than acting on, or showing,
+  another computer.
 
 ### Snapshots
 
@@ -1035,7 +1062,8 @@ lifetime. Exec accepts at most 64 arguments, 64 environment variables named
 directory and environment names and values. Exec keeps the
 first 1,048,576 bytes (1 MiB) of combined stdout/stderr; the command still runs to
 completion and reports its real exit code, and later output is dropped. Reads accept
-`--max-bytes 1..1048576`, writes accept at most 65,536 bytes, and process lists
+`--max-bytes 1..1048576`, writes accept at most 65,536 bytes, `upload` and
+`download` move at most 1 GiB (1,073,741,824 bytes), and process lists
 accept `--max-items 1..64`. Guest paths other than `--cwd` are
 relative, at most 1,024 UTF-8 bytes, without empty/dot/traversal components,
 controls, backslashes or colons. Local inputs must be regular files or stdin;
