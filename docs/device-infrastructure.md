@@ -55,6 +55,30 @@ otherwise of the app's default branch. If your build is on another branch, add
 live viewer link. Keep the session ID for the next steps; use the viewer to
 watch the device.
 
+To start an iOS simulator or Android emulator with a chosen text size or
+appearance, add `--font-size` and `--appearance`:
+
+```bash
+revyl device start --platform ios --app-id YOUR_IOS_APP_ID --font-size ax-xxxl --appearance dark
+revyl device start --platform android --app-id YOUR_ANDROID_APP_ID --font-size 2.0 --appearance dark
+```
+
+On iOS, `--font-size` takes a content size code: `xs`, `s`, `m`, `l`, `xl`,
+`xxl`, `xxxl`, `ax-m`, `ax-l`, `ax-xl`, `ax-xxl`, or `ax-xxxl`, where `l` is
+the default size and `ax-xxxl` the largest. On Android it takes a scale from 0.5
+to 2.0, where 1.0 is the default size and 2.0 is 200%. Each platform refuses the
+other's form with an error that names what to pass instead. A start that names
+no platform, and no app, build or device that sets one, is an iOS start.
+`--appearance` takes `light` or `dark`. The CLI refuses any other value before
+it starts a device. Revyl applies both before it
+launches the app, so the app's first screen renders with them, and they last
+for that session only. Physical iPhones keep their own settings, and Web
+sessions and sessions inside a computer refuse both flags. The session report
+shows the values a session started with under **Info**, in **Start Settings**,
+and records changes made during the session. `revyl device report --json` lists
+the same values in `launch_start_settings`, each with its `kind`, `key`, `label`,
+and `value`, and leaves the field out when the session set none.
+
 When `REVYL_COMPUTER_ID` is set, mobile `device start` uses that computer and
 the configured app's detected branch build. Pass `--app-id` or
 `--build-version-id` to choose explicitly, `--computer=none` to start a
@@ -346,6 +370,31 @@ Inspect the screenshots to confirm the app opened and the home command changed
 the screen. Your harness owns the assertions; a saved screenshot alone does
 not prove a test passed. See the [device command reference](https://docs.revyl.com/cli/command-reference)
 for taps, typing, app lifecycle, and other actions.
+
+To change the text size or appearance of a running iOS simulator or Android
+emulator without opening the Settings app:
+
+```bash
+revyl device set-font-size ax-xxxl --session-id "$SESSION_ID"
+revyl device set-appearance dark --session-id "$SESSION_ID" --json
+```
+
+`set-font-size` takes the same values as `--font-size`: a content size code on
+an iOS session and a scale such as `1.3` on an Android session.
+`set-appearance` takes `light` or `dark`. The CLI refuses any other value, and
+a size in the other platform's form, before it contacts the device. Both commands exit 0
+only when the device reports the change applied; a failure exits nonzero and
+prints nothing on stdout. With `--json`, `set-appearance dark` prints:
+
+```json
+{
+  "appearance": "dark",
+  "status": "set"
+}
+```
+
+`set-font-size ax-xxxl` prints the same shape with `"font_size": "ax-xxxl"`. Web
+sessions and physical iPhones refuse both commands.
 
 For supported foldable devices, see [live fold-state control](https://docs.revyl.com/reference/cli#live-fold-state).
 

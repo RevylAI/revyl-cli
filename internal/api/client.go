@@ -3884,6 +3884,10 @@ type DeviceExecutionModeConfig struct {
 	InitialOrientation string `json:"initial_orientation,omitempty"`
 
 	InitialLocale string `json:"initial_locale,omitempty"`
+
+	InitialFontSize string `json:"initial_font_size,omitempty"`
+
+	InitialAppearance string `json:"initial_appearance,omitempty"`
 }
 
 // StartDevice starts a device session and returns the augmented StartDeviceResult.

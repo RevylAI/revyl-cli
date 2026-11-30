@@ -3738,6 +3738,24 @@ func (e ExecuteTestAsyncAPIResponseTestDefinitionSource) Valid() bool {
 	}
 }
 
+// Defines values for ExecutionModeConfigInitialAppearance.
+const (
+	ExecutionModeConfigInitialAppearanceDark  ExecutionModeConfigInitialAppearance = "dark"
+	ExecutionModeConfigInitialAppearanceLight ExecutionModeConfigInitialAppearance = "light"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionModeConfigInitialAppearance enum.
+func (e ExecutionModeConfigInitialAppearance) Valid() bool {
+	switch e {
+	case ExecutionModeConfigInitialAppearanceDark:
+		return true
+	case ExecutionModeConfigInitialAppearanceLight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExplorationLaneStatus.
 const (
 	ExplorationLaneStatusBlocked   ExplorationLaneStatus = "blocked"
@@ -4005,6 +4023,66 @@ func (e IosStoreKitConfigRefUpsertRequestScopeType) Valid() bool {
 	case IosStoreKitConfigRefUpsertRequestScopeTypeBuild:
 		return true
 	case IosStoreKitConfigRefUpsertRequestScopeTypeTest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LaunchConfigEntryKind.
+const (
+	LaunchConfigEntryKindAppCleanup     LaunchConfigEntryKind = "app_cleanup"
+	LaunchConfigEntryKindAppInstall     LaunchConfigEntryKind = "app_install"
+	LaunchConfigEntryKindDeepLink       LaunchConfigEntryKind = "deep_link"
+	LaunchConfigEntryKindDeviceSetting  LaunchConfigEntryKind = "device_setting"
+	LaunchConfigEntryKindDeviceTarget   LaunchConfigEntryKind = "device_target"
+	LaunchConfigEntryKindEnv            LaunchConfigEntryKind = "env"
+	LaunchConfigEntryKindFoldState      LaunchConfigEntryKind = "fold_state"
+	LaunchConfigEntryKindFontSize       LaunchConfigEntryKind = "font_size"
+	LaunchConfigEntryKindLaunchArgument LaunchConfigEntryKind = "launch_argument"
+	LaunchConfigEntryKindLocale         LaunchConfigEntryKind = "locale"
+	LaunchConfigEntryKindLocation       LaunchConfigEntryKind = "location"
+	LaunchConfigEntryKindOrientation    LaunchConfigEntryKind = "orientation"
+	LaunchConfigEntryKindRealDevice     LaunchConfigEntryKind = "real_device"
+	LaunchConfigEntryKindStorekit       LaunchConfigEntryKind = "storekit"
+	LaunchConfigEntryKindWebSignIn      LaunchConfigEntryKind = "web_sign_in"
+	LaunchConfigEntryKindWebViewport    LaunchConfigEntryKind = "web_viewport"
+)
+
+// Valid indicates whether the value is a known member of the LaunchConfigEntryKind enum.
+func (e LaunchConfigEntryKind) Valid() bool {
+	switch e {
+	case LaunchConfigEntryKindAppCleanup:
+		return true
+	case LaunchConfigEntryKindAppInstall:
+		return true
+	case LaunchConfigEntryKindDeepLink:
+		return true
+	case LaunchConfigEntryKindDeviceSetting:
+		return true
+	case LaunchConfigEntryKindDeviceTarget:
+		return true
+	case LaunchConfigEntryKindEnv:
+		return true
+	case LaunchConfigEntryKindFoldState:
+		return true
+	case LaunchConfigEntryKindFontSize:
+		return true
+	case LaunchConfigEntryKindLaunchArgument:
+		return true
+	case LaunchConfigEntryKindLocale:
+		return true
+	case LaunchConfigEntryKindLocation:
+		return true
+	case LaunchConfigEntryKindOrientation:
+		return true
+	case LaunchConfigEntryKindRealDevice:
+		return true
+	case LaunchConfigEntryKindStorekit:
+		return true
+	case LaunchConfigEntryKindWebSignIn:
+		return true
+	case LaunchConfigEntryKindWebViewport:
 		return true
 	default:
 		return false
@@ -10842,6 +10920,9 @@ type ExecutionModeConfig struct {
 	// - NULL: Skip grounding (for testing/debugging)
 	GrounderType *GrounderType `json:"grounder_type,omitempty"`
 
+	// InitialAppearance Initial system appearance of a simulator or emulator: 'light' or 'dark'.
+	InitialAppearance *ExecutionModeConfigInitialAppearance `json:"initial_appearance,omitempty"`
+
 	// InitialFoldState Value of a ``set_fold_state`` step: which panel of a foldable is lit.
 	InitialFoldState *DeviceFoldState `json:"initial_fold_state,omitempty"`
 
@@ -10869,6 +10950,9 @@ type ExecutionModeConfig struct {
 	// SkipAppInstall Skip app installation during test execution
 	SkipAppInstall *bool `json:"skip_app_install,omitempty"`
 }
+
+// ExecutionModeConfigInitialAppearance Initial system appearance of a simulator or emulator: 'light' or 'dark'.
+type ExecutionModeConfigInitialAppearance string
 
 // ExplorationCancelResponse defines model for ExplorationCancelResponse.
 type ExplorationCancelResponse struct {
@@ -11587,6 +11671,9 @@ type LLMConfig struct {
 	// ReflectionModel LLM model for reflection, defaults to primary_model if not set
 	ReflectionModel *string `json:"reflection_model,omitempty"`
 }
+
+// LaunchConfigEntryKind defines model for LaunchConfigEntryKind.
+type LaunchConfigEntryKind string
 
 // LaunchConfigurationKind Stored app-launch configuration payload type.
 type LaunchConfigurationKind string
@@ -12978,6 +13065,7 @@ type ReportContextResponse struct {
 	LaunchEnvVarIds                 *[]string                                  `json:"launch_env_var_ids,omitempty"`
 	LaunchEnvVarKeys                *[]string                                  `json:"launch_env_var_keys,omitempty"`
 	LaunchEnvVarSnapshot            *[]LaunchEnvVarSnapshotEntry               `json:"launch_env_var_snapshot,omitempty"`
+	LaunchStartSettings             *[]ReportLaunchStartSetting                `json:"launch_start_settings,omitempty"`
 	Locale                          *string                                    `json:"locale,omitempty"`
 	NetworkRequestsPartial          *bool                                      `json:"network_requests_partial,omitempty"`
 	NetworkRequestsUrl              *string                                    `json:"network_requests_url,omitempty"`
@@ -13056,6 +13144,16 @@ type ReportContextStepResponse struct {
 
 // ReportContextStepResponseEffectiveStatus defines model for ReportContextStepResponse.EffectiveStatus.
 type ReportContextStepResponseEffectiveStatus string
+
+// ReportLaunchStartSetting One device setting a session started with, as its launch config recorded it.
+type ReportLaunchStartSetting struct {
+	Key  string                `json:"key"`
+	Kind LaunchConfigEntryKind `json:"kind"`
+
+	// Label The setting's row name under the report's Start Settings heading; a device setting is named by its key without an initial_ prefix.
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
 
 // ReportVideoTimelineAction One recorded action placed on its session recording.
 //

@@ -1016,10 +1016,28 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
   revyl device start --platform ios --all-branches
   revyl device start --platform android --app-url https://example.com/app.apk
   revyl device start --platform ios --json
+  revyl device start --platform ios --font-size ax-xxxl --appearance dark
+  revyl device start --platform android --font-size 2.0 --appearance dark
   revyl device start --platform ios --open=false`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		recordSetupRef(cmd)
 		platform, _ := cmd.Flags().GetString("platform")
+		initialFontSize, _ := cmd.Flags().GetString("font-size")
+		if strings.TrimSpace(initialFontSize) != "" {
+			parsed, err := api.ParseDeviceFontSize(initialFontSize, platform)
+			if err != nil {
+				return err
+			}
+			initialFontSize = parsed
+		}
+		initialAppearance, _ := cmd.Flags().GetString("appearance")
+		if strings.TrimSpace(initialAppearance) != "" {
+			parsed, err := api.ParseDeviceAppearance(initialAppearance)
+			if err != nil {
+				return err
+			}
+			initialAppearance = parsed
+		}
 		if !cmd.Flags().Changed("platform") {
 			inferred, err := inferDeviceStartPlatform(cmd)
 			if err != nil {
@@ -1048,6 +1066,13 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 			}
 		}
 		computerSessionID := computerSessionIDForStart(cmd)
+		if deviceName, _ := cmd.Flags().GetString("device-name"); strings.TrimSpace(initialFontSize) != "" && deviceName == "" && computerSessionID == "" {
+			if startPlatform, err := normalizeDeviceStartPlatform(platform); err == nil {
+				if _, err := api.ParseDeviceFontSize(initialFontSize, startPlatform); err != nil {
+					return err
+				}
+			}
+		}
 		inference, _ := cmd.Flags().GetString("inference")
 		inference = strings.TrimSpace(inference)
 		timeout, _ := cmd.Flags().GetInt("timeout")
@@ -1202,6 +1227,11 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 				selectedOsVersion = parts[1]
 			}
 		}
+		if strings.TrimSpace(initialFontSize) != "" {
+			if _, err := api.ParseDeviceFontSize(initialFontSize, platform); err != nil {
+				return err
+			}
+		}
 		if selectedDeviceModel != "" && !jsonOutput {
 			ui.PrintInfo("Device: %s", devicetargets.FormatPairLabel(devicetargets.DevicePair{
 				Model: selectedDeviceModel, Runtime: selectedOsVersion,
@@ -1257,6 +1287,8 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 			LaunchArguments:            launchArguments,
 			InitialLocale:              initialLocale,
 			InitialOrientation:         initialOrientation,
+			InitialFontSize:            initialFontSize,
+			InitialAppearance:          initialAppearance,
 			IdleTimeout:                time.Duration(timeout) * time.Second,
 			DeviceModel:                selectedDeviceModel,
 			OsVersion:                  selectedOsVersion,
@@ -4231,6 +4263,8 @@ func init() {
 	deviceStartCmd.Flags().StringArray("launch-env", nil, "Inline launch environment variable as KEY=VALUE applied to the app launch (repeatable; overrides --launch-var). On platform web, NAME alone sends the local variable NAME as a secret")
 	deviceStartCmd.Flags().String("locale", "", "Initial device locale identifier (e.g. en_US, fr_FR)")
 	deviceStartCmd.Flags().String("orientation", "", "Initial device orientation (portrait or landscape)")
+	deviceStartCmd.Flags().String("font-size", "", "Initial text size: on an iOS simulator a content size code (xs, s, m, l, xl, xxl, xxxl, ax-m to ax-xxxl; l is the default), on an Android emulator a scale from 0.5 to 2.0 (1.0 is the default, 2.0 is 200%)")
+	deviceStartCmd.Flags().String("appearance", "", "Initial appearance on an iOS simulator or Android emulator (light or dark)")
 	deviceStartCmd.Flags().Bool("json", false, "Output as JSON")
 	deviceStartCmd.Flags().Bool("device", false, "Interactively select device model and OS version")
 	deviceStartCmd.Flags().String("device-model", "", "Target device model (e.g. \"iPhone 16\")")

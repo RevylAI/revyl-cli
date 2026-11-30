@@ -150,6 +150,8 @@ func TestStartSessionInsideComputerRefusesBeforeAPIWork(t *testing.T) {
 		{"android launch environment", StartSessionOptions{Platform: "android", AppID: "app-123", LaunchEnv: map[string]string{"A": "1"}, ComputerSessionID: computerSessionID}},
 		{"android launch argument", StartSessionOptions{Platform: "android", AppID: "app-123", LaunchArguments: []string{"-flag"}, ComputerSessionID: computerSessionID}},
 		{"run option", StartSessionOptions{Platform: "ios", AppID: "app-123", InitialLocale: "fr_FR", ComputerSessionID: computerSessionID}},
+		{"font size", StartSessionOptions{Platform: "ios", AppID: "app-123", InitialFontSize: "1.3", ComputerSessionID: computerSessionID}},
+		{"appearance", StartSessionOptions{Platform: "ios", AppID: "app-123", InitialAppearance: "dark", ComputerSessionID: computerSessionID}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mgr := &DeviceSessionManager{

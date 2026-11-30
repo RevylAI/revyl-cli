@@ -173,6 +173,7 @@ func ValidateWebSessionStartOptions(opts StartSessionOptions) error {
 		{"launch_vars", len(opts.LaunchVars) > 0}, {"launch_arg_sets", len(opts.LaunchArgSets) > 0}, {"launch_arguments", len(opts.LaunchArguments) > 0},
 		{"disable_inherited_launch_vars", opts.DisableInheritedLaunchVars}, {"test_id", opts.TestID != ""},
 		{"skip_app_install", opts.SkipAppInstall}, {"orientation", opts.InitialOrientation != ""}, {"locale", opts.InitialLocale != ""},
+		{"font_size", opts.InitialFontSize != ""}, {"appearance", opts.InitialAppearance != ""},
 		{"device_model", opts.DeviceModel != ""}, {"os_version", opts.OsVersion != ""}, {"device_runner_id", opts.DeviceRunnerID != ""},
 	}
 	for _, input := range phoneInputs {

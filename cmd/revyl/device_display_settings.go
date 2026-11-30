@@ -1,0 +1,93 @@
+package main
+
+import (
+	"fmt"
+
+	"github.com/revyl/cli/internal/api"
+	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/spf13/cobra"
+)
+
+var deviceSetFontSizeCmd = &cobra.Command{
+	Use:   "set-font-size <size-code|scale>",
+	Short: "Set the text size of a running iOS simulator or Android emulator",
+	Long: `Set the system text size without opening the Settings app.
+
+On iOS pass a content size code: xs, s, m, l, xl, xxl, xxxl, ax-m, ax-l, ax-xl,
+ax-xxl or ax-xxxl, where l is the default size and ax-xxxl the largest. On
+Android pass a scale from 0.5 to 2.0, where 1.0 is the default size and 2.0 is
+200%. Each platform refuses the other's form.`,
+	Example: `  revyl device set-font-size ax-xxxl --session-id <ios-session-id> --json
+  revyl device set-font-size 1.3 --session-id <android-session-id>`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		fontSize, err := api.ParseDeviceFontSize(args[0], "")
+		if err != nil {
+			return err
+		}
+		if err := applyDeviceDisplaySetting(cmd, "set_font_size", func(platform string) (any, error) {
+			_, err := api.ParseDeviceFontSize(fontSize, platform)
+			return api.DeviceSetFontSizeRequest{Scale: fontSize}, err
+		}); err != nil {
+			return err
+		}
+		jsonOrPrint(cmd, struct {
+			FontSize string `json:"font_size"`
+			Status   string `json:"status"`
+		}{FontSize: fontSize, Status: "set"}, fmt.Sprintf("Font size set to %s", fontSize))
+		return nil
+	},
+}
+
+var deviceSetAppearanceCmd = &cobra.Command{
+	Use:   "set-appearance <light|dark>",
+	Short: "Switch a running iOS simulator or Android emulator between light and dark appearance",
+	Example: `  revyl device set-appearance dark -s 0
+  revyl device set-appearance light --session-id <session-id> --json`,
+	Args:      cobra.ExactArgs(1),
+	ValidArgs: []string{"light", "dark"},
+	RunE: func(cmd *cobra.Command, args []string) error {
+		appearance, err := api.ParseDeviceAppearance(args[0])
+		if err != nil {
+			return err
+		}
+		if err := applyDeviceDisplaySetting(cmd, "set_appearance", func(string) (any, error) {
+			return api.DeviceSetAppearanceRequest{Appearance: appearance}, nil
+		}); err != nil {
+			return err
+		}
+		jsonOrPrint(cmd, struct {
+			Appearance string `json:"appearance"`
+			Status     string `json:"status"`
+		}{Appearance: appearance, Status: "set"}, fmt.Sprintf("Appearance set to %s", appearance))
+		return nil
+	},
+}
+
+func applyDeviceDisplaySetting(cmd *cobra.Command, action string, requestFor func(platform string) (any, error)) error {
+	mgr, err := getDeviceSessionMgr(cmd)
+	if err != nil {
+		return err
+	}
+	session, err := resolveSessionTarget(cmd, mgr)
+	if err != nil {
+		return err
+	}
+	request, err := requestFor(session.Platform)
+	if err != nil {
+		return err
+	}
+	body, err := mgr.WorkerRequestOnSession(cmd.Context(), session, "/"+action, request)
+	if err != nil {
+		return err
+	}
+	return mcppkg.EnsureWorkerActionSucceeded(body, action)
+}
+
+func init() {
+	for _, cmd := range []*cobra.Command{deviceSetFontSizeCmd, deviceSetAppearanceCmd} {
+		cmd.Flags().Bool("json", false, "Output as JSON")
+		registerSessionTargetFlags(cmd)
+		deviceCmd.AddCommand(cmd)
+	}
+}

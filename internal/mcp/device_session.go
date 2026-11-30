@@ -358,6 +358,8 @@ type StartSessionOptions struct {
 
 	InitialOrientation string
 	InitialLocale      string
+	InitialFontSize    string
+	InitialAppearance  string
 
 	// IdleTimeout overrides the platform default idle timeout when non-zero.
 	IdleTimeout time.Duration
@@ -402,8 +404,8 @@ func ValidateComputerSessionStart(opts StartSessionOptions, platform, computerSe
 	if platform != "ios" && (len(opts.LaunchVars) > 0 || len(opts.LaunchArgSets) > 0 || len(opts.LaunchEnv) > 0 || len(opts.LaunchArguments) > 0) {
 		return fmt.Errorf("only iOS sessions inside a computer accept launch variables, arguments and environment; omit them")
 	}
-	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialLocale) != "" {
-		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, orientation and locale")
+	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialLocale) != "" || strings.TrimSpace(opts.InitialFontSize) != "" || strings.TrimSpace(opts.InitialAppearance) != "" {
+		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, orientation, locale, font size and appearance")
 	}
 	if opts.SessionProfile.Runs() {
 		return fmt.Errorf("a session inside a computer starts without a session profile; pick none")
@@ -581,7 +583,9 @@ func (m *DeviceSessionManager) StartSession(
 	}
 	initialOrientation := strings.TrimSpace(opts.InitialOrientation)
 	initialLocale := strings.TrimSpace(opts.InitialLocale)
-	if opts.SkipAppInstall || initialOrientation != "" || initialLocale != "" {
+	initialFontSize := strings.TrimSpace(opts.InitialFontSize)
+	initialAppearance := strings.TrimSpace(opts.InitialAppearance)
+	if opts.SkipAppInstall || initialOrientation != "" || initialLocale != "" || initialFontSize != "" || initialAppearance != "" {
 		executionMode := &api.DeviceExecutionModeConfig{
 			SkipAppInstall: opts.SkipAppInstall,
 		}
@@ -593,6 +597,20 @@ func (m *DeviceSessionManager) StartSession(
 		}
 		if initialLocale != "" {
 			executionMode.InitialLocale = initialLocale
+		}
+		if initialFontSize != "" {
+			fontSize, err := api.ParseDeviceFontSize(initialFontSize, platform)
+			if err != nil {
+				return -1, nil, err
+			}
+			executionMode.InitialFontSize = fontSize
+		}
+		if initialAppearance != "" {
+			appearance, err := api.ParseDeviceAppearance(initialAppearance)
+			if err != nil {
+				return -1, nil, err
+			}
+			executionMode.InitialAppearance = appearance
 		}
 		req.RunConfig = &api.DeviceRunConfig{
 			ExecutionMode: executionMode,

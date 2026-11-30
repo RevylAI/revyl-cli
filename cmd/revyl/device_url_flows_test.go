@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -254,6 +255,66 @@ func TestDeviceReportCommand_BoundedDetailFlagsReachBackend(t *testing.T) {
 			}
 		})
 		server.Close()
+	}
+}
+
+func TestDeviceReportCommand_JSONListsStartSettingsOnlyWhenTheReportHasThem(t *testing.T) {
+	t.Setenv("REVYL_API_KEY", "test-api-key")
+	recordedStartSettings := `[{"kind":"font_size","key":"initial_font_size","label":"Font size","value":"2.0"},{"kind":"device_setting","key":"initial_appearance","label":"Appearance","value":"dark"}]`
+	for _, tc := range []struct {
+		name              string
+		report            string
+		wantStartSettings string
+	}{
+		{
+			name:              "started with a text size and an appearance",
+			report:            `{"id":"report-1","org_id":"org-1","launch_start_settings":` + recordedStartSettings + `}`,
+			wantStartSettings: recordedStartSettings,
+		},
+		{
+			name:   "started with no settings",
+			report: `{"id":"report-1","org_id":"org-1"}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(tc.report))
+			}))
+			defer server.Close()
+			t.Setenv("REVYL_BACKEND_URL", server.URL)
+			cmd := newDeviceReportTestCommand(context.Background())
+			for flag, value := range map[string]string{"session-id": "sess-report", "json": "true"} {
+				if err := cmd.Flags().Set(flag, value); err != nil {
+					t.Fatalf("set %s flag: %v", flag, err)
+				}
+			}
+
+			output := captureStdout(t, func() {
+				if err := deviceReportCmd.RunE(cmd, nil); err != nil {
+					t.Fatalf("device report error = %v", err)
+				}
+			})
+
+			var printed map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(output), &printed); err != nil {
+				t.Fatalf("unmarshal output: %v\noutput=%s", err, output)
+			}
+			startSettings, listed := printed["launch_start_settings"]
+			if tc.wantStartSettings == "" {
+				if listed {
+					t.Fatalf("launch_start_settings = %s, want the key omitted", startSettings)
+				}
+				return
+			}
+			var compact bytes.Buffer
+			if err := json.Compact(&compact, startSettings); err != nil {
+				t.Fatalf("compact launch_start_settings: %v", err)
+			}
+			if compact.String() != tc.wantStartSettings {
+				t.Fatalf("launch_start_settings = %s, want %s", compact.String(), tc.wantStartSettings)
+			}
+		})
 	}
 }
 
