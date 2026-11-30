@@ -26,7 +26,7 @@ revyl billing add-card --no-open     # Print the link instead
 - **Up to 1,200:** AI usage, builds and agent session time draw from the same monthly allowance.
 - **Auto-recharge:** $10 when credit drops under $2. Steps up as you use more. Set your own amount any time, or turn it off.
 - **Monthly limit:** none unless you set one. With a limit set, auto-recharge stays at its amount.
-- **Cancel Pro:** owners and admins cancel from Billing settings. You move to Free right away, auto-recharge turns off and the credit you bought stays. A credit pack bought in the last 14 days and never used can be refunded to its card as you cancel.
+- **Cancel Pro:** owners and admins cancel from Billing settings. You move to Free right away, auto-recharge turns off and the credit you bought stays. To refund an unused credit pack, contact billing support.
 - **Revyl computers**, macOS workspaces where agents build and test apps, come with Pro. Add a card to unlock them; your 1,200 free minutes still cover their sessions.
 - **Computer storage:** saved disks and snapshots of persistent computers, with no free allowance. See [Storage pricing](computer-runs.md#storage-pricing).
 - **Devices at once:** iOS and Android devices and Revyl computers share them; Web sessions don't use them. Need more than 10? [Talk to us](https://cal.com/landseer-enga/book-a-demo).
