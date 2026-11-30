@@ -92,7 +92,7 @@ func newAtlasAnnotationsMembersCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			result, err := client.ListAtlasAnnotationMembers(cmd.Context(), query, limit)
+			result, err := client.ListOrganizationMembers(cmd.Context(), query, limit)
 			if err != nil {
 				return err
 			}
@@ -714,7 +714,7 @@ func resolveAnnotationMentions(ctx context.Context, client *api.Client, body str
 
 	bindings := make([]annotationMentionBinding, 0, len(pendingBindings))
 	for _, pending := range pendingBindings {
-		members, err := client.ListAtlasAnnotationMembers(ctx, pending.userID, 25)
+		members, err := client.ListOrganizationMembers(ctx, pending.userID, 25)
 		if err != nil {
 			return "", nil, fmt.Errorf("resolve mention %q: %w", pending.alias, err)
 		}

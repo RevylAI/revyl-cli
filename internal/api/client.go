@@ -343,6 +343,20 @@ func (e *APIError) DetailString(key string) string {
 	return str
 }
 
+func (e *APIError) DetailStrings(key string) []string {
+	if e == nil || e.DetailObject == nil {
+		return nil
+	}
+	values, _ := e.DetailObject[key].([]interface{})
+	strs := make([]string, 0, len(values))
+	for _, value := range values {
+		if str, ok := value.(string); ok {
+			strs = append(strs, str)
+		}
+	}
+	return strs
+}
+
 func (e *APIError) DetailBool(key string) bool {
 	if e == nil || e.DetailObject == nil {
 		return false
@@ -556,6 +570,9 @@ func parseAPIErrorBody(statusCode int, body []byte) *APIError {
 	if TestDefinitionRunErrorResponseCode(errResp.Code).Valid() {
 		apiError.FilePath = errResp.Path
 		apiError.FileLine = errResp.Line
+	}
+	if nextStep := strings.TrimSpace(apiError.DetailString("next_step")); nextStep != "" {
+		apiError.Hint = nextStep
 	}
 	billing := readBillingResponseFields(body)
 	apiError.BillingURL = billing.BillingURL

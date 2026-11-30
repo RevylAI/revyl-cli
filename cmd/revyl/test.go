@@ -93,7 +93,8 @@ var testCreateCmd = &cobra.Command{
 When --from-file is used, the name is optional and will be inferred from
 the YAML file's test.metadata.name field.
 When --from-session is used, the name is optional and will be inferred from
-the compiled session title.
+the compiled session title. An agent run can't compile a session yet: inside
+one, write the test as Revyl test YAML and pass it with --from-file.
 
 EXAMPLES:
   revyl test create login-flow --platform android
@@ -261,7 +262,7 @@ func init() {
 	testCreateCmd.Flags().BoolVar(&createTestForce, "force", false, "Update existing test if name already exists")
 	testCreateCmd.Flags().BoolVar(&createTestDryRun, "dry-run", false, "Show what would be created without creating")
 	testCreateCmd.Flags().StringVar(&createTestFromFile, "from-file", "", "Create test from YAML file (copies to .revyl/tests/ and pushes)")
-	testCreateCmd.Flags().StringVar(&createTestFromSession, "from-session", "", "Create test from a completed device session")
+	testCreateCmd.Flags().StringVar(&createTestFromSession, "from-session", "", "Create test from a completed device session (not inside an agent run)")
 	testCreateCmd.Flags().IntVar(&createTestCompileTimeout, "compile-timeout", 120, "Seconds to wait while compiling a session")
 	testCreateCmd.Flags().BoolVar(&createTestInteractive, "interactive", false, "Create test interactively with real-time device feedback")
 	testCreateCmd.Flags().StringSliceVar(&createTestModules, "module", nil, "Module name or ID to insert as module_import block (can be repeated)")

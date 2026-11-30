@@ -230,6 +230,7 @@ func (s *Server) registerTools() {
 	s.registerRunInspectTools()
 	s.registerInvestigateTool()
 	s.registerManagePersistentComputersTool()
+	s.registerAgentRunTools()
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "run_test",

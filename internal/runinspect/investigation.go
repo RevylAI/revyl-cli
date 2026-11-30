@@ -30,10 +30,12 @@ type OmittedReportField struct {
 }
 
 type ReportInvestigationItem struct {
-	StepID        string                     `json:"step_id,omitempty"`
-	ActionID      string                     `json:"action_id,omitempty"`
-	Value         map[string]json.RawMessage `json:"value"`
-	OmittedFields []OmittedReportField       `json:"omitted_fields"`
+	StepID                   string                     `json:"step_id,omitempty"`
+	ActionID                 string                     `json:"action_id,omitempty"`
+	ScreenshotReference      string                     `json:"screenshot_reference,omitempty"`
+	ScreenshotReferenceTaken string                     `json:"screenshot_reference_taken,omitempty"`
+	Value                    map[string]json.RawMessage `json:"value"`
+	OmittedFields            []OmittedReportField       `json:"omitted_fields"`
 }
 
 type ReportFieldChunk struct {
@@ -133,7 +135,7 @@ func InspectReport(raw json.RawMessage, o InvestigationOptions) (*ReportInvestig
 		ExcludedFields: []string{"llm_call", "reflection_llm_call"},
 		Filters:        map[string]string{"grep": o.Grep, "status": o.Status},
 		Scope:          "Captured report fields only; device logs, network, performance, state, and image pixels are separate reads. Live reports may change between pages.",
-		Guidance:       "Use reports.inspect with the same reference, filters, and section and next_offset to continue. For an omitted field, use section=field, its pointer as field, and the item's step_id/action_id. Field offsets count Unicode characters in encoded JSON; pass field.version as field_version on continuation, concatenate chunks, then decode. A media URL is not visual inspection.",
+		Guidance:       "Use reports.inspect with the same reference, filters, and section and next_offset to continue. For an omitted field, use section=field, its pointer as field, and the item's step_id/action_id. Field offsets count Unicode characters in encoded JSON; pass field.version as field_version on continuation, concatenate chunks, then decode. A media URL is not visual inspection: to look at an action's screenshot, open its screenshot_reference with agents.evidence. screenshot_reference_taken says when it was taken: after_action, just after the action, or before_action, when only the screen before it was kept. A frame taken just after an action can still show the screen from before the action took effect, so describe the screen you see in it, never the screen the action should have led to.",
 	}
 	if page.ReportID == "" {
 		return nil, fmt.Errorf("no report found for this reference")
@@ -271,6 +273,9 @@ func InspectReport(raw json.RawMessage, o InvestigationOptions) (*ReportInvestig
 
 func compactReportItem(source map[string]json.RawMessage, stepID, actionID string) ReportInvestigationItem {
 	item := ReportInvestigationItem{StepID: stepID, ActionID: actionID, Value: map[string]json.RawMessage{}, OmittedFields: []OmittedReportField{}}
+	if actionID != "" {
+		item.ScreenshotReference, item.ScreenshotReferenceTaken = actionScreenshot(source, actionID)
+	}
 	keys := make([]string, 0, len(source))
 	for key := range source {
 		keys = append(keys, key)
@@ -294,6 +299,60 @@ func compactReportItem(source map[string]json.RawMessage, stepID, actionID strin
 		item.OmittedFields = append(item.OmittedFields, omitted)
 	}
 	return item
+}
+
+func actionScreenshot(action map[string]json.RawMessage, actionID string) (reference, taken string) {
+	switch {
+	case reportString(action, "screenshot_after_url") != "":
+		return "revyl:report_action/" + actionID, "after_action"
+	case reportString(action, "screenshot_before_url") != "":
+		return "revyl:report_action/" + actionID, "before_action"
+	}
+	return "", ""
+}
+
+// LabelReportActionScreenshots adds screenshot_reference and
+// screenshot_reference_taken to each action of a report that kept a screenshot.
+func LabelReportActionScreenshots(raw json.RawMessage) (json.RawMessage, error) {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return nil, fmt.Errorf("invalid report")
+	}
+	var steps []map[string]json.RawMessage
+	if data := root["steps"]; len(data) > 0 && string(data) != "null" {
+		if err := json.Unmarshal(data, &steps); err != nil {
+			return nil, fmt.Errorf("invalid report steps")
+		}
+	}
+	if len(steps) == 0 {
+		return raw, nil
+	}
+	for _, step := range steps {
+		var actions []map[string]json.RawMessage
+		if data := step["actions"]; len(data) > 0 && string(data) != "null" {
+			if err := json.Unmarshal(data, &actions); err != nil {
+				return nil, fmt.Errorf("invalid report actions")
+			}
+		}
+		if len(actions) == 0 {
+			continue
+		}
+		for _, action := range actions {
+			actionID := reportString(action, "id")
+			if actionID == "" {
+				continue
+			}
+			reference, taken := actionScreenshot(action, actionID)
+			if reference == "" {
+				continue
+			}
+			action["screenshot_reference"], _ = json.Marshal(reference)
+			action["screenshot_reference_taken"], _ = json.Marshal(taken)
+		}
+		step["actions"], _ = json.Marshal(actions)
+	}
+	root["steps"], _ = json.Marshal(steps)
+	return json.Marshal(root)
 }
 
 func reportString(fields map[string]json.RawMessage, key string) string {

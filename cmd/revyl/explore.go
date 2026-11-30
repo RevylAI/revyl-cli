@@ -151,25 +151,32 @@ func configureExploreRunFlags(cmd *cobra.Command) {
 }
 
 type exploreOutput struct {
-	AutoGitBranchEnabled *bool            `json:"auto_git_branch_enabled,omitempty"`
-	BranchSource         api.BranchSource `json:"branch_source,omitempty"`
-	GitBranchName        string           `json:"git_branch_name,omitempty"`
-	RunID                string           `json:"run_id"`
-	AppID                string           `json:"app_id"`
-	BuildID              string           `json:"build_id"`
-	BranchID             string           `json:"branch_id,omitempty"`
-	BranchName           string           `json:"branch_name,omitempty"`
-	ExecutionStatus      string           `json:"execution_status"`
-	AtlasStatus          string           `json:"atlas_status"`
-	CustomerStatus       string           `json:"customer_status"`
-	Outcome              string           `json:"outcome"`
-	ReportURL            string           `json:"report_url"`
-	ExplorersRequested   int              `json:"explorers_requested"`
-	ExplorersLaunched    int              `json:"explorers_launched"`
-	CompletedExplorers   int              `json:"completed_explorers"`
-	TotalExplorers       int              `json:"total_explorers"`
-	FindingsCount        int              `json:"findings_count"`
-	Success              bool             `json:"success"`
+	AutoGitBranchEnabled *bool                    `json:"auto_git_branch_enabled,omitempty"`
+	BranchSource         api.BranchSource         `json:"branch_source,omitempty"`
+	GitBranchName        string                   `json:"git_branch_name,omitempty"`
+	RunID                string                   `json:"run_id"`
+	AppID                string                   `json:"app_id"`
+	BuildID              string                   `json:"build_id"`
+	BranchID             string                   `json:"branch_id,omitempty"`
+	BranchName           string                   `json:"branch_name,omitempty"`
+	ExecutionStatus      string                   `json:"execution_status"`
+	AtlasStatus          string                   `json:"atlas_status"`
+	CustomerStatus       string                   `json:"customer_status"`
+	Outcome              string                   `json:"outcome"`
+	ReportURL            string                   `json:"report_url"`
+	ExplorersRequested   int                      `json:"explorers_requested"`
+	ExplorersLaunched    int                      `json:"explorers_launched"`
+	CompletedExplorers   int                      `json:"completed_explorers"`
+	TotalExplorers       int                      `json:"total_explorers"`
+	ExplorerSessions     []exploreExplorerSession `json:"explorer_sessions,omitempty"`
+	FindingsCount        int                      `json:"findings_count"`
+	Success              bool                     `json:"success"`
+}
+
+type exploreExplorerSession struct {
+	DeviceSessionID string `json:"device_session_id"`
+	SessionStatus   string `json:"session_status"`
+	ReportURL       string `json:"report_url"`
 }
 
 type exploreProgress struct {
@@ -207,6 +214,7 @@ func runExploreRun(cmd *cobra.Command, args []string) error {
 		nil,
 		launch.ReportUrl,
 		exploreExplorerCount,
+		devMode,
 	)
 	if notice := ui.BranchSelectionNotice(output.GitBranchName, output.BranchName, string(output.BranchSource), output.AutoGitBranchEnabled); notice != "" && !quiet {
 		fmt.Fprintln(cmd.ErrOrStderr(), notice)
@@ -256,6 +264,7 @@ func runExploreRun(cmd *cobra.Command, args []string) error {
 			report,
 			launch.ReportUrl,
 			exploreExplorerCount,
+			devMode,
 		)
 	}
 	if monitorErr != nil {
@@ -296,6 +305,7 @@ func runExploreStatus(cmd *cobra.Command, args []string) error {
 		report,
 		exploreReportURL(devMode, report.Run.Id),
 		exploreConfiguredLaneCount(report.Run),
+		devMode,
 	)
 	if err := writeExploreOutput(cmd, output, jsonOutput); err != nil {
 		return err
@@ -702,6 +712,7 @@ func exploreOutputFromRun(
 	report *api.ExplorationRunReportResponse,
 	reportURL string,
 	requested int,
+	devMode bool,
 ) exploreOutput {
 	configured := exploreConfiguredLaneCount(run)
 	total := configured
@@ -732,6 +743,18 @@ func exploreOutputFromRun(
 			autoGitBranchEnabled = &value
 		}
 	}
+	var explorerSessions []exploreExplorerSession
+	for _, session := range pointerSessions(run.Sessions) {
+		deviceSessionID := stringValue(session.SessionId)
+		if deviceSessionID == "" {
+			continue
+		}
+		explorerSessions = append(explorerSessions, exploreExplorerSession{
+			DeviceSessionID: deviceSessionID,
+			SessionStatus:   stringValue(session.SessionStatus),
+			ReportURL:       organizationSessionLink(devMode, deviceSessionID),
+		})
+	}
 	outcome, success := exploreOutcome(run)
 	return exploreOutput{
 		BranchSource:         branchSource,
@@ -751,6 +774,7 @@ func exploreOutputFromRun(
 		ExplorersLaunched:    configured,
 		CompletedExplorers:   completed,
 		TotalExplorers:       total,
+		ExplorerSessions:     explorerSessions,
 		FindingsCount:        findingsCount,
 		Success:              success,
 	}
@@ -897,6 +921,9 @@ func writeExploreOutput(cmd *cobra.Command, output exploreOutput, jsonOutput boo
 	}
 	if output.TotalExplorers > 0 {
 		fmt.Fprintf(cmd.OutOrStdout(), "Explorers: %d/%d complete\n", output.CompletedExplorers, output.TotalExplorers)
+	}
+	for _, session := range output.ExplorerSessions {
+		fmt.Fprintf(cmd.OutOrStdout(), "Explorer session: %s (%s)\n", session.ReportURL, session.SessionStatus)
 	}
 	if output.FindingsCount > 0 {
 		fmt.Fprintf(cmd.OutOrStdout(), "Findings: %d\n", output.FindingsCount)

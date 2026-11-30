@@ -7,8 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -23,11 +25,13 @@ const (
 	automationTriggerAnalyticsDomain = "automation_trigger"
 	automationRunAnalyticsDomain     = "automation_run"
 
-	automationActionTypeRunTest = "run_test"
-	automationListDefaultLimit  = 25
-	automationListMaxLimit      = 100
+	automationActionTypeRunTest  = "run_test"
+	automationActionTypeRunAgent = "run_agent"
+	automationRunAsOrganization  = "organization_runtime_principal"
+	automationPromptMaxChars     = 32000
+	automationListDefaultLimit   = 25
+	automationListMaxLimit       = 100
 
-	automationNotEnabledMessage        = "Automations isn't on for your organization yet. It's experimental, and Revyl staff turn it on per organization: ask Revyl support (support@revyl.ai) to turn it on"
 	automationUnsupportedServerMessage = "this Revyl server doesn't have Automations yet: it answers /api/v1/automations with no such route. Point the CLI at a server that has them, or try again once Automations reaches yours"
 )
 
@@ -37,16 +41,14 @@ func newAutomationCommand() *cobra.Command {
 		Short: "Create automations, add their triggers, and start and follow their runs",
 		Long: `Create automations, add their triggers, and start and follow their runs.
 
-An automation takes one action each time it runs (run_test starts a test), and
-a run starts whenever one of its triggers fires: by hand, on a schedule, on a
+An automation takes one action each time it runs (run_test starts a test,
+run_agent starts Revyl's agent on a prompt), and a run starts whenever one of
+its triggers fires: by hand, on a schedule, on a
 POST to its incoming webhook URL, or when a GitHub pull request is opened or
 merged. Every automation has a manual trigger, so it can run right away.
 
 An automation is addressed by its name, which is unique in your organization,
-or by its ID. A trigger and a run are addressed by their ID.
-
-Automations is experimental, and Revyl staff turn it on per organization. Until
-they do, every command here says so and exits 1.`,
+or by its ID. A trigger and a run are addressed by their ID.`,
 		Example: `  # Create an automation that runs a test, then give it a weekday schedule
   revyl automation create --name nightly-smoke --action-type run_test --test login-flow
   revyl automation trigger add nightly-smoke --trigger-type schedule --cron "0 9 * * 1-5" --timezone America/Los_Angeles
@@ -71,19 +73,34 @@ It comes with its manual trigger, so it can run right away with
 'revyl automation trigger add', or create it with all of them in one step with
 'revyl automation apply'.
 
-run_test is the only action type so far: --test names the test each run starts.
+run_test starts the test --test names. run_agent starts one agent run on a new
+conversation each time, on --prompt followed by the trigger's event as JSON;
+--repository-url checks out a connected repository for schedule, webhook and
+manual runs, while a pull request run checks out its own commit. --run-as says
+whom each run acts as, you by default: Owners pick anyone or the organization,
+Admins the organization or anyone who isn't an Owner, and other members only
+themselves.
+
 With --no-enable the automation starts off, so only a manual run starts it until
 'revyl automation enable'.`,
 		Example: `  revyl automation create --name nightly-smoke --action-type run_test --test login-flow
-  revyl automation create --name checkout-canary --action-type run_test --test <test-id> --description "Checkout on every merge" --no-enable --json`,
+  revyl automation create --name checkout-canary --action-type run_test --test <test-id> --description "Checkout on every merge" --no-enable --json
+  revyl automation create --name checkout-triage --action-type run_agent --prompt "Run the checkout tests against the latest staging build and summarize anything that broke." --repository-url https://github.com/acme/shop --repository-branch main
+  revyl automation create --name nightly-triage --action-type run_agent --prompt-file triage.md --run-as organization`,
 		Args: cobra.NoArgs,
 		RunE: runAutomationCreate,
 	}
 	create.Flags().String("name", "", "The automation's name: 1 to 120 characters, unique in your organization")
-	create.Flags().String("action-type", "", "The action each run takes: run_test, which starts the test --test names")
+	create.Flags().String("action-type", "", "The action each run takes: run_test, which starts the test --test names, or run_agent, which starts the agent on --prompt")
 	create.Flags().String("test", "", "With --action-type run_test, the test each run starts: its name or ID")
+	create.Flags().String("prompt", "", "With --action-type run_agent, what the agent does on every run: 1 to 32,000 characters")
+	create.Flags().String("prompt-file", "", "With --action-type run_agent, read the prompt from a file, or - for stdin")
+	create.Flags().String("repository-url", "", "With --action-type run_agent, a connected repository that schedule, webhook and manual runs check out; a pull request run checks out its own")
+	create.Flags().String("repository-branch", "", "With --repository-url, the branch whose newest commit each run checks out; defaults to the default branch")
+	create.Flags().String("run-as", "", "With --action-type run_agent, whom each run acts as: a member's email, a user ID, or organization; defaults to you")
 	create.Flags().String("description", "", "What the automation is for")
 	create.Flags().Bool("no-enable", false, "Create it off, so only a manual run starts it until 'revyl automation enable'")
+	create.MarkFlagsMutuallyExclusive("prompt", "prompt-file")
 	_ = create.MarkFlagRequired("name")
 	_ = create.MarkFlagRequired("action-type")
 
@@ -130,18 +147,30 @@ reads the next page.`,
 change.
 
 Runs that already exist keep the action they were created with. An empty
---description clears it. --action-type and --test replace the action, written as
-in 'revyl automation create'.`,
+--description clears it. --action-type with --test or a prompt replaces the
+action, written as in 'revyl automation create'. On a run_agent automation each
+of --prompt, --prompt-file, --repository-url, --repository-branch,
+--no-repository and --run-as changes only its own field, and --run-as follows
+the same rule as on create.`,
 		Example: `  revyl automation update nightly-smoke --name morning-smoke
   revyl automation update nightly-smoke --description ""
-  revyl automation update nightly-smoke --action-type run_test --test checkout-flow --json`,
+  revyl automation update nightly-smoke --action-type run_test --test checkout-flow --json
+  revyl automation update checkout-triage --run-as organization`,
 		Args: cobra.ExactArgs(1),
 		RunE: runAutomationUpdate,
 	}
 	update.Flags().String("name", "", "The automation's new name: 1 to 120 characters, unique in your organization")
 	update.Flags().String("description", "", "The new description; an empty string clears it")
-	update.Flags().String("action-type", "", "Replace the action: run_test, with the test --test names")
+	update.Flags().String("action-type", "", "Replace the action: run_test, with the test --test names, or run_agent, with a prompt")
 	update.Flags().String("test", "", "With --action-type run_test, the test each new run starts: its name or ID")
+	update.Flags().String("prompt", "", "On a run_agent automation, what the agent does on every run: 1 to 32,000 characters")
+	update.Flags().String("prompt-file", "", "On a run_agent automation, read the prompt from a file, or - for stdin")
+	update.Flags().String("repository-url", "", "On a run_agent automation, a connected repository that schedule, webhook and manual runs check out")
+	update.Flags().String("repository-branch", "", "On a run_agent automation, the branch whose newest commit each run checks out")
+	update.Flags().Bool("no-repository", false, "On a run_agent automation, check out nothing for schedule, webhook and manual runs")
+	update.Flags().String("run-as", "", "On a run_agent automation, whom new runs act as: a member's email, a user ID, or organization")
+	update.MarkFlagsMutuallyExclusive("prompt", "prompt-file")
+	update.MarkFlagsMutuallyExclusive("repository-url", "no-repository")
 
 	enable := &cobra.Command{
 		Use:   "enable <automation-name|id>",
@@ -277,21 +306,48 @@ func isAutomationResourceNotFound(err error) bool {
 }
 
 // automationRequestError is the error a command exits with after a failed
-// Automations request. It tells an organization without Automations and a
-// server without its routes apart from every other failure.
+// Automations request. It tells a server without Automations' routes apart
+// from every other failure.
 func automationRequestError(cmd *cobra.Command, domain, action string, err error) error {
 	var apiErr *api.APIError
 	if errors.As(err, &apiErr) {
+		code := apiErr.Code
+		if detailCode := apiErr.DetailString("code"); detailCode != "" {
+			code = detailCode
+		}
 		switch {
-		case apiErr.StatusCode == http.StatusForbidden && apiErr.DetailString("code") == api.AutomationsNotEnabledCode:
-			recordAutomationOutcome(cmd, domain, "automations_not_enabled", "")
-			return usageErrorf("%s", automationNotEnabledMessage)
 		case automationRoutesMissing(apiErr):
 			recordAutomationOutcome(cmd, domain, "unsupported_server", "")
 			return usageErrorf("%s", automationUnsupportedServerMessage)
+		case code == "automation_run_as_not_allowed":
+			return usageErrorf("you aren't allowed to choose that automation run-as; use yourself or a member the organization lets you select")
+		case code == "automation_edit_forbidden":
+			return usageErrorf("you aren't allowed to edit this automation because it runs as another member; ask %s to change it", whoCanEditAutomation(apiErr))
+		case code == "agent_runs_api_not_enabled":
+			return usageErrorf("the agent isn't turned on for this organization; ask Revyl support to turn it on")
+		case code == "automation_run_as_required":
+			return usageErrorf("a run_agent automation replacement must include run_as_principal_kind and run_as_user_id, or apply a file from 'revyl automation get --json'")
+		case code == "automation_run_as_user_not_member":
+			return usageErrorf("the automation's run-as user is no longer an organization member; update it with --run-as <member-email|user-id|organization>")
+		case code == "automation_action_config_too_large":
+			return usageErrorf("the automation action configuration is too large; shorten the prompt and retry")
 		}
 	}
 	return analytics.WithSafeDiagnostic(fmt.Errorf("%s: %w", action, err), action+" failed")
+}
+
+// whoCanEditAutomation names whom to ask, from the roles the refusal says may
+// edit the automation: "an Owner or Admin" when the server names none.
+func whoCanEditAutomation(apiErr *api.APIError) string {
+	roles := apiErr.DetailStrings("org_roles_that_can_edit_automation")
+	if len(roles) == 0 {
+		return "an Owner or Admin"
+	}
+	article := "a"
+	if strings.ContainsAny(roles[0][:1], "AEIOU") {
+		article = "an"
+	}
+	return article + " " + strings.Join(roles, " or ")
 }
 
 // resolveAutomation reads the automation a command argument names: its ID, or
@@ -326,28 +382,154 @@ func resolveAutomation(cmd *cobra.Command, client *api.Client, domain, reference
 
 // readAutomationAction reads --action-type and --test into the action they
 // name, resolving the test's name to its ID.
-func readAutomationAction(cmd *cobra.Command, client *api.Client) (string, api.RunTestActionConfig, string, error) {
+type automationActionInput struct {
+	actionType string
+	runTest    *api.RunTestActionConfig
+	runAgent   *api.RunAgentActionConfig
+	testName   string
+}
+
+func readAutomationPrompt(cmd *cobra.Command) (string, error) {
+	inline := cmd.Flags().Changed("prompt")
+	fromFile := cmd.Flags().Changed("prompt-file")
+	if inline == fromFile {
+		return "", usageErrorf("exactly one of --prompt or --prompt-file is required")
+	}
+	var text string
+	if inline {
+		text, _ = cmd.Flags().GetString("prompt")
+	} else {
+		path, _ := cmd.Flags().GetString("prompt-file")
+		if strings.TrimSpace(path) == "" {
+			return "", usageErrorf("--prompt-file requires a path, or - for stdin")
+		}
+		var reader io.Reader = cmd.InOrStdin()
+		if path != "-" {
+			file, err := os.Open(path)
+			if err != nil {
+				return "", usageErrorf("read --prompt-file: %v; check that the file exists and is readable", err)
+			}
+			defer file.Close()
+			reader = file
+		}
+		data, err := io.ReadAll(io.LimitReader(reader, int64(automationPromptMaxChars*4)+1))
+		if err != nil {
+			return "", usageErrorf("read --prompt-file: %v", err)
+		}
+		text = string(data)
+	}
+	if !utf8.ValidString(text) {
+		return "", usageErrorf("prompt must be valid UTF-8")
+	}
+	if len([]rune(text)) < 1 || len([]rune(text)) > automationPromptMaxChars {
+		return "", usageErrorf("prompt must be 1 to %d characters", automationPromptMaxChars)
+	}
+	if strings.ContainsRune(text, 0) {
+		return "", usageErrorf("prompt contains a NUL character; remove it and retry")
+	}
+	return text, nil
+}
+
+func readAutomationAction(cmd *cobra.Command, client *api.Client, existing *api.AutomationResponse, requireConfig bool) (automationActionInput, error) {
 	actionType, _ := cmd.Flags().GetString("action-type")
 	testReference, _ := cmd.Flags().GetString("test")
 	actionType = strings.TrimSpace(actionType)
-	if actionType != automationActionTypeRunTest {
-		return "", api.RunTestActionConfig{}, "", usageErrorf("--action-type %q isn't an action type this CLI knows: use run_test, or run 'revyl upgrade' for newer ones ('revyl automation action-types' lists your organization's)", actionType)
+	if actionType == "" && existing != nil {
+		actionType = string(existing.ActionType)
 	}
-	if strings.TrimSpace(testReference) == "" {
-		return "", api.RunTestActionConfig{}, "", usageErrorf("--action-type run_test needs --test <test-name|id>, the test each run starts")
+	if actionType != automationActionTypeRunTest && actionType != automationActionTypeRunAgent {
+		return automationActionInput{}, usageErrorf("--action-type %q isn't an action type this CLI knows: use run_test, or run 'revyl upgrade' for newer ones ('revyl automation action-types' lists your organization's)", actionType)
 	}
-	testID, testName, err := resolveTestID(cmd.Context(), strings.TrimSpace(testReference), nil, client)
+	if actionType == automationActionTypeRunTest {
+		if cmd.Flags().Changed("prompt") || cmd.Flags().Changed("prompt-file") || cmd.Flags().Changed("repository-url") || cmd.Flags().Changed("repository-branch") || cmd.Flags().Changed("no-repository") || cmd.Flags().Changed("run-as") {
+			return automationActionInput{}, usageErrorf("run_test does not accept run_agent flags such as --prompt, --repository-url or --run-as")
+		}
+		if strings.TrimSpace(testReference) == "" {
+			if existing != nil && string(existing.ActionType) == automationActionTypeRunTest && !requireConfig {
+				return automationActionInput{actionType: actionType}, nil
+			}
+			return automationActionInput{}, usageErrorf("--action-type run_test needs --test <test-name|id>, the test each run starts")
+		}
+		testID, testName, err := resolveTestID(cmd.Context(), strings.TrimSpace(testReference), nil, client)
+		if err != nil {
+			return automationActionInput{}, err
+		}
+		parsed, err := uuid.Parse(testID)
+		if err != nil {
+			return automationActionInput{}, usageErrorf("--test resolved to %q, which isn't a test ID", testID)
+		}
+		return automationActionInput{actionType: actionType, runTest: &api.RunTestActionConfig{TestId: parsed}, testName: testName}, nil
+	}
+	if strings.TrimSpace(testReference) != "" {
+		return automationActionInput{}, usageErrorf("--action-type run_agent does not accept --test")
+	}
+	if requireConfig {
+		prompt, err := readAutomationPrompt(cmd)
+		if err != nil {
+			return automationActionInput{}, err
+		}
+		agent := api.RunAgentActionConfig{Prompt: prompt}
+		return automationActionInput{actionType: actionType, runAgent: &agent}, nil
+	}
+	if existing == nil || string(existing.ActionType) != automationActionTypeRunAgent {
+		return automationActionInput{}, usageErrorf("--action-type run_agent needs --prompt or --prompt-file")
+	}
+	agent, err := existing.ActionConfig.AsRunAgentActionConfig()
 	if err != nil {
-		return "", api.RunTestActionConfig{}, "", err
+		return automationActionInput{}, usageErrorf("the automation's run_agent action config is invalid: %v", err)
 	}
-	parsed, err := uuid.Parse(testID)
+	return automationActionInput{actionType: actionType, runAgent: &agent}, nil
+}
+
+func validateRunAsFlagNotEmpty(cmd *cobra.Command) error {
+	value, _ := cmd.Flags().GetString("run-as")
+	if cmd.Flags().Changed("run-as") && strings.TrimSpace(value) == "" {
+		return usageErrorf("--run-as can't be empty: pass a member email, a user ID or organization")
+	}
+	return nil
+}
+
+func readAutomationRunAs(cmd *cobra.Command, client *api.Client) (string, *uuid.UUID, error) {
+	value, _ := cmd.Flags().GetString("run-as")
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", nil, nil
+	}
+	if strings.EqualFold(value, "organization") {
+		return string(api.AutomationCreateRequestRunAsPrincipalKindOrganizationRuntimePrincipal), nil, nil
+	}
+	if parsed, err := uuid.Parse(value); err == nil {
+		return string(api.AutomationCreateRequestRunAsPrincipalKindUser), &parsed, nil
+	}
+	choices, err := client.ListAutomationRunAsChoices(cmd.Context(), url.Values{"q": {value}, "limit": {"25"}})
 	if err != nil {
-		return "", api.RunTestActionConfig{}, "", usageErrorf("--test resolved to %q, which isn't a test ID", testID)
+		return "", nil, automationRequestError(cmd, automationAnalyticsDomain, "find automation run-as member", err)
 	}
-	return actionType, api.RunTestActionConfig{TestId: parsed}, testName, nil
+	var match *api.AutomationRunAsMemberChoice
+	var members []api.AutomationRunAsMemberChoice
+	if choices.Members != nil {
+		members = *choices.Members
+	}
+	for index := range members {
+		member := &members[index]
+		if member.Email != nil && strings.EqualFold(strings.TrimSpace(*member.Email), value) {
+			if match != nil {
+				return "", nil, usageErrorf("--run-as %q matches more than one member; use the member's user ID", value)
+			}
+			match = member
+		}
+	}
+	if match == nil {
+		return "", nil, usageErrorf("--run-as %q doesn't exactly match a member email you may choose; pass a member email, user ID or organization", value)
+	}
+	parsed := match.UserId
+	return string(api.AutomationCreateRequestRunAsPrincipalKindUser), &parsed, nil
 }
 
 func runAutomationCreate(cmd *cobra.Command, _ []string) error {
+	if err := validateRunAsFlagNotEmpty(cmd); err != nil {
+		return err
+	}
 	client, err := automationClient(cmd)
 	if err != nil {
 		return err
@@ -356,14 +538,45 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 	description, _ := cmd.Flags().GetString("description")
 	noEnable, _ := cmd.Flags().GetBool("no-enable")
 
-	actionType, actionConfig, _, err := readAutomationAction(cmd, client)
+	action, err := readAutomationAction(cmd, client, nil, true)
 	if err != nil {
 		return err
 	}
 	request := api.AutomationCreateRequest{
-		Name:         name,
-		ActionType:   actionType,
-		ActionConfig: actionConfig,
+		Name:       name,
+		ActionType: api.AutomationCreateRequestActionType(action.actionType),
+	}
+	if action.runTest != nil {
+		if err := request.ActionConfig.FromRunTestActionConfig(*action.runTest); err != nil {
+			return err
+		}
+	} else if action.runAgent != nil {
+		if err := request.ActionConfig.FromRunAgentActionConfig(*action.runAgent); err != nil {
+			return err
+		}
+		if branch, _ := cmd.Flags().GetString("repository-branch"); strings.TrimSpace(branch) != "" {
+			if url, _ := cmd.Flags().GetString("repository-url"); strings.TrimSpace(url) == "" {
+				return usageErrorf("--repository-branch needs --repository-url")
+			}
+		}
+		if url, _ := cmd.Flags().GetString("repository-url"); strings.TrimSpace(url) != "" {
+			action.runAgent.RepositoryUrl = &url
+		}
+		if branch, _ := cmd.Flags().GetString("repository-branch"); strings.TrimSpace(branch) != "" {
+			action.runAgent.RepositoryBranch = &branch
+		}
+		request.ActionConfig = api.AutomationCreateRequest_ActionConfig{}
+		if err := request.ActionConfig.FromRunAgentActionConfig(*action.runAgent); err != nil {
+			return err
+		}
+		kind, userID, err := readAutomationRunAs(cmd, client)
+		if err != nil {
+			return err
+		}
+		if kind != "" {
+			parsedKind := api.AutomationCreateRequestRunAsPrincipalKind(kind)
+			request.RunAsPrincipalKind, request.RunAsUserId = &parsedKind, userID
+		}
 	}
 	if cmd.Flags().Changed("description") {
 		request.Description = &description
@@ -381,7 +594,7 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, automation)
 	}
-	printAutomationSummary(cmd.OutOrStdout(), &automation)
+	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), &automation)
 	fmt.Fprintf(automationProgress(cmd), "\nStart a run now: revyl automation run start %s\nAdd a trigger:   revyl automation trigger add %s --trigger-type schedule --cron \"0 9 * * 1-5\" --timezone <iana-timezone>\n", automation.Id, automation.Id)
 	return nil
 }
@@ -398,7 +611,7 @@ func runAutomationGet(cmd *cobra.Command, args []string) error {
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, automation)
 	}
-	printAutomationSummary(cmd.OutOrStdout(), automation)
+	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), automation)
 	return nil
 }
 
@@ -459,12 +672,12 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 
 func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 	flags := cmd.Flags()
-	actionChanged := flags.Changed("action-type") || flags.Changed("test")
-	if !flags.Changed("name") && !flags.Changed("description") && !actionChanged {
-		return usageErrorf("nothing to change: pass --name, --description, or --action-type with --test")
+	actionFlagsChanged := flags.Changed("action-type") || flags.Changed("test") || flags.Changed("prompt") || flags.Changed("prompt-file") || flags.Changed("repository-url") || flags.Changed("repository-branch") || flags.Changed("no-repository")
+	if !flags.Changed("name") && !flags.Changed("description") && !actionFlagsChanged && !flags.Changed("run-as") {
+		return usageErrorf("nothing to change: pass an automation field such as --name, --description, --prompt, --repository-url or --run-as")
 	}
-	if actionChanged && !(flags.Changed("action-type") && flags.Changed("test")) {
-		return usageErrorf("--action-type and --test replace the action together: pass both")
+	if err := validateRunAsFlagNotEmpty(cmd); err != nil {
+		return err
 	}
 
 	client, err := automationClient(cmd)
@@ -490,13 +703,88 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 			request.Description = &description
 		}
 	}
-	if actionChanged {
-		actionType, actionConfig, _, err := readAutomationAction(cmd, client)
+	if actionFlagsChanged {
+		actionTypeChanged := flags.Changed("action-type")
+		actionType := string(automation.ActionType)
+		if actionTypeChanged {
+			actionType, _ = flags.GetString("action-type")
+			actionType = strings.TrimSpace(actionType)
+		}
+		if actionType == automationActionTypeRunTest && (flags.Changed("prompt") || flags.Changed("prompt-file") || flags.Changed("repository-url") || flags.Changed("repository-branch") || flags.Changed("no-repository")) {
+			return usageErrorf("run_test does not accept run_agent flags such as --prompt or --repository-url")
+		}
+		requireConfig := actionTypeChanged && actionType == automationActionTypeRunAgent && string(automation.ActionType) != automationActionTypeRunAgent
+		if actionType == automationActionTypeRunAgent && !actionTypeChanged && (flags.Changed("prompt") || flags.Changed("prompt-file")) {
+			requireConfig = false
+		}
+		action, err := readAutomationAction(cmd, client, automation, requireConfig)
 		if err != nil {
 			return err
 		}
-		request.ActionType = &actionType
-		request.ActionConfig = &actionConfig
+		if actionType == automationActionTypeRunAgent {
+			agent := action.runAgent
+			if agent == nil {
+				return usageErrorf("the automation's run_agent action config is invalid")
+			}
+			if !requireConfig && (flags.Changed("prompt") || flags.Changed("prompt-file")) {
+				prompt, err := readAutomationPrompt(cmd)
+				if err != nil {
+					return err
+				}
+				agent.Prompt = prompt
+			}
+			if flags.Changed("no-repository") {
+				agent.RepositoryUrl = nil
+				agent.RepositoryBranch = nil
+			} else {
+				if flags.Changed("repository-url") {
+					urlValue, _ := flags.GetString("repository-url")
+					if strings.TrimSpace(urlValue) == "" {
+						return usageErrorf("--repository-url cannot be empty; use --no-repository to clear it")
+					}
+					agent.RepositoryUrl = &urlValue
+				}
+				if flags.Changed("repository-branch") {
+					branch, _ := flags.GetString("repository-branch")
+					if strings.TrimSpace(branch) == "" {
+						return usageErrorf("--repository-branch cannot be empty")
+					}
+					if agent.RepositoryUrl == nil || strings.TrimSpace(*agent.RepositoryUrl) == "" {
+						return usageErrorf("--repository-branch needs --repository-url or an existing repository")
+					}
+					agent.RepositoryBranch = &branch
+				}
+			}
+			patchActionType := api.AutomationPatchRequestActionType(action.actionType)
+			var patchActionConfig api.AutomationPatchRequest_ActionConfig
+			if err := patchActionConfig.FromRunAgentActionConfig(*agent); err != nil {
+				return err
+			}
+			request.ActionType = &patchActionType
+			request.ActionConfig = &patchActionConfig
+		} else {
+			if action.runTest == nil {
+				return usageErrorf("the automation's run_test action config is invalid")
+			}
+			patchActionType := api.AutomationPatchRequestActionType(action.actionType)
+			var patchActionConfig api.AutomationPatchRequest_ActionConfig
+			if err := patchActionConfig.FromRunTestActionConfig(*action.runTest); err != nil {
+				return err
+			}
+			request.ActionType = &patchActionType
+			request.ActionConfig = &patchActionConfig
+		}
+	}
+	if flags.Changed("run-as") {
+		if string(automation.ActionType) != automationActionTypeRunAgent && !flags.Changed("action-type") {
+			return usageErrorf("--run-as applies only to a run_agent automation")
+		}
+		kind, userID, err := readAutomationRunAs(cmd, client)
+		if err != nil {
+			return err
+		}
+		parsedKind := api.AutomationPatchRequestRunAsPrincipalKind(kind)
+		request.RunAsPrincipalKind, request.RunAsUserId = &parsedKind, userID
 	}
 
 	updated, err := client.PatchAutomation(cmd.Context(), automation.Id.String(), request, clearDescription)
@@ -507,7 +795,7 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, updated)
 	}
-	printAutomationSummary(cmd.OutOrStdout(), updated)
+	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), updated)
 	return nil
 }
 
@@ -617,7 +905,7 @@ func runAutomationActionTypes(cmd *cobra.Command, _ []string) error {
 	}
 	rows := make([][]string, 0, len(actionTypes))
 	for _, actionType := range actionTypes {
-		rows = append(rows, []string{string(actionType.ActionType), describeJSONSchemaFields(actionType.ActionConfigJsonSchema), strings.ReplaceAll(actionType.ProducedResourceType, "_", " ")})
+		rows = append(rows, []string{string(actionType.ActionType), describeJSONSchemaFields(actionType.ActionConfigJsonSchema), strings.ReplaceAll(string(actionType.ProducedResourceType), "_", " ")})
 	}
 	printAutomationTable(cmd.OutOrStdout(), []string{"ACTION TYPE", "CONFIG", "A RUN PRODUCES"}, rows)
 	return nil

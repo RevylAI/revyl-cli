@@ -90,6 +90,312 @@ func (e ActiveDeviceSessionsResponseConcurrencyMode) Valid() bool {
 	}
 }
 
+// Defines values for AgentApiErrorCode.
+const (
+	AgentApiErrorCodeAgentConversationBusy                        AgentApiErrorCode = "agent_conversation_busy"
+	AgentApiErrorCodeAgentConversationNotFound                    AgentApiErrorCode = "agent_conversation_not_found"
+	AgentApiErrorCodeAgentConversationWriteForbidden              AgentApiErrorCode = "agent_conversation_write_forbidden"
+	AgentApiErrorCodeAgentEvidenceNotFound                        AgentApiErrorCode = "agent_evidence_not_found"
+	AgentApiErrorCodeAgentPromptRequired                          AgentApiErrorCode = "agent_prompt_required"
+	AgentApiErrorCodeAgentPromptTooLarge                          AgentApiErrorCode = "agent_prompt_too_large"
+	AgentApiErrorCodeAgentRunNotFound                             AgentApiErrorCode = "agent_run_not_found"
+	AgentApiErrorCodeAgentTemplateFixedForConversation            AgentApiErrorCode = "agent_template_fixed_for_conversation"
+	AgentApiErrorCodeAgentTemplateInputInvalid                    AgentApiErrorCode = "agent_template_input_invalid"
+	AgentApiErrorCodeAgentTemplateInputsTooLarge                  AgentApiErrorCode = "agent_template_inputs_too_large"
+	AgentApiErrorCodeAgentTemplateNotAvailableThroughAgentRunsApi AgentApiErrorCode = "agent_template_not_available_through_agent_runs_api"
+	AgentApiErrorCodeAgentTemplateNotFound                        AgentApiErrorCode = "agent_template_not_found"
+	AgentApiErrorCodeAutomationNoLongerRunsAgent                  AgentApiErrorCode = "automation_no_longer_runs_agent"
+	AgentApiErrorCodeAutomationRunAsChanged                       AgentApiErrorCode = "automation_run_as_changed"
+	AgentApiErrorCodeAutomationRunAsUserNotMember                 AgentApiErrorCode = "automation_run_as_user_not_member"
+	AgentApiErrorCodeIdempotencyKeyReusedWithDifferentInput       AgentApiErrorCode = "idempotency_key_reused_with_different_input"
+	AgentApiErrorCodeInvalidAgentConversationCursor               AgentApiErrorCode = "invalid_agent_conversation_cursor"
+	AgentApiErrorCodeInvalidAgentRunCursor                        AgentApiErrorCode = "invalid_agent_run_cursor"
+	AgentApiErrorCodeInvalidResourceCursor                        AgentApiErrorCode = "invalid_resource_cursor"
+	AgentApiErrorCodeRepositoryBranchNotFound                     AgentApiErrorCode = "repository_branch_not_found"
+	AgentApiErrorCodeRepositoryCheckoutFixedForConversation       AgentApiErrorCode = "repository_checkout_fixed_for_conversation"
+	AgentApiErrorCodeRepositoryCommitNotFound                     AgentApiErrorCode = "repository_commit_not_found"
+	AgentApiErrorCodeRepositoryNotConnected                       AgentApiErrorCode = "repository_not_connected"
+	AgentApiErrorCodeRepositoryProviderUnavailable                AgentApiErrorCode = "repository_provider_unavailable"
+	AgentApiErrorCodeRootAgentRunNotActive                        AgentApiErrorCode = "root_agent_run_not_active"
+)
+
+// Valid indicates whether the value is a known member of the AgentApiErrorCode enum.
+func (e AgentApiErrorCode) Valid() bool {
+	switch e {
+	case AgentApiErrorCodeAgentConversationBusy:
+		return true
+	case AgentApiErrorCodeAgentConversationNotFound:
+		return true
+	case AgentApiErrorCodeAgentConversationWriteForbidden:
+		return true
+	case AgentApiErrorCodeAgentEvidenceNotFound:
+		return true
+	case AgentApiErrorCodeAgentPromptRequired:
+		return true
+	case AgentApiErrorCodeAgentPromptTooLarge:
+		return true
+	case AgentApiErrorCodeAgentRunNotFound:
+		return true
+	case AgentApiErrorCodeAgentTemplateFixedForConversation:
+		return true
+	case AgentApiErrorCodeAgentTemplateInputInvalid:
+		return true
+	case AgentApiErrorCodeAgentTemplateInputsTooLarge:
+		return true
+	case AgentApiErrorCodeAgentTemplateNotAvailableThroughAgentRunsApi:
+		return true
+	case AgentApiErrorCodeAgentTemplateNotFound:
+		return true
+	case AgentApiErrorCodeAutomationNoLongerRunsAgent:
+		return true
+	case AgentApiErrorCodeAutomationRunAsChanged:
+		return true
+	case AgentApiErrorCodeAutomationRunAsUserNotMember:
+		return true
+	case AgentApiErrorCodeIdempotencyKeyReusedWithDifferentInput:
+		return true
+	case AgentApiErrorCodeInvalidAgentConversationCursor:
+		return true
+	case AgentApiErrorCodeInvalidAgentRunCursor:
+		return true
+	case AgentApiErrorCodeInvalidResourceCursor:
+		return true
+	case AgentApiErrorCodeRepositoryBranchNotFound:
+		return true
+	case AgentApiErrorCodeRepositoryCheckoutFixedForConversation:
+		return true
+	case AgentApiErrorCodeRepositoryCommitNotFound:
+		return true
+	case AgentApiErrorCodeRepositoryNotConnected:
+		return true
+	case AgentApiErrorCodeRepositoryProviderUnavailable:
+		return true
+	case AgentApiErrorCodeRootAgentRunNotActive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentEvidenceKind.
+const (
+	AgentEvidenceKindObservation  AgentEvidenceKind = "observation"
+	AgentEvidenceKindReportAction AgentEvidenceKind = "report_action"
+)
+
+// Valid indicates whether the value is a known member of the AgentEvidenceKind enum.
+func (e AgentEvidenceKind) Valid() bool {
+	switch e {
+	case AgentEvidenceKindObservation:
+		return true
+	case AgentEvidenceKindReportAction:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentResourceType.
+const (
+	AgentResourceTypeAgentRun          AgentResourceType = "agent_run"
+	AgentResourceTypeApp               AgentResourceType = "app"
+	AgentResourceTypeAutomation        AgentResourceType = "automation"
+	AgentResourceTypeBuildJob          AgentResourceType = "build_job"
+	AgentResourceTypeBuildVersion      AgentResourceType = "build_version"
+	AgentResourceTypeComment           AgentResourceType = "comment"
+	AgentResourceTypeCommentThread     AgentResourceType = "comment_thread"
+	AgentResourceTypeComputerSession   AgentResourceType = "computer_session"
+	AgentResourceTypeDeviceSession     AgentResourceType = "device_session"
+	AgentResourceTypeExplorationRun    AgentResourceType = "exploration_run"
+	AgentResourceTypeModule            AgentResourceType = "module"
+	AgentResourceTypeProofRun          AgentResourceType = "proof_run"
+	AgentResourceTypeReport            AgentResourceType = "report"
+	AgentResourceTypeScript            AgentResourceType = "script"
+	AgentResourceTypeTest              AgentResourceType = "test"
+	AgentResourceTypeTestExecution     AgentResourceType = "test_execution"
+	AgentResourceTypeWorkflow          AgentResourceType = "workflow"
+	AgentResourceTypeWorkflowExecution AgentResourceType = "workflow_execution"
+)
+
+// Valid indicates whether the value is a known member of the AgentResourceType enum.
+func (e AgentResourceType) Valid() bool {
+	switch e {
+	case AgentResourceTypeAgentRun:
+		return true
+	case AgentResourceTypeApp:
+		return true
+	case AgentResourceTypeAutomation:
+		return true
+	case AgentResourceTypeBuildJob:
+		return true
+	case AgentResourceTypeBuildVersion:
+		return true
+	case AgentResourceTypeComment:
+		return true
+	case AgentResourceTypeCommentThread:
+		return true
+	case AgentResourceTypeComputerSession:
+		return true
+	case AgentResourceTypeDeviceSession:
+		return true
+	case AgentResourceTypeExplorationRun:
+		return true
+	case AgentResourceTypeModule:
+		return true
+	case AgentResourceTypeProofRun:
+		return true
+	case AgentResourceTypeReport:
+		return true
+	case AgentResourceTypeScript:
+		return true
+	case AgentResourceTypeTest:
+		return true
+	case AgentResourceTypeTestExecution:
+		return true
+	case AgentResourceTypeWorkflow:
+		return true
+	case AgentResourceTypeWorkflowExecution:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunAgentRunCredentialPrincipalKind.
+const (
+	AgentRunAgentRunCredentialPrincipalKindOrganizationRuntimePrincipal AgentRunAgentRunCredentialPrincipalKind = "organization_runtime_principal"
+	AgentRunAgentRunCredentialPrincipalKindUser                         AgentRunAgentRunCredentialPrincipalKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunAgentRunCredentialPrincipalKind enum.
+func (e AgentRunAgentRunCredentialPrincipalKind) Valid() bool {
+	switch e {
+	case AgentRunAgentRunCredentialPrincipalKindOrganizationRuntimePrincipal:
+		return true
+	case AgentRunAgentRunCredentialPrincipalKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunAgentRunErrorCode.
+const (
+	AgentRunAgentRunErrorCodeCallbackFailed              AgentRunAgentRunErrorCode = "callback_failed"
+	AgentRunAgentRunErrorCodeCancelled                   AgentRunAgentRunErrorCode = "cancelled"
+	AgentRunAgentRunErrorCodeCheckpointFailed            AgentRunAgentRunErrorCode = "checkpoint_failed"
+	AgentRunAgentRunErrorCodeDeadlineExceeded            AgentRunAgentRunErrorCode = "deadline_exceeded"
+	AgentRunAgentRunErrorCodeDispatchOrDeadlineExhausted AgentRunAgentRunErrorCode = "dispatch_or_deadline_exhausted"
+	AgentRunAgentRunErrorCodeLaunchUnconfirmed           AgentRunAgentRunErrorCode = "launch_unconfirmed"
+	AgentRunAgentRunErrorCodeModelFailed                 AgentRunAgentRunErrorCode = "model_failed"
+	AgentRunAgentRunErrorCodeOutputInvalid               AgentRunAgentRunErrorCode = "output_invalid"
+	AgentRunAgentRunErrorCodeRepositoryCheckoutFailed    AgentRunAgentRunErrorCode = "repository_checkout_failed"
+	AgentRunAgentRunErrorCodeRunLimitReached             AgentRunAgentRunErrorCode = "run_limit_reached"
+	AgentRunAgentRunErrorCodeRuntimeExited               AgentRunAgentRunErrorCode = "runtime_exited"
+	AgentRunAgentRunErrorCodeRuntimeFailed               AgentRunAgentRunErrorCode = "runtime_failed"
+	AgentRunAgentRunErrorCodeRuntimeHeartbeatStale       AgentRunAgentRunErrorCode = "runtime_heartbeat_stale"
+	AgentRunAgentRunErrorCodeSupervisorFailed            AgentRunAgentRunErrorCode = "supervisor_failed"
+	AgentRunAgentRunErrorCodeToolFailed                  AgentRunAgentRunErrorCode = "tool_failed"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunAgentRunErrorCode enum.
+func (e AgentRunAgentRunErrorCode) Valid() bool {
+	switch e {
+	case AgentRunAgentRunErrorCodeCallbackFailed:
+		return true
+	case AgentRunAgentRunErrorCodeCancelled:
+		return true
+	case AgentRunAgentRunErrorCodeCheckpointFailed:
+		return true
+	case AgentRunAgentRunErrorCodeDeadlineExceeded:
+		return true
+	case AgentRunAgentRunErrorCodeDispatchOrDeadlineExhausted:
+		return true
+	case AgentRunAgentRunErrorCodeLaunchUnconfirmed:
+		return true
+	case AgentRunAgentRunErrorCodeModelFailed:
+		return true
+	case AgentRunAgentRunErrorCodeOutputInvalid:
+		return true
+	case AgentRunAgentRunErrorCodeRepositoryCheckoutFailed:
+		return true
+	case AgentRunAgentRunErrorCodeRunLimitReached:
+		return true
+	case AgentRunAgentRunErrorCodeRuntimeExited:
+		return true
+	case AgentRunAgentRunErrorCodeRuntimeFailed:
+		return true
+	case AgentRunAgentRunErrorCodeRuntimeHeartbeatStale:
+		return true
+	case AgentRunAgentRunErrorCodeSupervisorFailed:
+		return true
+	case AgentRunAgentRunErrorCodeToolFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunAgentRunStartedFrom.
+const (
+	AgentRunAgentRunStartedFromAgentRun   AgentRunAgentRunStartedFrom = "agent_run"
+	AgentRunAgentRunStartedFromApi        AgentRunAgentRunStartedFrom = "api"
+	AgentRunAgentRunStartedFromAutomation AgentRunAgentRunStartedFrom = "automation"
+	AgentRunAgentRunStartedFromCli        AgentRunAgentRunStartedFrom = "cli"
+	AgentRunAgentRunStartedFromMcp        AgentRunAgentRunStartedFrom = "mcp"
+	AgentRunAgentRunStartedFromUi         AgentRunAgentRunStartedFrom = "ui"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunAgentRunStartedFrom enum.
+func (e AgentRunAgentRunStartedFrom) Valid() bool {
+	switch e {
+	case AgentRunAgentRunStartedFromAgentRun:
+		return true
+	case AgentRunAgentRunStartedFromApi:
+		return true
+	case AgentRunAgentRunStartedFromAutomation:
+		return true
+	case AgentRunAgentRunStartedFromCli:
+		return true
+	case AgentRunAgentRunStartedFromMcp:
+		return true
+	case AgentRunAgentRunStartedFromUi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunAgentRunStatus.
+const (
+	AgentRunAgentRunStatusCompleted AgentRunAgentRunStatus = "completed"
+	AgentRunAgentRunStatusFailed    AgentRunAgentRunStatus = "failed"
+	AgentRunAgentRunStatusQueued    AgentRunAgentRunStatus = "queued"
+	AgentRunAgentRunStatusRunning   AgentRunAgentRunStatus = "running"
+	AgentRunAgentRunStatusStopped   AgentRunAgentRunStatus = "stopped"
+	AgentRunAgentRunStatusStopping  AgentRunAgentRunStatus = "stopping"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunAgentRunStatus enum.
+func (e AgentRunAgentRunStatus) Valid() bool {
+	switch e {
+	case AgentRunAgentRunStatusCompleted:
+		return true
+	case AgentRunAgentRunStatusFailed:
+		return true
+	case AgentRunAgentRunStatusQueued:
+		return true
+	case AgentRunAgentRunStatusRunning:
+		return true
+	case AgentRunAgentRunStatusStopped:
+		return true
+	case AgentRunAgentRunStatusStopping:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppPlatform.
 const (
 	AppPlatformAndroid AppPlatform = "Android"
@@ -576,6 +882,60 @@ func (e AutomationActionTypeResponseActionType) Valid() bool {
 	}
 }
 
+// Defines values for AutomationActionTypeResponseProducedResourceType.
+const (
+	AutomationActionTypeResponseProducedResourceTypeAgentRun      AutomationActionTypeResponseProducedResourceType = "agent_run"
+	AutomationActionTypeResponseProducedResourceTypeTestExecution AutomationActionTypeResponseProducedResourceType = "test_execution"
+)
+
+// Valid indicates whether the value is a known member of the AutomationActionTypeResponseProducedResourceType enum.
+func (e AutomationActionTypeResponseProducedResourceType) Valid() bool {
+	switch e {
+	case AutomationActionTypeResponseProducedResourceTypeAgentRun:
+		return true
+	case AutomationActionTypeResponseProducedResourceTypeTestExecution:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationCreateRequestActionType.
+const (
+	AutomationCreateRequestActionTypeRunAgent AutomationCreateRequestActionType = "run_agent"
+	AutomationCreateRequestActionTypeRunTest  AutomationCreateRequestActionType = "run_test"
+)
+
+// Valid indicates whether the value is a known member of the AutomationCreateRequestActionType enum.
+func (e AutomationCreateRequestActionType) Valid() bool {
+	switch e {
+	case AutomationCreateRequestActionTypeRunAgent:
+		return true
+	case AutomationCreateRequestActionTypeRunTest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationCreateRequestRunAsPrincipalKind.
+const (
+	AutomationCreateRequestRunAsPrincipalKindOrganizationRuntimePrincipal AutomationCreateRequestRunAsPrincipalKind = "organization_runtime_principal"
+	AutomationCreateRequestRunAsPrincipalKindUser                         AutomationCreateRequestRunAsPrincipalKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AutomationCreateRequestRunAsPrincipalKind enum.
+func (e AutomationCreateRequestRunAsPrincipalKind) Valid() bool {
+	switch e {
+	case AutomationCreateRequestRunAsPrincipalKindOrganizationRuntimePrincipal:
+		return true
+	case AutomationCreateRequestRunAsPrincipalKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutomationLastRunResponseRunStatus.
 const (
 	AutomationLastRunResponseRunStatusCancelled AutomationLastRunResponseRunStatus = "cancelled"
@@ -738,6 +1098,42 @@ func (e AutomationManualRunResponseTriggerType) Valid() bool {
 	}
 }
 
+// Defines values for AutomationPatchRequestActionType.
+const (
+	AutomationPatchRequestActionTypeRunAgent AutomationPatchRequestActionType = "run_agent"
+	AutomationPatchRequestActionTypeRunTest  AutomationPatchRequestActionType = "run_test"
+)
+
+// Valid indicates whether the value is a known member of the AutomationPatchRequestActionType enum.
+func (e AutomationPatchRequestActionType) Valid() bool {
+	switch e {
+	case AutomationPatchRequestActionTypeRunAgent:
+		return true
+	case AutomationPatchRequestActionTypeRunTest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationPatchRequestRunAsPrincipalKind.
+const (
+	AutomationPatchRequestRunAsPrincipalKindOrganizationRuntimePrincipal AutomationPatchRequestRunAsPrincipalKind = "organization_runtime_principal"
+	AutomationPatchRequestRunAsPrincipalKindUser                         AutomationPatchRequestRunAsPrincipalKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AutomationPatchRequestRunAsPrincipalKind enum.
+func (e AutomationPatchRequestRunAsPrincipalKind) Valid() bool {
+	switch e {
+	case AutomationPatchRequestRunAsPrincipalKindOrganizationRuntimePrincipal:
+		return true
+	case AutomationPatchRequestRunAsPrincipalKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutomationResponseActionType.
 const (
 	AutomationResponseActionTypeRunAgent AutomationResponseActionType = "run_agent"
@@ -756,6 +1152,33 @@ func (e AutomationResponseActionType) Valid() bool {
 	}
 }
 
+// Defines values for AutomationResponseOrgRolesThatCanEditAutomation.
+const (
+	AutomationResponseOrgRolesThatCanEditAutomationAdmin    AutomationResponseOrgRolesThatCanEditAutomation = "Admin"
+	AutomationResponseOrgRolesThatCanEditAutomationInternal AutomationResponseOrgRolesThatCanEditAutomation = "Internal"
+	AutomationResponseOrgRolesThatCanEditAutomationMember   AutomationResponseOrgRolesThatCanEditAutomation = "Member"
+	AutomationResponseOrgRolesThatCanEditAutomationOwner    AutomationResponseOrgRolesThatCanEditAutomation = "Owner"
+	AutomationResponseOrgRolesThatCanEditAutomationViewer   AutomationResponseOrgRolesThatCanEditAutomation = "Viewer"
+)
+
+// Valid indicates whether the value is a known member of the AutomationResponseOrgRolesThatCanEditAutomation enum.
+func (e AutomationResponseOrgRolesThatCanEditAutomation) Valid() bool {
+	switch e {
+	case AutomationResponseOrgRolesThatCanEditAutomationAdmin:
+		return true
+	case AutomationResponseOrgRolesThatCanEditAutomationInternal:
+		return true
+	case AutomationResponseOrgRolesThatCanEditAutomationMember:
+		return true
+	case AutomationResponseOrgRolesThatCanEditAutomationOwner:
+		return true
+	case AutomationResponseOrgRolesThatCanEditAutomationViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutomationResponseRunAsPrincipalKind.
 const (
 	AutomationResponseRunAsPrincipalKindOrganizationRuntimePrincipal AutomationResponseRunAsPrincipalKind = "organization_runtime_principal"
@@ -768,6 +1191,33 @@ func (e AutomationResponseRunAsPrincipalKind) Valid() bool {
 	case AutomationResponseRunAsPrincipalKindOrganizationRuntimePrincipal:
 		return true
 	case AutomationResponseRunAsPrincipalKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationRunAsMemberChoiceOrgRole.
+const (
+	AutomationRunAsMemberChoiceOrgRoleAdmin    AutomationRunAsMemberChoiceOrgRole = "Admin"
+	AutomationRunAsMemberChoiceOrgRoleInternal AutomationRunAsMemberChoiceOrgRole = "Internal"
+	AutomationRunAsMemberChoiceOrgRoleMember   AutomationRunAsMemberChoiceOrgRole = "Member"
+	AutomationRunAsMemberChoiceOrgRoleOwner    AutomationRunAsMemberChoiceOrgRole = "Owner"
+	AutomationRunAsMemberChoiceOrgRoleViewer   AutomationRunAsMemberChoiceOrgRole = "Viewer"
+)
+
+// Valid indicates whether the value is a known member of the AutomationRunAsMemberChoiceOrgRole enum.
+func (e AutomationRunAsMemberChoiceOrgRole) Valid() bool {
+	switch e {
+	case AutomationRunAsMemberChoiceOrgRoleAdmin:
+		return true
+	case AutomationRunAsMemberChoiceOrgRoleInternal:
+		return true
+	case AutomationRunAsMemberChoiceOrgRoleMember:
+		return true
+	case AutomationRunAsMemberChoiceOrgRoleOwner:
+		return true
+	case AutomationRunAsMemberChoiceOrgRoleViewer:
 		return true
 	default:
 		return false
@@ -1056,6 +1506,42 @@ func (e AutomationTriggerTypeAvailabilityTriggerType) Valid() bool {
 	case AutomationTriggerTypeAvailabilityTriggerTypeManual:
 		return true
 	case AutomationTriggerTypeAvailabilityTriggerTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationUpdateRequestActionType.
+const (
+	AutomationUpdateRequestActionTypeRunAgent AutomationUpdateRequestActionType = "run_agent"
+	AutomationUpdateRequestActionTypeRunTest  AutomationUpdateRequestActionType = "run_test"
+)
+
+// Valid indicates whether the value is a known member of the AutomationUpdateRequestActionType enum.
+func (e AutomationUpdateRequestActionType) Valid() bool {
+	switch e {
+	case AutomationUpdateRequestActionTypeRunAgent:
+		return true
+	case AutomationUpdateRequestActionTypeRunTest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationUpdateRequestRunAsPrincipalKind.
+const (
+	AutomationUpdateRequestRunAsPrincipalKindOrganizationRuntimePrincipal AutomationUpdateRequestRunAsPrincipalKind = "organization_runtime_principal"
+	AutomationUpdateRequestRunAsPrincipalKindUser                         AutomationUpdateRequestRunAsPrincipalKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AutomationUpdateRequestRunAsPrincipalKind enum.
+func (e AutomationUpdateRequestRunAsPrincipalKind) Valid() bool {
+	switch e {
+	case AutomationUpdateRequestRunAsPrincipalKindOrganizationRuntimePrincipal:
+		return true
+	case AutomationUpdateRequestRunAsPrincipalKindUser:
 		return true
 	default:
 		return false
@@ -1733,14 +2219,17 @@ func (e CompileSourceType) Valid() bool {
 
 // Defines values for ComputerAPIErrorCode.
 const (
-	ComputerAPIErrorCodeRepositoryUnavailable ComputerAPIErrorCode = "repository_unavailable"
-	ComputerAPIErrorCodeSessionProfileRunning ComputerAPIErrorCode = "session_profile_running"
-	ComputerAPIErrorCodeStepEngineBusy        ComputerAPIErrorCode = "step_engine_busy"
+	ComputerAPIErrorCodeAgentRunStartNotRecordable ComputerAPIErrorCode = "agent_run_start_not_recordable"
+	ComputerAPIErrorCodeRepositoryUnavailable      ComputerAPIErrorCode = "repository_unavailable"
+	ComputerAPIErrorCodeSessionProfileRunning      ComputerAPIErrorCode = "session_profile_running"
+	ComputerAPIErrorCodeStepEngineBusy             ComputerAPIErrorCode = "step_engine_busy"
 )
 
 // Valid indicates whether the value is a known member of the ComputerAPIErrorCode enum.
 func (e ComputerAPIErrorCode) Valid() bool {
 	switch e {
+	case ComputerAPIErrorCodeAgentRunStartNotRecordable:
+		return true
 	case ComputerAPIErrorCodeRepositoryUnavailable:
 		return true
 	case ComputerAPIErrorCodeSessionProfileRunning:
@@ -1880,6 +2369,7 @@ func (e ComputerAPIErrorDetail0) Valid() bool {
 
 // Defines values for ComputerAPIErrorDetail1.
 const (
+	ComputerAPIErrorDetail1AgentRunStartNotRecordable    ComputerAPIErrorDetail1 = "agent_run_start_not_recordable"
 	ComputerAPIErrorDetail1AuthenticationUnavailable     ComputerAPIErrorDetail1 = "authentication_unavailable"
 	ComputerAPIErrorDetail1ComputerLimit                 ComputerAPIErrorDetail1 = "computer_limit"
 	ComputerAPIErrorDetail1ComputerLongLimit             ComputerAPIErrorDetail1 = "computer_long_limit"
@@ -1899,6 +2389,8 @@ const (
 // Valid indicates whether the value is a known member of the ComputerAPIErrorDetail1 enum.
 func (e ComputerAPIErrorDetail1) Valid() bool {
 	switch e {
+	case ComputerAPIErrorDetail1AgentRunStartNotRecordable:
+		return true
 	case ComputerAPIErrorDetail1AuthenticationUnavailable:
 		return true
 	case ComputerAPIErrorDetail1ComputerLimit:
@@ -4368,6 +4860,24 @@ func (e LaunchRuntimeProbe) Valid() bool {
 	}
 }
 
+// Defines values for MaskedGithubPullRequestTriggerEventTriggerType.
+const (
+	MaskedGithubPullRequestTriggerEventTriggerTypeGithubPullRequestMerged MaskedGithubPullRequestTriggerEventTriggerType = "github_pull_request_merged"
+	MaskedGithubPullRequestTriggerEventTriggerTypeGithubPullRequestOpened MaskedGithubPullRequestTriggerEventTriggerType = "github_pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the MaskedGithubPullRequestTriggerEventTriggerType enum.
+func (e MaskedGithubPullRequestTriggerEventTriggerType) Valid() bool {
+	switch e {
+	case MaskedGithubPullRequestTriggerEventTriggerTypeGithubPullRequestMerged:
+		return true
+	case MaskedGithubPullRequestTriggerEventTriggerTypeGithubPullRequestOpened:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PersistentComputerStatusState.
 const (
 	PersistentComputerStatusStateRunning  PersistentComputerStatusState = "running"
@@ -5592,6 +6102,36 @@ func (e CognisimSchemasSchemasWebSchemaWebBrowser) Valid() bool {
 	}
 }
 
+// Defines values for ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus.
+const (
+	ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusCompleted ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus = "completed"
+	ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusFailed    ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus = "failed"
+	ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusQueued    ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus = "queued"
+	ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusRunning   ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus = "running"
+	ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusStopped   ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus = "stopped"
+	ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusStopping  ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus = "stopping"
+)
+
+// Valid indicates whether the value is a known member of the ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus enum.
+func (e ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus) Valid() bool {
+	switch e {
+	case ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusCompleted:
+		return true
+	case ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusFailed:
+		return true
+	case ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusQueued:
+		return true
+	case ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusRunning:
+		return true
+	case ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusStopped:
+		return true
+	case ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatusStopping:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAppsApiV1AppsGetParamsSort.
 const (
 	ListAppsApiV1AppsGetParamsSortName           ListAppsApiV1AppsGetParamsSort = "name"
@@ -6126,6 +6666,153 @@ type ActiveDeviceSessionsResponse struct {
 
 // ActiveDeviceSessionsResponseConcurrencyMode defines model for ActiveDeviceSessionsResponse.ConcurrencyMode.
 type ActiveDeviceSessionsResponseConcurrencyMode string
+
+// AgentApiError defines model for AgentApiError.
+type AgentApiError struct {
+	Code   AgentApiErrorCode  `json:"code"`
+	Detail *JsonValue         `json:"detail,omitempty"`
+	Error  string             `json:"error"`
+	Errors *[]AgentInputError `json:"errors,omitempty"`
+}
+
+// AgentApiErrorCode defines model for AgentApiError.Code.
+type AgentApiErrorCode string
+
+// AgentEvidence The resource a run's answer cites as `revyl:<evidence_kind>/<evidence_id>`.
+type AgentEvidence struct {
+	ContentType     string              `json:"content_type"`
+	DeviceSessionId *openapi_types.UUID `json:"device_session_id"`
+	DownloadUrl     string              `json:"download_url"`
+	EvidenceId      openapi_types.UUID  `json:"evidence_id"`
+	EvidenceKind    AgentEvidenceKind   `json:"evidence_kind"`
+	ReportId        *openapi_types.UUID `json:"report_id"`
+	SizeBytes       int                 `json:"size_bytes"`
+}
+
+// AgentEvidenceKind defines model for AgentEvidenceKind.
+type AgentEvidenceKind string
+
+// AgentInputError defines model for AgentInputError.
+type AgentInputError struct {
+	JsonPointer string `json:"json_pointer"`
+	Message     string `json:"message"`
+}
+
+// AgentResource defines model for AgentResource.
+type AgentResource struct {
+	// AgentConversationRunId On a read by agent_conversation_id, the conversation's own run that made the resource, itself or through its subagents, or the run itself for one of the conversation's runs; null on a read by agent_run_id.
+	AgentConversationRunId *openapi_types.UUID `json:"agent_conversation_run_id,omitempty"`
+	AgentRunId             *openapi_types.UUID `json:"agent_run_id"`
+	IsResourceActive       bool                `json:"is_resource_active"`
+	ParentResourceId       *openapi_types.UUID `json:"parent_resource_id"`
+	ParentResourceType     AgentResourceType   `json:"parent_resource_type"`
+
+	// ResourceAppId The app the resource belongs to, or the app itself for an app; null when it belongs to none.
+	ResourceAppId *openapi_types.UUID `json:"resource_app_id"`
+
+	// ResourceAppName The name of the app in resource_app_id; null when there is none.
+	ResourceAppName   *string   `json:"resource_app_name,omitempty"`
+	ResourceCreatedAt time.Time `json:"resource_created_at"`
+
+	// ResourceFinishedAt When the resource's own work ended, for a kind that runs, such as a session, test run, workflow run, exploration, build job or agent run; null for a kind that doesn't run, or until then.
+	ResourceFinishedAt *time.Time         `json:"resource_finished_at,omitempty"`
+	ResourceId         openapi_types.UUID `json:"resource_id"`
+	ResourceName       *string            `json:"resource_name"`
+
+	// ResourcePlatform ios, android or web, for a kind that runs on or targets one platform; null for a kind with none.
+	ResourcePlatform *string `json:"resource_platform"`
+
+	// ResourceStartedAt When the resource's own work started, for a kind that runs, such as a session, test run, workflow run, exploration, build job or agent run; null for a kind that doesn't run, or until then.
+	ResourceStartedAt *time.Time        `json:"resource_started_at,omitempty"`
+	ResourceStatus    *string           `json:"resource_status"`
+	ResourceType      AgentResourceType `json:"resource_type"`
+	ResourceUrl       *string           `json:"resource_url"`
+}
+
+// AgentResourcePage defines model for AgentResourcePage.
+type AgentResourcePage struct {
+	AgentResources []AgentResource `json:"agent_resources"`
+	NextCursor     *string         `json:"next_cursor"`
+}
+
+// AgentResourceType defines model for AgentResourceType.
+type AgentResourceType string
+
+// AgentRun defines model for AgentRun.
+type AgentRun struct {
+	AgentConversationId                openapi_types.UUID                      `json:"agent_conversation_id"`
+	AgentConversationOwnerAutomationId *openapi_types.UUID                     `json:"agent_conversation_owner_automation_id"`
+	AgentConversationOwnerUserId       *openapi_types.UUID                     `json:"agent_conversation_owner_user_id"`
+	AgentRunCredentialPrincipalKind    AgentRunAgentRunCredentialPrincipalKind `json:"agent_run_credential_principal_kind"`
+	AgentRunCredentialUserId           *openapi_types.UUID                     `json:"agent_run_credential_user_id"`
+	AgentRunErrorCode                  *AgentRunAgentRunErrorCode              `json:"agent_run_error_code"`
+	AgentRunErrorMessage               *string                                 `json:"agent_run_error_message"`
+	AgentRunId                         openapi_types.UUID                      `json:"agent_run_id"`
+	AgentRunOutput                     JsonValue                               `json:"agent_run_output"`
+	AgentRunRequestedByUserId          *openapi_types.UUID                     `json:"agent_run_requested_by_user_id"`
+
+	// AgentRunStartedFrom Where the run was started from: the web app (ui), the CLI, MCP, the API, an automation, or for a subagent the run that started it (agent_run). A declared label, never a security or billing fact; null for runs started before it was recorded, except an Atlas Chat turn, which reads ui.
+	AgentRunStartedFrom *AgentRunAgentRunStartedFrom `json:"agent_run_started_from"`
+	AgentRunStatus      AgentRunAgentRunStatus       `json:"agent_run_status"`
+	AgentRunUrl         *string                      `json:"agent_run_url"`
+	AgentTemplateInputs *map[string]JsonValue        `json:"agent_template_inputs"`
+	AgentTemplateName   *string                      `json:"agent_template_name"`
+	CreatedAt           time.Time                    `json:"created_at"`
+	DeadlineAt          time.Time                    `json:"deadline_at"`
+	FinalMessage        *string                      `json:"final_message"`
+	FinishedAt          *time.Time                   `json:"finished_at"`
+	ParentAgentRunId    *openapi_types.UUID          `json:"parent_agent_run_id"`
+	Prompt              string                       `json:"prompt"`
+	RepositoryBranch    *string                      `json:"repository_branch"`
+	RepositoryCommitSha *string                      `json:"repository_commit_sha"`
+	RepositoryUrl       *string                      `json:"repository_url"`
+	RootAgentRunId      openapi_types.UUID           `json:"root_agent_run_id"`
+	StartedAt           *time.Time                   `json:"started_at"`
+}
+
+// AgentRunAgentRunCredentialPrincipalKind defines model for AgentRun.AgentRunCredentialPrincipalKind.
+type AgentRunAgentRunCredentialPrincipalKind string
+
+// AgentRunAgentRunErrorCode defines model for AgentRun.AgentRunErrorCode.
+type AgentRunAgentRunErrorCode string
+
+// AgentRunAgentRunStartedFrom Where the run was started from: the web app (ui), the CLI, MCP, the API, an automation, or for a subagent the run that started it (agent_run). A declared label, never a security or billing fact; null for runs started before it was recorded, except an Atlas Chat turn, which reads ui.
+type AgentRunAgentRunStartedFrom string
+
+// AgentRunAgentRunStatus defines model for AgentRun.AgentRunStatus.
+type AgentRunAgentRunStatus string
+
+// AgentRunCreateRequest defines model for AgentRunCreateRequest.
+type AgentRunCreateRequest struct {
+	AgentConversationId *openapi_types.UUID   `json:"agent_conversation_id,omitempty"`
+	AgentTemplateInputs *map[string]JsonValue `json:"agent_template_inputs,omitempty"`
+	AgentTemplateName   *string               `json:"agent_template_name,omitempty"`
+	MaxDurationSeconds  *int                  `json:"max_duration_seconds,omitempty"`
+	Prompt              *string               `json:"prompt,omitempty"`
+	RepositoryBranch    *string               `json:"repository_branch,omitempty"`
+	RepositoryCommitSha *string               `json:"repository_commit_sha,omitempty"`
+	RepositoryUrl       *string               `json:"repository_url,omitempty"`
+}
+
+// AgentRunPage defines model for AgentRunPage.
+type AgentRunPage struct {
+	AgentRuns  []AgentRun `json:"agent_runs"`
+	NextCursor *string    `json:"next_cursor"`
+}
+
+// AgentTemplateCatalog defines model for AgentTemplateCatalog.
+type AgentTemplateCatalog struct {
+	AgentTemplates []AgentTemplateCatalogEntry `json:"agent_templates"`
+}
+
+// AgentTemplateCatalogEntry defines model for AgentTemplateCatalogEntry.
+type AgentTemplateCatalogEntry struct {
+	AgentTemplateDescription      string                `json:"agent_template_description"`
+	AgentTemplateInputsJsonSchema *map[string]JsonValue `json:"agent_template_inputs_json_schema"`
+	AgentTemplateName             string                `json:"agent_template_name"`
+	AgentTemplateOutputJsonSchema *map[string]JsonValue `json:"agent_template_output_json_schema"`
+	MaxDurationSeconds            int                   `json:"max_duration_seconds"`
+}
 
 // AllPlatformTargets Device target configs for every supported platform.
 type AllPlatformTargets struct {
@@ -7730,23 +8417,39 @@ type AutoTopup struct {
 
 // AutomationActionTypeResponse defines model for AutomationActionTypeResponse.
 type AutomationActionTypeResponse struct {
-	ActionConfigJsonSchema map[string]JsonValue                   `json:"action_config_json_schema"`
-	ActionType             AutomationActionTypeResponseActionType `json:"action_type"`
-	ProducedResourceType   string                                 `json:"produced_resource_type"`
+	ActionConfigJsonSchema map[string]JsonValue                             `json:"action_config_json_schema"`
+	ActionType             AutomationActionTypeResponseActionType           `json:"action_type"`
+	ProducedResourceType   AutomationActionTypeResponseProducedResourceType `json:"produced_resource_type"`
 }
 
 // AutomationActionTypeResponseActionType defines model for AutomationActionTypeResponse.ActionType.
 type AutomationActionTypeResponseActionType string
 
+// AutomationActionTypeResponseProducedResourceType defines model for AutomationActionTypeResponse.ProducedResourceType.
+type AutomationActionTypeResponseProducedResourceType string
+
 // AutomationCreateRequest defines model for AutomationCreateRequest.
 type AutomationCreateRequest struct {
-	ActionConfig RunTestActionConfig                      `json:"action_config"`
-	ActionType   string                                   `json:"action_type"`
-	Description  *string                                  `json:"description,omitempty"`
-	IsEnabled    *bool                                    `json:"is_enabled,omitempty"`
-	Name         string                                   `json:"name"`
-	Triggers     *[]AutomationCreateRequest_Triggers_Item `json:"triggers,omitempty"`
+	ActionConfig       AutomationCreateRequest_ActionConfig       `json:"action_config"`
+	ActionType         AutomationCreateRequestActionType          `json:"action_type"`
+	Description        *string                                    `json:"description,omitempty"`
+	IsEnabled          *bool                                      `json:"is_enabled,omitempty"`
+	Name               string                                     `json:"name"`
+	RunAsPrincipalKind *AutomationCreateRequestRunAsPrincipalKind `json:"run_as_principal_kind,omitempty"`
+	RunAsUserId        *openapi_types.UUID                        `json:"run_as_user_id,omitempty"`
+	Triggers           *[]AutomationCreateRequest_Triggers_Item   `json:"triggers,omitempty"`
 }
+
+// AutomationCreateRequest_ActionConfig defines model for AutomationCreateRequest.ActionConfig.
+type AutomationCreateRequest_ActionConfig struct {
+	union json.RawMessage
+}
+
+// AutomationCreateRequestActionType defines model for AutomationCreateRequest.ActionType.
+type AutomationCreateRequestActionType string
+
+// AutomationCreateRequestRunAsPrincipalKind defines model for AutomationCreateRequest.RunAsPrincipalKind.
+type AutomationCreateRequestRunAsPrincipalKind string
 
 // AutomationCreateRequest_Triggers_Item defines model for AutomationCreateRequest.triggers.Item.
 type AutomationCreateRequest_Triggers_Item struct {
@@ -7831,31 +8534,47 @@ type AutomationManualRunResponseTriggerType string
 
 // AutomationPatchRequest defines model for AutomationPatchRequest.
 type AutomationPatchRequest struct {
-	ActionConfig *RunTestActionConfig `json:"action_config,omitempty"`
-	ActionType   *string              `json:"action_type,omitempty"`
-	Description  *string              `json:"description,omitempty"`
-	IsEnabled    *bool                `json:"is_enabled,omitempty"`
-	Name         *string              `json:"name,omitempty"`
+	ActionConfig       *AutomationPatchRequest_ActionConfig      `json:"action_config,omitempty"`
+	ActionType         *AutomationPatchRequestActionType         `json:"action_type,omitempty"`
+	Description        *string                                   `json:"description,omitempty"`
+	IsEnabled          *bool                                     `json:"is_enabled,omitempty"`
+	Name               *string                                   `json:"name,omitempty"`
+	RunAsPrincipalKind *AutomationPatchRequestRunAsPrincipalKind `json:"run_as_principal_kind,omitempty"`
+	RunAsUserId        *openapi_types.UUID                       `json:"run_as_user_id,omitempty"`
 }
+
+// AutomationPatchRequest_ActionConfig defines model for AutomationPatchRequest.ActionConfig.
+type AutomationPatchRequest_ActionConfig struct {
+	union json.RawMessage
+}
+
+// AutomationPatchRequestActionType defines model for AutomationPatchRequest.ActionType.
+type AutomationPatchRequestActionType string
+
+// AutomationPatchRequestRunAsPrincipalKind defines model for AutomationPatchRequest.RunAsPrincipalKind.
+type AutomationPatchRequestRunAsPrincipalKind string
 
 // AutomationResponse defines model for AutomationResponse.
 type AutomationResponse struct {
-	ActionConfig            AutomationResponse_ActionConfig       `json:"action_config"`
-	ActionType              AutomationResponseActionType          `json:"action_type"`
-	CallerCanEditAutomation bool                                  `json:"caller_can_edit_automation"`
-	CreatedAt               time.Time                             `json:"created_at"`
-	CreatedByUserId         *openapi_types.UUID                   `json:"created_by_user_id"`
-	DeletedAt               *time.Time                            `json:"deleted_at"`
-	Description             *string                               `json:"description"`
-	Id                      openapi_types.UUID                    `json:"id"`
-	IsEnabled               bool                                  `json:"is_enabled"`
-	LastRun                 *AutomationLastRunResponse            `json:"last_run,omitempty"`
-	Name                    string                                `json:"name"`
-	OrgId                   openapi_types.UUID                    `json:"org_id"`
-	RunAsPrincipalKind      *AutomationResponseRunAsPrincipalKind `json:"run_as_principal_kind"`
-	RunAsUserId             *openapi_types.UUID                   `json:"run_as_user_id"`
-	Triggers                *[]AutomationTriggerResponse          `json:"triggers,omitempty"`
-	UpdatedAt               time.Time                             `json:"updated_at"`
+	ActionConfig            AutomationResponse_ActionConfig `json:"action_config"`
+	ActionType              AutomationResponseActionType    `json:"action_type"`
+	CallerCanEditAutomation bool                            `json:"caller_can_edit_automation"`
+	CreatedAt               time.Time                       `json:"created_at"`
+	CreatedByUserId         *openapi_types.UUID             `json:"created_by_user_id"`
+	DeletedAt               *time.Time                      `json:"deleted_at"`
+	Description             *string                         `json:"description"`
+	Id                      openapi_types.UUID              `json:"id"`
+	IsEnabled               bool                            `json:"is_enabled"`
+	LastRun                 *AutomationLastRunResponse      `json:"last_run,omitempty"`
+	Name                    string                          `json:"name"`
+	OrgId                   openapi_types.UUID              `json:"org_id"`
+
+	// OrgRolesThatCanEditAutomation The roles whose every member may change this run_agent automation; a Member or Internal run-as may also change their own. Null for another action, or when the run-as user's role couldn't be read.
+	OrgRolesThatCanEditAutomation *[]AutomationResponseOrgRolesThatCanEditAutomation `json:"org_roles_that_can_edit_automation,omitempty"`
+	RunAsPrincipalKind            *AutomationResponseRunAsPrincipalKind              `json:"run_as_principal_kind"`
+	RunAsUserId                   *openapi_types.UUID                                `json:"run_as_user_id"`
+	Triggers                      *[]AutomationTriggerResponse                       `json:"triggers,omitempty"`
+	UpdatedAt                     time.Time                                          `json:"updated_at"`
 }
 
 // AutomationResponse_ActionConfig defines model for AutomationResponse.ActionConfig.
@@ -7866,8 +8585,29 @@ type AutomationResponse_ActionConfig struct {
 // AutomationResponseActionType defines model for AutomationResponse.ActionType.
 type AutomationResponseActionType string
 
+// AutomationResponseOrgRolesThatCanEditAutomation defines model for AutomationResponse.OrgRolesThatCanEditAutomation.
+type AutomationResponseOrgRolesThatCanEditAutomation string
+
 // AutomationResponseRunAsPrincipalKind defines model for AutomationResponse.RunAsPrincipalKind.
 type AutomationResponseRunAsPrincipalKind string
+
+// AutomationRunAsChoicesResponse defines model for AutomationRunAsChoicesResponse.
+type AutomationRunAsChoicesResponse struct {
+	Members                             *[]AutomationRunAsMemberChoice `json:"members,omitempty"`
+	OrganizationRuntimePrincipalAllowed bool                           `json:"organization_runtime_principal_allowed"`
+}
+
+// AutomationRunAsMemberChoice defines model for AutomationRunAsMemberChoice.
+type AutomationRunAsMemberChoice struct {
+	AvatarUrl   *string                            `json:"avatar_url"`
+	DisplayName string                             `json:"display_name"`
+	Email       *string                            `json:"email"`
+	OrgRole     AutomationRunAsMemberChoiceOrgRole `json:"org_role"`
+	UserId      openapi_types.UUID                 `json:"user_id"`
+}
+
+// AutomationRunAsMemberChoiceOrgRole defines model for AutomationRunAsMemberChoice.OrgRole.
+type AutomationRunAsMemberChoiceOrgRole string
 
 // AutomationRunDetailResponse defines model for AutomationRunDetailResponse.
 type AutomationRunDetailResponse struct {
@@ -7912,25 +8652,34 @@ type AutomationRunDetailResponseTriggerType string
 
 // AutomationRunListItemResponse defines model for AutomationRunListItemResponse.
 type AutomationRunListItemResponse struct {
-	ActionConfig            AutomationRunListItemResponse_ActionConfig       `json:"action_config"`
-	ActionType              AutomationRunListItemResponseActionType          `json:"action_type"`
-	AutomationId            openapi_types.UUID                               `json:"automation_id"`
-	AutomationName          string                                           `json:"automation_name"`
-	AutomationTriggerId     *openapi_types.UUID                              `json:"automation_trigger_id"`
-	CreatedAt               time.Time                                        `json:"created_at"`
-	FailureCode             *string                                          `json:"failure_code"`
-	FailureMessage          *string                                          `json:"failure_message"`
-	FinishedAt              *time.Time                                       `json:"finished_at"`
-	Id                      openapi_types.UUID                               `json:"id"`
-	OrgId                   openapi_types.UUID                               `json:"org_id"`
-	ProducedAgentRunId      *openapi_types.UUID                              `json:"produced_agent_run_id"`
-	ProducedTestExecutionId *openapi_types.UUID                              `json:"produced_test_execution_id"`
-	RunAsPrincipalKind      *AutomationRunListItemResponseRunAsPrincipalKind `json:"run_as_principal_kind"`
-	RunAsUserId             *openapi_types.UUID                              `json:"run_as_user_id"`
-	RunStatus               AutomationRunListItemResponseRunStatus           `json:"run_status"`
-	StartedAt               *time.Time                                       `json:"started_at"`
-	TriggerType             AutomationRunListItemResponseTriggerType         `json:"trigger_type"`
-	UpdatedAt               time.Time                                        `json:"updated_at"`
+	ActionConfig        AutomationRunListItemResponse_ActionConfig `json:"action_config"`
+	ActionType          AutomationRunListItemResponseActionType    `json:"action_type"`
+	AutomationId        openapi_types.UUID                         `json:"automation_id"`
+	AutomationName      string                                     `json:"automation_name"`
+	AutomationTriggerId *openapi_types.UUID                        `json:"automation_trigger_id"`
+	CreatedAt           time.Time                                  `json:"created_at"`
+	FailureCode         *string                                    `json:"failure_code"`
+	FailureMessage      *string                                    `json:"failure_message"`
+	FinishedAt          *time.Time                                 `json:"finished_at"`
+	Id                  openapi_types.UUID                         `json:"id"`
+
+	// MaskedTriggerEvent The event that fired the run, as its agent run's prompt shows it: allowlisted fields with credentials masked. Null when the stored event can't be read.
+	MaskedTriggerEvent *AutomationRunListItemResponse_MaskedTriggerEvent `json:"masked_trigger_event,omitempty"`
+	OrgId              openapi_types.UUID                                `json:"org_id"`
+
+	// ProducedAgentRunFinalMessageFirstLine The first line of the produced agent run's final message, with credentials masked, once that agent run completed; null otherwise.
+	ProducedAgentRunFinalMessageFirstLine *string             `json:"produced_agent_run_final_message_first_line,omitempty"`
+	ProducedAgentRunId                    *openapi_types.UUID `json:"produced_agent_run_id"`
+	ProducedTestExecutionId               *openapi_types.UUID `json:"produced_test_execution_id"`
+
+	// RequestedByUserId The member who pressed Run now, read from the run's manual event; null for any other trigger, or when no person stood behind the request.
+	RequestedByUserId  *openapi_types.UUID                              `json:"requested_by_user_id"`
+	RunAsPrincipalKind *AutomationRunListItemResponseRunAsPrincipalKind `json:"run_as_principal_kind"`
+	RunAsUserId        *openapi_types.UUID                              `json:"run_as_user_id"`
+	RunStatus          AutomationRunListItemResponseRunStatus           `json:"run_status"`
+	StartedAt          *time.Time                                       `json:"started_at"`
+	TriggerType        AutomationRunListItemResponseTriggerType         `json:"trigger_type"`
+	UpdatedAt          time.Time                                        `json:"updated_at"`
 }
 
 // AutomationRunListItemResponse_ActionConfig defines model for AutomationRunListItemResponse.ActionConfig.
@@ -7940,6 +8689,11 @@ type AutomationRunListItemResponse_ActionConfig struct {
 
 // AutomationRunListItemResponseActionType defines model for AutomationRunListItemResponse.ActionType.
 type AutomationRunListItemResponseActionType string
+
+// AutomationRunListItemResponse_MaskedTriggerEvent The event that fired the run, as its agent run's prompt shows it: allowlisted fields with credentials masked. Null when the stored event can't be read.
+type AutomationRunListItemResponse_MaskedTriggerEvent struct {
+	union json.RawMessage
+}
 
 // AutomationRunListItemResponseRunAsPrincipalKind defines model for AutomationRunListItemResponse.RunAsPrincipalKind.
 type AutomationRunListItemResponseRunAsPrincipalKind string
@@ -8025,13 +8779,26 @@ type AutomationTriggerTypeAvailabilityTriggerType string
 
 // AutomationUpdateRequest defines model for AutomationUpdateRequest.
 type AutomationUpdateRequest struct {
-	ActionConfig RunTestActionConfig                      `json:"action_config"`
-	ActionType   string                                   `json:"action_type"`
-	Description  *string                                  `json:"description,omitempty"`
-	IsEnabled    bool                                     `json:"is_enabled"`
-	Name         string                                   `json:"name"`
-	Triggers     *[]AutomationUpdateRequest_Triggers_Item `json:"triggers,omitempty"`
+	ActionConfig       AutomationUpdateRequest_ActionConfig       `json:"action_config"`
+	ActionType         AutomationUpdateRequestActionType          `json:"action_type"`
+	Description        *string                                    `json:"description,omitempty"`
+	IsEnabled          bool                                       `json:"is_enabled"`
+	Name               string                                     `json:"name"`
+	RunAsPrincipalKind *AutomationUpdateRequestRunAsPrincipalKind `json:"run_as_principal_kind,omitempty"`
+	RunAsUserId        *openapi_types.UUID                        `json:"run_as_user_id,omitempty"`
+	Triggers           *[]AutomationUpdateRequest_Triggers_Item   `json:"triggers,omitempty"`
 }
+
+// AutomationUpdateRequest_ActionConfig defines model for AutomationUpdateRequest.ActionConfig.
+type AutomationUpdateRequest_ActionConfig struct {
+	union json.RawMessage
+}
+
+// AutomationUpdateRequestActionType defines model for AutomationUpdateRequest.ActionType.
+type AutomationUpdateRequestActionType string
+
+// AutomationUpdateRequestRunAsPrincipalKind defines model for AutomationUpdateRequest.RunAsPrincipalKind.
+type AutomationUpdateRequestRunAsPrincipalKind string
 
 // AutomationUpdateRequest_Triggers_Item defines model for AutomationUpdateRequest.triggers.Item.
 type AutomationUpdateRequest_Triggers_Item struct {
@@ -9227,7 +9994,7 @@ type CompiledIntentStep struct {
 type ComputerAPIError struct {
 	ChannelFailure *ComputerScreenChannelFailure `json:"channel_failure,omitempty"`
 
-	// Code The refusal code session profile and step_engine_busy refusals carry; equals detail here.
+	// Code The refusal code session profile, step_engine_busy and agent_run_start_not_recordable refusals carry; equals detail here.
 	Code   *ComputerAPIErrorCode   `json:"code,omitempty"`
 	Detail ComputerAPIError_Detail `json:"detail"`
 
@@ -9255,7 +10022,7 @@ type ComputerAPIError struct {
 	UnlocksWithCard *bool `json:"unlocks_with_card,omitempty"`
 }
 
-// ComputerAPIErrorCode The refusal code session profile and step_engine_busy refusals carry; equals detail here.
+// ComputerAPIErrorCode The refusal code session profile, step_engine_busy and agent_run_start_not_recordable refusals carry; equals detail here.
 type ComputerAPIErrorCode string
 
 // ComputerAPIErrorDetail0 defines model for ComputerAPIError.Detail.0.
@@ -11993,6 +12760,47 @@ type ManualTriggerUpdateTypeAndConfig struct {
 	// TriggerConfig A manual trigger has no configuration.
 	TriggerConfig ManualTriggerConfig `json:"trigger_config"`
 	TriggerType   string              `json:"trigger_type"`
+}
+
+// MaskedGithubPullRequestTriggerEvent defines model for MaskedGithubPullRequestTriggerEvent.
+type MaskedGithubPullRequestTriggerEvent struct {
+	AuthorGithubLogin  string                                         `json:"author_github_login"`
+	BaseBranchName     string                                         `json:"base_branch_name"`
+	HeadBranchName     string                                         `json:"head_branch_name"`
+	HeadCommitSha      *string                                        `json:"head_commit_sha"`
+	IsDraft            bool                                           `json:"is_draft"`
+	IsFromFork         *bool                                          `json:"is_from_fork"`
+	LabelNames         []string                                       `json:"label_names"`
+	MergeCommitSha     *string                                        `json:"merge_commit_sha"`
+	PullRequestNumber  int                                            `json:"pull_request_number"`
+	PullRequestTitle   string                                         `json:"pull_request_title"`
+	PullRequestUrl     string                                         `json:"pull_request_url"`
+	RepositoryFullName string                                         `json:"repository_full_name"`
+	TriggerType        MaskedGithubPullRequestTriggerEventTriggerType `json:"trigger_type"`
+}
+
+// MaskedGithubPullRequestTriggerEventTriggerType defines model for MaskedGithubPullRequestTriggerEvent.TriggerType.
+type MaskedGithubPullRequestTriggerEventTriggerType string
+
+// MaskedIncomingWebhookTriggerEvent defines model for MaskedIncomingWebhookTriggerEvent.
+type MaskedIncomingWebhookTriggerEvent struct {
+	ContentType            *string   `json:"content_type"`
+	IsRequestBodyTruncated bool      `json:"is_request_body_truncated"`
+	RequestBodyJson        JsonValue `json:"request_body_json"`
+	RequestBodyText        *string   `json:"request_body_text"`
+	TriggerType            string    `json:"trigger_type"`
+}
+
+// MaskedManualTriggerEvent defines model for MaskedManualTriggerEvent.
+type MaskedManualTriggerEvent struct {
+	RequestedByUserId *openapi_types.UUID `json:"requested_by_user_id"`
+	TriggerType       string              `json:"trigger_type"`
+}
+
+// MaskedScheduleTriggerEvent defines model for MaskedScheduleTriggerEvent.
+type MaskedScheduleTriggerEvent struct {
+	ScheduledFor time.Time `json:"scheduled_for"`
+	TriggerType  string    `json:"trigger_type"`
 }
 
 // MobileTarget Persisted device target for a test (from “test_mobile_targets“).
@@ -15463,6 +16271,36 @@ type CognisimSchemasSchemasDeviceSchemaWorkflowInfoBuildSelection string
 // CognisimSchemasSchemasWebSchemaWebBrowser defines model for cognisim_schemas__schemas__web_schema__WebBrowser.
 type CognisimSchemasSchemasWebSchemaWebBrowser string
 
+// GetAgentResourcesApiV1AgentResourcesGetParams defines parameters for GetAgentResourcesApiV1AgentResourcesGet.
+type GetAgentResourcesApiV1AgentResourcesGetParams struct {
+	AgentRunId          *openapi_types.UUID  `form:"agent_run_id,omitempty" json:"agent_run_id,omitempty"`
+	AgentConversationId *openapi_types.UUID  `form:"agent_conversation_id,omitempty" json:"agent_conversation_id,omitempty"`
+	ResourceType        *[]AgentResourceType `form:"resource_type,omitempty" json:"resource_type,omitempty"`
+	IsResourceActive    *bool                `form:"is_resource_active,omitempty" json:"is_resource_active,omitempty"`
+	OnlyThisRun         *bool                `form:"only_this_run,omitempty" json:"only_this_run,omitempty"`
+	Limit               *int                 `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor              *string              `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAgentRunsApiV1AgentRunsGetParams defines parameters for ListAgentRunsApiV1AgentRunsGet.
+type ListAgentRunsApiV1AgentRunsGetParams struct {
+	AgentConversationId *openapi_types.UUID                                   `form:"agent_conversation_id,omitempty" json:"agent_conversation_id,omitempty"`
+	RootAgentRunId      *openapi_types.UUID                                   `form:"root_agent_run_id,omitempty" json:"root_agent_run_id,omitempty"`
+	ParentAgentRunId    *openapi_types.UUID                                   `form:"parent_agent_run_id,omitempty" json:"parent_agent_run_id,omitempty"`
+	AgentRunStatus      *[]ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus `form:"agent_run_status,omitempty" json:"agent_run_status,omitempty"`
+	AgentTemplateName   *string                                               `form:"agent_template_name,omitempty" json:"agent_template_name,omitempty"`
+	Limit               *int                                                  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor              *string                                               `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus defines parameters for ListAgentRunsApiV1AgentRunsGet.
+type ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus string
+
+// CreateAgentRunApiV1AgentRunsPostParams defines parameters for CreateAgentRunApiV1AgentRunsPost.
+type CreateAgentRunApiV1AgentRunsPostParams struct {
+	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+}
+
 // ListAppsApiV1AppsGetParams defines parameters for ListAppsApiV1AppsGet.
 type ListAppsApiV1AppsGetParams struct {
 	// Platform Filter by platform
@@ -15947,6 +16785,12 @@ type ListAutomationsParams struct {
 // ListAutomationsParamsTriggerType defines parameters for ListAutomations.
 type ListAutomationsParamsTriggerType string
 
+// ListAutomationRunAsChoicesParams defines parameters for ListAutomationRunAsChoices.
+type ListAutomationRunAsChoicesParams struct {
+	Q     *string `form:"q,omitempty" json:"q,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListAutomationRunsParams defines parameters for ListAutomationRuns.
 type ListAutomationRunsParams struct {
 	Limit                   *int                                   `form:"limit,omitempty" json:"limit,omitempty"`
@@ -15954,6 +16798,7 @@ type ListAutomationRunsParams struct {
 	AutomationId            *openapi_types.UUID                    `form:"automation_id,omitempty" json:"automation_id,omitempty"`
 	AutomationTriggerId     *openapi_types.UUID                    `form:"automation_trigger_id,omitempty" json:"automation_trigger_id,omitempty"`
 	ProducedTestExecutionId *openapi_types.UUID                    `form:"produced_test_execution_id,omitempty" json:"produced_test_execution_id,omitempty"`
+	ProducedAgentRunId      *openapi_types.UUID                    `form:"produced_agent_run_id,omitempty" json:"produced_agent_run_id,omitempty"`
 	RunStatus               *[]ListAutomationRunsParamsRunStatus   `form:"run_status,omitempty" json:"run_status,omitempty"`
 	TriggerType             *[]ListAutomationRunsParamsTriggerType `form:"trigger_type,omitempty" json:"trigger_type,omitempty"`
 }
@@ -16445,6 +17290,9 @@ type UpdateWorkflowTestsApiV1WorkflowsUpdateTestsWorkflowIdPutParams struct {
 	XRevylClient *string `json:"X-Revyl-Client,omitempty"`
 	XCISystem    *string `json:"X-CI-System,omitempty"`
 }
+
+// CreateAgentRunApiV1AgentRunsPostJSONRequestBody defines body for CreateAgentRunApiV1AgentRunsPost for application/json ContentType.
+type CreateAgentRunApiV1AgentRunsPostJSONRequestBody = AgentRunCreateRequest
 
 // CreateAppApiV1AppsPostJSONRequestBody defines body for CreateAppApiV1AppsPost for application/json ContentType.
 type CreateAppApiV1AppsPostJSONRequestBody = AppCreateRequest
@@ -20208,6 +21056,68 @@ func (t *AuthoredWebRecipe_SetupCommands_Item) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsRunTestActionConfig returns the union data inside the AutomationCreateRequest_ActionConfig as a RunTestActionConfig
+func (t AutomationCreateRequest_ActionConfig) AsRunTestActionConfig() (RunTestActionConfig, error) {
+	var body RunTestActionConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRunTestActionConfig overwrites any union data inside the AutomationCreateRequest_ActionConfig as the provided RunTestActionConfig
+func (t *AutomationCreateRequest_ActionConfig) FromRunTestActionConfig(v RunTestActionConfig) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRunTestActionConfig performs a merge with any union data inside the AutomationCreateRequest_ActionConfig, using the provided RunTestActionConfig
+func (t *AutomationCreateRequest_ActionConfig) MergeRunTestActionConfig(v RunTestActionConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRunAgentActionConfig returns the union data inside the AutomationCreateRequest_ActionConfig as a RunAgentActionConfig
+func (t AutomationCreateRequest_ActionConfig) AsRunAgentActionConfig() (RunAgentActionConfig, error) {
+	var body RunAgentActionConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRunAgentActionConfig overwrites any union data inside the AutomationCreateRequest_ActionConfig as the provided RunAgentActionConfig
+func (t *AutomationCreateRequest_ActionConfig) FromRunAgentActionConfig(v RunAgentActionConfig) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRunAgentActionConfig performs a merge with any union data inside the AutomationCreateRequest_ActionConfig, using the provided RunAgentActionConfig
+func (t *AutomationCreateRequest_ActionConfig) MergeRunAgentActionConfig(v RunAgentActionConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationCreateRequest_ActionConfig) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationCreateRequest_ActionConfig) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsScheduleTriggerTypeAndConfig returns the union data inside the AutomationCreateRequest_Triggers_Item as a ScheduleTriggerTypeAndConfig
 func (t AutomationCreateRequest_Triggers_Item) AsScheduleTriggerTypeAndConfig() (ScheduleTriggerTypeAndConfig, error) {
 	var body ScheduleTriggerTypeAndConfig
@@ -20449,6 +21359,68 @@ func (t *AutomationManualRunResponse_ActionConfig) UnmarshalJSON(b []byte) error
 	return err
 }
 
+// AsRunTestActionConfig returns the union data inside the AutomationPatchRequest_ActionConfig as a RunTestActionConfig
+func (t AutomationPatchRequest_ActionConfig) AsRunTestActionConfig() (RunTestActionConfig, error) {
+	var body RunTestActionConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRunTestActionConfig overwrites any union data inside the AutomationPatchRequest_ActionConfig as the provided RunTestActionConfig
+func (t *AutomationPatchRequest_ActionConfig) FromRunTestActionConfig(v RunTestActionConfig) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRunTestActionConfig performs a merge with any union data inside the AutomationPatchRequest_ActionConfig, using the provided RunTestActionConfig
+func (t *AutomationPatchRequest_ActionConfig) MergeRunTestActionConfig(v RunTestActionConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRunAgentActionConfig returns the union data inside the AutomationPatchRequest_ActionConfig as a RunAgentActionConfig
+func (t AutomationPatchRequest_ActionConfig) AsRunAgentActionConfig() (RunAgentActionConfig, error) {
+	var body RunAgentActionConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRunAgentActionConfig overwrites any union data inside the AutomationPatchRequest_ActionConfig as the provided RunAgentActionConfig
+func (t *AutomationPatchRequest_ActionConfig) FromRunAgentActionConfig(v RunAgentActionConfig) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRunAgentActionConfig performs a merge with any union data inside the AutomationPatchRequest_ActionConfig, using the provided RunAgentActionConfig
+func (t *AutomationPatchRequest_ActionConfig) MergeRunAgentActionConfig(v RunAgentActionConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationPatchRequest_ActionConfig) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationPatchRequest_ActionConfig) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsRunTestActionConfig returns the union data inside the AutomationResponse_ActionConfig as a RunTestActionConfig
 func (t AutomationResponse_ActionConfig) AsRunTestActionConfig() (RunTestActionConfig, error) {
 	var body RunTestActionConfig
@@ -20631,6 +21603,149 @@ func (t AutomationRunListItemResponse_ActionConfig) MarshalJSON() ([]byte, error
 }
 
 func (t *AutomationRunListItemResponse_ActionConfig) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsMaskedScheduleTriggerEvent returns the union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as a MaskedScheduleTriggerEvent
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) AsMaskedScheduleTriggerEvent() (MaskedScheduleTriggerEvent, error) {
+	var body MaskedScheduleTriggerEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMaskedScheduleTriggerEvent overwrites any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as the provided MaskedScheduleTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) FromMaskedScheduleTriggerEvent(v MaskedScheduleTriggerEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMaskedScheduleTriggerEvent performs a merge with any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent, using the provided MaskedScheduleTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) MergeMaskedScheduleTriggerEvent(v MaskedScheduleTriggerEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMaskedManualTriggerEvent returns the union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as a MaskedManualTriggerEvent
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) AsMaskedManualTriggerEvent() (MaskedManualTriggerEvent, error) {
+	var body MaskedManualTriggerEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMaskedManualTriggerEvent overwrites any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as the provided MaskedManualTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) FromMaskedManualTriggerEvent(v MaskedManualTriggerEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMaskedManualTriggerEvent performs a merge with any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent, using the provided MaskedManualTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) MergeMaskedManualTriggerEvent(v MaskedManualTriggerEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMaskedIncomingWebhookTriggerEvent returns the union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as a MaskedIncomingWebhookTriggerEvent
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) AsMaskedIncomingWebhookTriggerEvent() (MaskedIncomingWebhookTriggerEvent, error) {
+	var body MaskedIncomingWebhookTriggerEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMaskedIncomingWebhookTriggerEvent overwrites any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as the provided MaskedIncomingWebhookTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) FromMaskedIncomingWebhookTriggerEvent(v MaskedIncomingWebhookTriggerEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMaskedIncomingWebhookTriggerEvent performs a merge with any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent, using the provided MaskedIncomingWebhookTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) MergeMaskedIncomingWebhookTriggerEvent(v MaskedIncomingWebhookTriggerEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMaskedGithubPullRequestTriggerEvent returns the union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as a MaskedGithubPullRequestTriggerEvent
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) AsMaskedGithubPullRequestTriggerEvent() (MaskedGithubPullRequestTriggerEvent, error) {
+	var body MaskedGithubPullRequestTriggerEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMaskedGithubPullRequestTriggerEvent overwrites any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as the provided MaskedGithubPullRequestTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) FromMaskedGithubPullRequestTriggerEvent(v MaskedGithubPullRequestTriggerEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMaskedGithubPullRequestTriggerEvent performs a merge with any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent, using the provided MaskedGithubPullRequestTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) MergeMaskedGithubPullRequestTriggerEvent(v MaskedGithubPullRequestTriggerEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"trigger_type"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "github_pull_request_merged":
+		return t.AsMaskedGithubPullRequestTriggerEvent()
+	case "github_pull_request_opened":
+		return t.AsMaskedGithubPullRequestTriggerEvent()
+	case "incoming_webhook":
+		return t.AsMaskedIncomingWebhookTriggerEvent()
+	case "manual":
+		return t.AsMaskedManualTriggerEvent()
+	case "schedule":
+		return t.AsMaskedScheduleTriggerEvent()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -20859,6 +21974,68 @@ func (t AutomationTriggerResponse_TriggerConfig) MarshalJSON() ([]byte, error) {
 }
 
 func (t *AutomationTriggerResponse_TriggerConfig) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsRunTestActionConfig returns the union data inside the AutomationUpdateRequest_ActionConfig as a RunTestActionConfig
+func (t AutomationUpdateRequest_ActionConfig) AsRunTestActionConfig() (RunTestActionConfig, error) {
+	var body RunTestActionConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRunTestActionConfig overwrites any union data inside the AutomationUpdateRequest_ActionConfig as the provided RunTestActionConfig
+func (t *AutomationUpdateRequest_ActionConfig) FromRunTestActionConfig(v RunTestActionConfig) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRunTestActionConfig performs a merge with any union data inside the AutomationUpdateRequest_ActionConfig, using the provided RunTestActionConfig
+func (t *AutomationUpdateRequest_ActionConfig) MergeRunTestActionConfig(v RunTestActionConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRunAgentActionConfig returns the union data inside the AutomationUpdateRequest_ActionConfig as a RunAgentActionConfig
+func (t AutomationUpdateRequest_ActionConfig) AsRunAgentActionConfig() (RunAgentActionConfig, error) {
+	var body RunAgentActionConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRunAgentActionConfig overwrites any union data inside the AutomationUpdateRequest_ActionConfig as the provided RunAgentActionConfig
+func (t *AutomationUpdateRequest_ActionConfig) FromRunAgentActionConfig(v RunAgentActionConfig) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRunAgentActionConfig performs a merge with any union data inside the AutomationUpdateRequest_ActionConfig, using the provided RunAgentActionConfig
+func (t *AutomationUpdateRequest_ActionConfig) MergeRunAgentActionConfig(v RunAgentActionConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationUpdateRequest_ActionConfig) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationUpdateRequest_ActionConfig) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

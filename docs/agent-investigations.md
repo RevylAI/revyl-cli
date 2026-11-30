@@ -28,7 +28,13 @@ nonzero exit status. The error carries `code`, `retry_unchanged`, and `recovery`
 with concrete tool arguments when available. Oversized report reads suggest a
 bounded overview; that recovery does not mean the whole report was analyzed.
 Timeouts, missing evidence, unavailable resources, authentication failures, and
-uncertain writes have separate codes. Raw child stderr is not forwarded.
+uncertain writes have separate codes. When Revyl refuses an `agents.run` or
+`agents.stop` call, such as a turn sent to a busy conversation, the error
+carries the agent runs API's own code, such as `agent_conversation_busy`, or
+`write_refused` when the refusal has none, and nothing was started or stopped.
+A refused `agents.get`, `agents.list`, `agents.wait` or `agents.resources` call
+carries the CLI's or API's own code and next step, such as
+`agent_run_not_found`. Raw child stderr is not forwarded.
 
 `tools search` and `tools describe` need no login. Calls use normal CLI auth
 and routing. Specify the intended environment through the existing CLI
@@ -67,13 +73,25 @@ echo '{"app":"<APP_UUID>","launch":["REGION=EU"],"range":"7d"}' | revyl tools ca
 
 ## Consequential operations
 
-`explorations.launch` and `tests.run` are writes and are rejected by `--read-only`.
-Obtain the user's authorization for the target and scope before invoking them.
-Both return after dispatch without waiting for completion. Exploration defaults to
+`explorations.launch`, `tests.run`, `agents.run` and `agents.stop` are writes
+and are rejected by `--read-only`. Obtain the user's authorization for the
+target and scope before invoking them. `explorations.launch`, `tests.run` and
+`agents.run` return after dispatch without waiting for completion. Exploration defaults to
 one explorer and a ten-minute maximum; inspect its schema for explicit overrides.
-Use `explorations.status`, test history and reports to check outcomes. Dispatch
-requests are sent once: an uncertain response may still have launched work, so
-inspect existing runs before trying again. Backend permissions still apply when
+Called inside an agent run, `agents.run` starts a subagent: a run that another
+run started, which works in parallel with it and whose `parent_agent_run_id`
+names that run. Inside an agent run, wait for the explorations, tests and
+subagents it launched with `agents.wait` and `children: true` rather than
+polling, then read the outcomes with `explorations.status`, test history and
+reports; outside an agent run, check those directly. Dispatch
+requests are sent once: a `write_outcome_unknown` error may still have launched
+work, so inspect existing runs before trying again. To retry `agents.run`, pass the same
+`idempotency_key`, which returns the run Revyl already accepted instead of
+starting a second one. Follow an agent run with `agents.wait`, passing its
+`agent_run_id` or `children: true`, the default without an ID, but not both:
+each call waits at most `"55s"`, `"30s"` by default, and returns the `revyl agent wait --json`
+object even when a run failed, was stopped or is still going, so call it again
+while `wait_timed_out` is true. Backend permissions still apply when
 an agent has permission from the user.
 
 ## Discover capabilities
@@ -87,6 +105,7 @@ an agent has permission from the user.
 | `reports` | Read a report/summary and drill into device logs, network, CPU/memory, or captured device state |
 | `sessions` | Discover Explore and test sessions for an app, build, Git branch or commit, read their reports, and inspect performance, logs, network or device state without a test execution |
 | `annotations` | Read threads, create a grounded annotation, reply with an idempotency key |
+| `agents` | Start a turn of Revyl's agent when authorized, wait for runs, read and list runs and what they created, list agent templates, stop a run and everything under it |
 
 `revyl tools search` is the current executable inventory. Its schema is derived
 from a curated subset of the owning commands' flags. File downloads, browser
@@ -246,6 +265,22 @@ Screenshot and video URLs remain evidence locators. Retrieving a URL does not
 inspect pixels or motion. Shell agents can open selected media with their image
 or video tools; hosted Atlas Chat currently attaches exact Atlas observations,
 not arbitrary report screenshot URLs, and cannot inspect transition clips.
+
+Each action with a screenshot carries `screenshot_reference`, a
+`revyl:report_action/<report-action-id>` reference to it, and
+`screenshot_reference_taken`: `after_action` when it was taken just after the
+action, or `before_action` when only the screen before it was kept. `run inspect
+--section actions`, `device report --json` and `test report --json` all carry
+both. A frame taken just after an action can still show the screen from before
+the action took effect, so caption it by the screen you see in it, not by the
+screen the action should have led to. In a hosted agent run,
+each Atlas capture an Atlas read returns carries a
+`revyl:observation/<observation-id>` `reference`. `agents.evidence`
+(`revyl agent evidence <reference>`) opens either one: a hosted agent run gets
+the image attached to the result, and a shell agent gets a `download_url` that
+lasts an hour to open with its image tools. An agent run's answer cites the
+image as `![what it shows](<reference>)`. The references are listed in the
+[agent runs reference](https://docs.revyl.com/reference/agent-runs#evidence-references).
 
 Network tools default to 50 compact requests, omitting headers and body previews
 and removing URL credentials, query strings and fragments. `matched` is the total

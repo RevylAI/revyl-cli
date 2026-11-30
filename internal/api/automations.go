@@ -8,10 +8,6 @@ import (
 	"net/url"
 )
 
-// AutomationsNotEnabledCode is the detail code every Automations route answers
-// with while Revyl staff have not turned Automations on for the organization.
-const AutomationsNotEnabledCode = "automations_not_enabled"
-
 func (c *Client) ListAutomations(ctx context.Context, query url.Values) (*AutomationListResponse, error) {
 	return automationRequest[AutomationListResponse](ctx, c, http.MethodGet, "/api/v1/automations/?"+query.Encode(), nil, nil)
 }
@@ -28,6 +24,10 @@ func (c *Client) GetAutomation(ctx context.Context, automationID string) (*Autom
 // omits a nil description, so clearDescription sends the explicit null that
 // clears one.
 func (c *Client) PatchAutomation(ctx context.Context, automationID string, request AutomationPatchRequest, clearDescription bool) (*AutomationResponse, error) {
+	return c.patchAutomation(ctx, automationID, request, clearDescription)
+}
+
+func (c *Client) patchAutomation(ctx context.Context, automationID string, request AutomationPatchRequest, clearDescription bool) (*AutomationResponse, error) {
 	var body any = request
 	if clearDescription {
 		encoded, err := json.Marshal(request)
@@ -137,6 +137,10 @@ func (c *Client) ListAutomationActionTypes(ctx context.Context) ([]AutomationAct
 		return nil, err
 	}
 	return *result, nil
+}
+
+func (c *Client) ListAutomationRunAsChoices(ctx context.Context, query url.Values) (*AutomationRunAsChoicesResponse, error) {
+	return automationRequest[AutomationRunAsChoicesResponse](ctx, c, http.MethodGet, "/api/v1/automations/run-as-choices?"+query.Encode(), nil, nil)
 }
 
 // automationRequest retries a read's transient failures and sends a write once.

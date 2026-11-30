@@ -330,7 +330,20 @@ func readAgentProofPrompt(cmd *cobra.Command) (string, error) {
 	if inline == fromFile {
 		return "", usageErrorf("exactly one of --prompt or --prompt-file is required")
 	}
+	text, err := readPromptFlag(cmd, inline, agentProofPromptTooLargeError)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(text) == "" {
+		return "", usageErrorf("prompt cannot be empty; describe the change with --prompt or --prompt-file")
+	}
+	return text, nil
+}
 
+// readPromptFlag reads --prompt, or --prompt-file when inline is false, and
+// refuses what Revyl would: more than agentProofPromptMaxBytes of UTF-8, or a
+// NUL character.
+func readPromptFlag(cmd *cobra.Command, inline bool, tooLargeError func() error) (string, error) {
 	var text string
 	if inline {
 		text, _ = cmd.Flags().GetString("prompt")
@@ -339,17 +352,7 @@ func readAgentProofPrompt(cmd *cobra.Command) (string, error) {
 		if strings.TrimSpace(path) == "" {
 			return "", usageErrorf("--prompt-file requires a path, or - for stdin")
 		}
-		reader := cmd.InOrStdin()
-		if path != "-" {
-			// #nosec G304 -- the caller explicitly selects this local file with --prompt-file.
-			file, err := os.Open(path)
-			if err != nil {
-				return "", agentProofPromptReadError(err)
-			}
-			defer file.Close()
-			reader = file
-		}
-		data, err := io.ReadAll(io.LimitReader(reader, int64(agentProofPromptMaxBytes)+1))
+		data, err := readLimitedInput(cmd, path, agentProofPromptMaxBytes+1)
 		if err != nil {
 			return "", agentProofPromptReadError(err)
 		}
@@ -357,22 +360,35 @@ func readAgentProofPrompt(cmd *cobra.Command) (string, error) {
 	}
 
 	if len(text) > agentProofPromptMaxBytes {
-		return "", agentProofPromptTooLargeError()
+		return "", tooLargeError()
 	}
 	if !utf8.ValidString(text) {
 		text = strings.ToValidUTF8(text, "\uFFFD")
 		fmt.Fprintln(cmd.ErrOrStderr(), "Warning: the prompt contained bytes that are not valid UTF-8; each invalid sequence was replaced with U+FFFD.")
 		if len(text) > agentProofPromptMaxBytes {
-			return "", agentProofPromptTooLargeError()
+			return "", tooLargeError()
 		}
-	}
-	if strings.TrimSpace(text) == "" {
-		return "", usageErrorf("prompt cannot be empty; describe the change with --prompt or --prompt-file")
 	}
 	if strings.ContainsRune(text, 0) {
 		return "", usageErrorf("prompt contains a NUL character, which Revyl does not accept; remove NUL bytes (for example with: tr -d '\\000') and retry")
 	}
 	return text, nil
+}
+
+// readLimitedInput reads at most limit bytes of the file at path, or of stdin
+// for -.
+func readLimitedInput(cmd *cobra.Command, path string, limit int) ([]byte, error) {
+	reader := cmd.InOrStdin()
+	if path != "-" {
+		// #nosec G304 -- the caller explicitly selects this local file with a flag.
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		defer file.Close()
+		reader = file
+	}
+	return io.ReadAll(io.LimitReader(reader, int64(limit)))
 }
 
 func agentProofPromptTooLargeError() error {

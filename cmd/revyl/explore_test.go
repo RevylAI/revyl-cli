@@ -580,7 +580,7 @@ func TestExploreConcurrencyAndStableJSON(t *testing.T) {
 	configMap := map[string]interface{}{"lane_count": float64(2)}
 	run := exploreRun("running", "processing", "processing", nil)
 	run.Config = &configMap
-	output := exploreOutputFromRun(run, nil, "https://app.example/report", 5)
+	output := exploreOutputFromRun(run, nil, "https://app.example/report", 5, false)
 	if output.ExplorersRequested != 5 || output.ExplorersLaunched != 2 {
 		t.Fatalf("concurrency = requested %d, launched %d", output.ExplorersRequested, output.ExplorersLaunched)
 	}
@@ -909,7 +909,7 @@ func TestExploreOutputReportsRecordedBranchProvenance(t *testing.T) {
 	} {
 		run := exploreRun("running", "processing", "processing", nil)
 		run.Config = &test.config
-		output := exploreOutputFromRun(run, nil, "https://app.example/report", 1)
+		output := exploreOutputFromRun(run, nil, "https://app.example/report", 1, false)
 		if string(output.BranchSource) != test.wantSource || output.GitBranchName != test.wantGitBranch {
 			t.Errorf("config %v: branch_source=%q git_branch_name=%q", test.config, output.BranchSource, output.GitBranchName)
 		}

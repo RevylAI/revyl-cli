@@ -24,6 +24,11 @@ DELETE /api/v1/variables/global/{variable_id}
 DELETE /api/v1/variables/ios_storekit/refs
 DELETE /api/v1/variables/org_launch_env/{env_var_id}
 DELETE /api/v1/workflows/delete/{workflow_id}
+GET /api/v1/agent-evidence/{evidence_kind}/{evidence_id}
+GET /api/v1/agent-resources
+GET /api/v1/agent-runs
+GET /api/v1/agent-runs/{agent_run_id}
+GET /api/v1/agent-templates
 GET /api/v1/apps/
 GET /api/v1/apps/build-caches
 GET /api/v1/apps/builds/{version_id}
@@ -47,6 +52,7 @@ GET /api/v1/atlas/v2/annotations/feedback
 GET /api/v1/atlas/v2/index
 GET /api/v1/automations/
 GET /api/v1/automations/action-types
+GET /api/v1/automations/run-as-choices
 GET /api/v1/automations/runs
 GET /api/v1/automations/runs/{automation_run_id}
 GET /api/v1/automations/trigger-types
@@ -122,6 +128,8 @@ PATCH /api/v1/atlas/v2/apps/{app_id}/annotation-threads/{thread_id}/anchor
 PATCH /api/v1/atlas/v2/apps/{app_id}/annotation-threads/{thread_id}/severity
 PATCH /api/v1/tests/{test_id}/device-target
 PATCH /api/v1/workflows/workflow-tests/{workflow_test_id}
+POST /api/v1/agent-runs
+POST /api/v1/agent-runs/{agent_run_id}/stop
 POST /api/v1/apps/
 POST /api/v1/apps/builds/{version_id}/complete-upload
 POST /api/v1/apps/builds/{version_id}/extract-package-id

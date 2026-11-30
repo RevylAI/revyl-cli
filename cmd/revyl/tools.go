@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"sort"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/analytics"
+	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/toolcatalog"
 	"github.com/spf13/cobra"
 )
@@ -87,7 +89,7 @@ func newToolsCommand() *cobra.Command {
 		run := child.RunE
 		child.RunE = func(cmd *cobra.Command, args []string) error {
 			err := run(cmd, args)
-			if err != nil && (cmd.Name() == "call" || cmd.Name() == "hydrate") {
+			if err != nil && (cmd.Name() == "call" || cmd.Name() == "describe" || cmd.Name() == "hydrate") {
 				var failure *investigationError
 				if !errors.As(err, &failure) {
 					failure = &investigationError{Code: "invalid_arguments", Message: "Invalid tool call. Use tools search and tools describe to check the operation, required arguments, and read-only policy.", Recovery: []toolRecovery{}}
@@ -147,7 +149,7 @@ func findInvestigationTool(cmd *cobra.Command, name string) (toolcatalog.Definit
 			return tool, nil
 		}
 	}
-	return toolcatalog.Definition{}, fmt.Errorf("unknown tool; use revyl tools search to discover available tools")
+	return toolcatalog.Definition{}, &investigationError{Code: "invalid_arguments", Message: "No tool has that name; revyl tools search lists them. Any other Revyl command, such as creating a test, runs as a revyl command in a shell.", Recovery: []toolRecovery{}}
 }
 
 func runInvestigationTool(cmd *cobra.Command, args []string) error {
@@ -244,7 +246,42 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 	}
 	sort.Strings(argumentNames)
 	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "investigation." + tool.Name, DomainStatus: "attempted", Properties: map[string]interface{}{"argument_names": argumentNames}})
-	if err = child.Run(); err != nil {
+	err = child.Run()
+	var exitErr *exec.ExitError
+	if tool.Name == "agents.wait" && errors.As(err, &exitErr) {
+		switch exitErr.ExitCode() {
+		case agentRunExitStopped, agentRunExitFailed, agentRunExitWaitTimedOut:
+			err = nil
+		}
+	}
+	if err != nil {
+		var refusal struct {
+			Code       string                `json:"code"`
+			Error      string                `json:"error"`
+			Errors     []api.AgentInputError `json:"errors"`
+			StatusCode int                   `json:"status_code"`
+			NextStep   string                `json:"next_step"`
+		}
+		parsed := json.Unmarshal(stdout.Bytes(), &refusal) == nil && refusal.Error != ""
+		clientError := refusal.StatusCode >= http.StatusBadRequest && refusal.StatusCode < http.StatusInternalServerError && refusal.StatusCode != http.StatusTooManyRequests
+		namedReadRefusal := tool.ReadOnly && refusal.Code != "" && (clientError || refusal.StatusCode == 0)
+		if parsed && (namedReadRefusal || !tool.ReadOnly && clientError) {
+			code := refusal.Code
+			if code == "" {
+				code = "write_refused"
+			}
+			sentences := []string{refusal.Error}
+			for _, inputError := range refusal.Errors {
+				sentences = append(sentences, strings.TrimPrefix(inputError.JsonPointer+": "+inputError.Message, ": "))
+			}
+			if refusal.NextStep != "" {
+				sentences = append(sentences, refusal.NextStep)
+			}
+			for index, sentence := range sentences {
+				sentences[index] = strings.TrimSuffix(sentence, ".")
+			}
+			return toolFailure(tool, input, code, strings.Join(sentences, ". ")+".")
+		}
 		if !tool.ReadOnly {
 			return toolFailure(tool, input, "write_outcome_unknown", "The write did not return a confirmed result and may have completed. Inspect existing results before retrying; preserve client_request_id when supported.")
 		}

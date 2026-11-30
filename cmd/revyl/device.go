@@ -30,6 +30,7 @@ import (
 	"github.com/revyl/cli/internal/devicetargets"
 	"github.com/revyl/cli/internal/launcharguments"
 	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/runinspect"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -2925,7 +2926,11 @@ directly without needing to attach first.
 			)
 			return nil
 		}
-		jsonOrPrint(cmd, envelope.Raw, formatSessionReportFallback(envelope.Report, targetSessionID))
+		reportJSON, err := runinspect.LabelReportActionScreenshots(envelope.Raw)
+		if err != nil {
+			return fmt.Errorf("failed to read session report: %w", err)
+		}
+		jsonOrPrint(cmd, reportJSON, formatSessionReportFallback(envelope.Report, targetSessionID))
 		return nil
 	},
 }

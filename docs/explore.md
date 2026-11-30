@@ -234,6 +234,8 @@ Ctrl-C detaches; use `build cancel <job-id>` to cancel explicitly.
 
 With `--json`, progress stays on stderr and stdout contains one result object.
 Explore results include `.run_id`, `.build_id`, `.report_url`, `.outcome` and
-`.success`. A usable partial map or setup blocker can still succeed. Failed,
+`.success`. Once explorers start, `.explorer_sessions` lists each explorer's device
+session as `.device_session_id`, `.session_status` and the session's
+`.report_url`. A usable partial map or setup blocker can still succeed. Failed,
 cancelled, locally timed-out and no-map outcomes exit nonzero. Inspect the report:
 Explore proves execution and map generation; tests prove behavioral assertions.

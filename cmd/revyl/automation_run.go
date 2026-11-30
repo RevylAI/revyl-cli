@@ -149,6 +149,7 @@ command prints the cursor that reads the next page.`,
 	list.Flags().StringArray("trigger-type", nil, "Only runs that a trigger of this type started, e.g. manual; repeat for any of several")
 	list.Flags().String("automation-trigger-id", "", "Only runs this one trigger started")
 	list.Flags().String("produced-test-execution-id", "", "The run that started this test execution (the task ID 'revyl test report' takes)")
+	list.Flags().String("produced-agent-run-id", "", "The automation run that started this agent run")
 	list.Flags().Int("limit", automationListDefaultLimit, "Page size, 1 to 100")
 	list.Flags().String("cursor", "", "The next_cursor from the previous page")
 
@@ -251,7 +252,7 @@ func runAutomationRunStart(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	return finishAutomationRunWait(cmd, runs, end, runID)
+	return finishAutomationRunWait(cmd, client, runs, end, runID)
 }
 
 // automationStartMayHaveRun reports a failure that leaves unknown whether the
@@ -287,7 +288,7 @@ func runAutomationRunWait(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	return finishAutomationRunWait(cmd, runs, end, "")
+	return finishAutomationRunWait(cmd, client, runs, end, "")
 }
 
 // waitForAutomationRuns reads each run, then polls the ones still going until
@@ -397,7 +398,7 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 
 // finishAutomationRunWait prints the runs and turns how the wait ended into
 // the command's exit status. entityID is the run this command started, if any.
-func finishAutomationRunWait(cmd *cobra.Command, runs []*api.AutomationRunDetailResponse, end automationRunWaitEnd, entityID string) error {
+func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api.AutomationRunDetailResponse, end automationRunWaitEnd, entityID string) error {
 	if automationJSONOutput(cmd) {
 		var output any = runs
 		if entityID != "" {
@@ -412,7 +413,7 @@ func finishAutomationRunWait(cmd *cobra.Command, runs []*api.AutomationRunDetail
 			if index > 0 {
 				fmt.Fprintln(cmd.OutOrStdout())
 			}
-			printAutomationRunSummary(cmd.OutOrStdout(), run, devMode)
+			printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
 		}
 	}
 
@@ -490,7 +491,7 @@ func runAutomationRunGet(cmd *cobra.Command, args []string) error {
 		return writeAutomationJSON(cmd, run)
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
-	printAutomationRunSummary(cmd.OutOrStdout(), run, devMode)
+	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
 	return nil
 }
 
@@ -523,6 +524,14 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 			return usageErrorf("--produced-test-execution-id %q isn't a test execution ID", reference)
 		}
 		query.Set("produced_test_execution_id", executionID.String())
+	}
+	if flags.Changed("produced-agent-run-id") {
+		reference := strings.TrimSpace(automationStringFlag(cmd, "produced-agent-run-id"))
+		agentRunID, err := uuid.Parse(reference)
+		if err != nil {
+			return usageErrorf("--produced-agent-run-id %q isn't an agent run ID", reference)
+		}
+		query.Set("produced_agent_run_id", agentRunID.String())
 	}
 	if cursor := strings.TrimSpace(automationStringFlag(cmd, "cursor")); cursor != "" {
 		query.Set("cursor", cursor)
@@ -560,6 +569,9 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 		produced := "-"
 		if run.ProducedTestExecutionId != nil {
 			produced = "test execution " + run.ProducedTestExecutionId.String()
+		}
+		if run.ProducedAgentRunId != nil {
+			produced = "agent run " + run.ProducedAgentRunId.String()
 		}
 		rows = append(rows, []string{run.Id.String(), run.AutomationName, string(run.RunStatus), string(run.TriggerType), formatAutomationTime(run.CreatedAt), produced})
 	}
@@ -601,6 +613,6 @@ func runAutomationRunCancel(cmd *cobra.Command, args []string) error {
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
 	fmt.Fprintf(cmd.OutOrStdout(), "Cancelled run %s, along with anything it started that was still running.\n\n", run.Id)
-	printAutomationRunSummary(cmd.OutOrStdout(), run, devMode)
+	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
 	return nil
 }

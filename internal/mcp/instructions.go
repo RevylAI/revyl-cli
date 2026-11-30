@@ -99,6 +99,10 @@ const fullOnlyToolCategories = `### Workflows, Modules, Scripts, Tags, Files & V
 ### Editor
 - open_test_editor (with optional hot reload), stop_hot_reload, hot_reload_status`
 
+const agentRunToolCategories = `### Agent Runs
+- **Hand off work**: run_agent returns as soon as Revyl accepts the run; repeat wait_for_agent_runs until every run has finished
+- **Read & stop**: get_agent_run, list_agent_runs, list_agent_resources, list_agent_templates, stop_agent_run`
+
 const flatTestAuthoring = `1. get_schema() -- get the YAML format reference
 2. create_test(name="...", platform="...", yaml_content="...", module_names_or_ids=[...]) -- create a runnable test
 3. run_test(test_name="...") -- execute and get results with viewer_url`
@@ -204,7 +208,7 @@ func instructionsForProfile(profile Profile) string {
 	return strings.Join([]string{
 		"Revyl provides cloud-hosted Android and iOS device interaction for AI agents, plus test/workflow management, modules, scripts, and build management.",
 		webSetupInstructions,
-		"## Tool Categories\n\n" + deviceToolCategories + "\n\n" + categories,
+		"## Tool Categories\n\n" + deviceToolCategories + "\n\n" + categories + "\n\n" + agentRunToolCategories,
 		deviceInstructions,
 		"## Getting Started (Test Authoring)\n\n" + testAuthoring,
 		deviceUsageInstructions,

@@ -21,7 +21,7 @@ const automationApplyMaxFileBytes = 1 << 20
 // Fields 'revyl automation get --json' prints that Revyl sets itself, so a file
 // copied from that output applies without editing.
 var (
-	automationServerSetFields        = []string{"org_id", "created_by_user_id", "created_at", "updated_at", "deleted_at", "last_run", "caller_can_edit_automation", "run_as_principal_kind", "run_as_user_id"}
+	automationServerSetFields        = []string{"org_id", "created_by_user_id", "created_at", "updated_at", "deleted_at", "last_run", "caller_can_edit_automation", "org_roles_that_can_edit_automation"}
 	automationTriggerServerSetFields = []string{"org_id", "automation_id", "next_fire_at", "created_at", "updated_at", "incoming_webhook_url"}
 )
 
@@ -143,6 +143,12 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		if _, ok := document["is_enabled"]; !ok {
 			document["is_enabled"] = true
 		}
+		if document["run_as_principal_kind"] == nil && document["action_type"] == automationActionTypeRunAgent && existing.RunAsPrincipalKind != nil {
+			document["run_as_principal_kind"] = *existing.RunAsPrincipalKind
+			if existing.RunAsUserId != nil {
+				document["run_as_user_id"] = existing.RunAsUserId.String()
+			}
+		}
 		var request api.AutomationUpdateRequest
 		if err := decodeAutomationDocument(document, &request); err != nil {
 			return err
@@ -167,7 +173,7 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 	}
 	out := cmd.OutOrStdout()
 	fmt.Fprintf(out, "%s automation %s.\n\n", verb, automation.Name)
-	printAutomationSummary(out, &automation)
+	printAutomationSummary(cmd.Context(), client, out, &automation)
 	for _, webhook := range webhookURLs {
 		fmt.Fprintf(out, "\nIncoming webhook URL of trigger %s:\n%s\n", webhook.TriggerId, webhook.Url)
 	}

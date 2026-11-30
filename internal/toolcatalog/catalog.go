@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -25,6 +26,7 @@ type Parameter struct {
 	MinItems    int        `json:"minItems,omitempty"`
 	Default     any        `json:"default,omitempty"`
 	Enum        []string   `json:"enum,omitempty"`
+	repeatsFlag bool
 }
 
 type InputSchema struct {
@@ -87,6 +89,7 @@ func Build(root *cobra.Command, specs []Spec) ([]Definition, error) {
 				parameter.Type = "array"
 				parameter.Items = &Parameter{Type: "string", MaxLength: 500}
 				parameter.MaxItems = 20
+				parameter.repeatsFlag = flag.Value.Type() == "stringArray"
 			default:
 				return nil, fmt.Errorf("tool %s has unsupported flag %s", spec.Name, name)
 			}
@@ -177,6 +180,11 @@ func (d Definition) parameterDefault(key string, parameter Parameter, input map[
 			return nil
 		}
 	}
+	if key == "children" && d.Name == "agents.wait" {
+		if _, ok := input["agent_run_id"]; !ok {
+			return true
+		}
+	}
 	if key == "build" && strings.HasPrefix(d.Name, "atlas.") {
 		if branchID, ok := input["branch_id"].(string); ok && branchID != "" {
 			return nil
@@ -215,6 +223,19 @@ func (d Definition) Arguments(input map[string]any) ([]string, error) {
 			return nil, fmt.Errorf("required parameter %s is empty", key)
 		}
 	}
+	if d.Name == "agents.wait" {
+		_, oneRun := values["agent_run_id"]
+		children, _ := values["children"].(bool)
+		if oneRun == children {
+			return nil, fmt.Errorf("pass agent_run_id to wait for one agent run, or children: true (the default without agent_run_id) to wait for everything the calling run started, not both")
+		}
+	}
+	if timeout, ok := values["wait_timeout"].(string); ok && d.Name == "agents.wait" {
+		duration, err := time.ParseDuration(timeout)
+		if err != nil || duration < 0 || duration > 55*time.Second {
+			return nil, fmt.Errorf("wait_timeout must be a duration from 0s to 55s, such as 30s")
+		}
+	}
 	if (d.Name == "reports.logs" || d.Name == "sessions.logs") && (input["limit"] != nil || input["offset"] != nil) {
 		if input["tail"] != nil {
 			return nil, fmt.Errorf("use limit/offset or tail, not both")
@@ -248,6 +269,7 @@ func (d Definition) Arguments(input map[string]any) ([]string, error) {
 			}
 			continue
 		}
+		flag := "--" + strings.ReplaceAll(key, "_", "-")
 		value := values[key]
 		var encoded string
 		switch v := value.(type) {
@@ -266,6 +288,12 @@ func (d Definition) Arguments(input map[string]any) ([]string, error) {
 			for i, item := range v {
 				parts[i] = item.(string)
 			}
+			if d.InputSchema.Properties[key].repeatsFlag {
+				for _, part := range parts {
+					args = append(args, flag+"="+part)
+				}
+				continue
+			}
 			var buffer bytes.Buffer
 			writer := csv.NewWriter(&buffer)
 			_ = writer.Write(parts)
@@ -274,7 +302,7 @@ func (d Definition) Arguments(input map[string]any) ([]string, error) {
 		default:
 			return nil, fmt.Errorf("unsupported parameter %s", key)
 		}
-		args = append(args, "--"+strings.ReplaceAll(key, "_", "-")+"="+encoded)
+		args = append(args, flag+"="+encoded)
 	}
 	positionalArguments := []string{}
 	for _, key := range positionalKeys {

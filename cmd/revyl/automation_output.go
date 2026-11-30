@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +11,8 @@ import (
 	"text/tabwriter"
 	"time"
 	"unicode"
+
+	"github.com/google/uuid"
 
 	"github.com/revyl/cli/internal/api"
 )
@@ -54,15 +57,95 @@ func describeAutomationAction(actionType string, config any) string {
 			}
 		}
 	}
+	if actionType == automationActionTypeRunAgent {
+		if runAgentConfig, ok := runAgentActionConfigOf(config); ok {
+			return "Run Revyl agent: " + automationTableValue(runAgentConfig.Prompt)
+		}
+	}
 	return actionType + ": " + automationRawJSON(config)
 }
 
-func printAutomationSummary(w io.Writer, automation *api.AutomationResponse) {
+func runAgentActionConfigOf(config any) (api.RunAgentActionConfig, bool) {
+	var runAgentConfig api.RunAgentActionConfig
+	encoded, err := json.Marshal(config)
+	if err != nil {
+		return runAgentConfig, false
+	}
+	return runAgentConfig, json.Unmarshal(encoded, &runAgentConfig) == nil
+}
+
+// describeAgentRepository is the repository a run_agent action checks out,
+// in the words of the web app's Repository fact.
+func describeAgentRepository(config any) string {
+	runAgentConfig, ok := runAgentActionConfigOf(config)
+	if !ok {
+		return automationRawJSON(config)
+	}
+	if runAgentConfig.RepositoryUrl == nil {
+		return "none"
+	}
+	if runAgentConfig.RepositoryBranch == nil {
+		return escapeControlCharacters(*runAgentConfig.RepositoryUrl) + " on its default branch"
+	}
+	return escapeControlCharacters(*runAgentConfig.RepositoryUrl + " on " + *runAgentConfig.RepositoryBranch)
+}
+
+// describeAutomationRunAs names whom a run_agent automation or run acts as.
+func describeAutomationRunAs(kind string, userID *uuid.UUID, describeMember func(userID string) string) string {
+	if kind == automationRunAsOrganization {
+		return "Organization"
+	}
+	if userID == nil {
+		return "you"
+	}
+	return describeMember(userID.String())
+}
+
+// organizationMemberDescriber names members of the caller's organization from
+// its current members, as the web app does, looking each one up once.
+func organizationMemberDescriber(ctx context.Context, client *api.Client) func(userID string) string {
+	described := map[string]string{}
+	return func(userID string) string {
+		if description, ok := described[userID]; ok {
+			return description
+		}
+		description := describeOrganizationMember(ctx, client, userID)
+		described[userID] = description
+		return description
+	}
+}
+
+func describeOrganizationMember(ctx context.Context, client *api.Client, userID string) string {
+	members, err := client.ListOrganizationMembers(ctx, userID, 25)
+	if err != nil {
+		return "user " + userID + " (couldn't look up the organization's members)"
+	}
+	for _, member := range members.Members {
+		if member.UserId != userID {
+			continue
+		}
+		if email := stringValue(member.Email); email != "" {
+			return fmt.Sprintf("%s <%s>", member.DisplayName, email)
+		}
+		return member.DisplayName
+	}
+	return "a former member"
+}
+
+func printAutomationSummary(ctx context.Context, client *api.Client, w io.Writer, automation *api.AutomationResponse) {
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(table, "Automation\t%s\n", automation.Name)
 	fmt.Fprintf(table, "ID\t%s\n", automation.Id)
 	fmt.Fprintf(table, "Status\t%s\n", automationOnOff(automation.IsEnabled))
 	fmt.Fprintf(table, "Action\t%s\n", describeAutomationAction(string(automation.ActionType), automation.ActionConfig))
+	if automation.ActionType == api.AutomationResponseActionType(automationActionTypeRunAgent) {
+		kind := ""
+		if automation.RunAsPrincipalKind != nil {
+			kind = string(*automation.RunAsPrincipalKind)
+		}
+		fmt.Fprintf(table, "Runs as\t%s\n", describeAutomationRunAs(kind, automation.RunAsUserId, organizationMemberDescriber(ctx, client)))
+		fmt.Fprintf(table, "Repository\t%s\n", describeAgentRepository(automation.ActionConfig))
+	}
 	if description := stringValue(automation.Description); description != "" {
 		fmt.Fprintf(table, "Description\t%s\n", description)
 	}
@@ -226,7 +309,8 @@ func jsonSchemaListVariants(property any) []string {
 	return variants
 }
 
-func printAutomationRunSummary(w io.Writer, run *api.AutomationRunDetailResponse, devMode bool) {
+func printAutomationRunSummary(ctx context.Context, client *api.Client, w io.Writer, run *api.AutomationRunDetailResponse, devMode bool) {
+	describeMember := organizationMemberDescriber(ctx, client)
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(table, "Run\t%s\n", run.Id)
 	fmt.Fprintf(table, "Automation\t%s (%s)\n", run.AutomationName, run.AutomationId)
@@ -240,13 +324,24 @@ func printAutomationRunSummary(w io.Writer, run *api.AutomationRunDetailResponse
 	fmt.Fprintf(table, "Trigger\t%s\n", trigger)
 	if run.TriggerEvents != nil {
 		for _, event := range *run.TriggerEvents {
-			fmt.Fprintf(table, "Event\t%s\n", escapeControlCharacters(describeAutomationTriggerEvent(event)))
+			fmt.Fprintf(table, "Event\t%s\n", automationTableValue(describeAutomationTriggerEvent(event, describeMember)))
 		}
 	}
 	fmt.Fprintf(table, "Action\t%s\n", describeAutomationAction(string(run.ActionType), run.ActionConfig))
+	if run.ActionType == api.AutomationRunDetailResponseActionType(automationActionTypeRunAgent) {
+		kind := ""
+		if run.RunAsPrincipalKind != nil {
+			kind = string(*run.RunAsPrincipalKind)
+		}
+		fmt.Fprintf(table, "Runs as\t%s\n", describeAutomationRunAs(kind, run.RunAsUserId, describeMember))
+		fmt.Fprintf(table, "Repository\t%s\n", describeAgentRepository(run.ActionConfig))
+	}
 	if run.ProducedTestExecutionId != nil {
 		fmt.Fprintf(table, "Produced\ttest execution %s\n", run.ProducedTestExecutionId)
 		fmt.Fprintf(table, "Report\t%s\n", organizationTestReportLink(devMode, run.ProducedTestExecutionId.String()))
+	}
+	if run.ProducedAgentRunId != nil {
+		fmt.Fprintf(table, "Produced\tagent run %s\n", run.ProducedAgentRunId)
 	}
 	fmt.Fprintf(table, "Queued\t%s\n", formatAutomationTime(run.CreatedAt))
 	fmt.Fprintf(table, "Started\t%s\n", formatOptionalAutomationTime(run.StartedAt))
@@ -255,6 +350,17 @@ func printAutomationRunSummary(w io.Writer, run *api.AutomationRunDetailResponse
 		fmt.Fprintf(table, "Failure\t%s\n", strings.TrimPrefix(code+": "+message, ": "))
 	}
 	_ = table.Flush()
+}
+
+// automationTableValue lays out text as a tabwriter table value: each line
+// after the first starts in the value column, trailing line breaks are
+// dropped, and every other control character is escaped.
+func automationTableValue(text string) string {
+	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(text, "\r\n", "\n"), "\n"), "\n")
+	for index, line := range lines {
+		lines[index] = escapeControlCharacters(line)
+	}
+	return strings.Join(lines, "\n\t")
 }
 
 // escapeControlCharacters writes each control character as its Go escape, so
@@ -274,7 +380,7 @@ func escapeControlCharacters(text string) string {
 
 // describeAutomationTriggerEvent is the event that started a run: the schedule
 // slot, the webhook request, the pull request, or who started it by hand.
-func describeAutomationTriggerEvent(event api.AutomationTriggerEventResponse) string {
+func describeAutomationTriggerEvent(event api.AutomationTriggerEventResponse, describeMember func(userID string) string) string {
 	payload, _ := event.EventPayload.(map[string]any)
 	text := func(key string) string {
 		value, _ := payload[key].(string)
@@ -285,7 +391,7 @@ func describeAutomationTriggerEvent(event api.AutomationTriggerEventResponse) st
 		return "schedule slot " + text("scheduled_for")
 	case "manual":
 		if user := text("requested_by_user_id"); user != "" {
-			return "started by hand by user " + user
+			return "started by hand by " + describeMember(user)
 		}
 		return "started by hand with an API key"
 	case "incoming_webhook":

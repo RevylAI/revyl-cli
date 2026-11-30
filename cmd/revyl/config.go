@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -135,6 +136,8 @@ func actionableLocalConfigError(err error) error {
 	return withConfigDiagnostic(actionableLocalConfigMessage(err))
 }
 
+var gitWorktreeConfigErrorCodes = []string{"git_worktree_unavailable", "path_outside_git_worktree", "worktree_root_unavailable", "effective_directory_outside_worktree"}
+
 func actionableLocalConfigMessage(err error) error {
 	var configError *config.ConfigError
 	if !errors.As(err, &configError) {
@@ -149,7 +152,9 @@ func actionableLocalConfigMessage(err error) error {
 		}
 		configFilePath = original.Path
 	default:
-		return err
+		if !slices.Contains(gitWorktreeConfigErrorCodes, configError.Code) {
+			return err
+		}
 	}
 	return &configDiagnosticError{cause: err, message: localConfigRecoveryError(configError, configFilePath).Error()}
 }
@@ -181,6 +186,9 @@ func localConfigRecoveryError(configError *config.ConfigError, configFilePath st
 		locateConfig = ""
 	}
 	doctor := cliRecoveryCommand("doctor")
+	if slices.Contains(gitWorktreeConfigErrorCodes, configError.Code) {
+		return fmt.Errorf("the current directory is not a usable Git worktree; run from the project directory or pass '-C <project-dir>'; for a new repository, run 'git init', then %q", initialize)
+	}
 	switch configError.Code {
 	case "legacy_config_requires_migration", "mixed_config_formats":
 		return fmt.Errorf("%s uses a legacy format; run `%s` to preview the conversion, then run `%s` and commit the converted files", configFile, migrateCheck, migrate)
@@ -189,8 +197,6 @@ func localConfigRecoveryError(configError *config.ConfigError, configFilePath st
 			return errors.New(recovery)
 		}
 		return fmt.Errorf("no .revyl/config.yaml applies to the current directory; run `%s` to restore an existing Revyl project, or run `%s` to create one", pull, initialize)
-	case "git_worktree_unavailable", "path_outside_git_worktree", "worktree_root_unavailable", "effective_directory_outside_worktree":
-		return fmt.Errorf("the current directory is not a usable Git worktree; run from the project directory or pass '-C <project-dir>'; for a new repository, run 'git init', then %q", initialize)
 	case "effective_directory_unavailable", "effective_directory_not_directory":
 		return fmt.Errorf("the selected project directory is unavailable; pass '-C <project-dir>' with an existing directory, then run %q", validate)
 	case "config_not_regular_file":

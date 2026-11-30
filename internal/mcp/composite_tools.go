@@ -53,6 +53,7 @@ func (s *Server) registerCompositeTools(profile Profile) {
 	s.registerManagePersistentComputersTool()
 	s.registerUtilityTools()
 	s.registerInvestigateTool()
+	s.registerAgentRunTools()
 
 	if profile == ProfileFull {
 		s.registerManageWorkflowsTool()

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,17 +16,23 @@ import (
 
 const agentRunKindProof = "proof"
 
-// newAgentCommand builds `revyl agent`. The names `run` and `start` are
-// reserved for a future general agent and must not be registered here.
 func newAgentCommand() *cobra.Command {
 	agent := &cobra.Command{
 		Use:   "agent",
 		Short: "Run Revyl agents on your app from the terminal or CI",
 		Long: `Run Revyl agents on your app from the terminal or CI.
 
+run starts a turn of Revyl's agent, in a new conversation or as a follow-up,
+and waits for it. wait waits for agent runs, or with --children for
+everything the calling run started. get reads one agent run, list lists them,
+and stop stops a run and everything under it. resources lists what runs
+created, and templates lists the agent templates a run can use.
+
 proof starts a proof run and prints its run ID. status reads a proof run by
 its run ID, including a proof that a pull request started. cancel stops a
-proof run that 'revyl agent proof' started.`,
+proof run that 'revyl agent proof' started. A proof run and an agent run are
+different runs: status and cancel take a proof run's ID, get and stop an agent
+run's.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
@@ -78,6 +85,7 @@ replaces them; for one, and for an ID no proof run has, the command exits 1.`,
 	}
 
 	agent.AddCommand(newAgentProofCommand(), status, cancel)
+	agent.AddCommand(newAgentRunCommands()...)
 	return agent
 }
 
@@ -99,6 +107,23 @@ func parseAgentRunID(value string) (string, error) {
 	return runID.String(), nil
 }
 
+// agentRunReader reads an agent run. It stays out of agentProofAPI, so a
+// client without it just loses the pointer below.
+type agentRunReader interface {
+	GetAgentRun(context.Context, string) (*api.AgentRunObject, error)
+}
+
+// proofRunNotFoundError points an agent run's ID at the agent run command
+// that acts on it. It never acts on the agent run itself.
+func proofRunNotFoundError(ctx context.Context, client agentProofAPI, runID, agentRunCommand string) error {
+	if reader, ok := client.(agentRunReader); ok {
+		if _, err := reader.GetAgentRun(ctx, runID); err == nil {
+			return usageErrorf("%s is an agent run, not a proof run: use revyl agent %s %s", runID, agentRunCommand, runID)
+		}
+	}
+	return usageErrorf("no proof run has that ID. Check the run ID, and that your API key belongs to the organization that started the run")
+}
+
 func runAgentStatus(cmd *cobra.Command, args []string) error {
 	runID, err := parseAgentRunID(args[0])
 	if err != nil {
@@ -111,9 +136,10 @@ func runAgentStatus(cmd *cobra.Command, args []string) error {
 	devMode, _ := cmd.Flags().GetBool("dev")
 	jsonOutput, _ := cmd.Flags().GetBool("json")
 
-	run, err := agentProofNewClient(apiKey, devMode).GetProofRun(cmd.Context(), runID)
+	client := agentProofNewClient(apiKey, devMode)
+	run, err := client.GetProofRun(cmd.Context(), runID)
 	if isNotFoundResponse(err) {
-		return usageErrorf("no proof run has that ID. Check the run ID, and that your API key belongs to the organization that started the run")
+		return proofRunNotFoundError(cmd.Context(), client, runID, "get")
 	}
 	if err != nil {
 		return analytics.WithSafeDiagnostic(fmt.Errorf("get proof run: %w", err), "proof run read failed")
@@ -133,10 +159,11 @@ func runAgentCancel(cmd *cobra.Command, args []string) error {
 	devMode, _ := cmd.Flags().GetBool("dev")
 	jsonOutput, _ := cmd.Flags().GetBool("json")
 
-	run, err := agentProofNewClient(apiKey, devMode).CancelProofRun(cmd.Context(), runID)
+	client := agentProofNewClient(apiKey, devMode)
+	run, err := client.CancelProofRun(cmd.Context(), runID)
 	switch {
 	case isNotFoundResponse(err):
-		return usageErrorf("no proof run has that ID. Check the run ID, and that your API key belongs to the organization that started the run")
+		return proofRunNotFoundError(cmd.Context(), client, runID, "stop")
 	case isConflictResponse(err):
 		return usageErrorf("proof run %s belongs to a pull request and can't be cancelled; a new commit or build replaces it", runID)
 	case err != nil:

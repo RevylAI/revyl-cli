@@ -13,6 +13,7 @@ import (
 
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/runinspect"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -271,8 +272,12 @@ func runTestReport(cmd *cobra.Command, args []string) error {
 	}
 
 	if jsonOutput {
+		reportJSON, err := runinspect.LabelReportActionScreenshots(reportEnvelope.Raw)
+		if err != nil {
+			return fmt.Errorf("failed to parse report JSON: %w", err)
+		}
 		if !reportShare {
-			data, err := buildUserFacingReportJSON(reportEnvelope.Raw)
+			data, err := buildUserFacingReportJSON(reportJSON)
 			if err != nil {
 				return err
 			}
@@ -281,7 +286,7 @@ func runTestReport(cmd *cobra.Command, args []string) error {
 		}
 
 		var output map[string]interface{}
-		if err := json.Unmarshal(reportEnvelope.Raw, &output); err != nil {
+		if err := json.Unmarshal(reportJSON, &output); err != nil {
 			return fmt.Errorf("failed to parse report JSON: %w", err)
 		}
 
