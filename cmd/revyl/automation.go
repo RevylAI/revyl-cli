@@ -617,7 +617,7 @@ func runAutomationActionTypes(cmd *cobra.Command, _ []string) error {
 	}
 	rows := make([][]string, 0, len(actionTypes))
 	for _, actionType := range actionTypes {
-		rows = append(rows, []string{actionType.ActionType, describeJSONSchemaFields(actionType.ActionConfigJsonSchema), strings.ReplaceAll(actionType.ProducedResourceType, "_", " ")})
+		rows = append(rows, []string{string(actionType.ActionType), describeJSONSchemaFields(actionType.ActionConfigJsonSchema), strings.ReplaceAll(actionType.ProducedResourceType, "_", " ")})
 	}
 	printAutomationTable(cmd.OutOrStdout(), []string{"ACTION TYPE", "CONFIG", "A RUN PRODUCES"}, rows)
 	return nil

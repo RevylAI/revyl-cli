@@ -21,7 +21,7 @@ const automationApplyMaxFileBytes = 1 << 20
 // Fields 'revyl automation get --json' prints that Revyl sets itself, so a file
 // copied from that output applies without editing.
 var (
-	automationServerSetFields        = []string{"org_id", "created_by_user_id", "created_at", "updated_at", "deleted_at", "last_run"}
+	automationServerSetFields        = []string{"org_id", "created_by_user_id", "created_at", "updated_at", "deleted_at", "last_run", "caller_can_edit_automation", "run_as_principal_kind", "run_as_user_id"}
 	automationTriggerServerSetFields = []string{"org_id", "automation_id", "next_fire_at", "created_at", "updated_at", "incoming_webhook_url"}
 )
 

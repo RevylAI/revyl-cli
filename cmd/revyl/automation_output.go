@@ -45,11 +45,16 @@ func printAutomationTable(w io.Writer, headers []string, rows [][]string) {
 	_ = table.Flush()
 }
 
-func describeAutomationAction(actionType string, config api.RunTestActionConfig) string {
+func describeAutomationAction(actionType string, config any) string {
 	if actionType == automationActionTypeRunTest {
-		return fmt.Sprintf("run_test: starts test %s", config.TestId)
+		if encoded, err := json.Marshal(config); err == nil {
+			var runTestConfig api.RunTestActionConfig
+			if err := json.Unmarshal(encoded, &runTestConfig); err == nil {
+				return fmt.Sprintf("run_test: starts test %s", runTestConfig.TestId)
+			}
+		}
 	}
-	return actionType
+	return actionType + ": " + automationRawJSON(config)
 }
 
 func printAutomationSummary(w io.Writer, automation *api.AutomationResponse) {
@@ -57,7 +62,7 @@ func printAutomationSummary(w io.Writer, automation *api.AutomationResponse) {
 	fmt.Fprintf(table, "Automation\t%s\n", automation.Name)
 	fmt.Fprintf(table, "ID\t%s\n", automation.Id)
 	fmt.Fprintf(table, "Status\t%s\n", automationOnOff(automation.IsEnabled))
-	fmt.Fprintf(table, "Action\t%s\n", describeAutomationAction(automation.ActionType, automation.ActionConfig))
+	fmt.Fprintf(table, "Action\t%s\n", describeAutomationAction(string(automation.ActionType), automation.ActionConfig))
 	if description := stringValue(automation.Description); description != "" {
 		fmt.Fprintf(table, "Description\t%s\n", description)
 	}
@@ -238,7 +243,7 @@ func printAutomationRunSummary(w io.Writer, run *api.AutomationRunDetailResponse
 			fmt.Fprintf(table, "Event\t%s\n", escapeControlCharacters(describeAutomationTriggerEvent(event)))
 		}
 	}
-	fmt.Fprintf(table, "Action\t%s\n", describeAutomationAction(run.ActionType, run.ActionConfig))
+	fmt.Fprintf(table, "Action\t%s\n", describeAutomationAction(string(run.ActionType), run.ActionConfig))
 	if run.ProducedTestExecutionId != nil {
 		fmt.Fprintf(table, "Produced\ttest execution %s\n", run.ProducedTestExecutionId)
 		fmt.Fprintf(table, "Report\t%s\n", organizationTestReportLink(devMode, run.ProducedTestExecutionId.String()))
