@@ -1,0 +1,18 @@
+{
+  "name": "revyl-amp",
+  "private": true,
+  "description": "Revyl for Amp: cloud iOS and Android devices through Revyl's hosted MCP server, with screenshots the model sees, Watch live and Stop devices buttons, a post-edit screenshot, and a Ship note.",
+  "license": "MIT",
+  "author": "Revyl <support@revyl.ai>",
+  "homepage": "https://docs.revyl.com/agents/mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RevylAI/revyl-cli",
+    "directory": "plugins/revyl-amp"
+  },
+  "type": "module",
+  "scripts": {
+    "sync-skills": "node scripts/sync-skills.mjs",
+    "test": "node --test index.test.ts"
+  }
+}
