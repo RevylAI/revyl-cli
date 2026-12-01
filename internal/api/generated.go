@@ -938,11 +938,13 @@ func (e AutomationCreateRequestRunAsPrincipalKind) Valid() bool {
 
 // Defines values for AutomationLastRunResponseRunStatus.
 const (
-	AutomationLastRunResponseRunStatusCancelled AutomationLastRunResponseRunStatus = "cancelled"
-	AutomationLastRunResponseRunStatusCompleted AutomationLastRunResponseRunStatus = "completed"
-	AutomationLastRunResponseRunStatusFailed    AutomationLastRunResponseRunStatus = "failed"
-	AutomationLastRunResponseRunStatusQueued    AutomationLastRunResponseRunStatus = "queued"
-	AutomationLastRunResponseRunStatusRunning   AutomationLastRunResponseRunStatus = "running"
+	AutomationLastRunResponseRunStatusCancelled        AutomationLastRunResponseRunStatus = "cancelled"
+	AutomationLastRunResponseRunStatusCollectingEvents AutomationLastRunResponseRunStatus = "collecting_events"
+	AutomationLastRunResponseRunStatusCompleted        AutomationLastRunResponseRunStatus = "completed"
+	AutomationLastRunResponseRunStatusFailed           AutomationLastRunResponseRunStatus = "failed"
+	AutomationLastRunResponseRunStatusFilteredOut      AutomationLastRunResponseRunStatus = "filtered_out"
+	AutomationLastRunResponseRunStatusQueued           AutomationLastRunResponseRunStatus = "queued"
+	AutomationLastRunResponseRunStatusRunning          AutomationLastRunResponseRunStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the AutomationLastRunResponseRunStatus enum.
@@ -950,9 +952,13 @@ func (e AutomationLastRunResponseRunStatus) Valid() bool {
 	switch e {
 	case AutomationLastRunResponseRunStatusCancelled:
 		return true
+	case AutomationLastRunResponseRunStatusCollectingEvents:
+		return true
 	case AutomationLastRunResponseRunStatusCompleted:
 		return true
 	case AutomationLastRunResponseRunStatusFailed:
+		return true
+	case AutomationLastRunResponseRunStatusFilteredOut:
 		return true
 	case AutomationLastRunResponseRunStatusQueued:
 		return true
@@ -1046,11 +1052,13 @@ func (e AutomationManualRunResponseRunAsPrincipalKind) Valid() bool {
 
 // Defines values for AutomationManualRunResponseRunStatus.
 const (
-	AutomationManualRunResponseRunStatusCancelled AutomationManualRunResponseRunStatus = "cancelled"
-	AutomationManualRunResponseRunStatusCompleted AutomationManualRunResponseRunStatus = "completed"
-	AutomationManualRunResponseRunStatusFailed    AutomationManualRunResponseRunStatus = "failed"
-	AutomationManualRunResponseRunStatusQueued    AutomationManualRunResponseRunStatus = "queued"
-	AutomationManualRunResponseRunStatusRunning   AutomationManualRunResponseRunStatus = "running"
+	AutomationManualRunResponseRunStatusCancelled        AutomationManualRunResponseRunStatus = "cancelled"
+	AutomationManualRunResponseRunStatusCollectingEvents AutomationManualRunResponseRunStatus = "collecting_events"
+	AutomationManualRunResponseRunStatusCompleted        AutomationManualRunResponseRunStatus = "completed"
+	AutomationManualRunResponseRunStatusFailed           AutomationManualRunResponseRunStatus = "failed"
+	AutomationManualRunResponseRunStatusFilteredOut      AutomationManualRunResponseRunStatus = "filtered_out"
+	AutomationManualRunResponseRunStatusQueued           AutomationManualRunResponseRunStatus = "queued"
+	AutomationManualRunResponseRunStatusRunning          AutomationManualRunResponseRunStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the AutomationManualRunResponseRunStatus enum.
@@ -1058,9 +1066,13 @@ func (e AutomationManualRunResponseRunStatus) Valid() bool {
 	switch e {
 	case AutomationManualRunResponseRunStatusCancelled:
 		return true
+	case AutomationManualRunResponseRunStatusCollectingEvents:
+		return true
 	case AutomationManualRunResponseRunStatusCompleted:
 		return true
 	case AutomationManualRunResponseRunStatusFailed:
+		return true
+	case AutomationManualRunResponseRunStatusFilteredOut:
 		return true
 	case AutomationManualRunResponseRunStatusQueued:
 		return true
@@ -1262,11 +1274,13 @@ func (e AutomationRunDetailResponseRunAsPrincipalKind) Valid() bool {
 
 // Defines values for AutomationRunDetailResponseRunStatus.
 const (
-	AutomationRunDetailResponseRunStatusCancelled AutomationRunDetailResponseRunStatus = "cancelled"
-	AutomationRunDetailResponseRunStatusCompleted AutomationRunDetailResponseRunStatus = "completed"
-	AutomationRunDetailResponseRunStatusFailed    AutomationRunDetailResponseRunStatus = "failed"
-	AutomationRunDetailResponseRunStatusQueued    AutomationRunDetailResponseRunStatus = "queued"
-	AutomationRunDetailResponseRunStatusRunning   AutomationRunDetailResponseRunStatus = "running"
+	AutomationRunDetailResponseRunStatusCancelled        AutomationRunDetailResponseRunStatus = "cancelled"
+	AutomationRunDetailResponseRunStatusCollectingEvents AutomationRunDetailResponseRunStatus = "collecting_events"
+	AutomationRunDetailResponseRunStatusCompleted        AutomationRunDetailResponseRunStatus = "completed"
+	AutomationRunDetailResponseRunStatusFailed           AutomationRunDetailResponseRunStatus = "failed"
+	AutomationRunDetailResponseRunStatusFilteredOut      AutomationRunDetailResponseRunStatus = "filtered_out"
+	AutomationRunDetailResponseRunStatusQueued           AutomationRunDetailResponseRunStatus = "queued"
+	AutomationRunDetailResponseRunStatusRunning          AutomationRunDetailResponseRunStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the AutomationRunDetailResponseRunStatus enum.
@@ -1274,9 +1288,13 @@ func (e AutomationRunDetailResponseRunStatus) Valid() bool {
 	switch e {
 	case AutomationRunDetailResponseRunStatusCancelled:
 		return true
+	case AutomationRunDetailResponseRunStatusCollectingEvents:
+		return true
 	case AutomationRunDetailResponseRunStatusCompleted:
 		return true
 	case AutomationRunDetailResponseRunStatusFailed:
+		return true
+	case AutomationRunDetailResponseRunStatusFilteredOut:
 		return true
 	case AutomationRunDetailResponseRunStatusQueued:
 		return true
@@ -1352,11 +1370,13 @@ func (e AutomationRunListItemResponseRunAsPrincipalKind) Valid() bool {
 
 // Defines values for AutomationRunListItemResponseRunStatus.
 const (
-	AutomationRunListItemResponseRunStatusCancelled AutomationRunListItemResponseRunStatus = "cancelled"
-	AutomationRunListItemResponseRunStatusCompleted AutomationRunListItemResponseRunStatus = "completed"
-	AutomationRunListItemResponseRunStatusFailed    AutomationRunListItemResponseRunStatus = "failed"
-	AutomationRunListItemResponseRunStatusQueued    AutomationRunListItemResponseRunStatus = "queued"
-	AutomationRunListItemResponseRunStatusRunning   AutomationRunListItemResponseRunStatus = "running"
+	AutomationRunListItemResponseRunStatusCancelled        AutomationRunListItemResponseRunStatus = "cancelled"
+	AutomationRunListItemResponseRunStatusCollectingEvents AutomationRunListItemResponseRunStatus = "collecting_events"
+	AutomationRunListItemResponseRunStatusCompleted        AutomationRunListItemResponseRunStatus = "completed"
+	AutomationRunListItemResponseRunStatusFailed           AutomationRunListItemResponseRunStatus = "failed"
+	AutomationRunListItemResponseRunStatusFilteredOut      AutomationRunListItemResponseRunStatus = "filtered_out"
+	AutomationRunListItemResponseRunStatusQueued           AutomationRunListItemResponseRunStatus = "queued"
+	AutomationRunListItemResponseRunStatusRunning          AutomationRunListItemResponseRunStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the AutomationRunListItemResponseRunStatus enum.
@@ -1364,9 +1384,13 @@ func (e AutomationRunListItemResponseRunStatus) Valid() bool {
 	switch e {
 	case AutomationRunListItemResponseRunStatusCancelled:
 		return true
+	case AutomationRunListItemResponseRunStatusCollectingEvents:
+		return true
 	case AutomationRunListItemResponseRunStatusCompleted:
 		return true
 	case AutomationRunListItemResponseRunStatusFailed:
+		return true
+	case AutomationRunListItemResponseRunStatusFilteredOut:
 		return true
 	case AutomationRunListItemResponseRunStatusQueued:
 		return true
@@ -4506,6 +4530,30 @@ func (e FallbackTrigger) Valid() bool {
 	}
 }
 
+// Defines values for GithubPullRequestEventGroupingGroupBy.
+const (
+	GithubPullRequestEventGroupingGroupByAuthorGithubLogin  GithubPullRequestEventGroupingGroupBy = "author_github_login"
+	GithubPullRequestEventGroupingGroupByBaseBranchName     GithubPullRequestEventGroupingGroupBy = "base_branch_name"
+	GithubPullRequestEventGroupingGroupByPullRequestNumber  GithubPullRequestEventGroupingGroupBy = "pull_request_number"
+	GithubPullRequestEventGroupingGroupByRepositoryFullName GithubPullRequestEventGroupingGroupBy = "repository_full_name"
+)
+
+// Valid indicates whether the value is a known member of the GithubPullRequestEventGroupingGroupBy enum.
+func (e GithubPullRequestEventGroupingGroupBy) Valid() bool {
+	switch e {
+	case GithubPullRequestEventGroupingGroupByAuthorGithubLogin:
+		return true
+	case GithubPullRequestEventGroupingGroupByBaseBranchName:
+		return true
+	case GithubPullRequestEventGroupingGroupByPullRequestNumber:
+		return true
+	case GithubPullRequestEventGroupingGroupByRepositoryFullName:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GooglePlayDeployInputsReleaseStatus.
 const (
 	GooglePlayDeployInputsReleaseStatusCompleted  GooglePlayDeployInputsReleaseStatus = "completed"
@@ -6368,11 +6416,13 @@ func (e ListAutomationsParamsTriggerType) Valid() bool {
 
 // Defines values for ListAutomationRunsParamsRunStatus.
 const (
-	ListAutomationRunsParamsRunStatusCancelled ListAutomationRunsParamsRunStatus = "cancelled"
-	ListAutomationRunsParamsRunStatusCompleted ListAutomationRunsParamsRunStatus = "completed"
-	ListAutomationRunsParamsRunStatusFailed    ListAutomationRunsParamsRunStatus = "failed"
-	ListAutomationRunsParamsRunStatusQueued    ListAutomationRunsParamsRunStatus = "queued"
-	ListAutomationRunsParamsRunStatusRunning   ListAutomationRunsParamsRunStatus = "running"
+	ListAutomationRunsParamsRunStatusCancelled        ListAutomationRunsParamsRunStatus = "cancelled"
+	ListAutomationRunsParamsRunStatusCollectingEvents ListAutomationRunsParamsRunStatus = "collecting_events"
+	ListAutomationRunsParamsRunStatusCompleted        ListAutomationRunsParamsRunStatus = "completed"
+	ListAutomationRunsParamsRunStatusFailed           ListAutomationRunsParamsRunStatus = "failed"
+	ListAutomationRunsParamsRunStatusFilteredOut      ListAutomationRunsParamsRunStatus = "filtered_out"
+	ListAutomationRunsParamsRunStatusQueued           ListAutomationRunsParamsRunStatus = "queued"
+	ListAutomationRunsParamsRunStatusRunning          ListAutomationRunsParamsRunStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the ListAutomationRunsParamsRunStatus enum.
@@ -6380,9 +6430,13 @@ func (e ListAutomationRunsParamsRunStatus) Valid() bool {
 	switch e {
 	case ListAutomationRunsParamsRunStatusCancelled:
 		return true
+	case ListAutomationRunsParamsRunStatusCollectingEvents:
+		return true
 	case ListAutomationRunsParamsRunStatusCompleted:
 		return true
 	case ListAutomationRunsParamsRunStatusFailed:
+		return true
+	case ListAutomationRunsParamsRunStatusFilteredOut:
 		return true
 	case ListAutomationRunsParamsRunStatusQueued:
 		return true
@@ -8546,13 +8600,19 @@ type AutomationListResponse struct {
 
 // AutomationManualRunResponse defines model for AutomationManualRunResponse.
 type AutomationManualRunResponse struct {
-	ActionConfig            AutomationManualRunResponse_ActionConfig       `json:"action_config"`
-	ActionType              AutomationManualRunResponseActionType          `json:"action_type"`
-	AutomationId            openapi_types.UUID                             `json:"automation_id"`
-	AutomationTriggerId     *openapi_types.UUID                            `json:"automation_trigger_id"`
-	CreatedAt               time.Time                                      `json:"created_at"`
-	FailureCode             *string                                        `json:"failure_code"`
-	FailureMessage          *string                                        `json:"failure_message"`
+	ActionConfig        AutomationManualRunResponse_ActionConfig `json:"action_config"`
+	ActionType          AutomationManualRunResponseActionType    `json:"action_type"`
+	AutomationId        openapi_types.UUID                       `json:"automation_id"`
+	AutomationTriggerId *openapi_types.UUID                      `json:"automation_trigger_id"`
+	CreatedAt           time.Time                                `json:"created_at"`
+
+	// EventCollectionClosesAt When a run that groups events stops collecting them: the time it will close while collecting_events, and the time it did once it closed. Null for a run that never grouped events.
+	EventCollectionClosesAt *time.Time `json:"event_collection_closes_at"`
+	FailureCode             *string    `json:"failure_code"`
+	FailureMessage          *string    `json:"failure_message"`
+
+	// FilteredOutByFilterType The first of its trigger's filters a filtered_out run's request failed; null for any other run.
+	FilteredOutByFilterType *string                                        `json:"filtered_out_by_filter_type"`
 	FinishedAt              *time.Time                                     `json:"finished_at"`
 	Id                      openapi_types.UUID                             `json:"id"`
 	OrgId                   openapi_types.UUID                             `json:"org_id"`
@@ -8666,14 +8726,20 @@ type AutomationRunAsMemberChoiceOrgRole string
 
 // AutomationRunDetailResponse defines model for AutomationRunDetailResponse.
 type AutomationRunDetailResponse struct {
-	ActionConfig            AutomationRunDetailResponse_ActionConfig       `json:"action_config"`
-	ActionType              AutomationRunDetailResponseActionType          `json:"action_type"`
-	AutomationId            openapi_types.UUID                             `json:"automation_id"`
-	AutomationName          string                                         `json:"automation_name"`
-	AutomationTriggerId     *openapi_types.UUID                            `json:"automation_trigger_id"`
-	CreatedAt               time.Time                                      `json:"created_at"`
-	FailureCode             *string                                        `json:"failure_code"`
-	FailureMessage          *string                                        `json:"failure_message"`
+	ActionConfig        AutomationRunDetailResponse_ActionConfig `json:"action_config"`
+	ActionType          AutomationRunDetailResponseActionType    `json:"action_type"`
+	AutomationId        openapi_types.UUID                       `json:"automation_id"`
+	AutomationName      string                                   `json:"automation_name"`
+	AutomationTriggerId *openapi_types.UUID                      `json:"automation_trigger_id"`
+	CreatedAt           time.Time                                `json:"created_at"`
+
+	// EventCollectionClosesAt When a run that groups events stops collecting them: the time it will close while collecting_events, and the time it did once it closed. Null for a run that never grouped events.
+	EventCollectionClosesAt *time.Time `json:"event_collection_closes_at"`
+	FailureCode             *string    `json:"failure_code"`
+	FailureMessage          *string    `json:"failure_message"`
+
+	// FilteredOutByFilterType The first of its trigger's filters a filtered_out run's request failed; null for any other run.
+	FilteredOutByFilterType *string                                        `json:"filtered_out_by_filter_type"`
 	FinishedAt              *time.Time                                     `json:"finished_at"`
 	Id                      openapi_types.UUID                             `json:"id"`
 	OrgId                   openapi_types.UUID                             `json:"org_id"`
@@ -8683,9 +8749,12 @@ type AutomationRunDetailResponse struct {
 	RunAsUserId             *openapi_types.UUID                            `json:"run_as_user_id"`
 	RunStatus               AutomationRunDetailResponseRunStatus           `json:"run_status"`
 	StartedAt               *time.Time                                     `json:"started_at"`
-	TriggerEvents           *[]AutomationTriggerEventResponse              `json:"trigger_events,omitempty"`
-	TriggerType             AutomationRunDetailResponseTriggerType         `json:"trigger_type"`
-	UpdatedAt               time.Time                                      `json:"updated_at"`
+
+	// TriggerEventCount How many trigger events the run carries; more than one when its trigger groups events.
+	TriggerEventCount int                                    `json:"trigger_event_count"`
+	TriggerEvents     *[]AutomationTriggerEventResponse      `json:"trigger_events,omitempty"`
+	TriggerType       AutomationRunDetailResponseTriggerType `json:"trigger_type"`
+	UpdatedAt         time.Time                              `json:"updated_at"`
 }
 
 // AutomationRunDetailResponse_ActionConfig defines model for AutomationRunDetailResponse.ActionConfig.
@@ -8713,12 +8782,18 @@ type AutomationRunListItemResponse struct {
 	AutomationName      string                                     `json:"automation_name"`
 	AutomationTriggerId *openapi_types.UUID                        `json:"automation_trigger_id"`
 	CreatedAt           time.Time                                  `json:"created_at"`
-	FailureCode         *string                                    `json:"failure_code"`
-	FailureMessage      *string                                    `json:"failure_message"`
-	FinishedAt          *time.Time                                 `json:"finished_at"`
-	Id                  openapi_types.UUID                         `json:"id"`
 
-	// MaskedTriggerEvent The event that fired the run, as its agent run's prompt shows it: allowlisted fields with credentials masked. Null when the stored event can't be read.
+	// EventCollectionClosesAt When a run that groups events stops collecting them: the time it will close while collecting_events, and the time it did once it closed. Null for a run that never grouped events.
+	EventCollectionClosesAt *time.Time `json:"event_collection_closes_at"`
+	FailureCode             *string    `json:"failure_code"`
+	FailureMessage          *string    `json:"failure_message"`
+
+	// FilteredOutByFilterType The first of its trigger's filters a filtered_out run's request failed; null for any other run.
+	FilteredOutByFilterType *string            `json:"filtered_out_by_filter_type"`
+	FinishedAt              *time.Time         `json:"finished_at"`
+	Id                      openapi_types.UUID `json:"id"`
+
+	// MaskedTriggerEvent The run's first event, as its agent run's prompt shows it: allowlisted fields with credentials masked. Null when the stored event can't be read.
 	MaskedTriggerEvent *AutomationRunListItemResponse_MaskedTriggerEvent `json:"masked_trigger_event,omitempty"`
 	OrgId              openapi_types.UUID                                `json:"org_id"`
 
@@ -8733,8 +8808,11 @@ type AutomationRunListItemResponse struct {
 	RunAsUserId        *openapi_types.UUID                              `json:"run_as_user_id"`
 	RunStatus          AutomationRunListItemResponseRunStatus           `json:"run_status"`
 	StartedAt          *time.Time                                       `json:"started_at"`
-	TriggerType        AutomationRunListItemResponseTriggerType         `json:"trigger_type"`
-	UpdatedAt          time.Time                                        `json:"updated_at"`
+
+	// TriggerEventCount How many trigger events the run carries; more than one when its trigger groups events.
+	TriggerEventCount int                                      `json:"trigger_event_count"`
+	TriggerType       AutomationRunListItemResponseTriggerType `json:"trigger_type"`
+	UpdatedAt         time.Time                                `json:"updated_at"`
 }
 
 // AutomationRunListItemResponse_ActionConfig defines model for AutomationRunListItemResponse.ActionConfig.
@@ -8745,7 +8823,7 @@ type AutomationRunListItemResponse_ActionConfig struct {
 // AutomationRunListItemResponseActionType defines model for AutomationRunListItemResponse.ActionType.
 type AutomationRunListItemResponseActionType string
 
-// AutomationRunListItemResponse_MaskedTriggerEvent The event that fired the run, as its agent run's prompt shows it: allowlisted fields with credentials masked. Null when the stored event can't be read.
+// AutomationRunListItemResponse_MaskedTriggerEvent The run's first event, as its agent run's prompt shows it: allowlisted fields with credentials masked. Null when the stored event can't be read.
 type AutomationRunListItemResponse_MaskedTriggerEvent struct {
 	union json.RawMessage
 }
@@ -12264,6 +12342,18 @@ type GitHubInstallUrlResponse struct {
 	StateToken string `json:"state_token"`
 }
 
+// GithubPullRequestEventGrouping defines model for GithubPullRequestEventGrouping.
+type GithubPullRequestEventGrouping struct {
+	// GroupBy Keeps one batch per value of these event fields; empty puts every event in one batch.
+	GroupBy            *[]GithubPullRequestEventGroupingGroupBy `json:"group_by,omitempty"`
+	MaxEventCount      int                                      `json:"max_event_count"`
+	MaxWaitSeconds     int                                      `json:"max_wait_seconds"`
+	QuietPeriodSeconds *int                                     `json:"quiet_period_seconds,omitempty"`
+}
+
+// GithubPullRequestEventGroupingGroupBy defines model for GithubPullRequestEventGrouping.GroupBy.
+type GithubPullRequestEventGroupingGroupBy string
+
 // GithubPullRequestMergedTriggerTypeAndConfig defines model for GithubPullRequestMergedTriggerTypeAndConfig.
 type GithubPullRequestMergedTriggerTypeAndConfig struct {
 	TriggerConfig GithubPullRequestTriggerConfig `json:"trigger_config"`
@@ -12292,7 +12382,8 @@ type GithubPullRequestOpenedTriggerUpdateTypeAndConfig struct {
 
 // GithubPullRequestTriggerConfig defines model for GithubPullRequestTriggerConfig.
 type GithubPullRequestTriggerConfig struct {
-	Filters *[]GithubPullRequestTriggerConfig_Filters_Item `json:"filters,omitempty"`
+	EventGrouping *GithubPullRequestEventGrouping                `json:"event_grouping,omitempty"`
+	Filters       *[]GithubPullRequestTriggerConfig_Filters_Item `json:"filters,omitempty"`
 }
 
 // GithubPullRequestTriggerConfig_Filters_Item defines model for GithubPullRequestTriggerConfig.filters.Item.
@@ -12619,21 +12710,52 @@ type IfBlock_ThenChildren_Item struct {
 	union json.RawMessage
 }
 
-// IncomingWebhookTriggerConfig An incoming webhook trigger has no configuration in the first version.
-type IncomingWebhookTriggerConfig = map[string]interface{}
+// IncomingWebhookEventGrouping defines model for IncomingWebhookEventGrouping.
+type IncomingWebhookEventGrouping struct {
+	// GroupBy Keeps one batch per value of these selectors; empty puts every request in one batch.
+	GroupBy            *[]IncomingWebhookEventGrouping_GroupBy_Item `json:"group_by,omitempty"`
+	MaxEventCount      int                                          `json:"max_event_count"`
+	MaxWaitSeconds     int                                          `json:"max_wait_seconds"`
+	QuietPeriodSeconds *int                                         `json:"quiet_period_seconds,omitempty"`
+}
+
+// IncomingWebhookEventGrouping_GroupBy_Item defines model for IncomingWebhookEventGrouping.group_by.Item.
+type IncomingWebhookEventGrouping_GroupBy_Item struct {
+	union json.RawMessage
+}
+
+// IncomingWebhookRequestBodyPointerSelector defines model for IncomingWebhookRequestBodyPointerSelector.
+type IncomingWebhookRequestBodyPointerSelector struct {
+	// RequestBodyPointer An RFC 6901 JSON pointer into a JSON request body, such as /repository/id.
+	RequestBodyPointer string `json:"request_body_pointer"`
+}
+
+// IncomingWebhookRequestHeaderSelector defines model for IncomingWebhookRequestHeaderSelector.
+type IncomingWebhookRequestHeaderSelector struct {
+	// RequestHeaderName A request header's name, matched in any case.
+	RequestHeaderName string `json:"request_header_name"`
+}
+
+// IncomingWebhookTriggerConfig defines model for IncomingWebhookTriggerConfig.
+type IncomingWebhookTriggerConfig struct {
+	EventGrouping *IncomingWebhookEventGrouping                `json:"event_grouping,omitempty"`
+	Filters       *[]IncomingWebhookTriggerConfig_Filters_Item `json:"filters,omitempty"`
+}
+
+// IncomingWebhookTriggerConfig_Filters_Item defines model for IncomingWebhookTriggerConfig.filters.Item.
+type IncomingWebhookTriggerConfig_Filters_Item struct {
+	union json.RawMessage
+}
 
 // IncomingWebhookTriggerTypeAndConfig defines model for IncomingWebhookTriggerTypeAndConfig.
 type IncomingWebhookTriggerTypeAndConfig struct {
-	// TriggerConfig An incoming webhook trigger has no configuration in the first version.
 	TriggerConfig IncomingWebhookTriggerConfig `json:"trigger_config"`
 	TriggerType   string                       `json:"trigger_type"`
 }
 
 // IncomingWebhookTriggerUpdateTypeAndConfig defines model for IncomingWebhookTriggerUpdateTypeAndConfig.
 type IncomingWebhookTriggerUpdateTypeAndConfig struct {
-	Id *openapi_types.UUID `json:"id,omitempty"`
-
-	// TriggerConfig An incoming webhook trigger has no configuration in the first version.
+	Id            *openapi_types.UUID          `json:"id,omitempty"`
 	TriggerConfig IncomingWebhookTriggerConfig `json:"trigger_config"`
 	TriggerType   string                       `json:"trigger_type"`
 }
@@ -14376,6 +14498,30 @@ type RepositoryProjectCatalogResponse struct {
 
 	// Repository Canonical provider display identity for one verified repository.
 	Repository RepositoryProjectCatalogRepository `json:"repository"`
+}
+
+// RequestBodyContainsAnyOfFilter Runs only when the raw request body contains one of the phrases.
+type RequestBodyContainsAnyOfFilter struct {
+	FilterType string `json:"filter_type"`
+
+	// Phrases Phrases matched against the raw request body in any case.
+	Phrases []string `json:"phrases"`
+}
+
+// RequestBodyContainsNoneOfFilter Filters a request out when its raw body contains any of the phrases.
+type RequestBodyContainsNoneOfFilter struct {
+	FilterType string `json:"filter_type"`
+
+	// Phrases Phrases matched against the raw request body in any case.
+	Phrases []string `json:"phrases"`
+}
+
+// RequestBodyMatchesPatternFilter Runs only when the raw request body matches an RE2 pattern.
+type RequestBodyMatchesPatternFilter struct {
+	FilterType string `json:"filter_type"`
+
+	// Pattern An RE2 pattern, case-sensitive unless it opens with (?i).
+	Pattern string `json:"pattern"`
 }
 
 // ResolvedBuild Normalized representation of a resolved build artifact.
@@ -24595,6 +24741,187 @@ func (t IfBlock_ThenChildren_Item) MarshalJSON() ([]byte, error) {
 }
 
 func (t *IfBlock_ThenChildren_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIncomingWebhookRequestBodyPointerSelector returns the union data inside the IncomingWebhookEventGrouping_GroupBy_Item as a IncomingWebhookRequestBodyPointerSelector
+func (t IncomingWebhookEventGrouping_GroupBy_Item) AsIncomingWebhookRequestBodyPointerSelector() (IncomingWebhookRequestBodyPointerSelector, error) {
+	var body IncomingWebhookRequestBodyPointerSelector
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIncomingWebhookRequestBodyPointerSelector overwrites any union data inside the IncomingWebhookEventGrouping_GroupBy_Item as the provided IncomingWebhookRequestBodyPointerSelector
+func (t *IncomingWebhookEventGrouping_GroupBy_Item) FromIncomingWebhookRequestBodyPointerSelector(v IncomingWebhookRequestBodyPointerSelector) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIncomingWebhookRequestBodyPointerSelector performs a merge with any union data inside the IncomingWebhookEventGrouping_GroupBy_Item, using the provided IncomingWebhookRequestBodyPointerSelector
+func (t *IncomingWebhookEventGrouping_GroupBy_Item) MergeIncomingWebhookRequestBodyPointerSelector(v IncomingWebhookRequestBodyPointerSelector) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIncomingWebhookRequestHeaderSelector returns the union data inside the IncomingWebhookEventGrouping_GroupBy_Item as a IncomingWebhookRequestHeaderSelector
+func (t IncomingWebhookEventGrouping_GroupBy_Item) AsIncomingWebhookRequestHeaderSelector() (IncomingWebhookRequestHeaderSelector, error) {
+	var body IncomingWebhookRequestHeaderSelector
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIncomingWebhookRequestHeaderSelector overwrites any union data inside the IncomingWebhookEventGrouping_GroupBy_Item as the provided IncomingWebhookRequestHeaderSelector
+func (t *IncomingWebhookEventGrouping_GroupBy_Item) FromIncomingWebhookRequestHeaderSelector(v IncomingWebhookRequestHeaderSelector) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIncomingWebhookRequestHeaderSelector performs a merge with any union data inside the IncomingWebhookEventGrouping_GroupBy_Item, using the provided IncomingWebhookRequestHeaderSelector
+func (t *IncomingWebhookEventGrouping_GroupBy_Item) MergeIncomingWebhookRequestHeaderSelector(v IncomingWebhookRequestHeaderSelector) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t IncomingWebhookEventGrouping_GroupBy_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *IncomingWebhookEventGrouping_GroupBy_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsRequestBodyContainsAnyOfFilter returns the union data inside the IncomingWebhookTriggerConfig_Filters_Item as a RequestBodyContainsAnyOfFilter
+func (t IncomingWebhookTriggerConfig_Filters_Item) AsRequestBodyContainsAnyOfFilter() (RequestBodyContainsAnyOfFilter, error) {
+	var body RequestBodyContainsAnyOfFilter
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRequestBodyContainsAnyOfFilter overwrites any union data inside the IncomingWebhookTriggerConfig_Filters_Item as the provided RequestBodyContainsAnyOfFilter
+func (t *IncomingWebhookTriggerConfig_Filters_Item) FromRequestBodyContainsAnyOfFilter(v RequestBodyContainsAnyOfFilter) error {
+	v.FilterType = "request_body_contains_any_of"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRequestBodyContainsAnyOfFilter performs a merge with any union data inside the IncomingWebhookTriggerConfig_Filters_Item, using the provided RequestBodyContainsAnyOfFilter
+func (t *IncomingWebhookTriggerConfig_Filters_Item) MergeRequestBodyContainsAnyOfFilter(v RequestBodyContainsAnyOfFilter) error {
+	v.FilterType = "request_body_contains_any_of"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRequestBodyContainsNoneOfFilter returns the union data inside the IncomingWebhookTriggerConfig_Filters_Item as a RequestBodyContainsNoneOfFilter
+func (t IncomingWebhookTriggerConfig_Filters_Item) AsRequestBodyContainsNoneOfFilter() (RequestBodyContainsNoneOfFilter, error) {
+	var body RequestBodyContainsNoneOfFilter
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRequestBodyContainsNoneOfFilter overwrites any union data inside the IncomingWebhookTriggerConfig_Filters_Item as the provided RequestBodyContainsNoneOfFilter
+func (t *IncomingWebhookTriggerConfig_Filters_Item) FromRequestBodyContainsNoneOfFilter(v RequestBodyContainsNoneOfFilter) error {
+	v.FilterType = "request_body_contains_none_of"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRequestBodyContainsNoneOfFilter performs a merge with any union data inside the IncomingWebhookTriggerConfig_Filters_Item, using the provided RequestBodyContainsNoneOfFilter
+func (t *IncomingWebhookTriggerConfig_Filters_Item) MergeRequestBodyContainsNoneOfFilter(v RequestBodyContainsNoneOfFilter) error {
+	v.FilterType = "request_body_contains_none_of"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRequestBodyMatchesPatternFilter returns the union data inside the IncomingWebhookTriggerConfig_Filters_Item as a RequestBodyMatchesPatternFilter
+func (t IncomingWebhookTriggerConfig_Filters_Item) AsRequestBodyMatchesPatternFilter() (RequestBodyMatchesPatternFilter, error) {
+	var body RequestBodyMatchesPatternFilter
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRequestBodyMatchesPatternFilter overwrites any union data inside the IncomingWebhookTriggerConfig_Filters_Item as the provided RequestBodyMatchesPatternFilter
+func (t *IncomingWebhookTriggerConfig_Filters_Item) FromRequestBodyMatchesPatternFilter(v RequestBodyMatchesPatternFilter) error {
+	v.FilterType = "request_body_matches_pattern"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRequestBodyMatchesPatternFilter performs a merge with any union data inside the IncomingWebhookTriggerConfig_Filters_Item, using the provided RequestBodyMatchesPatternFilter
+func (t *IncomingWebhookTriggerConfig_Filters_Item) MergeRequestBodyMatchesPatternFilter(v RequestBodyMatchesPatternFilter) error {
+	v.FilterType = "request_body_matches_pattern"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t IncomingWebhookTriggerConfig_Filters_Item) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"filter_type"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t IncomingWebhookTriggerConfig_Filters_Item) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "request_body_contains_any_of":
+		return t.AsRequestBodyContainsAnyOfFilter()
+	case "request_body_contains_none_of":
+		return t.AsRequestBodyContainsNoneOfFilter()
+	case "request_body_matches_pattern":
+		return t.AsRequestBodyMatchesPatternFilter()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t IncomingWebhookTriggerConfig_Filters_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *IncomingWebhookTriggerConfig_Filters_Item) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

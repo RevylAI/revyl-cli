@@ -220,7 +220,31 @@ func describeAutomationTrigger(trigger api.AutomationTriggerResponse) []string {
 	case api.AutomationTriggerResponseTriggerTypeManual:
 		lines = append(lines, "starts a run with 'revyl automation run start', or Run in Revyl")
 	case api.AutomationTriggerResponseTriggerTypeIncomingWebhook:
-		lines = append(lines, "starts a run on each POST to its incoming webhook URL, which was printed once when it was added or rotated")
+		lines = append(lines, "receives POSTs at its incoming webhook URL, which was printed once when it was added or rotated")
+		config, err := trigger.TriggerConfig.AsIncomingWebhookTriggerConfig()
+		if err != nil {
+			lines = append(lines, "config: "+automationRawJSON(trigger.TriggerConfig))
+			break
+		}
+		lines = append(lines, describeIncomingWebhookFilters(config)...)
+		if grouping := config.EventGrouping; grouping != nil {
+			var groupBy []string
+			if grouping.GroupBy != nil {
+				for _, selector := range *grouping.GroupBy {
+					header, headerErr := selector.AsIncomingWebhookRequestHeaderSelector()
+					pointer, pointerErr := selector.AsIncomingWebhookRequestBodyPointerSelector()
+					switch {
+					case headerErr == nil && header.RequestHeaderName != "":
+						groupBy = append(groupBy, "header:"+header.RequestHeaderName)
+					case pointerErr == nil:
+						groupBy = append(groupBy, pointer.RequestBodyPointer)
+					default:
+						groupBy = append(groupBy, automationRawJSON(selector))
+					}
+				}
+			}
+			lines = append(lines, describeAutomationEventGrouping(grouping.MaxEventCount, grouping.MaxWaitSeconds, grouping.QuietPeriodSeconds, groupBy))
+		}
 	case api.AutomationTriggerResponseTriggerTypeGithubPullRequestOpened, api.AutomationTriggerResponseTriggerTypeGithubPullRequestMerged:
 		config, err := trigger.TriggerConfig.AsGithubPullRequestTriggerConfig()
 		if err != nil {
@@ -228,6 +252,15 @@ func describeAutomationTrigger(trigger api.AutomationTriggerResponse) []string {
 			break
 		}
 		lines = append(lines, describePullRequestFilters(config)...)
+		if grouping := config.EventGrouping; grouping != nil {
+			var groupBy []string
+			if grouping.GroupBy != nil {
+				for _, field := range *grouping.GroupBy {
+					groupBy = append(groupBy, string(field))
+				}
+			}
+			lines = append(lines, describeAutomationEventGrouping(grouping.MaxEventCount, grouping.MaxWaitSeconds, grouping.QuietPeriodSeconds, groupBy))
+		}
 	default:
 		lines = append(lines, "config: "+automationRawJSON(trigger.TriggerConfig))
 	}
@@ -235,6 +268,41 @@ func describeAutomationTrigger(trigger api.AutomationTriggerResponse) []string {
 		lines = append(lines, "next fires "+formatAutomationTime(*trigger.NextFireAt))
 	}
 	return lines
+}
+
+func describeIncomingWebhookFilters(config api.IncomingWebhookTriggerConfig) []string {
+	if config.Filters == nil || len(*config.Filters) == 0 {
+		return []string{"no request body filters"}
+	}
+	lines := make([]string, 0, len(*config.Filters))
+	for _, filter := range *config.Filters {
+		filterValue, err := filter.ValueByDiscriminator()
+		if err != nil {
+			lines = append(lines, "filter: "+automationRawJSON(filter))
+			continue
+		}
+		switch filterValue := filterValue.(type) {
+		case api.RequestBodyContainsAnyOfFilter:
+			lines = append(lines, fmt.Sprintf("request body contains any of (case-insensitive): %q", filterValue.Phrases))
+		case api.RequestBodyContainsNoneOfFilter:
+			lines = append(lines, fmt.Sprintf("request body contains none of (case-insensitive): %q", filterValue.Phrases))
+		case api.RequestBodyMatchesPatternFilter:
+			lines = append(lines, fmt.Sprintf("request body matches pattern: %q", filterValue.Pattern))
+		}
+	}
+	return lines
+}
+
+func describeAutomationEventGrouping(maxEventCount, maxWaitSeconds int, quietPeriodSeconds *int, groupBy []string) string {
+	quietPeriod := "off"
+	if quietPeriodSeconds != nil {
+		quietPeriod = (time.Duration(*quietPeriodSeconds) * time.Second).String()
+	}
+	groupByDescription := "all events"
+	if len(groupBy) > 0 {
+		groupByDescription = escapeControlCharacters(strings.Join(groupBy, ", "))
+	}
+	return fmt.Sprintf("event grouping: max %d events, max wait %s, quiet period %s, group by %s", maxEventCount, time.Duration(maxWaitSeconds)*time.Second, quietPeriod, groupByDescription)
 }
 
 func describePullRequestFilters(config api.GithubPullRequestTriggerConfig) []string {
@@ -322,6 +390,17 @@ func printAutomationRunSummary(ctx context.Context, client *api.Client, w io.Wri
 		trigger += " (trigger since removed)"
 	}
 	fmt.Fprintf(table, "Trigger\t%s\n", trigger)
+	fmt.Fprintf(table, "Trigger events\t%d\n", run.TriggerEventCount)
+	if run.EventCollectionClosesAt != nil {
+		label := "Stopped collecting events at"
+		if string(run.RunStatus) == automationRunStatusCollectingEvents {
+			label = "Collects events until"
+		}
+		fmt.Fprintf(table, "%s\t%s\n", label, formatAutomationTime(*run.EventCollectionClosesAt))
+	}
+	if string(run.RunStatus) == automationRunStatusFilteredOut && run.FilteredOutByFilterType != nil {
+		fmt.Fprintf(table, "Filtered out by\t%s\n", escapeControlCharacters(*run.FilteredOutByFilterType))
+	}
 	if run.TriggerEvents != nil {
 		for _, event := range *run.TriggerEvents {
 			fmt.Fprintf(table, "Event\t%s\n", automationTableValue(describeAutomationTriggerEvent(event, describeMember)))
@@ -343,7 +422,7 @@ func printAutomationRunSummary(ctx context.Context, client *api.Client, w io.Wri
 	if run.ProducedAgentRunId != nil {
 		fmt.Fprintf(table, "Produced\tagent run %s\n", run.ProducedAgentRunId)
 	}
-	fmt.Fprintf(table, "Queued\t%s\n", formatAutomationTime(run.CreatedAt))
+	fmt.Fprintf(table, "Created\t%s\n", formatAutomationTime(run.CreatedAt))
 	fmt.Fprintf(table, "Started\t%s\n", formatOptionalAutomationTime(run.StartedAt))
 	fmt.Fprintf(table, "Finished\t%s\n", formatOptionalAutomationTime(run.FinishedAt))
 	if code, message := stringValue(run.FailureCode), stringValue(run.FailureMessage); code != "" || message != "" {

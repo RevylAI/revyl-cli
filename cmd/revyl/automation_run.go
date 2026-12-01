@@ -33,11 +33,13 @@ const (
 )
 
 const (
-	automationRunStatusQueued    = string(api.AutomationLastRunResponseRunStatusQueued)
-	automationRunStatusRunning   = string(api.AutomationLastRunResponseRunStatusRunning)
-	automationRunStatusCompleted = string(api.AutomationLastRunResponseRunStatusCompleted)
-	automationRunStatusFailed    = string(api.AutomationLastRunResponseRunStatusFailed)
-	automationRunStatusCancelled = string(api.AutomationLastRunResponseRunStatusCancelled)
+	automationRunStatusCollectingEvents = string(api.AutomationLastRunResponseRunStatusCollectingEvents)
+	automationRunStatusQueued           = string(api.AutomationLastRunResponseRunStatusQueued)
+	automationRunStatusRunning          = string(api.AutomationLastRunResponseRunStatusRunning)
+	automationRunStatusCompleted        = string(api.AutomationLastRunResponseRunStatusCompleted)
+	automationRunStatusFailed           = string(api.AutomationLastRunResponseRunStatusFailed)
+	automationRunStatusCancelled        = string(api.AutomationLastRunResponseRunStatusCancelled)
+	automationRunStatusFilteredOut      = string(api.AutomationLastRunResponseRunStatusFilteredOut)
 )
 
 // automationRunWaitEnd is why a wait for runs stopped.
@@ -55,9 +57,10 @@ func newAutomationRunCommand() *cobra.Command {
 		Short: "Start runs, follow them, and read, list and cancel them",
 		Long: `Start runs, follow them, and read, list and cancel them.
 
-A run is one time an automation took its action: a trigger fired, and the run
-went from queued to running to completed, failed or cancelled. A run is
-addressed by its ID.
+A run records a trigger's events and the action they start. It may first be
+collecting_events, then goes from queued to running to completed, failed or
+cancelled. A filtered_out webhook request starts no action. A run is addressed
+by its ID.
 
 Exit status reports the run, not the verdict of what it produced: completed
 means the action ran to its end (for run_test, that the test ran, whether it
@@ -101,11 +104,13 @@ command waits as long as the run takes.`,
 		Use:   "wait <automation-run-id>...",
 		Short: "Block until runs end",
 		Long: `Block until runs end, whichever trigger started them. Running it again picks the
-wait back up.
+wait back up. A collecting_events run is still waiting for its batch to close,
+so the command keeps waiting through it. A filtered_out run has ended without
+starting an action.
 
 Exit status:
   0    every run completed
-  1    a run failed or was cancelled, or the command itself failed
+  1    a run failed, was cancelled or was filtered_out, or the command itself failed
   124  --wait-timeout elapsed with a run still going
   130  interrupted with a run still going
 
@@ -122,10 +127,11 @@ take. With --json, stdout is an array of the runs, in the order given.`,
 	get := &cobra.Command{
 		Use:   "get <automation-run-id>",
 		Short: "Read one run",
-		Long: `Read one run: its status, the trigger that started it and that trigger's event
-(the schedule slot, the webhook request, the pull request, or who started it by
-hand), the action it ran with, what it produced (for run_test, the test
-execution and its report link), and why it failed if it did.`,
+		Long: `Read one run: its status, its trigger and events (the schedule slot, webhook
+requests, pull requests, or who started it by hand), its event count and when
+it stops or stopped collecting events, the action it ran with, what it produced
+(for run_test, the test execution and its report link), and why it failed or was
+filtered out.`,
 		Example: "  revyl automation run get <automation-run-id> --json",
 		Args:    cobra.ExactArgs(1),
 		RunE:    runAutomationRunGet,
@@ -145,7 +151,7 @@ command prints the cursor that reads the next page.`,
 		RunE: runAutomationRunList,
 	}
 	list.Flags().String("automation", "", "Only this automation's runs: its name or ID")
-	list.Flags().StringArray("run-status", nil, "Only runs in this status: queued, running, completed, failed or cancelled; repeat for any of several")
+	list.Flags().StringArray("run-status", nil, "Only runs in this status: collecting_events, queued, running, completed, failed, cancelled or filtered_out; repeat for any of several")
 	list.Flags().StringArray("trigger-type", nil, "Only runs that a trigger of this type started, e.g. manual; repeat for any of several")
 	list.Flags().String("automation-trigger-id", "", "Only runs this one trigger started")
 	list.Flags().String("produced-test-execution-id", "", "The run that started this test execution (the task ID 'revyl test report' takes)")
@@ -155,9 +161,10 @@ command prints the cursor that reads the next page.`,
 
 	cancel := &cobra.Command{
 		Use:   "cancel <automation-run-id>",
-		Short: "Cancel a queued or running run",
-		Long: `Cancel a run that's queued or running, along with what it started that's still
-running (for run_test, its test execution).
+		Short: "Cancel a collecting, queued or running run",
+		Long: `Cancel a run that's collecting events, queued or running, along with what it
+started that's still running (for run_test, its test execution). A collecting
+run's events then never run.
 
 While the run is starting its action, Revyl can't cancel it yet: the command
 says so and exits 1, and running it again a moment later cancels the run.`,
@@ -333,7 +340,7 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 		for index, runID := range runIDs {
 			previous := runs[index]
 			if previous != nil {
-				if status := string(previous.RunStatus); status != automationRunStatusQueued && status != automationRunStatusRunning {
+				if status := string(previous.RunStatus); status != automationRunStatusCollectingEvents && status != automationRunStatusQueued && status != automationRunStatusRunning {
 					continue
 				}
 			}
@@ -374,8 +381,8 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 				continue
 			}
 			switch string(run.RunStatus) {
-			case automationRunStatusCompleted, automationRunStatusFailed, automationRunStatusCancelled:
-			case automationRunStatusQueued, automationRunStatusRunning:
+			case automationRunStatusCompleted, automationRunStatusFailed, automationRunStatusCancelled, automationRunStatusFilteredOut:
+			case automationRunStatusCollectingEvents, automationRunStatusQueued, automationRunStatusRunning:
 				pending = true
 			default:
 				return nil, "", fmt.Errorf("run %s has status %q, which this CLI doesn't know: run 'revyl upgrade'", run.Id, run.RunStatus)
@@ -417,7 +424,7 @@ func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api
 		}
 	}
 
-	var runIDs, pendingIDs, failedIDs, cancelledIDs []string
+	var runIDs, pendingIDs, failedIDs, cancelledIDs, filteredOutIDs []string
 	for _, run := range runs {
 		runIDs = append(runIDs, run.Id.String())
 		switch string(run.RunStatus) {
@@ -425,7 +432,9 @@ func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api
 			failedIDs = append(failedIDs, run.Id.String())
 		case automationRunStatusCancelled:
 			cancelledIDs = append(cancelledIDs, run.Id.String())
-		case automationRunStatusQueued, automationRunStatusRunning:
+		case automationRunStatusFilteredOut:
+			filteredOutIDs = append(filteredOutIDs, run.Id.String())
+		case automationRunStatusCollectingEvents, automationRunStatusQueued, automationRunStatusRunning:
 			pendingIDs = append(pendingIDs, run.Id.String())
 		}
 	}
@@ -439,6 +448,9 @@ func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api
 	}
 	if len(cancelledIDs) > 0 {
 		waitState += fmt.Sprintf(", %d cancelled", len(cancelledIDs))
+	}
+	if len(filteredOutIDs) > 0 {
+		waitState += fmt.Sprintf(", %d filtered out", len(filteredOutIDs))
 	}
 	rewait := "pick the wait back up with 'revyl automation run wait " + strings.Join(runIDs, " ") + "'"
 
@@ -457,6 +469,9 @@ func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api
 	case len(cancelledIDs) > 0:
 		completion.ExitCode, completion.DomainStatus = 1, automationRunStatusCancelled
 		return analytics.CompletedWithExitCode(fmt.Errorf("%s cancelled: %s", automationRunCount(len(cancelledIDs)), strings.Join(cancelledIDs, ", ")), completion)
+	case len(filteredOutIDs) > 0:
+		completion.ExitCode, completion.DomainStatus = 1, automationRunStatusFilteredOut
+		return analytics.CompletedWithExitCode(fmt.Errorf("%s filtered out: %s", automationRunCount(len(filteredOutIDs)), strings.Join(filteredOutIDs, ", ")), completion)
 	default:
 		completion.DomainStatus = automationRunStatusCompleted
 		analytics.SetCommandCompletion(cmd.Context(), completion)
@@ -573,9 +588,9 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 		if run.ProducedAgentRunId != nil {
 			produced = "agent run " + run.ProducedAgentRunId.String()
 		}
-		rows = append(rows, []string{run.Id.String(), run.AutomationName, string(run.RunStatus), string(run.TriggerType), formatAutomationTime(run.CreatedAt), produced})
+		rows = append(rows, []string{run.Id.String(), run.AutomationName, string(run.RunStatus), string(run.TriggerType), strconv.Itoa(run.TriggerEventCount), formatAutomationTime(run.CreatedAt), produced})
 	}
-	printAutomationTable(cmd.OutOrStdout(), []string{"RUN", "AUTOMATION", "STATUS", "TRIGGER", "QUEUED", "PRODUCED"}, rows)
+	printAutomationTable(cmd.OutOrStdout(), []string{"RUN", "AUTOMATION", "STATUS", "TRIGGER", "EVENTS", "CREATED", "PRODUCED"}, rows)
 	if nextCursor := stringValue(page.NextCursor); nextCursor != "" {
 		fmt.Fprintf(automationProgress(cmd), "\nMore runs: add --cursor '%s'\n", nextCursor)
 	}

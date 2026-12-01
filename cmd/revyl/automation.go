@@ -187,7 +187,7 @@ Its schedules count from now, so nothing fires for the time it was off.`,
 		Use:   "disable <automation-name|id>",
 		Short: "Turn an automation off",
 		Long: `Turn an automation off: its triggers stop starting runs, its incoming webhook
-URLs answer 404, and its queued runs are cancelled.
+URLs answer 404, and its collecting and queued runs are cancelled.
 
 Starting a run by hand still works.`,
 		Example: "  revyl automation disable nightly-smoke",
@@ -198,8 +198,8 @@ Starting a run by hand still works.`,
 	deleteCommand := &cobra.Command{
 		Use:   "delete <automation-name|id>",
 		Short: "Delete an automation",
-		Long: `Delete an automation. Its triggers stop, its queued runs are cancelled, and its
-name is free to use again.
+		Long: `Delete an automation. Its triggers stop, its collecting and queued runs are
+cancelled, and its name is free to use again.
 
 It asks for confirmation first. --yes skips the question, and is required when
 no terminal is attached.`,
@@ -827,7 +827,7 @@ func runAutomationSetEnabled(cmd *cobra.Command, reference string, enabled bool)
 	if enabled {
 		fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is on. Its schedules count from now.\n", updated.Name)
 	} else {
-		fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is off: its triggers stop starting runs, its incoming webhook URLs answer 404, and its queued runs were cancelled. Starting a run by hand still works.\n", updated.Name)
+		fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is off: its triggers stop starting runs, its incoming webhook URLs answer 404, and its collecting and queued runs were cancelled. Starting a run by hand still works.\n", updated.Name)
 	}
 	return nil
 }
@@ -847,7 +847,7 @@ func runAutomationDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if !yes {
-		confirmed, err := ui.PromptConfirm(fmt.Sprintf("Delete automation %s? Its triggers stop and its queued runs are cancelled.", automation.Name), false)
+		confirmed, err := ui.PromptConfirm(fmt.Sprintf("Delete automation %s? Its triggers stop and its collecting and queued runs are cancelled.", automation.Name), false)
 		if err != nil {
 			return fmt.Errorf("confirm delete: %w", err)
 		}
