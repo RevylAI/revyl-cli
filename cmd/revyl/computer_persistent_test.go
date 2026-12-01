@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -311,6 +312,42 @@ func TestComputerStartHeldForItsLastRunsSaveSaysWhy(t *testing.T) {
 	}, "start", persistentComputerID)
 	if err == nil || !strings.Contains(err.Error(), "may still be recording the disk its Mac saved") {
 		t.Fatalf("held start returned %v", err)
+	}
+}
+
+func TestComputerStartWaitRetriesWhileTheLastStopSettles(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		window    time.Duration
+		conflicts int
+		requests  int
+		started   bool
+	}{
+		{"wait outlasts the settle", []string{"--wait"}, time.Minute, 2, 3, true},
+		{"wait past the settle window", []string{"--wait"}, 0, 2, 1, false},
+		{"no wait", nil, time.Minute, 2, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			window, interval := computerStartSettleWindow, computerStartSettleInterval
+			computerStartSettleWindow, computerStartSettleInterval = tc.window, time.Millisecond
+			t.Cleanup(func() { computerStartSettleWindow, computerStartSettleInterval = window, interval })
+			requests := 0
+			_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost {
+					requests++
+					if requests <= tc.conflicts {
+						w.WriteHeader(http.StatusConflict)
+						fmt.Fprint(w, `{"detail":"run_conflict"}`)
+						return
+					}
+				}
+				fmt.Fprint(w, persistentComputerStatusJSON("running"))
+			}, append([]string{"start", persistentComputerID, "--json"}, tc.args...)...)
+			if requests != tc.requests || (err == nil) != tc.started {
+				t.Fatalf("start sent %d requests and returned %v, want %d requests, started %v", requests, err, tc.requests, tc.started)
+			}
+		})
 	}
 }
 

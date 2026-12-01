@@ -374,6 +374,11 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 				defer cancel()
 			}
 			status, err := client.StartComputerByReferenceOnHost(ctx, reference, request, host)
+			if wait {
+				status, err = retryStartWhileLastStopSettles(ctx, cmd, status, err, func() (*api.PersistentComputerStatus, error) {
+					return client.StartComputerByReferenceOnHost(ctx, reference, request, host)
+				})
+			}
 			if err == nil {
 				invocation.ComputerSessionID = status.ComputerId.String()
 			}
@@ -861,6 +866,32 @@ func awaitPersistentComputer(ctx context.Context, cmd *cobra.Command, client *ap
 		return nil, cmd.Context().Err()
 	}
 	return status, err
+}
+
+// computerStartSettleWindow covers the backend's SAVED_DISK_HOST_SETTLE_SECONDS:
+// a start right after a stop whose save is still only on its Mac is refused
+// as run_conflict until that Mac finishes the stop. A refused start changes nothing.
+var computerStartSettleWindow, computerStartSettleInterval = 90 * time.Second, 5 * time.Second
+
+func retryStartWhileLastStopSettles(ctx context.Context, cmd *cobra.Command, status *api.PersistentComputerStatus, err error, start func() (*api.PersistentComputerStatus, error)) (*api.PersistentComputerStatus, error) {
+	deadline := time.Now().Add(computerStartSettleWindow)
+	announced := false
+	for {
+		var refusal *api.APIError
+		if !errors.As(err, &refusal) || refusal.Code != "run_conflict" || !time.Now().Before(deadline) {
+			return status, err
+		}
+		if !announced {
+			fmt.Fprintln(cmd.ErrOrStderr(), "waiting for the computer's last stop to finish on its Mac")
+			announced = true
+		}
+		select {
+		case <-ctx.Done():
+			return status, err
+		case <-time.After(computerStartSettleInterval):
+		}
+		status, err = start()
+	}
 }
 
 // computerWaitFlags reads --wait and its --wait-timeout, which needs --wait.
