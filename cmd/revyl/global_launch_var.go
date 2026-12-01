@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 
@@ -66,6 +68,19 @@ EXAMPLES:
 	RunE: runGlobalLaunchVarGet,
 }
 
+var globalLaunchVarUsageCmd = &cobra.Command{
+	Use:   "usage <key|id>",
+	Short: "Show tests a launch variable is attached to",
+	Long: `Show the tests a launch variable is attached to, ordered by name.
+Useful before changing or deleting a launch variable.
+
+EXAMPLES:
+  revyl global launch-var usage API_URL
+  revyl global launch-var usage API_URL --json`,
+	Args: cobra.ExactArgs(1),
+	RunE: runGlobalLaunchVarUsage,
+}
+
 var globalLaunchVarCreateCmd = &cobra.Command{
 	Use:   "create <KEY>=<VALUE>",
 	Short: "Create a launch variable",
@@ -115,6 +130,7 @@ func init() {
 	globalCmd.AddCommand(globalLaunchVarCmd)
 	globalLaunchVarCmd.AddCommand(globalLaunchVarListCmd)
 	globalLaunchVarCmd.AddCommand(globalLaunchVarGetCmd)
+	globalLaunchVarCmd.AddCommand(globalLaunchVarUsageCmd)
 	globalLaunchVarCmd.AddCommand(globalLaunchVarCreateCmd)
 	globalLaunchVarCmd.AddCommand(globalLaunchVarUpdateCmd)
 	globalLaunchVarCmd.AddCommand(globalLaunchVarDeleteCmd)
@@ -272,6 +288,58 @@ func revealGlobalLaunchVar(cmd *cobra.Command, client *api.Client, variable api.
 		return encodeJSON(resp.Result)
 	}
 	fmt.Print(resp.Result.Value)
+	return nil
+}
+
+func runGlobalLaunchVarUsage(cmd *cobra.Command, args []string) error {
+	client, err := launchVarSetupClient(cmd)
+	if err != nil {
+		return err
+	}
+
+	ui.StartSpinner("Fetching launch variable usage...")
+	variable, err := resolveLaunchVarKeyOrID(cmd, client, args[0])
+	if err != nil {
+		ui.StopSpinner()
+		ui.PrintError("%v", err)
+		return err
+	}
+	resp, err := client.ListTestsAttachedToOrgLaunchVariable(cmd.Context(), variable.ID)
+	ui.StopSpinner()
+	if err != nil {
+		var apiErr *api.APIError
+		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound && apiErr.Detail == "Not Found" {
+			err = fmt.Errorf("this Revyl server can't list launch variable usage yet; try again once it updates")
+		}
+		ui.PrintError("Failed to get usage of launch variable '%s': %v", variable.Key, err)
+		return err
+	}
+
+	jsonMode, _ := cmd.Root().PersistentFlags().GetBool("json")
+	if jsonMode {
+		return encodeJSON(resp)
+	}
+
+	if resp.Total == 0 {
+		ui.PrintInfo("Launch variable '%s' is not attached to any tests", variable.Key)
+		return nil
+	}
+
+	ui.Println()
+	ui.PrintInfo("Launch variable '%s' is attached to %d test(s)", variable.Key, resp.Total)
+	ui.Println()
+
+	table := ui.NewTable("TEST NAME", "TEST ID")
+	table.SetMinWidth(0, 20)
+	table.SetMinWidth(1, 36)
+	for _, test := range resp.Tests {
+		table.AddRow(test.Name, test.Id.String())
+	}
+	table.Render()
+
+	if len(resp.Tests) < resp.Total {
+		ui.PrintDim("  Showing the first %d", len(resp.Tests))
+	}
 	return nil
 }
 

@@ -114,6 +114,7 @@ GET /api/v1/variables/ios_storekit/refs
 GET /api/v1/variables/org_launch_env
 GET /api/v1/variables/org_launch_env/test-attachments
 GET /api/v1/variables/org_launch_env/{env_var_id}/plaintext
+GET /api/v1/variables/org_launch_env/{env_var_id}/tests
 GET /api/v1/workflows/get_info/{workflow_id}
 GET /api/v1/workflows/get_with_last_status
 GET /api/v1/workflows/get_workflow_info

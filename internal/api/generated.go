@@ -13247,6 +13247,24 @@ type OrgInstallation struct {
 	VerifiedAt            *time.Time         `json:"verified_at,omitempty"`
 }
 
+// OrgLaunchEnvVarAttachedTest A test that an org launch configuration is attached to.
+type OrgLaunchEnvVarAttachedTest struct {
+	// Id Test ID
+	Id openapi_types.UUID `json:"id"`
+
+	// Name Test name
+	Name string `json:"name"`
+}
+
+// OrgLaunchEnvVarAttachedTestsResponse The tests one org launch configuration is attached to.
+type OrgLaunchEnvVarAttachedTestsResponse struct {
+	// Tests Attached tests ordered by name, not counting deleted tests. The list is bounded, so it can hold fewer tests than total.
+	Tests []OrgLaunchEnvVarAttachedTest `json:"tests"`
+
+	// Total Number of tests attached, not counting deleted tests
+	Total int `json:"total"`
+}
+
 // OrgLaunchEnvVarCreate Request model for creating an org launch configuration.
 type OrgLaunchEnvVarCreate struct {
 	// Arguments Exact ordered tokens for an iOS argument set
@@ -13297,7 +13315,7 @@ type OrgLaunchEnvVarRow struct {
 	// Arguments Ordered tokens for a non-secret iOS argument set. Secret argument sets are returned as null, except in a reveal response, which carries the tokens.
 	Arguments *[]string `json:"arguments,omitempty"`
 
-	// AttachedTestCount Number of tests currently attached to this launch variable
+	// AttachedTestCount Number of tests attached to this launch variable, not counting deleted tests
 	AttachedTestCount *int `json:"attached_test_count,omitempty"`
 
 	// CreatedAt Creation timestamp

@@ -6403,6 +6403,24 @@ func (c *Client) RevealOrgLaunchVariable(ctx context.Context, variableID string)
 	return &result, nil
 }
 
+// ListTestsAttachedToOrgLaunchVariable lists the tests an org launch variable
+// is attached to, ordered by name. Total counts every attached test, including
+// any past the bounded list.
+func (c *Client) ListTestsAttachedToOrgLaunchVariable(ctx context.Context, variableID string) (*OrgLaunchEnvVarAttachedTestsResponse, error) {
+	path := fmt.Sprintf("/api/v1/variables/org_launch_env/%s/tests", variableID)
+	resp, err := c.doRequest(ctx, "GET", path, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var result OrgLaunchEnvVarAttachedTestsResponse
+	if err := parseResponse(resp, &result); err != nil {
+		return nil, err
+	}
+
+	return &result, nil
+}
+
 func (c *Client) DeleteOrgLaunchVariable(ctx context.Context, variableID string) (*OrgLaunchVariableDeleteResponse, error) {
 	path := fmt.Sprintf("/api/v1/variables/org_launch_env/%s", variableID)
 	resp, err := c.doRequest(ctx, "DELETE", path, nil)
