@@ -167,8 +167,8 @@ command Codex ran on the Mac; `uname -a` returned
 
 The environment key reaches the computer only on standard input and is stored
 in a 0600 file; it does not appear in the process list. The service stops the
-computer when the session fails or is deleted, or after it has been idle for 10
-minutes; in the container run it stopped the idle session's computer 10 minutes
+computer when the session fails, within five minutes of the session being
+deleted, or after it has been idle for 10 minutes; in the container run it stopped the idle session's computer 10 minutes
 after the session went idle, and Revyl confirmed the release.
 
 ### Claude Code self-hosted environments
