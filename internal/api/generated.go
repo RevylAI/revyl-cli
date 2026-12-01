@@ -2508,6 +2508,24 @@ func (e ComputerAPIErrorPhase) Valid() bool {
 	}
 }
 
+// Defines values for ComputerAPIErrorReason.
+const (
+	ComputerAPIErrorReasonNoComputerHost ComputerAPIErrorReason = "no_computer_host"
+	ComputerAPIErrorReasonScreenStarting ComputerAPIErrorReason = "screen_starting"
+)
+
+// Valid indicates whether the value is a known member of the ComputerAPIErrorReason enum.
+func (e ComputerAPIErrorReason) Valid() bool {
+	switch e {
+	case ComputerAPIErrorReasonNoComputerHost:
+		return true
+	case ComputerAPIErrorReasonScreenStarting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ComputerATIFArgumentsKind.
 const (
 	ComputerATIFArgumentsKindExec             ComputerATIFArgumentsKind = "exec"
@@ -10045,9 +10063,11 @@ type ComputerAPIError struct {
 	// ``request_access`` for a member, who asks an owner or admin.
 	// ``contact_sales`` is for Pro, whose next step is Enterprise.
 	// ``billing_url`` is the step's link and ``message`` names the step without it.
-	Offer  *ComputerLimitOffer    `json:"offer,omitempty"`
-	Phase  *ComputerAPIErrorPhase `json:"phase,omitempty"`
-	Reason *string                `json:"reason,omitempty"`
+	Offer *ComputerLimitOffer    `json:"offer,omitempty"`
+	Phase *ComputerAPIErrorPhase `json:"phase,omitempty"`
+
+	// Reason With runtime_unavailable, no_computer_host means no live host could take the computer, so nothing was created; retry after Retry-After.
+	Reason *ComputerAPIErrorReason `json:"reason,omitempty"`
 
 	// Repository With repository_unavailable, the namespace/name of the repository holding the session profile Revyl couldn't read.
 	Repository *string `json:"repository,omitempty"`
@@ -10078,6 +10098,9 @@ type ComputerAPIErrorMessage string
 
 // ComputerAPIErrorPhase defines model for ComputerAPIError.Phase.
 type ComputerAPIErrorPhase string
+
+// ComputerAPIErrorReason With runtime_unavailable, no_computer_host means no live host could take the computer, so nothing was created; retry after Retry-After.
+type ComputerAPIErrorReason string
 
 // ComputerATIFAgent defines model for ComputerATIFAgent.
 type ComputerATIFAgent struct {

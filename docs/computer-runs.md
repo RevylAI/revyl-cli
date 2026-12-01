@@ -16,7 +16,10 @@ assigned physical Mac or change native device targeting.
 A configured computer runtime is required; a server without one returns
 `runtime_unavailable` on create, and there is no fake mode. Create also returns
 `runtime_unavailable` when no registered host can run a computer for its full
-lifetime; nothing is created, and it can be retried. A create whose
+lifetime; that refusal carries `reason: no_computer_host` and a `Retry-After`
+header, nothing is created, and the CLI says so instead of leaving the printed
+`computer_session_id` to look up. A `runtime_unavailable` without that reason is
+a transient service fault; retry after a few seconds. A create whose
 computer was recorded but could not be started returns `start_failed`, and
 that computer reads as `failed`. Reading and stopping an existing computer
 still work. A hosted server admits only organizations enabled for computers,
@@ -1168,7 +1171,7 @@ Execution outcome (`succeeded`, `failed`, `timed_out`, `unknown`), evidence heal
 | --- | --- |
 | 0 | Successful recorded operation, successful read, or confirmed recorded stop. |
 | 1–255 | A command that exited non-zero exits with the guest's code and prints `Command exited with code N`. A guest code outside 1–255, such as a signal's negative code, exits 1 with the same message. |
-| 1 | Invalid input, authentication/API/transport failure, or another failed operation (`Command failed: <code>`). The remote result remains in JSON. |
+| 1 | Invalid input, authentication/API/transport failure, or another failed operation (`Command failed: <code>`; for `exec`, `not_found` means the program or `--cwd` directory doesn't exist). Without `--json`, stdout carries only the command's own output; `--json` prints the remote result. |
 | 74 | Execution succeeded but evidence is not recorded. |
 | 75 | Operation result remains pending, or a stopped computer's release is still pending after stop's one-minute wait. |
 | 124 | Execution timed out (`Command timed out`); JSON retains termination certainty. |

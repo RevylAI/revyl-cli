@@ -239,6 +239,17 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 					refusal.Message = fmt.Sprintf("Revyl couldn't read %s of %s for the session profile right now", branch, *repository)
 					refusal.Hint = "Retry the start; if it keeps failing, check Revyl's connection to the repository."
 				}
+				if refusal.Code == "runtime_unavailable" {
+					refusal.RetryAfter = ParseRetryAfter(response.Header.Get("Retry-After"))
+					if safe.Reason != nil && *safe.Reason == ComputerAPIErrorReasonNoComputerHost {
+						refusal.RefusalReason = ComputerNoHostReason
+						refusal.Message = "no computer host can take a new computer right now (capacity), so no computer was created"
+						refusal.Hint = "Retry in " + computerRetryWait(refusal.RetryAfter, 30*time.Second) + ". If it keeps happening for minutes, check which Revyl backend this CLI targets: a local development backend usually has no computer hosts."
+					} else {
+						refusal.Message = "Revyl's computer runtime couldn't serve this request right now"
+						refusal.Hint = "Retry in " + computerRetryWait(refusal.RetryAfter, 5*time.Second) + "."
+					}
+				}
 				if refusal.Code == "session_profile_running" {
 					refusal.Message = "the computer is still running its session profile; retry once revyl computer get shows it succeeded"
 				}
@@ -318,6 +329,15 @@ const computerLimitOfferMaxMessage = 160
 // InferenceUnavailableCreateHint is the inference_unavailable hint before any
 // Enterprise step the refusal names.
 const InferenceUnavailableCreateHint = "Retry later, or create the computer without --inference."
+
+const ComputerNoHostReason = string(ComputerAPIErrorReasonNoComputerHost)
+
+func computerRetryWait(retryAfter, fallback time.Duration) string {
+	if retryAfter <= 0 || retryAfter > 10*time.Minute {
+		retryAfter = fallback
+	}
+	return "about " + wholeDuration(retryAfter.Round(time.Second))
+}
 
 func decodeComputerJSON(body []byte, target any, required ...string) error {
 	var fields map[string]json.RawMessage

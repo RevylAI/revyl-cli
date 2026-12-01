@@ -254,6 +254,12 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			if request.SessionProfile != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" {
 				refusal.Hint = computerSessionProfileUnsupportedHint
 			}
+			if errors.As(err, &refusal) && refusal.RefusalReason == api.ComputerNoHostReason {
+				fmt.Fprintf(cmd.ErrOrStderr(), "computer_session_id=%s was not created; don't look it up\n", id)
+				if idText == "" {
+					invocation.ComputerSessionID = ""
+				}
+			}
 			if jsonOutput, _ := cmd.Flags().GetBool("json"); !jsonOutput && errors.As(err, &refusal) {
 				switch refusal.Code {
 				case "computer_limit":
@@ -1482,6 +1488,8 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 				exitMessage += ": the parent directory doesn't exist in the computer's workspace; create it first with revyl computer exec ID -- mkdir -p DIR"
 			} else if info.ErrorCode == "not_found" && invocation.fileKind != "" {
 				exitMessage += ": nothing exists at that path in the computer's workspace"
+			} else if info.ErrorCode == "not_found" && cmd.Name() == "exec" {
+				exitMessage += ": the program, or the --cwd directory, doesn't exist in the computer"
 			}
 			if info.ExitCode != nil {
 				exitMessage = fmt.Sprintf("Command exited with code %d", *info.ExitCode)
@@ -1520,6 +1528,8 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: output reached the %g MiB limit; the rest was dropped (pipe through head or redirect to a file)\n", float64(api.ComputerMaxOutputBytes)/(1<<20))
 			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "\noperation_id=%s outcome=%s evidence=%s\n", result.OperationId, info.Outcome, result.Evidence)
+		} else if !jsonOutput && info.Kind == "" && info.Outcome != "succeeded" {
+			fmt.Fprintf(cmd.ErrOrStderr(), "operation_id=%s outcome=%s evidence=%s\n", result.OperationId, info.Outcome, result.Evidence)
 		} else if err := writeComputerJSON(cmd.OutOrStdout(), result, api.ComputerMaxResponseJSON); err != nil {
 			return err
 		}

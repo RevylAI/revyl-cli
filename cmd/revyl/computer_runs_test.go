@@ -119,6 +119,7 @@ func TestComputerCommandsReportTheGuestOutcomeInPlainWords(t *testing.T) {
 		{"nonzero", `{"outcome":"failed","error_code":"exec_nonzero","result":{"kind":"exec","exit_code":7,"stdout":"","stderr":""}}`, "recorded", "Command exited with code 7", 7, nil},
 		{"signalled", `{"outcome":"failed","error_code":"exec_nonzero","result":{"kind":"exec","exit_code":-9,"stdout":"","stderr":""}}`, "recorded", "Command exited with code -9", 1, nil},
 		{"nonzero_unrecorded", `{"outcome":"failed","error_code":"exec_nonzero","result":{"kind":"exec","exit_code":3,"stdout":"","stderr":""}}`, "pending", "Command exited with code 3", 3, nil},
+		{"exec_missing", `{"outcome":"failed","error_code":"not_found"}`, "recorded", "Command failed: not_found: the program, or the --cwd directory, doesn't exist in the computer", 1, nil},
 		{"timed_out", `{"outcome":"timed_out","termination":"confirmed"}`, "recorded", "Command timed out", 124, nil},
 		{"unknown", `{"outcome":"unknown","error_code":"lost_ack"}`, "recorded", "computer command did not confirm a successful recorded outcome; inspect the original run or operation", 125, nil},
 		{"unrecorded", `{"outcome":"succeeded","result":{"kind":"exec","exit_code":0,"stdout":"","stderr":""}}`, "pending", "computer command did not confirm a successful recorded outcome; inspect the original run or operation", 74, nil},
@@ -133,7 +134,8 @@ func TestComputerCommandsReportTheGuestOutcomeInPlainWords(t *testing.T) {
 			t.Setenv("REVYL_API_KEY", "fixture-key")
 			root := &cobra.Command{Use: "revyl", SilenceUsage: true, SilenceErrors: true}
 			root.AddCommand(newComputerCommand())
-			root.SetOut(&bytes.Buffer{})
+			var stdout bytes.Buffer
+			root.SetOut(&stdout)
 			root.SetErr(&bytes.Buffer{})
 			args := test.args
 			if args == nil {
@@ -147,6 +149,9 @@ func TestComputerCommandsReportTheGuestOutcomeInPlainWords(t *testing.T) {
 			}
 			if exitErr.Error() != test.message || exitErr.code != test.code {
 				t.Fatalf("got %q exit %d, want %q exit %d", exitErr.Error(), exitErr.code, test.message, test.code)
+			}
+			if test.args == nil && stdout.Len() != 0 {
+				t.Fatalf("human exec output wrote the operation response to stdout: %q", stdout.String())
 			}
 		})
 	}

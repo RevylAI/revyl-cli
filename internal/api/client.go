@@ -180,6 +180,7 @@ func (c *Client) BaseURL() string {
 type APIError struct {
 	StatusCode       int
 	Code             string
+	RefusalReason    string
 	Message          string
 	Detail           string
 	ValidationIssues []APIValidationIssue
