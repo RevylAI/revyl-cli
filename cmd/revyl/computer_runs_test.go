@@ -528,6 +528,8 @@ func TestComputerGetSaysWhyAStartFailed(t *testing.T) {
 		{"no_host", true, "", false},
 		{"no_host", false, "No Mac with its own vision model was free to start this computer. Enterprise gets dedicated local inference capacity: " + api.EnterpriseContactURL, true},
 		{"device_limit", false, "All of your organization's device slots were in use, so this computer didn't start", false},
+		{"restore_failed", false, "Its host couldn't load this computer's saved disk. Start it again; contact support if this keeps happening", false},
+		{"retried", false, "Revyl started this computer again in a new session, so this one never ran. Your computer isn't affected", false},
 		{"added_later", false, "added_later", false},
 	} {
 		inference := ""

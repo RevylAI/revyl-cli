@@ -2210,6 +2210,7 @@
               "type": "null"
             }
           ],
+          "description": "Only when the run failed before it started, why: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, and retried when Revyl started the computer again in a new run in its place. Other values may be added; show an unknown one as it is.",
           "title": "Failure Reason"
         },
         "inference": {
@@ -2433,6 +2434,7 @@
               "type": "null"
             }
           ],
+          "description": "Only when the run failed before it started, why: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, and retried when Revyl started the computer again in a new run in its place. Other values may be added; show an unknown one as it is.",
           "title": "Failure Reason"
         },
         "host_local_model": {

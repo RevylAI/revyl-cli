@@ -10893,7 +10893,9 @@ type ComputerReport struct {
 	ExecutionEndedAt     *time.Time                          `json:"execution_ended_at,omitempty"`
 	ExecutionStartedAt   *time.Time                          `json:"execution_started_at,omitempty"`
 	ExpiresAt            time.Time                           `json:"expires_at"`
-	FailureReason        *string                             `json:"failure_reason,omitempty"`
+
+	// FailureReason Only when the run failed before it started, why: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, and retried when Revyl started the computer again in a new run in its place. Other values may be added; show an unknown one as it is.
+	FailureReason *string `json:"failure_reason,omitempty"`
 
 	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
 	Inference  *ComputerReportInference `json:"inference,omitempty"`
@@ -10946,7 +10948,9 @@ type ComputerReportDetail struct {
 	ExecutionEndedAt     *time.Time                                `json:"execution_ended_at,omitempty"`
 	ExecutionStartedAt   *time.Time                                `json:"execution_started_at,omitempty"`
 	ExpiresAt            time.Time                                 `json:"expires_at"`
-	FailureReason        *string                                   `json:"failure_reason,omitempty"`
+
+	// FailureReason Only when the run failed before it started, why: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, and retried when Revyl started the computer again in a new run in its place. Other values may be added; show an unknown one as it is.
+	FailureReason *string `json:"failure_reason,omitempty"`
 
 	// HostLocalModel Whether that host runs its own local vision model, which leaves the computer less memory; null whenever host_sku is.
 	HostLocalModel *bool `json:"host_local_model,omitempty"`
@@ -11156,7 +11160,9 @@ type ComputerStopReport struct {
 	ExecutionEndedAt     *time.Time                              `json:"execution_ended_at,omitempty"`
 	ExecutionStartedAt   *time.Time                              `json:"execution_started_at,omitempty"`
 	ExpiresAt            time.Time                               `json:"expires_at"`
-	FailureReason        *string                                 `json:"failure_reason,omitempty"`
+
+	// FailureReason Only when the run failed before it started, why: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, and retried when Revyl started the computer again in a new run in its place. Other values may be added; show an unknown one as it is.
+	FailureReason *string `json:"failure_reason,omitempty"`
 
 	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
 	Inference *ComputerStopReportInference `json:"inference,omitempty"`

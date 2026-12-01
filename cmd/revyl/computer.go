@@ -1604,8 +1604,8 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 				}
 			case status.State == "failed" || status.State == "owner_lost":
 				exitCode, exitMessage = 125, fmt.Sprintf("computer is %s (release %s), not active", status.State, status.Release)
-				if result.FailureReason != nil && *result.FailureReason == "no_host" && result.Inference != nil {
-					exitMessage += ". " + computerInferenceNoHostMessage
+				if result.FailureReason != nil {
+					exitMessage += ". " + computerFailureText(*result.FailureReason, result.Inference != nil)
 				}
 			case invocation.waited && status.State == "starting":
 				exitCode, exitMessage = 124, "computer is still starting at --wait-timeout; check it with revyl computer get, or stop it"

@@ -61,8 +61,10 @@ func computerTime(at time.Time) string {
 }
 
 var computerFailureReasons = map[string]string{
-	"no_host":      "No Mac was free to start this computer",
-	"device_limit": "All of your organization's device slots were in use, so this computer didn't start",
+	"no_host":        "No Mac was free to start this computer",
+	"device_limit":   "All of your organization's device slots were in use, so this computer didn't start",
+	"restore_failed": "Its host couldn't load this computer's saved disk. Start it again; contact support if this keeps happening",
+	"retried":        "Revyl started this computer again in a new session, so this one never ran. Your computer isn't affected",
 }
 
 const computerInferenceNoHostMessage = "No Mac with its own vision model was free to start this computer. Enterprise gets dedicated local inference capacity: " + api.EnterpriseContactURL

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -82,5 +83,25 @@ func TestComputerStartExplainsABackendThatCannotPinAStart(t *testing.T) {
 	}, "start", persistentComputerID, "--host", "mac-07")
 	if err == nil || !strings.Contains(err.Error(), "can't pin a computer start") {
 		t.Fatalf("start against a backend without start pins returned %v", err)
+	}
+}
+
+func TestComputerCreateSaysWhyTheComputerDidNotStart(t *testing.T) {
+	_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		var created struct {
+			ComputerSessionID string `json:"computer_session_id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&created)
+		fmt.Fprintf(w, `{"report_id":"22222222-2222-4222-8222-222222222222",
+		"computer_session_id":%q,
+		"org_id":"44444444-4444-4444-8444-444444444444","os":"macos",
+		"created_at":"2026-10-10T00:00:00Z","expires_at":"2026-10-10T01:00:00Z",
+		"as_of":"2026-10-10T00:04:00Z","state":"failed","failure_reason":"restore_failed",
+		"release":"confirmed","released_at":"2026-10-10T00:03:54Z",
+		"evidence_completeness":"complete","steps":[]}`, created.ComputerSessionID)
+	}, "create", "--os", "macos")
+	want := "computer is failed (release confirmed), not active. Its host couldn't load this computer's saved disk"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("create returned %v, want %q", err, want)
 	}
 }
