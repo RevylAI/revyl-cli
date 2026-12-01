@@ -25,7 +25,7 @@ func withSkillFamilyFlags(cli bool, mcp bool, fn func()) {
 var authBypassLeafSkillNames = skillcatalog.AuthBypassLeafAliases()
 
 func defaultInstalledSkillNamesForTest() []string {
-	return []string{"revyl-cli-dev-loop", "revyl-cli-atlas", "revyl-cli-create", "revyl-cli-auth-bypass"}
+	return []string{"revyl-cli", "revyl-cli-auth-bypass", "revyl-cli-atlas-review"}
 }
 
 func installPublicSkillsForTools(tools []string, global bool, force bool) error {
@@ -52,13 +52,13 @@ func TestResolveInstallSkillsRequiresSelection(t *testing.T) {
 	})
 }
 
-func TestPublicSkillListUsesAuthBypassParent(t *testing.T) {
+func TestPublicSkillListIsTheRouterAndExplicitOnlySkills(t *testing.T) {
 	public := skillcatalog.Public()
 	got := make([]string, 0, len(public))
 	for _, sk := range public {
 		got = append(got, sk.Name)
 	}
-	want := []string{"revyl-cli-dev-loop", "revyl-cli-atlas", "revyl-cli-create", "revyl-cli-auth-bypass"}
+	want := []string{"revyl-cli", "revyl-cli-auth-bypass", "revyl-cli-atlas-review"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("public skills = %v, want %v", got, want)
 	}
@@ -87,20 +87,29 @@ func TestResolveInstallSkillsBothFamilies(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolveInstallSkills(nil) error = %v", err)
 		}
-		if len(selected) != len(skillcatalog.All()) {
-			t.Fatalf("expected all catalog skills when both families selected, got %d", len(selected))
-		}
-		var cliCount, mcpCount int
+		got := make([]string, 0, len(selected))
 		for _, sk := range selected {
-			if strings.HasPrefix(sk.Name, skillFamilyCLIPrefix) {
-				cliCount++
-			}
-			if strings.HasPrefix(sk.Name, skillFamilyMCPPrefix) {
-				mcpCount++
-			}
+			got = append(got, sk.Name)
 		}
-		if cliCount == 0 || mcpCount == 0 {
-			t.Fatalf("expected both families in result, cli=%d mcp=%d", cliCount, mcpCount)
+		want := []string{"revyl-cli", "revyl-cli-auth-bypass", "revyl-cli-atlas-review", "revyl-mcp", "revyl-mcp-create", "revyl-mcp-analyze", "revyl-mcp-dev-loop"}
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Fatalf("both families = %v, want %v", got, want)
+		}
+	})
+}
+
+func TestResolveInstallSkillsCLIFamilyIsTheRouterAndExplicitOnlySkills(t *testing.T) {
+	withSkillFamilyFlags(true, false, func() {
+		selected, err := resolveInstallSkills(nil)
+		if err != nil {
+			t.Fatalf("resolveInstallSkills(nil) error = %v", err)
+		}
+		got := make([]string, 0, len(selected))
+		for _, sk := range selected {
+			got = append(got, sk.Name)
+		}
+		if strings.Join(got, ",") != "revyl-cli,revyl-cli-auth-bypass,revyl-cli-atlas-review" {
+			t.Fatalf("--cli = %v, want the router plus the explicit-only skills", got)
 		}
 	})
 }

@@ -1213,6 +1213,7 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 	}
 
 	printDevReadyFooter(cockpitURL, viewerURL, startResult.DeepLinkURL, manualDeepLinkRequired, packagerHostLaunch, noBuild, ctxName, session.Index)
+	printAgentSkillPointer(cmd.ErrOrStderr(), cmd, skillPointerDevReady)
 
 	if openBrowser {
 		_ = ui.OpenBrowser(devBrowserOpenTarget(cockpitURL, viewerURL))
@@ -2638,6 +2639,7 @@ func runDevRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation, apiK
 	ui.Println()
 	ui.PrintSuccess("Dev loop ready")
 	printDevBrowserLinks(cockpitURL, viewerURL)
+	printAgentSkillPointer(cmd.ErrOrStderr(), cmd, skillPointerDevReady)
 	ui.PrintInfo("Installed build: %s", formatBuildVersionLabel(selectedVersion))
 	if identifier := formatInstalledAppIdentifier(devicePlatform, bundleID); identifier != "" {
 		ui.PrintInfo("Installed app: %s", identifier)

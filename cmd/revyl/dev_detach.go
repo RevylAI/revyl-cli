@@ -396,6 +396,7 @@ func printDetachHandshake(cmd *cobra.Command, cwd string, devCtx *DevContext, lo
 		ui.PrintInfo("Build in progress — watch with `revyl dev status` or `revyl dev logs --build --follow`")
 	}
 	ui.PrintInfo("Stop with `revyl dev stop`")
+	printAgentSkillPointer(cmd.ErrOrStderr(), cmd, skillPointerDevReady)
 }
 
 func printDetachLogTail(logPath privateRuntimePath) {

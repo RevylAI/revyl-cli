@@ -954,7 +954,7 @@ func printPostUpgradeSkillGuidance() {
 
 	ui.Println()
 	ui.PrintInfo("Existing Revyl agent skills were left unchanged.")
-	ui.PrintDim("  To update installed skills, run: revyl skill update")
+	ui.PrintDim("  To update installed skills, run: revyl skill update (add --consolidate to replace separate revyl-cli-* guides with the one revyl-cli skill)")
 }
 
 func discoverPostUpgradeSkillTargets() []skillInstallTarget {

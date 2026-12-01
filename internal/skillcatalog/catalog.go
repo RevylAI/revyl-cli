@@ -3,6 +3,7 @@ package skillcatalog
 import (
 	"strings"
 
+	"github.com/revyl/cli/internal/skillguide"
 	"github.com/revyl/cli/skills"
 )
 
@@ -22,7 +23,7 @@ func (s Skill) Files() ([]skills.File, error) {
 var catalog = []Skill{
 	{
 		Name:        skills.RevylCLIName,
-		Description: "Base CLI skill for Revyl command workflows. Holds the CLI agent rules and routes to the other CLI skills.",
+		Description: "The Revyl CLI skill: rules for every Revyl task and a router to one workflow guide each for the dev loop, Atlas, test authoring, run triage, test import and optimization, and Figma and iOS-vs-Android reviews.",
 		Content:     skills.RevylCLIContent,
 	},
 	{
@@ -98,10 +99,9 @@ var catalog = []Skill{
 }
 
 var publicSkillNames = []string{
-	skills.RevylCLIDevLoopName,
-	skills.RevylCLIAtlasName,
-	skills.RevylCLICreateName,
+	skills.RevylCLIName,
 	skills.RevylCLIAuthBypassName,
+	skills.RevylCLIAtlasReviewName,
 }
 
 var authBypassLeafAliases = []string{
@@ -129,6 +129,19 @@ func Public() []Skill {
 // interactive picker preselects it.
 func DefaultInstall() []Skill {
 	return Public()
+}
+
+// CLIFamily returns the skills `skill install --cli` selects: the router,
+// which carries every model-invocable CLI guide, plus the explicit-only CLI
+// skills that stay separate so their hosts keep enforcing explicit requests.
+func CLIFamily() []Skill {
+	return Public()
+}
+
+// IncludedInRouter reports whether the router carries name's guide, making a
+// separately installed copy of it redundant.
+func IncludedInRouter(name string) bool {
+	return skillguide.InRouter(name)
 }
 
 // AuthBypassLeafAliases returns retired platform recipe names that resolve to

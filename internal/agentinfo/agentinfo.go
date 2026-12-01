@@ -11,6 +11,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/revyl/cli/internal/skillguide"
 )
 
 // AgentInfo describes the agent that invoked the CLI, derived from environment
@@ -30,7 +32,7 @@ type AgentInfo struct {
 // EnvironmentVariables lists every variable Detect reads, so callers that must
 // run without agent attribution can clear them all.
 var EnvironmentVariables = []string{
-	"REVYL_AGENT",
+	"REVYL_AGENT", skillguide.CallerEnvVar,
 	"CODEX_SHELL", "CODEX_CI", "CODEX_THREAD_ID", "CODEX_INTERNAL_ORIGINATOR_OVERRIDE",
 	"CURSOR_AGENT", "CURSOR_EXTENSION_HOST_ROLE",
 	"CLAUDE_CODE_REMOTE", "CLAUDECODE",
@@ -43,6 +45,12 @@ var EnvironmentVariables = []string{
 // declaredAgentNamePattern bounds a self-declared REVYL_AGENT name, which is
 // sent as a header and an analytics property.
 var declaredAgentNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,39}$`)
+
+// SkillCaller returns the guide and version a skill declared in REVYL_CALLER,
+// bounded by skillguide.ParseCaller; both are empty when it is unset.
+func SkillCaller() (skillguide.Guide, string) {
+	return skillguide.ParseCaller(os.Getenv(skillguide.CallerEnvVar))
+}
 
 // Detect inspects the process environment and returns the detected agent.
 //

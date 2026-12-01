@@ -109,10 +109,13 @@ To pick up skill changes from a newer CLI, update installed skills yourself:
 revyl skill update                     # Installed project skills
 revyl skill update revyl-cli-dev-loop  # Only the named skills
 revyl skill update --global            # Installed skills in your home directory
+revyl skill update --consolidate       # Replace separate revyl-cli-* guides with the revyl-cli router
 ```
 
 `revyl skill update` refreshes only packages that Revyl installed and that are
-unchanged since installation, and it never adds skills. A Revyl skill package
+unchanged since installation, and it never adds skills, except that
+`--consolidate` installs the `revyl-cli` router where separately installed
+`revyl-cli-<guide>` skills are present and removes their unmodified copies. A Revyl skill package
 that you edited (for example, by merging other skills into it) or replaced by
 hand under its original name is left unchanged and reported as `preserved` with
 the reason. When it preserves a package, the command exits non-zero so scripts

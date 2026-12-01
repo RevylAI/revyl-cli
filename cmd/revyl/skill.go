@@ -16,6 +16,7 @@ import (
 
 	"github.com/revyl/cli/internal/skillcatalog"
 	"github.com/revyl/cli/internal/ui"
+	"github.com/revyl/cli/skills"
 )
 
 // Supported skill directory locations for each tool, ordered by preference.
@@ -50,7 +51,6 @@ var legacySkillNames = append([]string{
 }, skillcatalog.AuthBypassLeafAliases()...)
 
 const (
-	skillFamilyCLIPrefix = "revyl-cli"
 	skillFamilyMCPPrefix = "revyl-mcp"
 	cursorRuleFileName   = "revyl-skills.mdc"
 )
@@ -61,19 +61,19 @@ var skillCmd = &cobra.Command{
 	Short: "Manage Revyl agent skills",
 	Long: `Manage Revyl agent skills for AI coding tools.
 
-Revyl ships embedded skills:
-- revyl-cli-dev-loop: agents run or attach to revyl dev for mobile apps, start Web sessions, observe the app, and act through device commands
-- revyl-cli-atlas: agents inspect Atlas screenshots, transition clips or frames, and originating reports
-- revyl-cli-atlas-review: agents manage grounded Atlas feedback after an explicit user request
-- revyl-cli-figma-review: agents guide Figma-to-Atlas visual reviews with reports or requested comments
-- revyl-cli-cross-platform-review: agents find drift within confirmed iOS/Android screen matches
-- revyl-cli-create: agents create or refine stable Revyl tests from YAML, source, or successful flows
-- revyl-cli-auth-bypass: agents set up test-only auth bypass across Web and mobile app stacks
-- auth-bypass references: platform recipes loaded only after stack detection
-- revyl-cli-optimize-tests for merging granular button-press steps in an existing test into intent-driven instructions when installed by name.
-- revyl-cli-import-tests for converting an existing test suite (Playwright, Maestro, Appium, Gherkin, test-case exports, and more) into Revyl tests when installed by name.
+Revyl ships embedded skills. The default install and --cli install three:
+- revyl-cli: the one model-invocable Revyl skill. It holds the rules for every
+  Revyl task and routes to one guide in references/ per workflow: dev-loop,
+  atlas, create, analyze, import-tests, optimize-tests, figma-review, and
+  cross-platform-review
+- revyl-cli-auth-bypass: test-only auth bypass across Web and mobile app stacks,
+  loaded only on an explicit request
+- revyl-cli-atlas-review: grounded Atlas feedback edits, loaded only on an
+  explicit request
 
-Additional optional and compatibility skills remain available by exact name.
+revyl skill show <guide> prints any guide from this CLI version. Each guide is
+also installable as its own top-level revyl-cli-<guide> skill with --name, and
+MCP skills remain available by exact name.
 
 EXAMPLES:
   revyl skill list
@@ -83,10 +83,12 @@ EXAMPLES:
   revyl skill install --name revyl-cli-create --codex
   revyl skill install --name revyl-cli-auth-bypass --claude
   revyl skill install --opencode --yes
-  revyl skill show --name revyl-cli-dev-loop
-  revyl skill show --name revyl-cli-atlas
+  revyl skill install --yes --no-agents-md
+  revyl skill show dev-loop
+  revyl skill show auth-bypass --reference web
   revyl skill install --name revyl-cli-atlas-review
   revyl skill update
+  revyl skill update --consolidate
   revyl skill export --name revyl-cli-create -o SKILL.md`,
 }
 
@@ -101,17 +103,24 @@ EXAMPLES:
 	RunE: runSkillList,
 }
 
-// skillShowCmd prints an embedded SKILL.md content to stdout.
+// skillShowCmd prints an embedded guide or SKILL.md to stdout.
 var skillShowCmd = &cobra.Command{
-	Use:   "show --name <skill-name>",
-	Short: "Print a skill content to stdout",
-	Long: `Print an embedded SKILL.md content to stdout.
+	Use:   "show [guide]",
+	Short: "Print a Revyl guide or skill to stdout",
+	Long: `Print a workflow guide, or an embedded SKILL.md, from this CLI version.
+
+A guide name (dev-loop, atlas, create, analyze, import-tests, optimize-tests,
+figma-review, cross-platform-review, auth-bypass, atlas-review) or its full
+revyl-cli-<guide> name prints that guide. revyl-cli prints the router skill.
+--reference prints one of a guide's reference files, such as auth-bypass's
+platform recipes. --name prints a skill package's SKILL.md.
 
 EXAMPLES:
-  revyl skill show --name revyl-cli-dev-loop
-  revyl skill show --name revyl-cli-auth-bypass
+  revyl skill show dev-loop
+  revyl skill show auth-bypass --reference web
+  revyl skill show revyl-cli
   revyl skill show --name revyl-cli-create | pbcopy`,
-	Args: cobra.NoArgs,
+	Args: cobra.MaximumNArgs(1),
 	RunE: runSkillShow,
 }
 
@@ -130,6 +139,7 @@ EXAMPLES:
 
 var (
 	skillShowName        string
+	skillShowReference   string
 	skillExportName      string
 	skillExportOutput    string
 	skillInstallNames    []string
@@ -162,6 +172,10 @@ packages in each selected agent's directory instead. Use --global for user scope
 Existing legacy installations are preserved. When they, or missing symlink
 support, block shared storage, non-interactive runs continue as with --copy;
 move them aside to switch to shared storage.
+A project install inside a Git repository also writes a short Revyl skill index
+between Revyl markers in the repository root's AGENTS.md, or CLAUDE.md when
+that is its only instruction file; --no-agents-md skips it. --global never
+writes into a repository.
 Cursor Marketplace plugin users do not need this command because the plugin
 already bundles its CLI-first skills and routing rule.
 
@@ -179,7 +193,8 @@ EXAMPLES:
 
 func init() {
 	// show flags
-	skillShowCmd.Flags().StringVar(&skillShowName, "name", "", "Skill name to print (required)")
+	skillShowCmd.Flags().StringVar(&skillShowName, "name", "", "Skill package whose SKILL.md to print")
+	skillShowCmd.Flags().StringVar(&skillShowReference, "reference", "", "Reference file of the guide to print, such as web for auth-bypass")
 
 	// export flags
 	skillExportCmd.Flags().StringVar(&skillExportName, "name", "", "Skill name to export (required)")
@@ -201,14 +216,34 @@ func runSkillList(cmd *cobra.Command, args []string) error {
 	return printSkillCatalog(cmd)
 }
 
-// runSkillShow prints a selected embedded SKILL.md to stdout.
+// runSkillShow prints a guide, or a selected embedded SKILL.md, to stdout.
 func runSkillShow(cmd *cobra.Command, args []string) error {
+	if len(args) == 1 {
+		if skillShowName != "" {
+			return fmt.Errorf("pass a guide name or --name, not both")
+		}
+		guide, packageName, path, err := guideShowTarget(args[0], skillShowReference)
+		if err != nil {
+			return err
+		}
+		content, err := skills.PackageFile(packageName, path)
+		if err != nil {
+			return fmt.Errorf("guide %s has no reference %q", guide, skillShowReference)
+		}
+		recordSkillShown(cmd, guide)
+		_, err = cmd.OutOrStdout().Write(content)
+		return err
+	}
+	if skillShowReference != "" {
+		return fmt.Errorf("--reference needs a guide name, such as revyl skill show auth-bypass --reference web")
+	}
 	selected, err := resolveNamedSkill(skillShowName)
 	if err != nil {
 		return err
 	}
-	fmt.Print(selected.Content)
-	return nil
+	recordSkillShown(cmd, skillGuideForPackage(selected.Name))
+	_, err = fmt.Fprint(cmd.OutOrStdout(), selected.Content)
+	return err
 }
 
 // runSkillExport writes a selected embedded SKILL.md to a file on disk.
@@ -289,15 +324,15 @@ func resolveInstallSkillsByFamily(includeCLI bool, includeMCP bool) ([]skillcata
 		return nil, fmt.Errorf("no skill families selected")
 	}
 
-	all := skillcatalog.All()
-	filtered := make([]skillcatalog.Skill, 0, len(all))
-	for _, sk := range all {
-		if includeCLI && strings.HasPrefix(sk.Name, skillFamilyCLIPrefix) {
-			filtered = append(filtered, sk)
-			continue
-		}
-		if includeMCP && strings.HasPrefix(sk.Name, skillFamilyMCPPrefix) {
-			filtered = append(filtered, sk)
+	filtered := make([]skillcatalog.Skill, 0)
+	if includeCLI {
+		filtered = append(filtered, skillcatalog.CLIFamily()...)
+	}
+	if includeMCP {
+		for _, sk := range skillcatalog.All() {
+			if strings.HasPrefix(sk.Name, skillFamilyMCPPrefix) {
+				filtered = append(filtered, sk)
+			}
 		}
 	}
 
@@ -322,7 +357,7 @@ func resolveNamedSkill(name string) (skillcatalog.Skill, error) {
 }
 
 func addInstallTargetFlags(cmd *cobra.Command) {
-	cmd.Flags().BoolVar(&skillInstallCLI, "cli", false, "Install CLI skill family")
+	cmd.Flags().BoolVar(&skillInstallCLI, "cli", false, "Install the CLI skills: the revyl-cli router plus the explicit-only auth-bypass and atlas-review skills")
 	cmd.Flags().BoolVar(&skillInstallMCP, "mcp", false, "Install MCP skill family")
 	cmd.Flags().BoolVar(&skillInstallCursor, "cursor", false, "Install for Cursor")
 	cmd.Flags().BoolVar(&skillInstallClaude, "claude", false, "Install for Claude Code")

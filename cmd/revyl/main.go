@@ -104,6 +104,7 @@ var rootCmd = &cobra.Command{
 // commands in the wrong order (e.g., "revyl open test" instead of "revyl test open").
 func Execute() {
 	installAnalytics(rootCmd)
+	installAgentToolingHelp(rootCmd)
 
 	err := executeWithNotices(rootCmd)
 	if err != nil {
@@ -154,6 +155,7 @@ func executeWithNotices(root *cobra.Command) error {
 	printUncommittedConfigMigrationReminder(cmd)
 	printAgentFrictionHint(root.ErrOrStderr(), cmd)
 	printAgentFeedbackHint(root.ErrOrStderr(), cmd, err)
+	printAgentSkillPointerAfter(root.ErrOrStderr(), cmd, err)
 	return err
 }
 

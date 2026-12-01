@@ -20,6 +20,7 @@ const (
 	CliCommandFailedEvent    = "cli_command_failed"
 	McpToolCalledEvent       = "mcp_tool_called"
 	FeedbackHintShownEvent   = "cli_feedback_hint_shown"
+	SkillPointerShownEvent   = "cli_skill_pointer_shown"
 
 	// Output is buffered but never streamed: only a failing command attaches
 	// its tail, so successful runs contribute no output volume at all.
@@ -301,6 +302,29 @@ func (r *Recorder) RecordFeedbackHintShown(cmd *cobra.Command, commandID, kind s
 	run.props = r.commandProps(cmd, nil, commandID)
 	run.capture(FeedbackHintShownEvent, map[string]interface{}{"feedback_hint_kind": kind})
 	r.Flush()
+}
+
+// RecordSkillPointerShown captures that a detected agent saw the pointer to
+// guide at moment after the command identified by commandID, and hands it to
+// the best-effort sender. A command without telemetry records nothing.
+func (r *Recorder) RecordSkillPointerShown(cmd *cobra.Command, commandID, guide, moment string) {
+	if !r.Enabled() || cmd == nil || commandID == "" {
+		return
+	}
+	run := &CommandRun{rec: r, commandID: commandID}
+	run.props = r.commandProps(cmd, nil, commandID)
+	run.capture(SkillPointerShownEvent, map[string]interface{}{"skill_guide": guide, "pointer_moment": moment})
+	r.Flush()
+}
+
+// CommandIDFromContext returns the command ID of the command run in ctx, or ""
+// outside one.
+func CommandIDFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	run, _ := ctx.Value(commandRunContextKey{}).(*CommandRun)
+	return run.CommandID()
 }
 
 func (r *CommandRun) setCompletion(completion CommandCompletion) {

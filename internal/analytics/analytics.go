@@ -97,6 +97,12 @@ func NewWithFlusher(cfg Config, flush func(TelemetryPayload)) *Recorder {
 			baseProps["agent_remote"] = true
 		}
 	}
+	if guide, skillVersion := agentinfo.SkillCaller(); guide != "" {
+		baseProps["skill_caller_guide"] = string(guide)
+		if skillVersion != "" {
+			baseProps["skill_caller_version"] = skillVersion
+		}
+	}
 	if identity.AuthMethod != "" {
 		baseProps["auth_method"] = identity.AuthMethod
 	}

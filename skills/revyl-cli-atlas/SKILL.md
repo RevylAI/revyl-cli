@@ -1,6 +1,8 @@
 ---
 name: revyl-cli-atlas
 description: Explore an app bottom-up as a media-grounded knowledge graph, including its screenshots, transition clips, and originating reports.
+metadata:
+  internal: true
 ---
 
 # Revyl Atlas Skill

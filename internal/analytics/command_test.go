@@ -502,3 +502,58 @@ func TestRecordFeedbackHintShownSendsOneBoundedFactForTheCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordSkillPointerShownSendsGuideAndMomentForTheCommand(t *testing.T) {
+	var sent []TelemetryPayload
+	rec := &Recorder{
+		enabled:   true,
+		flush:     func(payload TelemetryPayload) { sent = append(sent, payload) },
+		baseProps: map[string]interface{}{"service": "revyl-cli", "agent": "claude_code"},
+	}
+	command := &cobra.Command{Use: "dev"}
+	(&cobra.Command{Use: "revyl"}).AddCommand(command)
+
+	rec.RecordSkillPointerShown(command, "", "dev-loop", "dev_ready")
+	rec.RecordSkillPointerShown(command, "command-3", "dev-loop", "dev_ready")
+
+	if len(sent) != 1 || len(sent[0].Events) != 1 {
+		t.Fatalf("sent = %#v, want one payload with one event", sent)
+	}
+	event := sent[0].Events[0]
+	if event.Event != SkillPointerShownEvent {
+		t.Fatalf("event = %q", event.Event)
+	}
+	for key, want := range map[string]interface{}{
+		"skill_guide":    "dev-loop",
+		"pointer_moment": "dev_ready",
+		"command_id":     "command-3",
+		"command":        "revyl dev",
+		"agent":          "claude_code",
+	} {
+		if got := event.Properties[key]; got != want {
+			t.Fatalf("%s = %#v, want %#v", key, got, want)
+		}
+	}
+}
+
+func TestSkillCallerStampBecomesBoundedBaseProperties(t *testing.T) {
+	for _, tc := range []struct {
+		value       string
+		wantGuide   interface{}
+		wantVersion interface{}
+	}{
+		{value: "", wantGuide: nil, wantVersion: nil},
+		{value: "skill:revyl-cli/create@1.0.0", wantGuide: "create", wantVersion: "1.0.0"},
+		{value: "export TOKEN=abc123", wantGuide: "invalid", wantVersion: nil},
+	} {
+		t.Setenv("REVYL_CALLER", tc.value)
+		rec := NewWithFlusher(Config{Version: "1.2.3"}, func(TelemetryPayload) {})
+		props := rec.eventProps(nil)
+		if got := props["skill_caller_guide"]; got != tc.wantGuide {
+			t.Errorf("REVYL_CALLER=%q: skill_caller_guide = %#v, want %#v", tc.value, got, tc.wantGuide)
+		}
+		if got := props["skill_caller_version"]; got != tc.wantVersion {
+			t.Errorf("REVYL_CALLER=%q: skill_caller_version = %#v, want %#v", tc.value, got, tc.wantVersion)
+		}
+	}
+}

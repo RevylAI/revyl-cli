@@ -332,6 +332,19 @@ package-openai-plugin:
 check-openai-plugin:
 	@$(GOCMD) test ./cmd/package-openai-plugin
 
+# Router skill references
+# skills/revyl-cli/references/ is generated from the model-invocable leaf
+# packages, which stay the maintained source of each workflow guide.
+.PHONY: sync-router-references check-router-references
+
+## sync-router-references: Regenerate skills/revyl-cli/references/ from the leaf skills
+sync-router-references:
+	@$(GOCMD) run ./cmd/sync-router-references --root "$(CURDIR)"
+
+## check-router-references: Fail when skills/revyl-cli/references/ is stale
+check-router-references:
+	@$(GOCMD) run ./cmd/sync-router-references --root "$(CURDIR)" --check
+
 # Cursor plugin skill sync
 # Copied skills come from skills/ (source of truth, embedded by embed.go),
 # rendered for the plugin's pinned CLI runtime by internal/pinnedskills.

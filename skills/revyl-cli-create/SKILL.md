@@ -1,6 +1,8 @@
 ---
 name: revyl-cli-create
 description: Create robust Revyl E2E tests using CLI commands from app source analysis or exploratory sessions.
+metadata:
+  internal: true
 ---
 
 # Revyl CLI Test Authoring Skill

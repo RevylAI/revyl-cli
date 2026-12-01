@@ -24,7 +24,7 @@ func TestInstallAgentsMDBlockCreatesFile(t *testing.T) {
 	if !strings.Contains(content, "revyl dev --remote --detach --json") {
 		t.Fatal("AGENTS.md missing the agent dev-loop flow")
 	}
-	if !strings.Contains(content, "skills/revyl-cli-auth-bypass/references/web.md") {
+	if !strings.Contains(content, "revyl skill show auth-bypass --reference web") {
 		t.Fatal("AGENTS.md missing the manual Web setup guide")
 	}
 	if !strings.Contains(content, "https://raw.githubusercontent.com/RevylAI/revyl-cli/main/scripts/install.sh") {

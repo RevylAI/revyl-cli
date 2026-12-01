@@ -1,6 +1,8 @@
 ---
 name: revyl-cli-dev-loop
 description: Use when you need to build, run, view, or test a mobile app in a simulator or emulator, or a Web app in a Revyl browser.
+metadata:
+  internal: true
 ---
 
 # Revyl Dev Loop
@@ -204,9 +206,11 @@ when it says `stopped: true`. Retry once, never more.
   reload is not applying changes.
 - **Relay reports unauthorized:** check `revyl auth status` and `revyl ping`.
   If both pass, diagnose the relay with `--debug` on the startup command.
-- **Repeated login:** use the
+- **Repeated login:** if no session profile or auth bypass is configured, stop
+  and tell the user that sign-in blocks the run; do not add a bypass yourself.
+  Use the
   [auth-bypass skill](https://github.com/RevylAI/revyl-cli/blob/main/skills/revyl-cli-auth-bypass/SKILL.md)
-  when the task calls for test authentication. With a session profile
+  only when the user asks for auth bypass. With a session profile
   (`session.profiles`) or `session.auth_bypass` configured, Revyl applies it on
   launch. With `session.auth_bypass`, use `revyl dev auth refresh -s <session-id>`
   to restore a logged-out session; it re-fires the boot token and does not mint

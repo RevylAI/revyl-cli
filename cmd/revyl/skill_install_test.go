@@ -23,6 +23,8 @@ func resetSkillInstallFlags(t *testing.T) {
 	oldAgents, oldTTY, oldSelect, oldConfirm := skillInstallAgents, skillInputIsTTY, selectAgentSkills, confirmSkillPlan
 	oldCLI, oldMCP, oldGlobal := skillInstallCLI, skillInstallMCP, skillInstallGlobal
 	oldUpdateGlobal, oldUpdateJSON := skillUpdateGlobal, skillUpdateJSON
+	oldAgentsMD, oldNoAgentsMD, oldUpdateNoAgentsMD := skillInstallAgentsMD, skillInstallNoAgentsMD, skillUpdateNoAgentsMD
+	skillInstallAgentsMD, skillInstallNoAgentsMD, skillUpdateNoAgentsMD = false, false, false
 	skillInstallAll, skillInstallYes, skillInstallCopy, skillInstallJSON = false, false, false, false
 	skillInstallCLI, skillInstallMCP, skillInstallGlobal = false, false, false
 	skillUpdateGlobal, skillUpdateJSON = false, false
@@ -34,6 +36,7 @@ func resetSkillInstallFlags(t *testing.T) {
 		skillInstallAgents, skillInputIsTTY, selectAgentSkills, confirmSkillPlan = oldAgents, oldTTY, oldSelect, oldConfirm
 		skillInstallCLI, skillInstallMCP, skillInstallGlobal = oldCLI, oldMCP, oldGlobal
 		skillUpdateGlobal, skillUpdateJSON = oldUpdateGlobal, oldUpdateJSON
+		skillInstallAgentsMD, skillInstallNoAgentsMD, skillUpdateNoAgentsMD = oldAgentsMD, oldNoAgentsMD, oldUpdateNoAgentsMD
 	})
 }
 
@@ -706,10 +709,10 @@ func TestLinkedSharedInstallNamesARemedyThatSucceeds(t *testing.T) {
 	withWorkingDir(t, workDir)
 	testutil.SetHomeDir(t, t.TempDir())
 	skillInstallAgents = []string{"claude"}
-	if err := installSelectedSkills(&cobra.Command{}, []string{"revyl-cli-dev-loop"}); err != nil {
+	if err := installSelectedSkills(&cobra.Command{}, []string{"revyl-cli"}); err != nil {
 		t.Fatal(err)
 	}
-	legacyNames := []string{"revyl-cli-atlas", "revyl-cli-create"}
+	legacyNames := []string{"revyl-cli-auth-bypass", "revyl-cli-atlas-review"}
 	for _, name := range legacyNames {
 		writeLegacySkillPackage(t, filepath.Join(".cursor", "skills", name))
 	}
@@ -727,11 +730,11 @@ func TestLinkedSharedInstallNamesARemedyThatSucceeds(t *testing.T) {
 			t.Fatalf("error %q does not name %q", err, move)
 		}
 	}
-	link, statErr := os.Lstat(filepath.Join(".claude", "skills", "revyl-cli-dev-loop"))
+	link, statErr := os.Lstat(filepath.Join(".claude", "skills", "revyl-cli"))
 	if statErr != nil || link.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("existing Claude link changed: %v, %v", link, statErr)
 	}
-	if _, statErr := os.Lstat(filepath.Join(".claude", "skills", "revyl-cli-create")); !errors.Is(statErr, os.ErrNotExist) {
+	if _, statErr := os.Lstat(filepath.Join(".claude", "skills", "revyl-cli-auth-bypass")); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("blocked install wrote beside shared links: %v", statErr)
 	}
 
@@ -741,7 +744,7 @@ func TestLinkedSharedInstallNamesARemedyThatSucceeds(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "rerun without --copy") {
 		t.Fatalf("--copy over shared links err=%v, want a refusal naming the shared install", err)
 	}
-	if _, statErr := os.Lstat(filepath.Join(".claude", "skills", "revyl-cli-atlas")); !errors.Is(statErr, os.ErrNotExist) {
+	if _, statErr := os.Lstat(filepath.Join(".claude", "skills", "revyl-cli-auth-bypass")); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("--copy wrote a partial installation before refusing: %v", statErr)
 	}
 

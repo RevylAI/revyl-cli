@@ -58,6 +58,10 @@ type updateNoticeState struct {
 	// FrictionHintSessions maps each recently active agent conversation to its
 	// last command, to detect a conversation's start for the friction hint.
 	FrictionHintSessions map[string]time.Time `json:"friction_hint_sessions,omitempty"`
+	// SkillPointerShownAt maps each agent conversation and guide to when the
+	// guide pointer was last shown, so each guide shows once per conversation
+	// until skillPointerRearm passes.
+	SkillPointerShownAt map[string]time.Time `json:"skill_pointer_shown_at,omitempty"`
 }
 
 func updateAvailableShownAt(state *updateNoticeState) *time.Time {

@@ -17,19 +17,23 @@ import (
 )
 
 var (
-	skillInstallAll    bool
-	skillInstallYes    bool
-	skillInstallCopy   bool
-	skillInstallJSON   bool
-	skillInstallAgents []string
-	skillListAll       bool
-	skillListInstalled bool
-	skillListJSON      bool
-	skillUpdateGlobal  bool
-	skillUpdateJSON    bool
-	skillInputIsTTY    = ui.IsInteractive
-	selectAgentSkills  = ui.MultiSelect
-	confirmSkillPlan   = ui.PromptConfirm
+	skillInstallAll        bool
+	skillInstallYes        bool
+	skillInstallCopy       bool
+	skillInstallJSON       bool
+	skillInstallAgents     []string
+	skillListAll           bool
+	skillListInstalled     bool
+	skillListJSON          bool
+	skillUpdateGlobal      bool
+	skillUpdateJSON        bool
+	skillUpdateConsolidate bool
+	skillInstallAgentsMD   bool
+	skillInstallNoAgentsMD bool
+	skillUpdateNoAgentsMD  bool
+	skillInputIsTTY        = ui.IsInteractive
+	selectAgentSkills      = ui.MultiSelect
+	confirmSkillPlan       = ui.PromptConfirm
 )
 
 type skillInstallEntry struct {
@@ -42,6 +46,10 @@ type skillInstallEntry struct {
 type skillInstallResult struct {
 	Skills    []skillInstallEntry `json:"skills"`
 	Selection string              `json:"selection,omitempty"`
+	// Set only by `skill update --consolidate`: the name and description
+	// characters hosts list for the scope's model-invocable Revyl skills.
+	ListingCharsBefore *int `json:"listing_chars_before,omitempty"`
+	ListingCharsAfter  *int `json:"listing_chars_after,omitempty"`
 }
 
 const skillSelectionDefault = "default"
@@ -51,8 +59,24 @@ var errSharedSkillStorageUnavailable = errors.New("shared skill storage is unava
 var skillUpdateCmd = &cobra.Command{
 	Use:   "update [skill-name...]",
 	Short: "Update installed Revyl-managed skills without overwriting local edits",
-	Long:  "Update installed, unmodified Revyl skill packages from this CLI version. Unmanaged packages and local edits are preserved. No additional skills are installed.",
-	RunE:  runSkillUpdate,
+	Long: `Update installed, unmodified Revyl skill packages from this CLI version.
+Unmanaged packages and local edits are preserved. No additional skills are
+installed. In project scope it refreshes the Revyl skill index in the
+repository root's AGENTS.md (or CLAUDE.md), and adds it when Revyl skills are
+installed; --no-agents-md skips both.
+
+--consolidate installs the revyl-cli router wherever separately installed
+revyl-cli-<guide> skills it now carries are present, then removes the
+unmodified Revyl-managed copies of those skills, and then refreshes every other
+installed package as plain update does. Edited copies are preserved and
+reported. It prints the listing size of the scope's Revyl skills before and
+after.
+
+EXAMPLES:
+  revyl skill update
+  revyl skill update --consolidate
+  revyl skill update --consolidate --global`,
+	RunE: runSkillUpdate,
 }
 
 func init() {
@@ -63,6 +87,11 @@ func init() {
 	skillListCmd.Flags().BoolVar(&skillListJSON, "json", false, "Output structured JSON")
 	skillUpdateCmd.Flags().BoolVar(&skillUpdateGlobal, "global", false, "Update global skills instead of project skills")
 	skillUpdateCmd.Flags().BoolVar(&skillUpdateJSON, "json", false, "Output structured JSON")
+	skillUpdateCmd.Flags().BoolVar(&skillUpdateConsolidate, "consolidate", false, "Install the revyl-cli router and remove unmodified separate copies of the guides it carries")
+	skillInstallCmd.Flags().BoolVar(&skillInstallNoAgentsMD, "no-agents-md", false, "Do not write the short Revyl skill index into the repository root's AGENTS.md (or CLAUDE.md when that is its only instruction file)")
+	skillInstallCmd.Flags().BoolVar(&skillInstallAgentsMD, "agents-md", false, "Write the Revyl skill index into the repository root's instruction file (the default for project installs)")
+	_ = skillInstallCmd.Flags().MarkHidden("agents-md")
+	skillUpdateCmd.Flags().BoolVar(&skillUpdateNoAgentsMD, "no-agents-md", false, "Do not add or refresh the Revyl skill index in the repository root's AGENTS.md (or CLAUDE.md)")
 	skillCmd.AddCommand(skillUpdateCmd)
 }
 
@@ -181,6 +210,9 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 			returnErr = analytics.CompletedWithExitCode(returnErr, completion)
 		}
 	}()
+	if skillInstallAgentsMD && skillInstallNoAgentsMD {
+		return fmt.Errorf("--agents-md and --no-agents-md cannot be combined")
+	}
 	selected, usedDefault, err := chooseInstallSkills(names)
 	if err != nil {
 		return err
@@ -215,6 +247,11 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 		for _, target := range targets {
 			ui.PrintDim("  Agent: %s", target.tool)
 		}
+		if !skillInstallGlobal && !skillInstallNoAgentsMD {
+			if root, name, _, err := skillIndexLocation(); err == nil && root != "" {
+				ui.PrintDim("Revyl skill index: %s (--no-agents-md skips it)", filepath.Join(root, name))
+			}
+		}
 		if skillInstallForce {
 			ui.PrintWarning("--force replaces the selected existing packages, including local edits.")
 		}
@@ -240,6 +277,10 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 			return err
 		}
 	}
+	if installErr == nil && !skillInstallGlobal && !skillInstallNoAgentsMD {
+		path, err := writeSkillIndex(true, skillInstallForce)
+		reportSkillIndexWrite(path, err, skillInstallJSON)
+	}
 	if installErr == nil {
 		status := "unchanged"
 		for _, entry := range result.Skills {
@@ -247,9 +288,26 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 				status = "installed"
 			}
 		}
-		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "skill_install", DomainStatus: status})
+		completion := analytics.CommandCompletion{Domain: "skill_install", DomainStatus: status}
+		if health, err := inspectSkillScope(skillInstallGlobal); err == nil && health.Layout != skillLayoutNone {
+			completion.Properties = map[string]interface{}{"skill_layout": health.Layout}
+		}
+		analytics.SetCommandCompletion(cmd.Context(), completion)
 	}
 	return installErr
+}
+
+// reportSkillIndexWrite prints the one stderr line for a skill index write;
+// --json and --quiet silence it. A failed write warns without failing the
+// command, since the skills themselves are installed.
+func reportSkillIndexWrite(path string, err error, jsonOutput bool) {
+	if err != nil {
+		ui.PrintWarning("Could not write the Revyl skill index: %v", err)
+		return
+	}
+	if path != "" && !jsonOutput {
+		ui.PrintInfo("Wrote the Revyl skill index to %s; pass --no-agents-md to skip it.", path)
+	}
 }
 
 func existingSkillLink(targets []skillInstallTarget, selected []skillcatalog.Skill) string {
@@ -447,6 +505,9 @@ func installedSkillPaths(global bool) ([]skillInstallEntry, error) {
 
 func runSkillUpdate(cmd *cobra.Command, names []string) error {
 	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "skill_update", DomainStatus: "failed"})
+	if skillUpdateConsolidate && len(names) > 0 {
+		return fmt.Errorf("--consolidate updates the whole scope and takes no skill names")
+	}
 	requested := make(map[string]bool, len(names))
 	for _, name := range names {
 		skill, ok := skillcatalog.Get(name)
@@ -468,10 +529,44 @@ func runSkillUpdate(cmd *cobra.Command, names []string) error {
 			return fmt.Errorf("%s is not installed in this scope", name)
 		}
 	}
+	if !skillUpdateGlobal && !skillUpdateNoAgentsMD {
+		path, err := writeSkillIndex(len(installed) > 0, false)
+		reportSkillIndexWrite(path, err, skillUpdateJSON)
+	}
+	if skillUpdateConsolidate {
+		return runSkillConsolidate(cmd)
+	}
+	result, failures, err := refreshInstalledSkills(skillUpdateGlobal, requested, nil)
+	if err != nil {
+		return err
+	}
+	if len(result.Skills) == 0 && len(failures) == 0 {
+		ui.PrintInfo("No installed skills in this scope; nothing changed.")
+	}
+	if skillUpdateJSON {
+		if err := json.NewEncoder(cmd.OutOrStdout()).Encode(result); err != nil {
+			return err
+		}
+	}
+	if len(failures) == 0 {
+		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "skill_update", DomainStatus: "completed"})
+	}
+	return errors.Join(failures...)
+}
+
+// refreshInstalledSkills updates every installed, unmodified Revyl-managed
+// package in a scope from this CLI version, limited to requested names when
+// any are given and skipping the paths in skip. Edited or unmanaged packages
+// are preserved and reported as failures.
+func refreshInstalledSkills(global bool, requested, skip map[string]bool) (skillInstallResult, []error, error) {
 	result := skillInstallResult{Skills: []skillInstallEntry{}}
+	installed, err := installedSkillPaths(global)
+	if err != nil {
+		return result, nil, err
+	}
 	var failures []error
 	for _, entry := range installed {
-		if len(requested) > 0 && !requested[entry.Name] {
+		if (len(requested) > 0 && !requested[entry.Name]) || skip[entry.Path] {
 			continue
 		}
 		if err := validateManagedSkill(entry.Path, entry.Name); err != nil {
@@ -491,8 +586,40 @@ func runSkillUpdate(cmd *cobra.Command, names []string) error {
 		result.Skills = append(result.Skills, entry)
 		ui.PrintInfo("%s: %s", entry.Name, entry.Status)
 	}
-	if len(result.Skills) == 0 && len(failures) == 0 {
-		ui.PrintInfo("No installed skills in this scope; nothing changed.")
+	return result, failures, nil
+}
+
+// runSkillConsolidate replaces separate guides with the router, then
+// refreshes every other package in the scope as plain skill update does, so
+// one command brings the scope fully up to date.
+func runSkillConsolidate(cmd *cobra.Command) error {
+	result, failures, err := consolidateSkills(skillUpdateGlobal)
+	if err != nil {
+		return err
+	}
+	if len(result.Skills) == 0 {
+		ui.PrintInfo("No separately installed Revyl guides in this scope; nothing to consolidate.")
+	}
+	handled := map[string]bool{}
+	for _, entry := range result.Skills {
+		handled[entry.Path] = true
+	}
+	refreshed, refreshFailures, err := refreshInstalledSkills(skillUpdateGlobal, nil, handled)
+	if err != nil {
+		return err
+	}
+	result.Skills = append(result.Skills, refreshed.Skills...)
+	failures = append(failures, refreshFailures...)
+	if result.ListingCharsAfter != nil {
+		if after, err := skillListingChars(skillUpdateGlobal); err == nil {
+			result.ListingCharsAfter = &after
+		}
+	}
+	if result.ListingCharsBefore != nil && result.ListingCharsAfter != nil {
+		ui.PrintInfo("Revyl skill listing: %d characters before, %d after (names and descriptions of model-invocable Revyl skills).", *result.ListingCharsBefore, *result.ListingCharsAfter)
+	}
+	if len(failures) == 0 && len(result.Skills) > 0 {
+		ui.PrintDim("Reload your agent's skills or restart it if the change does not appear.")
 	}
 	if skillUpdateJSON {
 		if err := json.NewEncoder(cmd.OutOrStdout()).Encode(result); err != nil {
@@ -500,7 +627,11 @@ func runSkillUpdate(cmd *cobra.Command, names []string) error {
 		}
 	}
 	if len(failures) == 0 {
-		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "skill_update", DomainStatus: "completed"})
+		completion := analytics.CommandCompletion{Domain: "skill_update", DomainStatus: "completed"}
+		if health, err := inspectSkillScope(skillUpdateGlobal); err == nil && health.Layout != skillLayoutNone {
+			completion.Properties = map[string]interface{}{"skill_layout": health.Layout}
+		}
+		analytics.SetCommandCompletion(cmd.Context(), completion)
 	}
 	return errors.Join(failures...)
 }
@@ -536,10 +667,15 @@ func printSkillCatalog(cmd *cobra.Command) error {
 	type catalogEntry struct {
 		Name        string `json:"name"`
 		Description string `json:"description"`
+		IncludedIn  string `json:"included_in,omitempty"`
 	}
 	entries := make([]catalogEntry, 0, len(catalog))
 	for _, skill := range catalog {
-		entries = append(entries, catalogEntry{Name: skill.Name, Description: skill.Description})
+		entry := catalogEntry{Name: skill.Name, Description: skill.Description}
+		if skillcatalog.IncludedInRouter(skill.Name) {
+			entry.IncludedIn = skillcatalog.CLIFamily()[0].Name
+		}
+		entries = append(entries, entry)
 	}
 	if skillListJSON {
 		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
@@ -547,8 +683,15 @@ func printSkillCatalog(cmd *cobra.Command) error {
 		}{Skills: entries})
 	}
 	for _, entry := range entries {
-		fmt.Fprintf(cmd.OutOrStdout(), "%s — %s\n", entry.Name, entry.Description)
+		name := entry.Name
+		if entry.IncludedIn != "" {
+			name += " (also inside " + entry.IncludedIn + ")"
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "%s — %s\n", name, entry.Description)
 	}
 	ui.PrintDim("revyl skill install installs these recommended skills unless you pass --name <skill> or --all. Use list --all for optional skills.")
+	if summary := skillToolingSummary(); summary != "" {
+		ui.PrintInfo("Installed: %s", summary)
+	}
 	return nil
 }

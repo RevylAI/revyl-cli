@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,8 +50,8 @@ credential store, so the key never reaches argv. If it reports no key, run
 "revyl auth login" and post the approval URL it prints as a clickable markdown
 link — the user can approve from any browser.
 
-For Web projects, first read the manual Web setup guide:
-https://github.com/RevylAI/revyl-cli/blob/main/skills/revyl-cli-auth-bypass/references/web.md
+For Web projects, first read the manual Web setup guide, which
+` + "`revyl skill show auth-bypass --reference web`" + ` prints.
 Author the recipe from the app's source; init does not detect Web defaults.
 Use its Web build/upload/start flow rather than the mobile dev loop below.
 
@@ -178,8 +180,181 @@ func agentsMDProjectLocationNote(installRoot string) string {
 // marked block in an existing file (content outside the markers is preserved).
 // Without force, an existing block is left untouched.
 func installAgentsMDBlock(projectDir string, force bool) (string, bool, error) {
+	return writeAgentsMDBlock(projectDir, renderAgentsMDBlock(projectDir), force)
+}
+
+// The skill index has its own markers so it never replaces a dev-loop block
+// that a person kept, and so skill update can find and refresh only the index.
+const (
+	agentsMDSkillIndexStartMarker = "<!-- revyl:skills:start -->"
+	agentsMDSkillIndexEndMarker   = "<!-- revyl:skills:end -->"
+	claudeMDFileName              = "CLAUDE.md"
+)
+
+const agentsMDSkillIndexBody = `## Revyl
+Revyl work (cloud iOS/Android/browser devices, Revyl tests, Atlas) starts at the ` + "`revyl-cli`" + ` skill. Explore the project first, then read the one guide that fits before running ` + "`revyl`" + `:
+- run or verify the app on a device: ` + "`revyl skill show dev-loop`" + ` · write a test: ` + "`create`" + ` · failed run: ` + "`analyze`" + `
+- import existing tests: ` + "`import-tests`" + ` · simplify tests: ` + "`optimize-tests`" + ` · app screens and coverage: ` + "`atlas`" + `
+- Figma vs app: ` + "`figma-review`" + ` · iOS vs Android: ` + "`cross-platform-review`" + `
+- Only when explicitly asked: ` + "`auth-bypass`, `atlas-review`" + ` (Atlas feedback edits).
+`
+
+// renderAgentsMDSkillIndex is the skill index for the instruction
+// file at root, with a one-line note naming the app directory when the Revyl
+// project lives below root.
+func renderAgentsMDSkillIndex(root, cwd string) string {
+	block := agentsMDSkillIndexStartMarker + "\n" + agentsMDSkillIndexBody
+	if dirs := skillIndexProjectDirs(root, cwd); len(dirs) > 0 {
+		block += "- Run `revyl` from `" + strings.Join(dirs, "/`, `") + "/` (or pass `-C <dir>`); the repository root has no .revyl/config.yaml.\n"
+	}
+	return block + agentsMDSkillIndexEndMarker + "\n"
+}
+
+// skillIndexProjectDirs names the Revyl app directories below root, relative
+// to it: the one holding cwd when there is one, else the direct children with
+// a Revyl config. It is empty when root is itself the Revyl project.
+func skillIndexProjectDirs(root, cwd string) []string {
+	if _, err := os.Stat(filepath.Join(root, ".revyl", "config.yaml")); err == nil {
+		return nil
+	}
+	for dir := cwd; strings.HasPrefix(dir, root+string(filepath.Separator)); dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, ".revyl", "config.yaml")); err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(root, dir); err == nil {
+			return []string{filepath.ToSlash(rel)}
+		}
+	}
+	return nestedProjectDirs(root)
+}
+
+// gitRoot returns the nearest directory at or above dir holding .git (a
+// directory, or a file in a worktree), or "" outside a repository.
+func gitRoot(dir string) string {
+	for current := dir; ; current = filepath.Dir(current) {
+		if _, err := os.Lstat(filepath.Join(current, ".git")); err == nil {
+			return current
+		}
+		if filepath.Dir(current) == current {
+			return ""
+		}
+	}
+}
+
+// skillIndexInstructionFile picks the instruction file at root for the skill
+// index: AGENTS.md when it exists, or when CLAUDE.md exists and already points
+// at AGENTS.md; CLAUDE.md when it is the repository's only instruction file;
+// otherwise a new AGENTS.md.
+func skillIndexInstructionFile(root string) string {
+	if _, err := os.Stat(filepath.Join(root, agentsMDFileName)); err == nil {
+		return agentsMDFileName
+	}
+	data, err := readRootFile(root, claudeMDFileName)
+	if err != nil || strings.Contains(string(data), agentsMDFileName) {
+		return agentsMDFileName
+	}
+	return claudeMDFileName
+}
+
+// skillIndexLocation names the repository root and its instruction file for
+// the skill index; root is "" outside a Git repository.
+func skillIndexLocation() (root, name, cwd string, err error) {
+	cwd, err = os.Getwd()
+	if err != nil {
+		return "", "", "", err
+	}
+	if resolved, resolveErr := filepath.EvalSymlinks(cwd); resolveErr == nil {
+		cwd = resolved
+	}
+	root = gitRoot(cwd)
+	if root == "" {
+		return "", "", cwd, nil
+	}
+	return root, skillIndexInstructionFile(root), cwd, nil
+}
+
+// readRootFile and writeRootFile reach only the named file inside root.
+func readRootFile(root, name string) ([]byte, error) {
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	return dir.ReadFile(name)
+}
+
+func writeRootFile(root, name string, data []byte) error {
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	// #nosec G306 -- AGENTS.md and CLAUDE.md are tracked instruction files that people and other tools read.
+	return dir.WriteFile(name, data, 0o644)
+}
+
+// writeSkillIndex keeps the skill index in the repository root's instruction
+// file current and returns the file's path when it changed it. It refreshes an
+// existing index and, with add, writes a missing one. An older dev-loop Revyl
+// block is kept unless force replaces it with the index. Outside a Git
+// repository it does nothing.
+func writeSkillIndex(add, force bool) (string, error) {
+	root, name, cwd, err := skillIndexLocation()
+	if err != nil || root == "" {
+		return "", err
+	}
+	path := filepath.Join(root, name)
+	block := renderAgentsMDSkillIndex(root, cwd)
+	data, err := readRootFile(root, name)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("failed to read %s: %w", path, err)
+	}
+	content := string(data)
+	switch {
+	case markedBlockRange(content, agentsMDSkillIndexStartMarker, agentsMDSkillIndexEndMarker) != nil:
+		content = replaceMarkedBlock(content, agentsMDSkillIndexStartMarker, agentsMDSkillIndexEndMarker, block)
+	case !add:
+		return "", nil
+	case markedBlockRange(content, agentsMDStartMarker, agentsMDEndMarker) != nil:
+		if !force {
+			ui.PrintInfo("Kept the Revyl block in %s; pass --force to replace it with the skill index.", path)
+			return "", nil
+		}
+		content = replaceMarkedBlock(content, agentsMDStartMarker, agentsMDEndMarker, block)
+	case content == "":
+		content = "# Agent Instructions\n\n" + block
+	default:
+		content = strings.TrimRight(content, "\n") + "\n\n" + block
+	}
+	if content == string(data) {
+		return "", nil
+	}
+	if err := writeRootFile(root, name, []byte(content)); err != nil {
+		return "", fmt.Errorf("failed to write %s: %w", path, err)
+	}
+	return path, nil
+}
+
+func markedBlockRange(content, start, end string) []int {
+	startIdx := strings.Index(content, start)
+	endIdx := strings.Index(content, end)
+	if startIdx < 0 || endIdx <= startIdx {
+		return nil
+	}
+	return []int{startIdx, endIdx + len(end)}
+}
+
+func replaceMarkedBlock(content, start, end, block string) string {
+	r := markedBlockRange(content, start, end)
+	updated := content[:r[0]] + block + strings.TrimPrefix(content[r[1]:], "\n")
+	return strings.TrimSuffix(updated, "\n") + "\n"
+}
+
+// writeAgentsMDBlock creates AGENTS.md with block, or updates the marked block
+// in an existing file (content outside the markers is preserved). Without
+// force, an existing block is left untouched.
+func writeAgentsMDBlock(projectDir, block string, force bool) (string, bool, error) {
 	path := filepath.Join(projectDir, agentsMDFileName)
-	block := renderAgentsMDBlock(projectDir)
 
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {

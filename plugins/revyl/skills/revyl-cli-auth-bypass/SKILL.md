@@ -27,6 +27,11 @@ from the plugin's own folder: the CLI reads the current directory's Git branch,
 commit, and config, so a command run inside the plugin resolves the wrong build
 or project.
 
+**Stop unless the user asked for auth bypass.** A request to get a test
+passing or a dev loop working past sign-in is not one. In that case make no
+changes from this skill: tell the user sign-in is the blocker and ask whether
+they want test-only auth bypass set up.
+
 Use this skill only when the user explicitly asks to set up test-only auth bypass for a Revyl test or dev loop. Detect the app stack, apply the shared safety contract, then implement the handler in that stack. This is app code guidance, not a Revyl authentication shortcut.
 
 For Web, read [manual Web setup](references/web.md) first and use its signed

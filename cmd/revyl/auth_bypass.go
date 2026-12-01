@@ -297,7 +297,7 @@ func runDevAuthRefresh(cmd *cobra.Command, args []string) error {
 	if !authoredAuthBypassConfigured(authoredSession.AuthBypass) {
 		return devAuthRefreshError(cmd, "no_auth_bypass",
 			fmt.Sprintf("no session.auth_bypass section in %s", project.ConfigPath),
-			"add a session.auth_bypass section (see the revyl-cli-auth-bypass skill)")
+			"add a session.auth_bypass section; `revyl skill show auth-bypass` prints the setup guide")
 	}
 	if authoredAuthBypassDeepLink(authoredSession.AuthBypass) == "" {
 		return devAuthRefreshError(cmd, "no_deep_link",

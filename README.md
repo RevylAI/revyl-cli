@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.120-9D61FF" alt="Version" /></a>
+  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.121-9D61FF" alt="Version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/RevylAI/homebrew-tap"><img src="https://img.shields.io/badge/brew-RevylAI/tap/revyl-orange" alt="Homebrew" /></a>
   <a href="https://pypi.org/project/revyl/"><img src="https://img.shields.io/pypi/v/revyl" alt="PyPI" /></a>
@@ -34,7 +34,7 @@ To sign in, run `revyl auth login` and post the approval URL it prints as a
 link; the user can approve it from any browser. A hosted agent with
 `REVYL_API_KEY` in its environment is already signed in; it also runs
 `revyl auth persist-cloud-env` so an MCP server that does not inherit the
-variable can use it. Then follow the `revyl-cli-dev-loop` skill to start a
+variable can use it. Then follow the skill's dev-loop guide (`revyl skill show dev-loop`) to start a
 cloud device with `revyl dev --remote --detach --json`, and share the
 `viewer_url` it returns.
 
@@ -286,16 +286,29 @@ the same preselected skill picker:
 
 ```bash
 revyl skill list                         # First-class workflows
-revyl skill list --all                   # Include optional and compatibility skills
+revyl skill list --all                   # Include separate guide skills and MCP skills
 revyl skill install                     # Select skills interactively
 revyl skill install --cursor --yes       # Install the recommended skills without prompting
 revyl skill install --name revyl-cli-dev-loop --name revyl-cli-create --agent codex --yes
 revyl skill list --installed --json      # Inspect installed project and global skills
 revyl skill update                       # Update installed, unmodified project skills
 revyl skill update --global              # Update installed, unmodified global skills
-revyl skill show --name revyl-cli-dev-loop
+revyl skill update --consolidate         # Switch separate revyl-cli-* guides to the revyl-cli router
+revyl skill show dev-loop                # Print one guide from this CLI version
 revyl skill export --name revyl-cli-create -o SKILL.md
 ```
+
+The recommended skills, which `--cli` also selects, are `revyl-cli`, the one
+model-invocable Revyl skill, plus the explicit-only `revyl-cli-auth-bypass` and
+`revyl-cli-atlas-review`. `revyl-cli` holds the rules for every Revyl task and
+routes to one guide in its `references/` folder per workflow: `dev-loop`,
+`atlas`, `create`, `analyze`, `import-tests`, `optimize-tests`,
+`figma-review`, and `cross-platform-review`. Each guide is also installable as
+its own `revyl-cli-<guide>` skill with `--name`; `revyl skill list --all` marks
+those "(also inside revyl-cli)". `revyl skill update --consolidate` installs the
+router beside separately installed guides and removes their unmodified
+Revyl-managed copies, preserving edited ones, then refreshes the other installed
+packages as plain `skill update` does.
 
 Without `--name`, noninteractive installs, `--yes`, and `--json` install the
 recommended skills from `revyl skill list` and name them on stderr; `--json`
@@ -314,13 +327,17 @@ continue as if `--copy` were given; move conflicting copies aside to switch to
 shared storage. In `init`, choose **Claude Code (copy mode)** when Claude
 compatibility links are unavailable.
 A symlinked shared directory must resolve inside the selected project or home
-directory. Installation does not modify
-`AGENTS.md` or inject Cursor rules. For client-specific setup and optional MCP,
+directory. A project install inside a Git repository also writes a short Revyl skill
+index between Revyl markers in the repository root's `AGENTS.md`, or
+`CLAUDE.md` when that is its only instruction file; `--no-agents-md` skips it,
+and `--global` installs never write into a repository. It does not inject
+Cursor rules. For client-specific setup and optional MCP,
 see [MCP Setup](https://docs.revyl.com/cli/mcp-setup).
 
 Installation copies the complete skill package, including source-authored
-agent metadata and any references, scripts, or assets. `show` and `export`
-return only the root `SKILL.md`, not an installable package. Auth-bypass loads
+agent metadata and any references, scripts, or assets. `show <guide>` prints
+one guide; `show --name` and `export` return only a package's root `SKILL.md`,
+not an installable package. Auth-bypass loads
 only the reference for the detected stack. Auth-bypass and Atlas review require
 an explicit user request; ordinary workflows allow implicit invocation.
 
@@ -334,14 +351,14 @@ A customized package is reported as `preserved` and makes `skill update` exit
 non-zero, so name only the skills you want refreshed. See
 [Agent skills](docs/upgrade.md#agent-skills) for the reminder and older CLIs.
 
-Use `revyl-cli-dev-loop` when you want the agent to start or attach to a generic
+Use the `dev-loop` guide when you want the agent to start or attach to a generic
 Revyl dev loop, interact with the device, and verify with screenshots or
-reports. Use `revyl-cli-atlas` when the agent should explore an app bottom-up as
+reports. Use the `atlas` guide when the agent should explore an app bottom-up as
 a graph, opening relevant screenshots at each node and tracing misunderstood
 connections backward through edge clips and their originating reports. Use
 `revyl-cli-atlas-review` when the user explicitly asks the agent to create or
 manage grounded Atlas annotations. Use
-`revyl-cli-create` when you want the agent to author or refine a
+the `create` guide when you want the agent to author or refine a
 stable Revyl YAML test, validate it, push it, run it, and iterate from reports.
 Use `revyl-cli-auth-bypass` when the agent should set up test-only auth bypass
 after inspecting the app. Implement the handler in the detected stack; do not
@@ -350,15 +367,15 @@ install a separate platform skill.
 Example prompts:
 
 ```text
-Use the revyl-cli-dev-loop skill. Detect the app stack, start or attach to the Revyl dev loop, keep it running after Dev loop ready, and verify with revyl device screenshot before changing strategy.
+Use the revyl-cli skill's dev-loop guide. Detect the app stack, start or attach to the Revyl dev loop, keep it running after Dev loop ready, and verify with revyl device screenshot before changing strategy.
 ```
 
 ```text
-Use the revyl-cli-atlas skill. Start from the app's graph anchors, visually inspect each relevant screen, traverse observed edges in both directions, and investigate misunderstood evidence through its clips and originating reports before answering.
+Use the revyl-cli skill's atlas guide. Start from the app's graph anchors, visually inspect each relevant screen, traverse observed edges in both directions, and investigate misunderstood evidence through its clips and originating reports before answering.
 ```
 
 ```text
-Use the revyl-cli-create skill. Create a checkout smoke test from this flow, validate it, push it, and run it once.
+Use the revyl-cli skill's create guide. Create a checkout smoke test from this flow, validate it, push it, and run it once.
 ```
 
 ```text
