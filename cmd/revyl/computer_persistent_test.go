@@ -284,24 +284,13 @@ func TestComputerStartSendsADisplayAndLifetimeOnlyWhenAsked(t *testing.T) {
 	}
 }
 
-func TestComputerStartWarnsALifetimeTooShortToUseBeforeItsSave(t *testing.T) {
-	for _, tc := range []struct {
-		lifetime string
-		warned   bool
-	}{
-		{"2m", true},
-		{"5m", false},
-	} {
-		t.Run(tc.lifetime, func(t *testing.T) {
-			requests := 0
-			_, stderr, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
-				requests++
-				fmt.Fprint(w, persistentComputerStatusJSON("starting"))
-			}, "start", persistentComputerID, "--json", "--timeout", tc.lifetime)
-			if err != nil || requests != 1 || strings.Contains(stderr, "stops as soon as it starts") != tc.warned {
-				t.Fatalf("start --timeout %s sent %d requests, stderr %q: %v", tc.lifetime, requests, stderr, err)
-			}
-		})
+func TestComputerStartTooShortForItsSaveSaysTheMinimum(t *testing.T) {
+	_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		fmt.Fprint(w, `{"detail":"invalid_request","message":"A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 210 seconds, so it needs timeout_seconds of at least 390 (6.5 minutes); see min_timeout_seconds.","min_timeout_seconds":390}`)
+	}, "start", persistentComputerID, "--json", "--timeout", "5m")
+	if err == nil || !strings.Contains(err.Error(), "needs a timeout of at least 6m30s") {
+		t.Fatalf("too-short start returned %v", err)
 	}
 }
 

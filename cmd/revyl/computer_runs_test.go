@@ -177,7 +177,8 @@ func TestComputerExecHumanOutputNoticesExactLimit(t *testing.T) {
 		{"nonzero", "exec", api.ComputerMaxOutputBytes - 1, 1, 7, false, true},
 		{"json", "exec", api.ComputerMaxOutputBytes - 1, 1, 0, true, false},
 		{"json_nonzero", "exec", api.ComputerMaxOutputBytes - 1, 1, 7, true, false},
-		{"file_read", "file_read", api.ComputerMaxOutputBytes, 0, 0, false, false},
+		{"file_read", "file_read", api.ComputerMaxOutputBytes, 0, 0, false, true},
+		{"file_read_under", "file_read", api.ComputerMaxOutputBytes - 1, 0, 0, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			stdoutData := bytes.Repeat([]byte{'o'}, test.stdoutLen)
@@ -239,7 +240,9 @@ func TestComputerExecHumanOutputNoticesExactLimit(t *testing.T) {
 				return
 			}
 			wantStderr := prefix + string(stderrData)
-			if test.wantNotice {
+			if test.wantNotice && test.kind == "file_read" {
+				wantStderr += fmt.Sprintf("revyl: the read stopped at the %d-byte --max-bytes limit, so the file may be longer; revyl computer download copies a whole file\n", api.ComputerMaxOutputBytes)
+			} else if test.wantNotice {
 				wantStderr += notice
 			}
 			wantStderr += fmt.Sprintf("\noperation_id=%s outcome=%s evidence=recorded\n", api.ComputerOperationID(id, requestID), outcome)

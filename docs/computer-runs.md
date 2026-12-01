@@ -450,8 +450,8 @@ as it was; `stop --wait` waits for that start to end too and exits 0 once the
 computer is stopped, or 124 if it is still ending its start at `--wait-timeout`. Reaching the end of a run's lifetime also stops the computer and
 keeps its disk. A persistent run starts saving 3 minutes before its
 `expires_at`, so a run lasts about 3 minutes less than its lifetime, and a
-lifetime under 5 minutes stops almost as soon as the computer is running, and
-the CLI warns about one. Give
+persistent create or start with a `--timeout` under 6m30s, which covers that
+save and a slow start, is refused with `invalid_request` naming that minimum. Give
 each run a lifetime of at least several minutes, or extend it with
 `revyl computer extend`.
 
@@ -465,7 +465,7 @@ that Mac loses the save.
 ID stays, the run gets a new `run_session_id`, and the serial number and
 hardware UUID are the ones the computer had before. Memory and running
 processes don't survive a stop, so a start is a cold boot. `start` takes
-`--display` and `--timeout` (1m up to the server's cap, 24h today; default 2h) for the new run, as create
+`--display` and `--timeout` (6m30s up to the server's cap, 24h today; default 2h) for the new run, as create
 does, and `--wait` with `--wait-timeout` (default 10m, 1s to 30m); a computer
 still starting at that timeout exits 124 and keeps starting. A start goes to
 the Mac that holds the save while it is online, and waits like a create when
@@ -1102,7 +1102,9 @@ separately, up to 1,048,576 bytes. Buffered exec keeps the
 first 1,048,576 bytes (1 MiB) of combined stdout/stderr, and streamed exec up to
 64 MiB; the command still runs to
 completion and reports its real exit code, and later output is dropped. Reads accept
-`--max-bytes 1..1048576`, writes accept at most 65,536 bytes, `upload` and
+`--max-bytes 1..1048576` and return at most that many bytes from the start of
+the file; a read that fills the limit notes on stderr that the file may be
+longer, so use `download` for larger files. Writes accept at most 65,536 bytes, `upload` and
 `download` move at most 1 GiB (1,073,741,824 bytes), and process lists
 accept `--max-items 1..64`. Guest paths other than `--cwd` are
 relative, at most 1,024 UTF-8 bytes, without empty/dot/traversal components,

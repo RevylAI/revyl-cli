@@ -216,6 +216,17 @@ func TestComputerLifetimeUnsupportedShowsTheLongestServedLifetime(t *testing.T) 
 	}
 }
 
+func TestComputerPersistentLifetimeTooShortNamesTheMinimum(t *testing.T) {
+	body := `{"detail":"invalid_request","message":"A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 210 seconds, so it needs timeout_seconds of at least 390 (6.5 minutes); see min_timeout_seconds.","min_timeout_seconds":390}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(422); _, _ = w.Write([]byte(body)) }))
+	defer server.Close()
+	_, err := NewClientWithBaseURL("fixture-key", server.URL).GetComputerRun(context.Background(), uuid.New())
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Code != "invalid_request" || apiErr.Message != "a persistent computer stops to save its disk before its lifetime ends, so it needs a timeout of at least 6m30s" || apiErr.Hint != "Pass --timeout 6m30s or longer." {
+		t.Fatalf("too-short refusal surfaced as %v", err)
+	}
+}
+
 func TestComputerGuestPathValidation(t *testing.T) {
 	for _, path := range []string{"", "/absolute", "../escape", "a/../b", "a//b", "a/./b", "a\\b", "a:b", "a\n", strings.Repeat("a", 1025)} {
 		if ValidateComputerPath(path) == nil {

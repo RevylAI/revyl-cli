@@ -231,6 +231,11 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 				if refusal.Code == "lifetime_unsupported" && safe.MaxTimeoutSeconds != nil && *safe.MaxTimeoutSeconds > 0 {
 					refusal.Message = "no computer host can run that long yet; request a timeout of " + wholeDuration(time.Duration(*safe.MaxTimeoutSeconds)*time.Second) + " or less"
 				}
+				if refusal.Code == "invalid_request" && safe.MinTimeoutSeconds != nil && *safe.MinTimeoutSeconds > 0 {
+					minimum := wholeDuration(time.Duration(*safe.MinTimeoutSeconds) * time.Second)
+					refusal.Message = "a persistent computer stops to save its disk before its lifetime ends, so it needs a timeout of at least " + minimum
+					refusal.Hint = "Pass --timeout " + minimum + " or longer."
+				}
 				if repository := safe.Repository; refusal.Code == "repository_unavailable" && repository != nil && computerRefusalNameValid(*repository) {
 					branch := "the default branch"
 					if name := safe.GitBranchName; name != nil && computerRefusalNameValid(*name) {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"regexp"
 	"slices"
@@ -65,6 +64,7 @@ type computerInvocation struct {
 	execOptions        bool
 	addressedByName    bool
 	fileKind           string
+	readMaxBytes       int
 	streamedJSON       bool
 }
 
@@ -107,7 +107,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().String("os", "macos", "Computer OS")
 	create.Flags().String("id", "", "Proposed computer UUID (generated once when omitted)")
 	create.Flags().String("display", "", "Display size in pixels as WIDTHxHEIGHT, fixed at boot: even width 800-1920 and even height 600-1080 (default 1280x800)")
-	create.Flags().Duration("timeout", 0, "Lifetime from creation (the API's timeout_seconds), whole seconds from 1m up to the server's cap, 24h today (default 2h)")
+	create.Flags().Duration("timeout", 0, "Lifetime from creation (the API's timeout_seconds), whole seconds from 1m (6m30s for a persistent computer) up to the server's cap, 24h today (default 2h)")
 	create.Flags().Bool("wait", false, "Wait until the computer is active; exits non-zero if it ends or is still starting at --wait-timeout")
 	create.Flags().Duration("wait-timeout", 2*time.Minute, "How long --wait waits, counted from the create request (1s-30m); 10m by default with --session-profile")
 	create.Flags().String("session-profile", "", computerSessionProfileFlagUsage)
@@ -190,9 +190,6 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 					return nil, err
 				}
 				timeoutSeconds = &seconds
-				if persistent || cmd.Flags().Changed("from-snapshot") {
-					warnShortPersistentLifetime(cmd.ErrOrStderr(), seconds)
-				}
 			}
 			host, err := computerHostFlag(cmd)
 			if err != nil {
@@ -251,7 +248,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			}
 			report, err := client.CreateComputerRunOnHost(ctx, request, host)
 			var refusal *api.APIError
-			if request.SessionProfile != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" {
+			if request.SessionProfile != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" && refusal.Hint == "" {
 				refusal.Hint = computerSessionProfileUnsupportedHint
 			}
 			if errors.As(err, &refusal) && refusal.RefusalReason == api.ComputerNoHostReason {
@@ -327,7 +324,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	command.AddCommand(listComputers)
 	start := &cobra.Command{Use: "start C1", Short: "Boot a stopped persistent computer from its saved disk", Long: "Boot a stopped persistent computer from its saved disk as a new run.\n\n" + computerPersistentHelp}
 	start.Flags().String("display", "", "Display size in pixels as WIDTHxHEIGHT, fixed at boot: even width 800-1920 and even height 600-1080 (default 1280x800)")
-	start.Flags().Duration("timeout", 0, "Lifetime of the new run from the start (the API's timeout_seconds), whole seconds from 1m up to the server's cap, 24h today (default 2h): it starts saving its disk 3m before it ends")
+	start.Flags().Duration("timeout", 0, "Lifetime of the new run from the start (the API's timeout_seconds), whole seconds from 6m30s up to the server's cap, 24h today (default 2h): it starts saving its disk 3m before it ends")
 	start.Flags().Bool("no-inference", false, "Start this run without a host model even though the computer was created with --inference, when no host with one is up; later starts ask for it again")
 	start.Flags().Bool("wait", false, "Wait until the computer is running; exits non-zero if it is not by --wait-timeout")
 	start.Flags().Duration("wait-timeout", 10*time.Minute, "How long --wait waits (1s-30m)")
@@ -367,7 +364,6 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 					return nil, err
 				}
 				request.TimeoutSeconds = &seconds
-				warnShortPersistentLifetime(cmd.ErrOrStderr(), seconds)
 			}
 			client, err := computerClient(cmd)
 			if err != nil {
@@ -1092,6 +1088,7 @@ func newComputerOperationCommand(use, short, kind string) *cobra.Command {
 				invocation.fileKind = kind
 				if kind == "file_read" {
 					limit, _ := cmd.Flags().GetInt("max-bytes")
+					invocation.readMaxBytes = limit
 					err = request.Command.FromComputerFileRead(api.ComputerFileRead{Path: args[1], MaxBytes: &limit, TimeoutMs: &timeoutMs})
 				}
 				if kind == "file_stat" {
@@ -1289,12 +1286,6 @@ func computerLifetimeSeconds(lifetime time.Duration) (int, error) {
 		return 0, errors.New("--timeout must be whole seconds, at least 1m")
 	}
 	return int(lifetime / time.Second), nil
-}
-
-func warnShortPersistentLifetime(stderr io.Writer, lifetimeSeconds int) {
-	if lifetimeSeconds < 5*60 {
-		fmt.Fprintln(stderr, "a persistent computer stops to save its disk 3m before its lifetime ends, so with --timeout under 5m it stops as soon as it starts, and a save that does not finish before its lifetime ends is lost")
-	}
 }
 
 func computerDisplaySize(value string) (*api.ComputerDisplaySize, error) {
@@ -1528,6 +1519,9 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			}
 			if info.Kind == "exec" && len(info.Stdout)+len(info.Stderr) == api.ComputerMaxOutputBytes {
 				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: output reached the %g MiB limit; the rest was dropped (pipe through head or redirect to a file)\n", float64(api.ComputerMaxOutputBytes)/(1<<20))
+			}
+			if info.Kind == "file_read" && invocation.readMaxBytes > 0 && len(info.Data) == invocation.readMaxBytes {
+				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: the read stopped at the %d-byte --max-bytes limit, so the file may be longer; revyl computer download copies a whole file\n", invocation.readMaxBytes)
 			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "\noperation_id=%s outcome=%s evidence=%s\n", result.OperationId, info.Outcome, result.Evidence)
 		} else if !jsonOutput && info.Kind == "" && info.Outcome != "succeeded" {
