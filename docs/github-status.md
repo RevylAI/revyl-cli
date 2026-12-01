@@ -118,7 +118,9 @@ goes to stderr, so stdout holds exactly one JSON object:
 ```
 
 After the user installs the App, confirm it with `revyl github status`. Each
-link is bound to the active Revyl organization, and an earlier link stays valid
+link is bound to the active Revyl organization and to the person who issued it:
+it must be opened while signed in to Revyl as that person, expires after an
+hour, and completes one connection. An earlier link stays valid until then
 after a new one is issued.
 
 | `status`            | Meaning                                                                                 |
