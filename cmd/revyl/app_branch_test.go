@@ -44,7 +44,7 @@ func TestAppBranchErrorsNameTheBranchAndApp(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv("REVYL_API_KEY", "test-key")
-			t.Setenv("HOME", t.TempDir())
+			setTestHomeDir(t, t.TempDir())
 			branchLookups := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")

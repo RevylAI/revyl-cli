@@ -216,7 +216,7 @@ func TestAgentToolingLineReachesOnlyAgentsOnRootHelp(t *testing.T) {
 	clearAgentEnvironment(t)
 	workDir := t.TempDir()
 	withWorkingDir(t, workDir)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	installTestSkill(t, filepath.Join(workDir, ".agents", "skills"), "revyl-cli-dev-loop")
 	root := &cobra.Command{Use: "revyl"}
 	root.PersistentFlags().Bool("json", false, "")
@@ -420,7 +420,7 @@ func TestSkillUpdateRefreshesOnlyAnExistingSkillIndex(t *testing.T) {
 	stale := agentsMDSkillIndexStartMarker + "\nold index\n" + agentsMDSkillIndexEndMarker + "\n"
 	root := newSkillIndexRepo(t, map[string]string{"AGENTS.md": "# Rules\n\n" + stale + "\nAfter.\n"})
 	withWorkingDir(t, root)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	if err := runSkillUpdate(&cobra.Command{}, nil); err != nil {
 		t.Fatal(err)
@@ -457,7 +457,7 @@ func TestSkillIndexKeepsADevLoopBlockUnlessForced(t *testing.T) {
 	devLoop := agentsMDStartMarker + "\nmy dev loop notes\n" + agentsMDEndMarker + "\n"
 	root := newSkillIndexRepo(t, map[string]string{"AGENTS.md": "# Rules\n\n" + devLoop})
 	withWorkingDir(t, root)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	if err := runSkillUpdate(&cobra.Command{}, nil); err != nil {
 		t.Fatal(err)
@@ -483,7 +483,7 @@ func TestSkillInstallWritesTheIndexByDefaultAndKeepsJSONOutputParseable(t *testi
 	resetSkillInstallFlags(t)
 	root := newSkillIndexRepo(t, nil)
 	withWorkingDir(t, root)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	skillInstallAgents = []string{"codex"}
 	skillInstallJSON = true
 	var stdout bytes.Buffer
@@ -515,7 +515,7 @@ func TestSkillInstallSkipsTheIndexWhenOptedOutOrGlobal(t *testing.T) {
 			resetSkillInstallFlags(t)
 			root := newSkillIndexRepo(t, map[string]string{"CLAUDE.md": "# Claude rules\n"})
 			withWorkingDir(t, root)
-			t.Setenv("HOME", t.TempDir())
+			setTestHomeDir(t, t.TempDir())
 			skillInstallAgents = []string{"codex"}
 			skillInstallYes = true
 			tc.setup()
@@ -538,7 +538,7 @@ func TestSkillUpdateAddsTheIndexOnlyWhenProjectSkillsAreInstalled(t *testing.T) 
 	resetSkillInstallFlags(t)
 	root := newSkillIndexRepo(t, nil)
 	withWorkingDir(t, root)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	installTestSkill(t, filepath.Join(root, ".agents", "skills"), "revyl-cli")
 
 	skillUpdateNoAgentsMD = true
@@ -611,7 +611,7 @@ func TestAgentToolingLineNamesTheGlobalCommandForGlobalGuides(t *testing.T) {
 	clearAgentEnvironment(t)
 	withWorkingDir(t, t.TempDir())
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setTestHomeDir(t, home)
 	installTestSkill(t, filepath.Join(home, ".agents", "skills"), "revyl-cli-dev-loop")
 
 	line := skillToolingSummary()
@@ -639,7 +639,7 @@ func TestSkillInstallJSONNeverPrintsTheIndexLine(t *testing.T) {
 	resetSkillInstallFlags(t)
 	root := newSkillIndexRepo(t, nil)
 	withWorkingDir(t, root)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	skillInstallAgents = []string{"codex"}
 	skillInstallJSON = true
 	var messages []string
@@ -676,7 +676,7 @@ func TestSkillUpdateThatFailsValidationNeverTouchesTheIndex(t *testing.T) {
 			resetSkillInstallFlags(t)
 			root := newSkillIndexRepo(t, map[string]string{"AGENTS.md": stale})
 			withWorkingDir(t, root)
-			t.Setenv("HOME", t.TempDir())
+			setTestHomeDir(t, t.TempDir())
 			skillUpdateConsolidate = tc.consolidate
 			t.Cleanup(func() { skillUpdateConsolidate = false })
 
@@ -706,7 +706,7 @@ func TestSkillInstallReportsTheResultingScopeLayout(t *testing.T) {
 			resetSkillInstallFlags(t)
 			workDir := t.TempDir()
 			withWorkingDir(t, workDir)
-			t.Setenv("HOME", t.TempDir())
+			setTestHomeDir(t, t.TempDir())
 			for _, name := range tc.existing {
 				installTestSkill(t, filepath.Join(workDir, ".agents", "skills"), name)
 			}
@@ -760,7 +760,7 @@ func TestConsolidateAlsoRefreshesThePackagesItKeeps(t *testing.T) {
 	resetSkillInstallFlags(t)
 	workDir := t.TempDir()
 	withWorkingDir(t, workDir)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	base := filepath.Join(workDir, ".agents", "skills")
 	installTestSkill(t, base, "revyl-cli-dev-loop")
 	authBypass := installTestSkill(t, base, "revyl-cli-auth-bypass")
@@ -786,7 +786,7 @@ func TestConsolidateUpgradesARouterWithoutReferences(t *testing.T) {
 	clearAgentEnvironment(t)
 	workDir := t.TempDir()
 	withWorkingDir(t, workDir)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	router := installTestSkill(t, filepath.Join(workDir, ".agents", "skills"), "revyl-cli")
 	if err := os.RemoveAll(filepath.Join(router, skills.RouterReferenceDir)); err != nil {
 		t.Fatal(err)

@@ -38,7 +38,7 @@ func TestEverySkillPointerMomentResolvesToAnEmbeddedGuide(t *testing.T) {
 
 func TestSkillPointerShowsOncePerGuideAndConversationUntilRearmed(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	start := time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)
 	steps := []struct {
 		name string
@@ -105,7 +105,7 @@ func captureSkillPointers(t *testing.T) *[]recordedPointer {
 
 func TestSkillPointerReachesOnlyDetectedAgentsOutsideJSON(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	recorded := captureSkillPointers(t)
 	cmd := pointerTestCommand(t, "dev")
 
@@ -168,7 +168,7 @@ func TestSkillPointerMomentAfterMapsCommandOutcomes(t *testing.T) {
 
 func TestDetachedDevLoopNeverPrintsOrClaimsThePointer(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	t.Setenv("CLAUDECODE", "1")
 	t.Setenv(devDetachedEnv, "1")
 	recorded := captureSkillPointers(t)

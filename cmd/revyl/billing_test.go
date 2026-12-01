@@ -298,7 +298,7 @@ func TestQueuedTestRunPrintsTheNoticeOnStderrAndAddsItToJSON(t *testing.T) {
 	const testID = "11111111-2222-4333-8444-555555555555"
 	const message = "Queued: all 10 devices are busy. This starts when one is free.\nNeed more than 10? Talk to us: https://cal.com/landseer-enga/book-a-demo"
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path != "/api/v1/tests/get_test_by_id/"+testID {

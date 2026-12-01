@@ -97,7 +97,7 @@ func TestRunBuildJSONOutputsStructuredResult(t *testing.T) {
 	}
 
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	const appID = "00000000-0000-4000-8000-000000000123"
 	var server *httptest.Server
@@ -214,7 +214,7 @@ func TestRunTestExecBuildUsesUploadedBuildVersionID(t *testing.T) {
 	}
 
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	const appID = "00000000-0000-4000-8000-000000000123"
 	var createRequest map[string]interface{}
@@ -312,7 +312,7 @@ build:
 
 func TestRunWorkflowExecNoWaitOutputsQueuedJSON(t *testing.T) {
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	var executeReq api.ExecuteWorkflowRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -413,7 +413,7 @@ func TestRunWorkflowExecNoWaitOutputsQueuedJSON(t *testing.T) {
 
 func TestRunWorkflowExecBlockingUsesResolvedWorkflowUUID(t *testing.T) {
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -519,7 +519,7 @@ func runWorkflowBuildArtifactCase(t *testing.T, noWait bool) {
 	}
 
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	const builtAppID = "00000000-0000-4000-8000-000000000123"
 	const oppositeAppID = "00000000-0000-4000-8000-000000000456"
 	const uploadedBuildID = "00000000-0000-4000-8000-000000000789"
@@ -680,7 +680,7 @@ build:
 
 func TestRunWorkflowExecRejectsSamePlatformSelectorsBeforeUpload(t *testing.T) {
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	var uploadRequests int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

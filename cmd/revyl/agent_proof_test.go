@@ -79,7 +79,7 @@ func runAgentCommandForTest(t *testing.T, client agentProofAPI, args ...string) 
 	agentProofPollInterval = time.Nanosecond
 	agentProofSignals = func() (<-chan os.Signal, func()) { return make(chan os.Signal), func() {} }
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	root := &cobra.Command{Use: "revyl", SilenceUsage: true, SilenceErrors: true}
 	root.PersistentFlags().Bool("json", false, "")

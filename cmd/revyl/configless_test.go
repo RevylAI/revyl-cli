@@ -33,6 +33,14 @@ func writeConfiglessLocalYAML(t *testing.T, path, name, buildName string) {
 	}
 }
 
+// setTestHomeDir points os.UserHomeDir at dir on every platform; Windows reads
+// USERPROFILE, not HOME.
+func setTestHomeDir(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+}
+
 func withWorkingDir(t *testing.T, dir string) {
 	t.Helper()
 

@@ -347,7 +347,7 @@ func TestSyncBootstrapIsLocalNoAuthAndJSONClean(t *testing.T) {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 	writeTestFile(t, testsDir, "login-flow", "remote-123")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	t.Setenv("REVYL_API_KEY", "")
 
 	originalDir, err := os.Getwd()
@@ -454,7 +454,7 @@ func TestSyncTestsDomainNeverWritesTopLevelCanonicalConfig(t *testing.T) {
 	defer server.Close()
 	t.Setenv("REVYL_API_KEY", "test-key")
 	t.Setenv("REVYL_BACKEND_URL", server.URL)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	root := t.TempDir()
 	command := exec.Command("git", "init", "-q", root)

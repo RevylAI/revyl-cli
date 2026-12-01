@@ -96,7 +96,7 @@ func TestResolveBuildPinFlags(t *testing.T) {
 
 func TestBranchPolicyListAndUnpin(t *testing.T) {
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	const appID = "11111111-1111-4111-8111-111111111111"
 	const branchID = "22222222-2222-4222-8222-222222222222"
 	const pinnedID = "33333333-3333-4333-8333-333333333333"
@@ -149,7 +149,7 @@ func TestBranchPolicyListAndUnpin(t *testing.T) {
 
 func TestBranchDefaultJSONReportsTheNewDefault(t *testing.T) {
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	const appID = "11111111-1111-4111-8111-111111111111"
 	const branchID = "22222222-2222-4222-8222-222222222222"
 	defaultSet := false

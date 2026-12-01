@@ -147,7 +147,7 @@ func newDevStopTestCommand(t *testing.T) *cobra.Command {
 func TestUntargetedDevStopRefusesSeveralLiveContexts(t *testing.T) {
 	dir := t.TempDir()
 	withWorkingDirectory(t, dir)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	t.Setenv("REVYL_API_KEY", "")
 	previousAll := devStopAll
 	devStopAll = false

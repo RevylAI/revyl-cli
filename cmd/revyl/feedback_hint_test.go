@@ -49,7 +49,7 @@ func captureRecordedHints(t *testing.T) *[]recordedHint {
 
 func TestFrictionHintClaimsOncePerConversation(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	start := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 
 	steps := []struct {
@@ -76,7 +76,7 @@ func TestFrictionHintClaimsOncePerConversation(t *testing.T) {
 
 func TestFrictionHintShowsOncePerInterleavedConversation(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	start := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 
 	var hinted []string
@@ -96,7 +96,7 @@ func TestFrictionHintShowsOncePerInterleavedConversation(t *testing.T) {
 
 func TestFrictionHintSeparatesAgentsWithoutConversationIDs(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	t.Setenv("CLAUDECODE", "1")
 	command := &cobra.Command{Use: "run"}
 	var claude bytes.Buffer
@@ -115,7 +115,7 @@ func TestFrictionHintSeparatesAgentsWithoutConversationIDs(t *testing.T) {
 
 func TestFrictionHintRemembersABoundedNumberOfConversations(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	start := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 
 	for i := 0; i <= maxFrictionHintSessions; i++ {
@@ -134,7 +134,7 @@ func TestFrictionHintRemembersABoundedNumberOfConversations(t *testing.T) {
 
 func TestFrictionHintClaimStaysSilentWhileTheStateIsLocked(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	now := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 	release, locked := lockUpdateNoticeState(revylStateFilePath(updateNoticeFile)+".lock", now)
 	if !locked {
@@ -279,7 +279,7 @@ func TestAgentFeedbackHintRecordsTheFailureKind(t *testing.T) {
 
 func TestAgentFeedbackHintShowsOnlyForAgentsOncePerInterval(t *testing.T) {
 	clearAgentEnvironment(t)
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	failed := &cobra.Command{Use: "rebuild"}
 	commandErr := errors.New("rebuild failed")
 

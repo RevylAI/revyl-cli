@@ -361,7 +361,7 @@ func TestBuildListHeadingSaysWhichKindOfBranchMatched(t *testing.T) {
 
 func TestAppBranchListShowsEachBranchDefaultBuildAndTheBuildItRuns(t *testing.T) {
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 	const (
 		pinnedID = "12121212-1212-4212-8212-121212121212"
 		latestID = "20202020-2020-4020-8020-202020202020"

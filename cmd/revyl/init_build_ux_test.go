@@ -222,7 +222,7 @@ func TestRunInitSkipBuildSetupForNowCreatesPlaceholderPlatforms(t *testing.T) {
 func TestRunBuildUploadRequiresArtifactSource(t *testing.T) {
 	resetBuildUploadGlobals(t)
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	cmd := newBuildUploadTestCommand()
 	captureStdoutAndStderr(t, func() {
@@ -239,7 +239,7 @@ func TestRunBuildUploadRequiresArtifactSource(t *testing.T) {
 func TestRunBuildUploadSkipBuildPrintsMigrationGuidance(t *testing.T) {
 	resetBuildUploadGlobals(t)
 	t.Setenv("REVYL_API_KEY", "test-key")
-	t.Setenv("HOME", t.TempDir())
+	setTestHomeDir(t, t.TempDir())
 
 	buildSkip = true
 
