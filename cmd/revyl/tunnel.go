@@ -503,7 +503,12 @@ such as http://localhost:3000.
 Each PORT means localhost:PORT. A --selector is a loopback host:port:
 localhost:PORT, 127.0.0.1:PORT or [::1]:PORT. Each needs a port of 1024 or higher that nothing in the computer
 already listens on. The CLI dials it on this machine; nothing else here is
-reachable through the tunnel. A tunnel carries TCP only.`,
+reachable through the tunnel. A tunnel carries TCP only.
+
+The tunnel runs as one long exec in the computer. On a computer that can't
+stream exec output, which runs one exec at a time, other exec, upload,
+download and files write calls wait until the tunnel stops, and the tunnel
+says so when it starts. Elsewhere they run beside it, except files write.`,
 		Example: `  revyl computer tunnel 4f9c2b1e-... 3000`,
 		Args:    cobra.RangeArgs(1, tunnelMaxSelectors+1),
 		RunE:    runComputerTunnel,
@@ -554,6 +559,14 @@ func runComputerTunnel(cmd *cobra.Command, args []string) error {
 	}
 	run.attached = time.Now()
 	printTunnelActive(cmd, tunnelStatusOutput{Status: "active", Computer: id.String(), Platform: "computer", Selectors: tunnelDestinations(selectors), Endpoints: tunnelEndpoints(selectors)}, "computer "+id.String())
+	switch forwarder.execConcurrency(ctx) {
+	case tunnelExecsWait:
+		ui.PrintWarning("This computer runs one exec at a time and the tunnel holds it, so revyl computer exec, upload, download and files write wait until you stop the tunnel; screenshots, screen actions, files read and process list still work.")
+	case tunnelExecsRunBeside:
+		ui.PrintInfo("revyl computer exec, upload and download run beside the tunnel; files write waits until you stop it.")
+	default:
+		ui.PrintWarning("Revyl couldn't tell whether this computer runs other execs beside the tunnel; if exec, upload or download time out, stop the tunnel and retry.")
+	}
 
 	outcome, waitErr := run.wait(ctx, sessionEnded)
 	run.recordCompletion(cmd, outcome, "")
@@ -625,6 +638,38 @@ func (f *computerForwarder) exec(ctx context.Context, timeout time.Duration, std
 		return info, fmt.Errorf("the computer reported %s %s", info.Outcome, info.ErrorCode)
 	}
 	return info, nil
+}
+
+type tunnelExecConcurrency int
+
+const (
+	tunnelExecsUnknown tunnelExecConcurrency = iota
+	tunnelExecsWait
+	tunnelExecsRunBeside
+)
+
+// execConcurrency reports whether other execs run beside the forwarder's. A
+// computer that can't stream exec output refuses a streamed exec before
+// running anything, and only such a computer serializes execs; one that
+// streams runs this no-op beside the forwarder and it succeeds. Any other
+// answer leaves it unknown.
+func (f *computerForwarder) execConcurrency(ctx context.Context) tunnelExecConcurrency {
+	timeoutMs := 10_000
+	request := api.ComputerCommandRequest{ComputerSessionId: f.computer, RequestId: uuid.New()}
+	if request.Command.FromComputerExec(api.ComputerExec{Argv: []string{"/usr/bin/true"}, TimeoutMs: &timeoutMs}) != nil {
+		return tunnelExecsUnknown
+	}
+	result, err := f.client.StreamComputerExec(ctx, request, nil, func(api.ComputerExecStreamEvent) error { return nil })
+	if errors.Is(err, api.ErrComputerExecStreamUnsupported) {
+		return tunnelExecsWait
+	}
+	if err != nil {
+		return tunnelExecsUnknown
+	}
+	if info, inspectErr := api.InspectComputerExecution(result.Response); inspectErr == nil && info.Outcome == "succeeded" {
+		return tunnelExecsRunBeside
+	}
+	return tunnelExecsUnknown
 }
 
 // runningProcesses lists the run-owned processes; file reads and process

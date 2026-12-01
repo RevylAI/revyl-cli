@@ -1198,10 +1198,12 @@ func streamComputerExec(cmd *cobra.Command, client *api.Client, request api.Comp
 		return nil, errors.New("computer request could not be encoded")
 	}
 	if cmd.Flags().Changed("stream") {
-		fmt.Fprintln(cmd.ErrOrStderr(), "revyl: this Revyl backend or computer can't stream exec output yet; the output prints when the command ends")
+		fmt.Fprintln(cmd.ErrOrStderr(), computerExecStreamFallbackNotice)
 	}
 	return client.SubmitComputerOperation(cmd.Context(), request)
 }
+
+const computerExecStreamFallbackNotice = "revyl: this computer can't stream exec output yet, so its output prints when the command ends; it also runs one exec at a time, so this one first waits for any exec already running there, such as a revyl computer tunnel"
 
 // computerExecEnv reads --env entries: NAME=VALUE, or NAME to copy that local
 // variable, so a secret need not appear on the local command line.

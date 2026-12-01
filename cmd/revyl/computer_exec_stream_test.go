@@ -66,12 +66,12 @@ func TestComputerExecStreamsOutputAndFallsBackWhenStreamingIsUnsupported(t *test
 		{
 			name: "old_backend_falls_back", args: []string{"--stream"}, stdin: []byte("in"),
 			streamStatus: 404, streamBody: `{"detail":"Not Found"}`, wantBuffered: true,
-			wantStdout: "buffered", wantStderr: prefix + "revyl: this Revyl backend or computer can't stream exec output yet; the output prints when the command ends\n" + trailer, wantCode: 3,
+			wantStdout: "buffered", wantStderr: prefix + computerExecStreamFallbackNotice + "\n" + trailer, wantCode: 3,
 		},
 		{
 			name: "owner_without_streaming_falls_back", args: []string{"--stream"}, stdin: []byte("in"),
 			streamStatus: 409, streamBody: `{"detail":"exec_stream_unsupported"}`, wantBuffered: true,
-			wantStdout: "buffered", wantStderr: prefix + "revyl: this Revyl backend or computer can't stream exec output yet; the output prints when the command ends\n" + trailer, wantCode: 3,
+			wantStdout: "buffered", wantStderr: prefix + computerExecStreamFallbackNotice + "\n" + trailer, wantCode: 3,
 		},
 		{
 			name: "large_stdin_cannot_fall_back", args: []string{"--stream"}, stdin: largeStdin,

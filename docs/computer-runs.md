@@ -1059,9 +1059,12 @@ revyl computer tunnel "$COMPUTER_ID" 3000
 
 Each port is a `localhost` port from 1024 up that is free on the computer.
 Nothing else on your machine is reachable through the tunnel, and it carries
-TCP only, up to 64 connections at a time. The tunnel runs as the computer's long `exec`, so other `exec` calls
-and file writes wait until it stops; screen actions, `files read` and
-`process list` keep working. The CLI renews that `exec` every hour, and new
+TCP only, up to 64 connections at a time. The tunnel runs as one long `exec`
+in the computer. On a computer that can't stream `exec` output, which runs one
+`exec` at a time, other `exec`, `upload`, `download` and `files write` calls wait
+until the tunnel stops, and the tunnel warns about that when it starts; on a
+computer that streams, they run beside it, except `files write`, which still
+waits. Screen actions, `files read` and `process list` keep working either way. The CLI renews that `exec` every hour, and new
 connections are refused for a few seconds at each renewal; if another `exec`
 takes the computer at that handoff, the tunnel stops with an error rather than
 staying silently down. Stopping the CLI removes it, and if the CLI is killed
