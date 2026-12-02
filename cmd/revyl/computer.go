@@ -880,6 +880,8 @@ func awaitPersistentComputerStart(ctx context.Context, cmd *cobra.Command, clien
 // computerStartSettleWindow covers the backend's SAVED_DISK_HOST_SETTLE_SECONDS:
 // a start right after a stop whose save is still only on its Mac is refused
 // as run_conflict until that Mac finishes the stop. A refused start changes nothing.
+// The retry waits the refusal's Retry-After, the end of the backend's hold,
+// and computerStartSettleInterval only for a refusal without one.
 var computerStartSettleWindow, computerStartSettleInterval = 90 * time.Second, 5 * time.Second
 
 func retryStartWhileLastStopSettles(ctx context.Context, cmd *cobra.Command, status *api.PersistentComputerStatus, err error, start func() (*api.PersistentComputerStatus, error)) (*api.PersistentComputerStatus, error) {
@@ -887,7 +889,11 @@ func retryStartWhileLastStopSettles(ctx context.Context, cmd *cobra.Command, sta
 	announced := false
 	for {
 		var refusal *api.APIError
-		if !errors.As(err, &refusal) || refusal.Code != "run_conflict" || !time.Now().Before(deadline) {
+		if !errors.As(err, &refusal) || refusal.Code != "run_conflict" {
+			return status, err
+		}
+		wait, ok := computerStartSettleWait(refusal.RetryAfter, time.Until(deadline))
+		if !ok {
 			return status, err
 		}
 		if !announced {
@@ -897,10 +903,20 @@ func retryStartWhileLastStopSettles(ctx context.Context, cmd *cobra.Command, sta
 		select {
 		case <-ctx.Done():
 			return status, err
-		case <-time.After(computerStartSettleInterval):
+		case <-time.After(wait):
 		}
 		status, err = start()
 	}
+}
+
+// computerStartSettleWait is how long to wait before retrying a settling
+// start, and false when the retry would land past the settle window.
+func computerStartSettleWait(retryAfter, remaining time.Duration) (time.Duration, bool) {
+	wait := computerStartSettleInterval
+	if retryAfter > 0 {
+		wait = retryAfter
+	}
+	return wait, remaining > 0 && wait <= remaining
 }
 
 // computerWaitFlags reads --wait and its --wait-timeout, which needs --wait.

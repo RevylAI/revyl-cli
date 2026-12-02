@@ -33,7 +33,7 @@ var computerSessionProfilePollInterval = 2 * time.Second
 
 var computerReleasePollInterval = time.Second
 
-var computerPersistentPollInterval = 2 * time.Second
+var computerPersistentPollInterval = 250 * time.Millisecond
 
 // computerPersistentRestartGrace covers an older backend that stops a computer
 // for a moment while it replaces a start that waited for its host with a
