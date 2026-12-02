@@ -107,7 +107,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().String("os", "macos", "Computer OS")
 	create.Flags().String("id", "", "Proposed computer UUID (generated once when omitted)")
 	create.Flags().String("display", "", "Display size in pixels as WIDTHxHEIGHT, fixed at boot: even width 800-1920 and even height 600-1080 (default 1280x800)")
-	create.Flags().Duration("timeout", 0, "Lifetime from creation (the API's timeout_seconds), whole seconds from 1m (6m30s for a persistent computer) up to the server's cap, 24h today (default 2h)")
+	create.Flags().Duration("timeout", 0, "Lifetime from creation (the API's timeout_seconds), whole seconds from 1m (6m30s for a persistent computer) up to the server's cap, 72h today (default 2h)")
 	create.Flags().Bool("wait", false, "Wait until the computer is active; exits non-zero if it ends or is still starting at --wait-timeout")
 	create.Flags().Duration("wait-timeout", 2*time.Minute, "How long --wait waits, counted from the create request (1s-30m); 10m by default with --session-profile")
 	create.Flags().String("session-profile", "", computerSessionProfileFlagUsage)
@@ -322,7 +322,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	command.AddCommand(listComputers)
 	start := &cobra.Command{Use: "start C1", Short: "Boot a stopped persistent computer from its saved disk", Long: "Boot a stopped persistent computer from its saved disk as a new run.\n\n" + computerPersistentHelp}
 	start.Flags().String("display", "", "Display size in pixels as WIDTHxHEIGHT, fixed at boot: even width 800-1920 and even height 600-1080 (default 1280x800)")
-	start.Flags().Duration("timeout", 0, "Lifetime of the new run from the start (the API's timeout_seconds), whole seconds from 6m30s up to the server's cap, 24h today (default 2h): it starts saving its disk 3m before it ends")
+	start.Flags().Duration("timeout", 0, "Lifetime of the new run from the start (the API's timeout_seconds), whole seconds from 6m30s up to the server's cap, 72h today (default 2h): it starts saving its disk 3m before it ends")
 	start.Flags().Bool("no-inference", false, "Start this run without a host model even though the computer was created with --inference, when no host with one is up; later starts ask for it again")
 	start.Flags().Bool("wait", false, "Wait until the computer is running; exits non-zero if it is not by --wait-timeout")
 	start.Flags().Duration("wait-timeout", 10*time.Minute, "How long --wait waits (1s-30m)")
@@ -461,7 +461,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	command.AddCommand(rename)
 	command.AddCommand(newComputerSnapshotCommand())
 	extend := &cobra.Command{Use: "extend C1", Short: "Keep a running computer alive longer"}
-	extend.Flags().Duration("timeout", 0, "Keep it running at least this long from now (the API's timeout_seconds), whole seconds from 1m; never past the server's cap from creation, 24h today")
+	extend.Flags().Duration("timeout", 0, "Keep it running at least this long from now (the API's timeout_seconds), whole seconds from 1m; never past the server's cap from creation, 72h today")
 	extend.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 1 {

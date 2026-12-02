@@ -28,7 +28,7 @@ counts against that lane, a computer takes one slot of the budget its iOS
 sessions use, and the sessions hosted inside it take none. On Pro, the
 `computer_limit` refusal also names adding a device and links to Billing; see
 [Billing](billing.md). A computer runs for
-two hours from creation unless create asks for up to 24 hours with `--timeout`;
+two hours from creation unless create asks for up to 72 hours with `--timeout`;
 a longer lifetime takes the same one slot. Like a device start, create
 also needs the payer's compute credits and fails with a billing error
 (HTTP 402) when they are exhausted or unpaid. Organization Viewers cannot
@@ -467,7 +467,7 @@ that Mac loses the save.
 ID stays, the run gets a new `run_session_id`, and the serial number and
 hardware UUID are the ones the computer had before. Memory and running
 processes don't survive a stop, so a start is a cold boot. `start` takes
-`--display` and `--timeout` (6m30s up to the server's cap, 24h today; default 2h) for the new run, as create
+`--display` and `--timeout` (6m30s up to the server's cap, 72h today; default 2h) for the new run, as create
 does, and `--wait` with `--wait-timeout` (default 10m, 1s to 30m); a computer
 still starting at that timeout exits 124 and keeps starting. A start goes to
 the Mac that holds the save while it is online, and waits like a create when
@@ -490,7 +490,7 @@ A saved disk is kept until you delete the computer; Revyl doesn't delete a
 stopped persistent computer on its own. Some saves still have an end: one made
 by an older Mac runtime ends 30 days after it was made, and one whose stop could
 not finish preparing the disk keeps the end of the disk it started from. In its
-last 24 hours such a save can't start (`saved_disk_expired`); delete the
+last 72 hours such a save can't start (`saved_disk_expired`); delete the
 computer and create a new one. `saved_disk_expires_at` is when that begins: it
 shows in the `SAVE EXPIRES` column of `list --persistent`, the `Save expires`
 row of `get`, and the `start` and `stop` lines. A computer created from a
@@ -612,7 +612,7 @@ What a computer created from a snapshot gets:
   profile that signs in.
 
 A snapshot lasts until you delete it, or until the save it names nears its
-end: from `saved_disk_expires_at`, 24 hours before the save's `expires_at`,
+end: from `saved_disk_expires_at`, 72 hours before the save's `expires_at`,
 create from it answers `snapshot_expired`. `snapshot save` and `snapshot get`
 print both, and both are empty when the save has no end. Deleting a snapshot never
 changes a computer already created from it.
@@ -658,8 +658,8 @@ Without `--json`, the CLI prints the sentence below in place of the code; with
 | `snapshot_name_taken` | 409 | Another live snapshot in your organization has that name. | Pick another name, or delete the old snapshot first. |
 | `saved_disk_unavailable` | 503 | The Mac holding the save is offline and the save isn't off host yet, or no Mac can start it right now. | The disk stays saved; start again later. |
 | `run_conflict` | 409 | `start` while the last run is still finishing its save, or within a minute of a stop while the save is only on its Mac and that Mac finishes the stop. The API refusal carries `reason: previous_run_settling` and a `Retry-After`. | Start again after the time the CLI names, or check the computer with `get`. `start --wait` retries the one-minute case itself. `delete` still works. |
-| `saved_disk_expired` | 409 | `start` or `snapshot save` on a save in its last 24 hours. | Delete the computer and create a new one. |
-| `snapshot_expired` | 409 | `create --from-snapshot` on a snapshot whose save is in its last 24 hours. | Save a new snapshot from a recently stopped computer. |
+| `saved_disk_expired` | 409 | `start` or `snapshot save` on a save in its last 72 hours. | Delete the computer and create a new one. |
+| `snapshot_expired` | 409 | `create --from-snapshot` on a snapshot whose save is in its last 72 hours. | Save a new snapshot from a recently stopped computer. |
 | `inaccessible` | 404 | No computer or live snapshot in your organization has that ID or name. | Check it with `list --persistent` or `snapshot list`. |
 
 Create and start can also answer the refusals every computer can, such as
@@ -1085,15 +1085,16 @@ revyl device navigate http://localhost:3000
 
 A new run lives 2 hours from creation, or `--timeout` (at least 1m) when create
 sets it. The CLI checks only that lower bound and whole seconds; the server caps
-the lifetime, at 24 hours today. When the lifetime passes that cap, or no host
+the lifetime, at 72 hours today. When the lifetime passes that cap, or no host
 serves a lifetime that long yet, create answers `lifetime_unsupported` (HTTP
 409) without creating anything; its `max_timeout_seconds` is the longest
 lifetime the server allows and a live host serves, and the CLI
 prints it as the largest `--timeout` to retry with. `revyl computer extend C1 --timeout DURATION` moves `expires_at` to at least
-DURATION from now, never earlier and never past 24 hours from creation; repeating
+DURATION from now, never earlier and never past 72 hours from creation; repeating
 it is safe. A computer whose host predates extend answers
 `extend_unsupported` (HTTP 409) and keeps its expiry. Hosted app sessions started
-before an extend keep the expiry they started with. The returned `expires_at` is
+before an extend keep the expiry they started with, and a hosted app session
+runs at most 24 hours from its own start; start a new one to keep going. The returned `expires_at` is
 authoritative. Operations accept
 `--timeout 1ms..5m` (`exec` up to `60m`; default 30s), additionally bounded by run
 lifetime. Exec accepts at most 64 arguments, 64 environment variables named
