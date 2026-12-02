@@ -120,13 +120,6 @@ starts the session with every other setting applied, while the report still
 lists the display size the start asked for. Check with `revyl device a11y get`
 when it matters.
 
-Known limit: on an Android session whose display size is not `default`, each
-screenshot still records the scale of the default display size, for example
-2.625 rather than 3.375 for `largest` on a 420 dpi screen. Screen comparison
-and Atlas read that recorded scale, so a session at a larger display size is
-compared as if it ran at the default one. The worker will record the applied
-density's scale once the backend that accepts scales up to 4 is live.
-
 The report lists them in **Start Settings** as Bold text, Reduce motion,
 Display size, and Increase contrast. For an Android session started with
 `--font-size 2.0 --appearance dark --bold-text --display-size largest`,
