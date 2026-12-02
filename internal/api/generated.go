@@ -2486,19 +2486,19 @@ func (e ComputerAPIErrorDetail2) Valid() bool {
 
 // Defines values for ComputerAPIErrorMessage.
 const (
-	ComputerAPIErrorMessageAPersistentComputerStopsToSaveItsDisk180SecondsBeforeItsLifetimeEndsAfterAStartThatCanTake210SecondsSoItNeedsTimeoutSecondsOfAtLeast39065MinutesSeeMinTimeoutSeconds ComputerAPIErrorMessage = "A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 210 seconds, so it needs timeout_seconds of at least 390 (6.5 minutes); see min_timeout_seconds."
-	ComputerAPIErrorMessageLocalInferenceNeedsAPaidPlanUpgradeThisOrganizationsPlanToUseIt                                                                                                      ComputerAPIErrorMessage = "Local inference needs a paid plan. Upgrade this organization's plan to use it."
-	ComputerAPIErrorMessageNoComputerHostCanApplyADisplaySizeYetOmitDisplayToStartAtTheDefault1280x800                                                                                          ComputerAPIErrorMessage = "No computer host can apply a display size yet; omit --display to start at the default 1280x800."
-	ComputerAPIErrorMessageNoComputerHostCanRunThatLongYetSeeMaxTimeoutSeconds                                                                                                                  ComputerAPIErrorMessage = "No computer host can run that long yet; see max_timeout_seconds."
-	ComputerAPIErrorMessagePersistentComputersNeedAPaidPlanUpgradeThisOrganizationsPlanToUseThem                                                                                                ComputerAPIErrorMessage = "Persistent computers need a paid plan. Upgrade this organization's plan to use them."
-	ComputerAPIErrorMessagePlainArgvpathAreNoLongerAcceptedUpgradeYourClientToSendArgvB64pathB64                                                                                                ComputerAPIErrorMessage = "Plain argv/path are no longer accepted; upgrade your client to send argv_b64/path_b64."
-	ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To345600                                                                                                                       ComputerAPIErrorMessage = "timeout_seconds must be whole seconds from 60 to 345600."
+	ComputerAPIErrorMessageAPersistentComputerStopsToSaveItsDisk180SecondsBeforeItsLifetimeEndsAfterAStartThatCanTake360SecondsSoItNeedsTimeoutSecondsOfAtLeast5409MinutesSeeMinTimeoutSeconds ComputerAPIErrorMessage = "A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 360 seconds, so it needs timeout_seconds of at least 540 (9 minutes); see min_timeout_seconds."
+	ComputerAPIErrorMessageLocalInferenceNeedsAPaidPlanUpgradeThisOrganizationsPlanToUseIt                                                                                                     ComputerAPIErrorMessage = "Local inference needs a paid plan. Upgrade this organization's plan to use it."
+	ComputerAPIErrorMessageNoComputerHostCanApplyADisplaySizeYetOmitDisplayToStartAtTheDefault1280x800                                                                                         ComputerAPIErrorMessage = "No computer host can apply a display size yet; omit --display to start at the default 1280x800."
+	ComputerAPIErrorMessageNoComputerHostCanRunThatLongYetSeeMaxTimeoutSeconds                                                                                                                 ComputerAPIErrorMessage = "No computer host can run that long yet; see max_timeout_seconds."
+	ComputerAPIErrorMessagePersistentComputersNeedAPaidPlanUpgradeThisOrganizationsPlanToUseThem                                                                                               ComputerAPIErrorMessage = "Persistent computers need a paid plan. Upgrade this organization's plan to use them."
+	ComputerAPIErrorMessagePlainArgvpathAreNoLongerAcceptedUpgradeYourClientToSendArgvB64pathB64                                                                                               ComputerAPIErrorMessage = "Plain argv/path are no longer accepted; upgrade your client to send argv_b64/path_b64."
+	ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To345600                                                                                                                      ComputerAPIErrorMessage = "timeout_seconds must be whole seconds from 60 to 345600."
 )
 
 // Valid indicates whether the value is a known member of the ComputerAPIErrorMessage enum.
 func (e ComputerAPIErrorMessage) Valid() bool {
 	switch e {
-	case ComputerAPIErrorMessageAPersistentComputerStopsToSaveItsDisk180SecondsBeforeItsLifetimeEndsAfterAStartThatCanTake210SecondsSoItNeedsTimeoutSecondsOfAtLeast39065MinutesSeeMinTimeoutSeconds:
+	case ComputerAPIErrorMessageAPersistentComputerStopsToSaveItsDisk180SecondsBeforeItsLifetimeEndsAfterAStartThatCanTake360SecondsSoItNeedsTimeoutSecondsOfAtLeast5409MinutesSeeMinTimeoutSeconds:
 		return true
 	case ComputerAPIErrorMessageLocalInferenceNeedsAPaidPlanUpgradeThisOrganizationsPlanToUseIt:
 		return true
@@ -11131,7 +11131,7 @@ type ComputerRunCreate struct {
 	// configuration.
 	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
 
-	// TimeoutSeconds Lifetime in seconds from creation, 60-345600; one past the service's current lifetime ceiling is refused with lifetime_unsupported, whose max_timeout_seconds names the longest it serves. A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 210, so one shorter than 390 is refused with invalid_request, whose min_timeout_seconds names that minimum. Omit for the default 7200.
+	// TimeoutSeconds Lifetime in seconds from creation, 60-345600; one past the service's current lifetime ceiling is refused with lifetime_unsupported, whose max_timeout_seconds names the longest it serves. A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 360, so one shorter than 540 is refused with invalid_request, whose min_timeout_seconds names that minimum. Omit for the default 7200.
 	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
 }
 
