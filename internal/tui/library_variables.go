@@ -138,6 +138,7 @@ func libraryVariablesBeginEdit(m hubModel, v *VariableItem) hubModel {
 			m.varValueInput.SetValue(v.Value)
 		}
 	}
+	m.varValueInput.EchoMode = secretEchoMode(m.varIsSecret)
 	m.varNameInput.Focus()
 	m.varValueInput.Blur()
 	return m
@@ -166,7 +167,7 @@ func handleLibraryVariablesEditKey(m hubModel, msg tea.KeyMsg) (tea.Model, tea.C
 			if m.varEditField == 0 {
 				m.varNameInput, cmd = m.varNameInput.Update(msg)
 			} else {
-				m.varValueInput, cmd = m.varValueInput.Update(msg)
+				m.varValueInput, cmd = updateValueInput(m.varValueInput, msg)
 			}
 			return m, cmd
 		}
@@ -180,6 +181,7 @@ func handleLibraryVariablesEditKey(m hubModel, msg tea.KeyMsg) (tea.Model, tea.C
 			m.varValueInput.SetValue(variableSecretMask)
 		}
 		m.varIsSecret = nextSecret
+		m.varValueInput.EchoMode = secretEchoMode(nextSecret)
 		return m, nil
 	case "enter":
 		name := strings.TrimSpace(m.varNameInput.Value())
@@ -211,7 +213,7 @@ func handleLibraryVariablesEditKey(m hubModel, msg tea.KeyMsg) (tea.Model, tea.C
 		if m.varEditField == 0 {
 			m.varNameInput, cmd = m.varNameInput.Update(msg)
 		} else {
-			m.varValueInput, cmd = m.varValueInput.Update(msg)
+			m.varValueInput, cmd = updateValueInput(m.varValueInput, msg)
 		}
 		return m, cmd
 	}

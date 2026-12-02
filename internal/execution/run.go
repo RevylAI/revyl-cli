@@ -73,6 +73,8 @@ type RunTestParams struct {
 	// to the app's launch environment for this run. Merged over org launch
 	// variables attached to the test; inline values take precedence.
 	LaunchEnvVars map[string]string
+	// SecretLaunchEnvKeys names the LaunchEnvVars whose values are secret.
+	SecretLaunchEnvKeys []string
 	// LaunchArguments are non-secret inline iOS app arguments in exact order.
 	LaunchArguments []string
 	// SessionProfile is the applied session profile a Web test's browser
@@ -186,6 +188,7 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 		DeviceModel:         params.DeviceModel,
 		OsVersion:           params.OsVersion,
 		LaunchEnvVars:       params.LaunchEnvVars,
+		SecretLaunchEnvKeys: params.SecretLaunchEnvKeys,
 		LaunchArguments:     params.LaunchArguments,
 		SessionProfile:      params.SessionProfile,
 		VariableOverrides:   params.VariableOverrides,
@@ -392,8 +395,10 @@ type RunWorkflowParams struct {
 	DisableInheritedLaunchVars bool
 	// LaunchEnvVars are inline app launch values applied to every child test.
 	// They override stored launch variables with the same key.
-	LaunchEnvVars   map[string]string
-	LaunchArguments []string
+	LaunchEnvVars map[string]string
+	// SecretLaunchEnvKeys names the LaunchEnvVars whose values are secret.
+	SecretLaunchEnvKeys []string
+	LaunchArguments     []string
 	// TestDefinitionFiles are the checkout's files the workflow's tests execute
 	// instead of saved copies; nil runs what the server resolves on its own.
 	TestDefinitionFiles *api.TestDefinitionFiles
@@ -546,6 +551,7 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 		VariableOverrides:        params.VariableOverrides,
 		LaunchEnvVarIds:          launchConfigurationIDs,
 		LaunchEnvVars:            params.LaunchEnvVars,
+		SecretLaunchEnvKeys:      params.SecretLaunchEnvKeys,
 		LaunchArguments:          params.LaunchArguments,
 		BranchName:               params.BranchName,
 		GitBranchName:            params.GitBranchName,

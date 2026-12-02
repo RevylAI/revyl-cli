@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/ui"
@@ -18,6 +19,7 @@ var (
 	globalVarGetReveal                  bool
 	globalVarSetSecret                  bool
 	globalVarSetNoSecret                bool
+	globalVarSetFromStdin               bool
 	globalVarSetReadableByAutomatedRuns bool
 )
 
@@ -52,7 +54,7 @@ EXAMPLES:
   revyl global var get login-email
   revyl global var get password --reveal
   revyl global var set login-email=testuser@example.com
-  revyl global var set "password=my secret" --secret
+  revyl global var set password --secret
   revyl global var set password --readable-by-automated-runs
   revyl global var delete login-email`,
 }
@@ -94,6 +96,11 @@ created.
 Value is optional -- omit the '=' to create a name-only variable (useful for
 variables that are filled at runtime by extraction or code blocks).
 
+Keep a secret's value off the command line, where shell history and process
+listings can record it: with --secret and no '=VALUE', a terminal prompts for
+the value without echoing it (leave it empty for a name-only variable), and
+--stdin reads the value from a pipe.
+
 --readable-by-automated-runs lets credentials other than an organization
 member's own login or personal API key (for example a CI, agent or hosted
 session-profile run key) reveal a secret; any automated run in the organization
@@ -103,7 +110,8 @@ it changes only the mark of an existing variable.
 
 EXAMPLES:
   revyl global var set login-email=testuser@example.com
-  revyl global var set "password=my secret" --secret
+  revyl global var set password --secret
+  printf '%s' "$PASSWORD" | revyl global var set password --secret --stdin
   revyl global var set "password=new value" --no-secret
   revyl global var set password --readable-by-automated-runs
   revyl global var set password --readable-by-automated-runs=false
@@ -129,6 +137,7 @@ func init() {
 	globalVarGetCmd.Flags().BoolVar(&globalVarGetReveal, "reveal", false, "Print the plaintext value exactly, a secret's included (audited)")
 	globalVarSetCmd.Flags().BoolVar(&globalVarSetSecret, "secret", false, "Store the value as an encrypted secret")
 	globalVarSetCmd.Flags().BoolVar(&globalVarSetNoSecret, "no-secret", false, "Store the value as plaintext")
+	globalVarSetCmd.Flags().BoolVar(&globalVarSetFromStdin, "stdin", false, "Read the value from stdin instead of the command line")
 	globalVarSetCmd.Flags().BoolVar(&globalVarSetReadableByAutomatedRuns, "readable-by-automated-runs", false, "Let any automated run in the organization reveal this secret (=false clears)")
 }
 
@@ -328,6 +337,25 @@ func runGlobalVarSet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("empty variable name")
 	}
 
+	valueOnCommandLine := hasValue && value != ""
+	if hasValue && globalVarSetFromStdin {
+		err := fmt.Errorf("pass the value either as %s=VALUE or with --stdin, not both", name)
+		ui.PrintError("%v", err)
+		return err
+	}
+	promptsForSecret := !hasValue && globalVarSetSecret &&
+		!cmd.Flags().Changed("readable-by-automated-runs") &&
+		term.IsTerminal(int(os.Stdin.Fd()))
+	if globalVarSetFromStdin || promptsForSecret {
+		entered, err := readSecretInput(name, globalVarSetFromStdin)
+		if err != nil {
+			ui.PrintError("%v", err)
+			return err
+		}
+		value = entered
+		hasValue = globalVarSetFromStdin || entered != ""
+	}
+
 	client, err := globalVarSetupClient(cmd)
 	if err != nil {
 		return err
@@ -356,6 +384,10 @@ func runGlobalVarSet(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		ui.PrintError("%v", err)
 		return err
+	}
+
+	if valueOnCommandLine && opts.IsSecret != nil && *opts.IsSecret {
+		warnSecretValueOnCommandLine(fmt.Sprintf("revyl global var set %s --secret", name))
 	}
 
 	if existingVar != nil {

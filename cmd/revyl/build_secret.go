@@ -13,7 +13,7 @@ import (
 	"github.com/revyl/cli/internal/ui"
 )
 
-const maxBuildSecretBytes = 512 * 1024
+const maxBuildSecretBytes = maxSecretInputBytes
 
 var (
 	buildSecretSetFromStdin bool
@@ -282,16 +282,7 @@ func readBuildSecretValue(name string, fromStdin bool) (string, error) {
 
 // readBuildSecretFromReader reads a bounded secret and removes one line ending.
 func readBuildSecretFromReader(reader io.Reader) (string, error) {
-	data, err := io.ReadAll(io.LimitReader(reader, maxBuildSecretBytes+1))
-	if err != nil {
-		return "", fmt.Errorf("failed to read build secret from stdin: %w", err)
-	}
-	if len(data) > maxBuildSecretBytes {
-		return "", fmt.Errorf("build secret value must be %d KB or smaller", maxBuildSecretBytes/1024)
-	}
-	value := strings.TrimSuffix(string(data), "\n")
-	value = strings.TrimSuffix(value, "\r")
-	return value, nil
+	return readBoundedSecret(reader, "build secret")
 }
 
 // findBuildSecret finds one org secret by its exact environment-variable name.

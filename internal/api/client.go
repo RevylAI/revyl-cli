@@ -888,6 +888,9 @@ type ExecuteTestRequest struct {
 	// LaunchEnvVars are inline launch environment variables (KEY=VALUE) applied to
 	// the app's launch environment; they override org launch vars attached to the test.
 	LaunchEnvVars map[string]string `json:"launch_env_vars,omitempty"`
+	// SecretLaunchEnvKeys names the LaunchEnvVars whose values are secret, which
+	// reports and run logs record by key only.
+	SecretLaunchEnvKeys []string `json:"secret_launch_env_keys,omitempty"`
 	// LaunchArguments are non-secret inline iOS app arguments in exact token order.
 	LaunchArguments     []string               `json:"launch_arguments,omitempty"`
 	SessionProfile      *SessionProfileRequest `json:"session_profile,omitempty"`
@@ -1013,6 +1016,7 @@ type ExecuteWorkflowRequest struct {
 	VariableOverrides        map[string]string    `json:"variable_overrides,omitempty"`
 	LaunchEnvVarIds          []string             `json:"launch_env_var_ids,omitempty"`
 	LaunchEnvVars            map[string]string    `json:"launch_env_vars,omitempty"`
+	SecretLaunchEnvKeys      []string             `json:"secret_launch_env_keys,omitempty"`
 	LaunchArguments          []string             `json:"launch_arguments,omitempty"`
 	TestDefinitionFiles      *TestDefinitionFiles `json:"test_definition_files,omitempty"`
 }
@@ -3827,6 +3831,10 @@ type StartDeviceRequest struct {
 	// EnvVars are inline launch environment variables (KEY=VALUE) applied to the
 	// app's launch environment. Merged over LaunchEnvVarIds; inline takes precedence.
 	EnvVars map[string]string `json:"env_vars,omitempty"`
+
+	// SecretEnvVarKeys names the EnvVars whose values are secret, which reports
+	// and run logs record by key only. Mobile starts only.
+	SecretEnvVarKeys []string `json:"secret_env_var_keys,omitempty"`
 
 	// LaunchArguments are non-secret inline iOS app arguments in exact token order.
 	LaunchArguments []string `json:"launch_arguments,omitempty"`

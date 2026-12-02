@@ -21,8 +21,10 @@ var (
 	globalLaunchVarCreateDescription             string
 	globalLaunchVarCreateSecret                  bool
 	globalLaunchVarCreateReadableByAutomatedRuns bool
+	globalLaunchVarCreateFromStdin               bool
 
 	globalLaunchVarUpdateKey                     string
+	globalLaunchVarUpdateFromStdin               bool
 	globalLaunchVarUpdateValue                   string
 	globalLaunchVarUpdateDescription             string
 	globalLaunchVarUpdateSecret                  bool
@@ -82,9 +84,13 @@ EXAMPLES:
 }
 
 var globalLaunchVarCreateCmd = &cobra.Command{
-	Use:   "create <KEY>=<VALUE>",
+	Use:   "create <KEY>=<VALUE> or <KEY>",
 	Short: "Create a launch variable",
 	Long: `Create a reusable org launch variable.
+
+Keep a secret's value off the command line, where shell history and process
+listings can record it: pass <KEY> alone and a terminal prompts for the value
+without echoing it, or pipe the value with --stdin.
 
 --readable-by-automated-runs lets credentials other than an organization
 member's own login or personal API key (for example a CI, agent or hosted
@@ -95,7 +101,9 @@ key can set it.
 EXAMPLES:
   revyl global launch-var create API_URL=https://staging.example.com
   revyl global launch-var create DEBUG=true --description "Enable debug startup"
-  revyl global launch-var create API_TOKEN=token --secret --readable-by-automated-runs`,
+  revyl global launch-var create API_TOKEN --secret
+  printf '%s' "$API_TOKEN" | revyl global launch-var create API_TOKEN --secret --stdin
+  revyl global launch-var create API_TOKEN --secret --readable-by-automated-runs`,
 	Args: cobra.ExactArgs(1),
 	RunE: runGlobalLaunchVarCreate,
 }
@@ -105,8 +113,12 @@ var globalLaunchVarUpdateCmd = &cobra.Command{
 	Short: "Update a launch variable",
 	Long: `Update a reusable org launch variable.
 
+--stdin reads the new value from a pipe, or from a prompt that does not echo it
+on a terminal, which keeps a secret off the command line.
+
 EXAMPLES:
   revyl global launch-var update API_URL --value https://prod.example.com
+  revyl global launch-var update API_TOKEN --stdin
   revyl global launch-var update API_URL --key API_BASE_URL --description "Shared API endpoint"
   revyl global launch-var update API_TOKEN --readable-by-automated-runs
   revyl global launch-var update API_TOKEN --readable-by-automated-runs=false
@@ -140,6 +152,8 @@ func init() {
 	globalLaunchVarGetCmd.Flags().BoolVar(&globalLaunchVarGetReveal, "reveal", false, "Print the plaintext value exactly, a secret's included (audited)")
 	globalLaunchVarCreateCmd.Flags().BoolVar(&globalLaunchVarCreateSecret, "secret", false, "Encrypt the value and mask it on reads")
 	globalLaunchVarCreateCmd.Flags().BoolVar(&globalLaunchVarCreateReadableByAutomatedRuns, "readable-by-automated-runs", false, "Let any automated run in the organization reveal this secret")
+	globalLaunchVarCreateCmd.Flags().BoolVar(&globalLaunchVarCreateFromStdin, "stdin", false, "Read the value from stdin instead of the command line")
+	globalLaunchVarUpdateCmd.Flags().BoolVar(&globalLaunchVarUpdateFromStdin, "stdin", false, "Read the new value from stdin instead of --value")
 	globalLaunchVarUpdateCmd.Flags().StringVar(&globalLaunchVarUpdateKey, "key", "", "New key")
 	globalLaunchVarUpdateCmd.Flags().StringVar(&globalLaunchVarUpdateValue, "value", "", "New value")
 	globalLaunchVarUpdateCmd.Flags().StringVar(&globalLaunchVarUpdateDescription, "description", "", "New description (use empty string to clear)")
@@ -170,6 +184,29 @@ func parseKeyValueArg(arg string) (string, string, error) {
 		return "", "", fmt.Errorf("key cannot be empty")
 	}
 	return key, arg[idx+1:], nil
+}
+
+// launchVarCreateKeyAndValue reads KEY=VALUE from the argument, or the value of
+// a bare KEY from stdin or a masked prompt so it stays off the command line.
+func launchVarCreateKeyAndValue(arg string, fromStdin bool) (string, string, error) {
+	if strings.Contains(arg, "=") {
+		if fromStdin {
+			return "", "", fmt.Errorf("pass the value either as KEY=VALUE or with --stdin, not both")
+		}
+		return parseKeyValueArg(arg)
+	}
+	key := strings.TrimSpace(arg)
+	if key == "" {
+		return "", "", fmt.Errorf("key cannot be empty")
+	}
+	value, err := readSecretInput(key, fromStdin)
+	if err != nil {
+		return "", "", err
+	}
+	if value == "" {
+		return "", "", fmt.Errorf("launch variable value cannot be empty")
+	}
+	return key, value, nil
 }
 
 func resolveLaunchVarKeyOrID(cmd *cobra.Command, client *api.Client, keyOrID string) (api.OrgLaunchVariable, error) {
@@ -344,10 +381,13 @@ func runGlobalLaunchVarUsage(cmd *cobra.Command, args []string) error {
 }
 
 func runGlobalLaunchVarCreate(cmd *cobra.Command, args []string) error {
-	key, value, err := parseKeyValueArg(args[0])
+	key, value, err := launchVarCreateKeyAndValue(args[0], globalLaunchVarCreateFromStdin)
 	if err != nil {
 		ui.PrintError("%v", err)
 		return err
+	}
+	if globalLaunchVarCreateSecret && strings.Contains(args[0], "=") && value != "" {
+		warnSecretValueOnCommandLine(fmt.Sprintf("revyl global launch-var create %s --secret", key))
 	}
 
 	client, err := launchVarSetupClient(cmd)
@@ -396,6 +436,20 @@ func runGlobalLaunchVarCreate(cmd *cobra.Command, args []string) error {
 }
 
 func runGlobalLaunchVarUpdate(cmd *cobra.Command, args []string) error {
+	if globalLaunchVarUpdateFromStdin {
+		if cmd.Flags().Changed("value") {
+			err := fmt.Errorf("pass the new value either with --value or with --stdin, not both")
+			ui.PrintError("%v", err)
+			return err
+		}
+		value, err := readSecretInput(args[0], true)
+		if err != nil {
+			ui.PrintError("%v", err)
+			return err
+		}
+		globalLaunchVarUpdateValue = value
+	}
+
 	client, err := launchVarSetupClient(cmd)
 	if err != nil {
 		return err
@@ -414,7 +468,7 @@ func runGlobalLaunchVarUpdate(cmd *cobra.Command, args []string) error {
 	if cmd.Flags().Changed("key") {
 		keyPtr = &globalLaunchVarUpdateKey
 	}
-	if cmd.Flags().Changed("value") {
+	if cmd.Flags().Changed("value") || globalLaunchVarUpdateFromStdin {
 		valuePtr = &globalLaunchVarUpdateValue
 	}
 	if cmd.Flags().Changed("description") {
@@ -427,9 +481,13 @@ func runGlobalLaunchVarUpdate(cmd *cobra.Command, args []string) error {
 		readableByAutomatedRunsPtr = &globalLaunchVarUpdateReadableByAutomatedRuns
 	}
 	if keyPtr == nil && valuePtr == nil && descPtr == nil && secretPtr == nil && readableByAutomatedRunsPtr == nil {
-		err := fmt.Errorf("nothing to update; provide at least one of --key, --value, --description, --secret, or --readable-by-automated-runs")
+		err := fmt.Errorf("nothing to update; provide at least one of --key, --value, --stdin, --description, --secret, or --readable-by-automated-runs")
 		ui.PrintError("%v", err)
 		return err
+	}
+	staysSecret := variable.IsSecret && secretPtr == nil
+	if cmd.Flags().Changed("value") && globalLaunchVarUpdateValue != "" && (staysSecret || (secretPtr != nil && *secretPtr)) {
+		warnSecretValueOnCommandLine(fmt.Sprintf("revyl global launch-var update %s --stdin", variable.Key))
 	}
 
 	ui.StartSpinner("Updating launch variable...")

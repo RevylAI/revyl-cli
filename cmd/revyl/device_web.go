@@ -91,7 +91,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 			return fmt.Errorf("--browser safari runs only inside a Mac computer; pass --computer <computer-id>")
 		}
 	}
-	launchEnv, secretLaunchEnv, err := parseWebLaunchEnv(getExactStringArrayFlag(cmd, "launch-env"))
+	launchEnv, secretLaunchEnv, err := splitLaunchEnvEntries(getExactStringArrayFlag(cmd, "launch-env"))
 	if err != nil {
 		return err
 	}
@@ -225,31 +225,3 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 }
 
 var errCookiesFileInsideComputer = errors.New("--cookies-file can't apply inside a computer; pass --computer none")
-
-// parseWebLaunchEnv splits Web --launch-env entries into plain KEY=VALUE
-// overrides and secret NAME overrides, whose values come from the local
-// environment variable NAME so they never appear on argv or in output.
-func parseWebLaunchEnv(entries []string) (map[string]string, map[string]string, error) {
-	var plainEntries []string
-	secret := map[string]string{}
-	for _, entry := range entries {
-		if strings.Contains(entry, "=") {
-			plainEntries = append(plainEntries, entry)
-			continue
-		}
-		name := strings.TrimSpace(entry)
-		value, ok := os.LookupEnv(name)
-		if !ok || value == "" {
-			return nil, nil, fmt.Errorf("--launch-env %s reads the local environment variable %s, which is unset or empty", name, name)
-		}
-		secret[name] = value
-	}
-	plain, err := parseLaunchEnvVars(plainEntries)
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(secret) == 0 {
-		secret = nil
-	}
-	return plain, secret, nil
-}

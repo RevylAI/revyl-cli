@@ -139,6 +139,7 @@ func libraryLaunchVarsBeginEdit(m hubModel, v *LaunchVarItem) hubModel {
 		}
 		m.launchVarDescriptionInput.SetValue(v.Description)
 	}
+	m.launchVarValueInput.EchoMode = secretEchoMode(m.launchVarIsSecret)
 	m.launchVarKeyInput.Focus()
 	m.launchVarValueInput.Blur()
 	m.launchVarDescriptionInput.Blur()
@@ -177,7 +178,7 @@ func handleLibraryLaunchVarsEditKey(m hubModel, msg tea.KeyMsg) (tea.Model, tea.
 			case 0:
 				m.launchVarKeyInput, cmd = m.launchVarKeyInput.Update(msg)
 			case 1:
-				m.launchVarValueInput, cmd = m.launchVarValueInput.Update(msg)
+				m.launchVarValueInput, cmd = updateValueInput(m.launchVarValueInput, msg)
 			default:
 				m.launchVarDescriptionInput, cmd = m.launchVarDescriptionInput.Update(msg)
 			}
@@ -193,6 +194,7 @@ func handleLibraryLaunchVarsEditKey(m hubModel, msg tea.KeyMsg) (tea.Model, tea.
 			m.launchVarValueInput.SetValue(variableSecretMask)
 		}
 		m.launchVarIsSecret = nextSecret
+		m.launchVarValueInput.EchoMode = secretEchoMode(nextSecret)
 		return m, nil
 	case "enter":
 		key := strings.TrimSpace(m.launchVarKeyInput.Value())
@@ -228,7 +230,7 @@ func handleLibraryLaunchVarsEditKey(m hubModel, msg tea.KeyMsg) (tea.Model, tea.
 		case 0:
 			m.launchVarKeyInput, cmd = m.launchVarKeyInput.Update(msg)
 		case 1:
-			m.launchVarValueInput, cmd = m.launchVarValueInput.Update(msg)
+			m.launchVarValueInput, cmd = updateValueInput(m.launchVarValueInput, msg)
 		default:
 			m.launchVarDescriptionInput, cmd = m.launchVarDescriptionInput.Update(msg)
 		}

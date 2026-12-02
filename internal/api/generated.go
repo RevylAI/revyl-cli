@@ -14948,7 +14948,10 @@ type StartDeviceInfo struct {
 
 	// ScmPreviewId Optional SCM preview context for an exact build launch. The backend validates the frozen review/build association and applies its session authentication, timeout, and attribution settings.
 	ScmPreviewId *openapi_types.UUID `json:"scm_preview_id,omitempty"`
-	SessionId    *openapi_types.UUID `json:"session_id,omitempty"`
+
+	// SecretEnvVarKeys Keys of the inline launch environment variables whose values are secret. Their values still reach the app's launch environment, and reports, launch snapshots and run logs record only the key. Mobile starts only; a Web start sends secrets in `web.secret_env_vars`.
+	SecretEnvVarKeys *[]string           `json:"secret_env_var_keys,omitempty"`
+	SessionId        *openapi_types.UUID `json:"session_id,omitempty"`
 
 	// SessionProfile The one session-profile instruction a start request carries.
 	//
@@ -15212,6 +15215,9 @@ type TaskID struct {
 
 	// RunConfig Complete configuration for a test run.
 	RunConfig *TestRunConfig `json:"run_config,omitempty"`
+
+	// SecretLaunchEnvKeys Keys of the inline launch environment variables whose values are secret. Their values still reach the app's launch environment, and reports, launch snapshots and run logs record only the key.
+	SecretLaunchEnvKeys *[]string `json:"secret_launch_env_keys,omitempty"`
 
 	// SessionId Client-generated device-session ID reused when retrying this exact test start
 	SessionId *openapi_types.UUID `json:"session_id,omitempty"`
@@ -16527,6 +16533,9 @@ type CognisimSchemasSchemasDeviceSchemaWorkflowInfo struct {
 
 	// RunConfig Complete configuration for a test run.
 	RunConfig *TestRunConfig `json:"run_config,omitempty"`
+
+	// SecretLaunchEnvKeys Keys of the inline launch environment variables whose values are secret. Their values still reach the app's launch environment, and reports, launch snapshots and run logs record only the key.
+	SecretLaunchEnvKeys *[]string `json:"secret_launch_env_keys,omitempty"`
 
 	// TestDefinitionFiles The checkout a run executes its test definitions from.
 	TestDefinitionFiles *TestDefinitionFilesRequest `json:"test_definition_files,omitempty"`

@@ -340,6 +340,10 @@ variable `NAME`, so the value is never a command argument, never printed, and
 never written to session metadata. MCP `launch_env` takes plain values only,
 because a secret value would pass through the agent's tool arguments.
 
+Mobile device starts and `revyl test run` / `revyl workflow run` accept the
+same `--launch-env NAME` form: the app launches with the value, and reports and
+run logs record only the key. A session inside a computer refuses it.
+
 An override replaces the organization's value for one of the run's `env_keys`
 or adds a new variable to the app process. Names must match
 `[A-Za-z_][A-Za-z0-9_]{0,127}`. A session takes at most 32 overrides, each

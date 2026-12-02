@@ -334,6 +334,10 @@ type StartSessionOptions struct {
 	// the app's launch environment. Merged over LaunchVars; inline takes precedence.
 	LaunchEnv map[string]string
 
+	// SecretLaunchEnvKeys names the LaunchEnv entries whose values are secret.
+	// Mobile starts only; a Web start carries secrets in Web.SecretEnvVars.
+	SecretLaunchEnvKeys []string
+
 	// LaunchArguments are inline, non-secret iOS app argument tokens.
 	LaunchArguments []string
 
@@ -579,6 +583,7 @@ func (m *DeviceSessionManager) StartSession(
 	}
 	if len(opts.LaunchEnv) > 0 {
 		req.EnvVars = opts.LaunchEnv
+		req.SecretEnvVarKeys = opts.SecretLaunchEnvKeys
 	}
 	if len(opts.LaunchArguments) > 0 {
 		req.LaunchArguments = append([]string(nil), opts.LaunchArguments...)

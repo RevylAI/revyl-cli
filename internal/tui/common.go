@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/spinner"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/mattn/go-isatty"
@@ -652,4 +654,31 @@ func RunHub(version string, devMode bool) error {
 	)
 	_, err := p.Run()
 	return err
+}
+
+// secretEchoMode masks a value input while its variable is marked secret.
+func secretEchoMode(secret bool) textinput.EchoMode {
+	if secret {
+		return textinput.EchoPassword
+	}
+	return textinput.EchoNormal
+}
+
+// updateValueInput sends a key to a value input. While the input still holds
+// the stored-secret placeholder, whose characters masking hides, a key that
+// edits it replaces the whole placeholder instead of editing around it.
+func updateValueInput(input textinput.Model, msg tea.KeyMsg) (textinput.Model, tea.Cmd) {
+	if input.Value() != variableSecretMask {
+		return input.Update(msg)
+	}
+	keys := input.KeyMap
+	if key.Matches(msg, keys.DeleteCharacterBackward, keys.DeleteCharacterForward, keys.DeleteWordBackward,
+		keys.DeleteWordForward, keys.DeleteBeforeCursor, keys.DeleteAfterCursor) {
+		input.SetValue("")
+		return input, nil
+	}
+	if msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace || key.Matches(msg, keys.Paste) {
+		input.SetValue("")
+	}
+	return input.Update(msg)
 }

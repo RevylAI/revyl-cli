@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/revyl/cli/internal/api"
@@ -728,5 +729,121 @@ func TestLibraryModuleDetailMsgRoutesToLibraryMode(t *testing.T) {
 	}
 	if m.currentView != viewLibrary {
 		t.Fatalf("currentView should remain viewLibrary, got %v", m.currentView)
+	}
+}
+
+func TestLibraryVariablesSecretMasksTypedValue(t *testing.T) {
+	m := newLibraryHubModel()
+	m.libraryTab = libTabVariables
+	m = sendKey(t, m, "n")
+	m = sendSpecialKey(t, m, tea.KeyTab)
+	m = sendSpecialKey(t, m, tea.KeyCtrlS)
+	for _, r := range "hunter2" {
+		m = sendKey(t, m, string(r))
+	}
+
+	if m.varValueInput.Value() != "hunter2" {
+		t.Fatalf("expected value input to hold the typed value, got %q", m.varValueInput.Value())
+	}
+	if strings.Contains(m.varValueInput.View(), "hunter2") {
+		t.Fatal("secret value should not render in plain text")
+	}
+
+	m = sendSpecialKey(t, m, tea.KeyCtrlS)
+	if !strings.Contains(m.varValueInput.View(), "hunter2") {
+		t.Fatal("value should render in plain text once secret is turned off")
+	}
+}
+
+func TestLibraryVariablesEditExistingSecretMasksValue(t *testing.T) {
+	m := newLibraryHubModel()
+	m.libraryTab = libTabVariables
+	m.varItems[0].IsSecret = true
+	m = sendKey(t, m, "e")
+	if m.varValueInput.EchoMode != textinput.EchoPassword {
+		t.Fatal("expected an existing secret's value input to be masked")
+	}
+
+	m = sendSpecialKey(t, m, tea.KeyEsc)
+	m.varItems[0].IsSecret = false
+	m = sendKey(t, m, "e")
+	if m.varValueInput.EchoMode != textinput.EchoNormal {
+		t.Fatal("expected a plain variable's value input to be unmasked")
+	}
+}
+
+func TestLibraryLaunchVarsSecretMasksTypedValue(t *testing.T) {
+	m := newLibraryHubModel()
+	m.libraryTab = libTabLaunchVars
+	m = sendKey(t, m, "n")
+	m = sendSpecialKey(t, m, tea.KeyTab)
+	m = sendSpecialKey(t, m, tea.KeyCtrlS)
+	for _, r := range "hunter2" {
+		m = sendKey(t, m, string(r))
+	}
+
+	if m.launchVarValueInput.Value() != "hunter2" {
+		t.Fatalf("expected value input to hold the typed value, got %q", m.launchVarValueInput.Value())
+	}
+	if strings.Contains(m.launchVarValueInput.View(), "hunter2") {
+		t.Fatal("secret value should not render in plain text")
+	}
+
+	m = sendSpecialKey(t, m, tea.KeyCtrlS)
+	if !strings.Contains(m.launchVarValueInput.View(), "hunter2") {
+		t.Fatal("value should render in plain text once secret is turned off")
+	}
+}
+
+func TestLibraryLaunchVarsEditExistingSecretMasksValue(t *testing.T) {
+	m := newLibraryHubModel()
+	m.libraryTab = libTabLaunchVars
+	m.launchVarItems[0].IsSecret = true
+	m.launchVarItems[0].Value = ""
+	m = sendKey(t, m, "e")
+	if m.launchVarValueInput.EchoMode != textinput.EchoPassword {
+		t.Fatal("expected an existing secret's value input to be masked")
+	}
+}
+
+func TestLibraryVariablesTypingReplacesSecretPlaceholder(t *testing.T) {
+	m := newLibraryHubModel()
+	m.libraryTab = libTabVariables
+	m.varItems[0].IsSecret = true
+	m = sendKey(t, m, "e")
+	m = sendSpecialKey(t, m, tea.KeyTab)
+	for _, r := range "new" {
+		m = sendKey(t, m, string(r))
+	}
+	if m.varValueInput.Value() != "new" {
+		t.Fatalf("expected typing to replace the secret placeholder, got %q", m.varValueInput.Value())
+	}
+}
+
+func TestLibraryLaunchVarsBackspaceClearsSecretPlaceholder(t *testing.T) {
+	m := newLibraryHubModel()
+	m.libraryTab = libTabLaunchVars
+	m.launchVarItems[0].IsSecret = true
+	m.launchVarItems[0].Value = ""
+	m = sendKey(t, m, "e")
+	m = sendSpecialKey(t, m, tea.KeyTab)
+	m = sendSpecialKey(t, m, tea.KeyBackspace)
+	if m.launchVarValueInput.Value() != "" {
+		t.Fatalf("expected backspace to clear the secret placeholder, got %q", m.launchVarValueInput.Value())
+	}
+	m = sendKey(t, m, "s")
+	if m.launchVarValueInput.Value() != "s" {
+		t.Fatalf("expected the value input to hold the typed value, got %q", m.launchVarValueInput.Value())
+	}
+}
+func TestLibraryVariablesCtrlHClearsSecretPlaceholder(t *testing.T) {
+	m := newLibraryHubModel()
+	m.libraryTab = libTabVariables
+	m.varItems[0].IsSecret = true
+	m = sendKey(t, m, "e")
+	m = sendSpecialKey(t, m, tea.KeyTab)
+	m = sendSpecialKey(t, m, tea.KeyCtrlH)
+	if m.varValueInput.Value() != "" {
+		t.Fatalf("expected ctrl+h to clear the secret placeholder, got %q", m.varValueInput.Value())
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -414,8 +415,7 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid --orientation value %q: must be 'portrait' or 'landscape'", runOrientation)
 	}
 
-	// Parse --launch-env KEY=VALUE flags
-	launchEnvVars, err := parseLaunchEnvVars(runLaunchEnv)
+	launchEnvVars, secretLaunchEnvKeys, err := parseLaunchEnvWithSecrets(runLaunchEnv)
 	if err != nil {
 		return err
 	}
@@ -548,6 +548,7 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 		Orientation:                runOrientation,
 		FailFast:                   failFastPtr,
 		LaunchEnvVars:              launchEnvVars,
+		SecretLaunchEnvKeys:        secretLaunchEnvKeys,
 		VariableOverrides:          variableOverrides,
 		LaunchVars:                 append([]string(nil), runLaunchVars...),
 		LaunchArgSets:              append([]string(nil), runLaunchArgSets...),
@@ -1154,7 +1155,7 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 	if len(variableOverrides) > 0 {
 		ui.PrintInfo("Runtime Vars: %d", len(variableOverrides))
 	}
-	launchEnvVars, err := parseLaunchEnvVars(runLaunchEnv)
+	launchEnvVars, secretLaunchEnvKeys, err := parseLaunchEnvWithSecrets(runLaunchEnv)
 	if err != nil {
 		return err
 	}
@@ -1243,6 +1244,7 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 			LaunchArgSets:              runLaunchArgSets,
 			DisableInheritedLaunchVars: runDisableInheritedLaunchVars,
 			LaunchEnvVars:              launchEnvVars,
+			SecretLaunchEnvKeys:        secretLaunchEnvKeys,
 			LaunchArguments:            runLaunchArguments,
 			TestDefinitionFiles:        checkoutUpload.RequestFiles(),
 		})
@@ -1319,6 +1321,7 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 		LaunchArgSets:              runLaunchArgSets,
 		DisableInheritedLaunchVars: runDisableInheritedLaunchVars,
 		LaunchEnvVars:              launchEnvVars,
+		SecretLaunchEnvKeys:        secretLaunchEnvKeys,
 		LaunchArguments:            runLaunchArguments,
 		TestDefinitionFiles:        checkoutUpload.RequestFiles(),
 		OnTaskStarted: func(id string) {
@@ -1716,6 +1719,60 @@ func parseLaunchEnvVars(pairs []string) (map[string]string, error) {
 		out[key] = kv[1]
 	}
 	return out, nil
+}
+
+// splitLaunchEnvEntries splits --launch-env entries into plain KEY=VALUE values
+// and secret NAME values, read from the local environment variable NAME so
+// they never appear on argv or in output.
+func splitLaunchEnvEntries(entries []string) (map[string]string, map[string]string, error) {
+	var plainEntries []string
+	secret := map[string]string{}
+	for _, entry := range entries {
+		if strings.Contains(entry, "=") {
+			plainEntries = append(plainEntries, entry)
+			continue
+		}
+		name := strings.TrimSpace(entry)
+		value, ok := os.LookupEnv(name)
+		if !ok || value == "" {
+			return nil, nil, fmt.Errorf("--launch-env %s reads the local environment variable %s, which is unset or empty", name, name)
+		}
+		secret[name] = value
+	}
+	plain, err := parseLaunchEnvVars(plainEntries)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(secret) == 0 {
+		secret = nil
+	}
+	return plain, secret, nil
+}
+
+// parseLaunchEnvWithSecrets parses --launch-env entries into every value by key
+// and the sorted keys whose values are secret, which reports and run logs then
+// record by key only.
+func parseLaunchEnvWithSecrets(entries []string) (map[string]string, []string, error) {
+	values, secret, err := splitLaunchEnvEntries(entries)
+	if err != nil || len(secret) == 0 {
+		return values, nil, err
+	}
+	if values == nil {
+		values = make(map[string]string, len(secret))
+	}
+	secretKeys := make([]string, 0, len(secret))
+	for name, value := range secret {
+		if err := launchenv.KeyError(name); err != nil {
+			return nil, nil, fmt.Errorf("invalid --launch-env %q: %w", name, err)
+		}
+		if _, isPlain := values[name]; isPlain {
+			return nil, nil, fmt.Errorf("--launch-env %s is given both as %s=VALUE and as a secret name; pass it once", name, name)
+		}
+		values[name] = value
+		secretKeys = append(secretKeys, name)
+	}
+	slices.Sort(secretKeys)
+	return values, secretKeys, nil
 }
 
 // parseLocation parses a "lat,lng" string into float64 values.

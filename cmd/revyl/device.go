@@ -1118,7 +1118,7 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 		}
 		disableInheritedLaunchVars, _ := cmd.Flags().GetBool("no-inherited-launch-vars")
 		launchEnv := getExactStringArrayFlag(cmd, "launch-env")
-		launchEnvVars, err := parseLaunchEnvVars(launchEnv)
+		launchEnvVars, secretLaunchEnvKeys, err := parseLaunchEnvWithSecrets(launchEnv)
 		if err != nil {
 			return err
 		}
@@ -1304,6 +1304,7 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 			LaunchArgSets:              launchArgSets,
 			DisableInheritedLaunchVars: disableInheritedLaunchVars,
 			LaunchEnv:                  launchEnvVars,
+			SecretLaunchEnvKeys:        secretLaunchEnvKeys,
 			LaunchArguments:            launchArguments,
 			InitialLocale:              initialLocale,
 			InitialOrientation:         initialOrientation,
@@ -4293,7 +4294,7 @@ func init() {
 	deviceStartCmd.Flags().StringArray("launch-arg-set", nil, "Stored iOS argument-set name or ID to apply (repeatable)")
 	deviceStartCmd.Flags().StringArray("launch-arg", nil, "Inline non-secret iOS app argument token (repeatable; order preserved)")
 	deviceStartCmd.Flags().Bool("no-inherited-launch-vars", false, "Ignore REVYL_INHERITED_LAUNCH_ENV_VAR_IDS entirely; explicit launch variables still apply")
-	deviceStartCmd.Flags().StringArray("launch-env", nil, "Inline launch environment variable as KEY=VALUE applied to the app launch (repeatable; overrides --launch-var). On platform web, NAME alone sends the local variable NAME as a secret")
+	deviceStartCmd.Flags().StringArray("launch-env", nil, "Inline launch environment variable as KEY=VALUE applied to the app launch (repeatable; overrides --launch-var). NAME alone sends the local environment variable NAME as a secret, which reports record by key only")
 	deviceStartCmd.Flags().String("locale", "", "Initial device locale identifier (e.g. en_US, fr_FR)")
 	deviceStartCmd.Flags().String("orientation", "", "Initial device orientation (portrait or landscape)")
 	deviceStartCmd.Flags().String("font-size", "", "Initial text size: on an iOS simulator a content size code (xs, s, m, l, xl, xxl, xxxl, ax-m to ax-xxxl; l is the default, and no code is exactly 200%: ax-l puts body text at about 194% of the default and ax-xl at about 235%), on an Android emulator a scale from 0.5 to 2.0 (1.0 is the default, 2.0 is exactly 200% and the largest). For a 200% text-size check, use 2.0 on Android; on iOS ax-xl is the first code at or above 200% for body text, and ax-l is just under")
