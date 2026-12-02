@@ -28,9 +28,8 @@ counts against that lane, a computer takes one slot of the budget its iOS
 sessions use, and the sessions hosted inside it take none. On Pro, the
 `computer_limit` refusal also names adding a device and links to Billing; see
 [Billing](billing.md). A computer runs for
-two hours from creation unless create asks for up to 24 hours with `--timeout`.
-An organization may run at most 2 computers longer than two hours at once unless Revyl raised its limit;
-asking for a third answers `computer_long_limit` (HTTP 429). Like a device start, create
+two hours from creation unless create asks for up to 24 hours with `--timeout`;
+a longer lifetime takes the same one slot. Like a device start, create
 also needs the payer's compute credits and fails with a billing error
 (HTTP 402) when they are exhausted or unpaid. Organization Viewers cannot
 create, run operations on or stop a computer (`forbidden`). A computer keeps that slot until its cleanup is confirmed, so a
@@ -664,7 +663,7 @@ Without `--json`, the CLI prints the sentence below in place of the code; with
 | `inaccessible` | 404 | No computer or live snapshot in your organization has that ID or name. | Check it with `list --persistent` or `snapshot list`. |
 
 Create and start can also answer the refusals every computer can, such as
-`computer_limit`, `computer_long_limit`, `lifetime_unsupported` or a billing
+`computer_limit`, `lifetime_unsupported` or a billing
 error; see [Bounds and output](#bounds-and-output). Organization Viewers can
 list and read persistent computers and snapshots but get `forbidden` on every
 change.
@@ -1092,8 +1091,7 @@ serves a lifetime that long yet, create answers `lifetime_unsupported` (HTTP
 lifetime the server allows and a live host serves, and the CLI
 prints it as the largest `--timeout` to retry with. `revyl computer extend C1 --timeout DURATION` moves `expires_at` to at least
 DURATION from now, never earlier and never past 24 hours from creation; repeating
-it is safe. Extending past two hours counts toward the limit of 2 long computers
-(`computer_long_limit`). A computer whose host predates extend answers
+it is safe. A computer whose host predates extend answers
 `extend_unsupported` (HTTP 409) and keeps its expiry. Hosted app sessions started
 before an extend keep the expiry they started with. The returned `expires_at` is
 authoritative. Operations accept

@@ -580,7 +580,7 @@ wheels = [
 
 [[package]]
 name = "revyl"
-version = "0.2.134"
+version = "0.2.135"
 source = { editable = "." }
 
 [package.dev-dependencies]

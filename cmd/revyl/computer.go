@@ -261,8 +261,6 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 				switch refusal.Code {
 				case "computer_limit":
 					refusal.Message = computerLimitMessage
-				case "computer_long_limit":
-					refusal.Message = computerLongLimitMessage
 				case "computer_not_enabled":
 					refusal.Message = computerNotEnabledMessage(osName, refusal)
 				case "display_unsupported":
@@ -485,13 +483,8 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			}
 			report, err := client.ExtendComputerRun(cmd.Context(), id, seconds)
 			var refusal *api.APIError
-			if jsonOutput, _ := cmd.Flags().GetBool("json"); !jsonOutput && errors.As(err, &refusal) {
-				switch refusal.Code {
-				case "computer_long_limit":
-					refusal.Message = computerLongLimitMessage
-				case "extend_unsupported":
-					refusal.Message = computerExtendUnsupportedMessage
-				}
+			if jsonOutput, _ := cmd.Flags().GetBool("json"); !jsonOutput && errors.As(err, &refusal) && refusal.Code == "extend_unsupported" {
+				refusal.Message = computerExtendUnsupportedMessage
 			}
 			return report, err
 		})
