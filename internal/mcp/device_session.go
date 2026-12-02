@@ -889,9 +889,15 @@ func (m *DeviceSessionManager) StartSession(
 	return idx, session, nil
 }
 
-// sessionProfileRunWait bounds how long a start waits for its session profile
-// once the hosted runner runs it; the script itself has five minutes.
-const sessionProfileRunWait = 10 * time.Minute
+// hostedSessionProfileSetupBudget is a hosted run's whole setup time,
+// HOSTED_SESSION_PROFILE_SETUP_SECONDS in cognisim_schemas, which a start
+// waits out from when the run starts when its backend reports no setup deadline.
+const hostedSessionProfileSetupBudget = 15 * time.Minute
+
+// sessionProfileSetupDeadlineSettlement is how long past a run's setup deadline
+// a start keeps waiting to see how the run ended: the session's worker ends the
+// session at the deadline, and Revyl reconciles timed-out work once a minute.
+const sessionProfileSetupDeadlineSettlement = 2 * time.Minute
 
 // sessionProfileBadReadLimit is how many reads in a row that refuse the
 // session or omit its profile end a profile wait.
@@ -899,17 +905,22 @@ const sessionProfileBadReadLimit = 3
 
 // awaitSessionProfile polls the session until its hosted profile run
 // succeeds, reporting each new status to onStatus. A pending run waits as long
-// as a queued device does, and a running one at most sessionProfileRunWait.
+// as a queued device does; once the run reports its setup deadline the wait
+// ends sessionProfileSetupDeadlineSettlement after it, and a running run from
+// a backend that reports none waits hostedSessionProfileSetupBudget plus that.
 // The caller stops the session when it returns an error.
 func (m *DeviceSessionManager) awaitSessionProfile(ctx context.Context, sessionID string, report api.SessionProfileReport, onStatus func(api.SessionProfileReport)) error {
 	deadline := time.Now().Add(deviceWorkerReadyTimeout)
 	var lastStatus api.SessionProfileReportStatus
 	badReads := 0
 	for {
+		if report.SessionProfileSetupDeadlineAt != nil {
+			deadline = report.SessionProfileSetupDeadlineAt.Add(sessionProfileSetupDeadlineSettlement)
+		}
 		if report.Status != lastStatus {
 			lastStatus = report.Status
-			if report.Status == api.SessionProfileReportStatusRunning {
-				deadline = time.Now().Add(sessionProfileRunWait)
+			if report.Status == api.SessionProfileReportStatusRunning && report.SessionProfileSetupDeadlineAt == nil {
+				deadline = time.Now().Add(hostedSessionProfileSetupBudget + sessionProfileSetupDeadlineSettlement)
 			}
 			if onStatus != nil {
 				onStatus(report)

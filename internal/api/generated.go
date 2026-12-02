@@ -14786,7 +14786,10 @@ type SessionProfileReport struct {
 
 	// Outcome Once the run has ended, how: script_failed is a nonzero exit, script_timed_out the script's time limit, script_unavailable a missing script or project root at the commit, output_invalid an output file that broke a rule, runner_failed a failure on Revyl's side or of the checkout, script_execution_unknown a runner lost after the script was allowed to run, so whether it ran is unknown, and cancelled_before_script_execution a session that ended before the script ran.
 	Outcome *SessionProfileReportOutcome `json:"outcome,omitempty"`
-	Status  SessionProfileReportStatus   `json:"status"`
+
+	// SessionProfileSetupDeadlineAt When the hosted run's setup time runs out: set once, when the run is first started, and never moved. Absent until then, and from a backend that sets none.
+	SessionProfileSetupDeadlineAt *time.Time                 `json:"session_profile_setup_deadline_at,omitempty"`
+	Status                        SessionProfileReportStatus `json:"status"`
 }
 
 // SessionProfileReportOutcome Once the run has ended, how: script_failed is a nonzero exit, script_timed_out the script's time limit, script_unavailable a missing script or project root at the commit, output_invalid an output file that broke a rule, runner_failed a failure on Revyl's side or of the checkout, script_execution_unknown a runner lost after the script was allowed to run, so whether it ran is unknown, and cancelled_before_script_execution a session that ended before the script ran.
