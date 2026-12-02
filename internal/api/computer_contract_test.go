@@ -227,6 +227,35 @@ func TestComputerPersistentLifetimeTooShortNamesTheMinimum(t *testing.T) {
 	}
 }
 
+func TestComputerInvalidRequestNamesTheField(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"detail":"invalid_request","errors":[{"field":"body.os","reason":"literal_error","message":"Input should be 'macos' or 'linux'"}]}`: "computer request refused: invalid_request: body.os: Input should be 'macos' or 'linux'",
+		`{"detail":"invalid_request"}`: "computer request refused: invalid_request",
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(422); _, _ = w.Write([]byte(body)) }))
+		_, err := NewClientWithBaseURL("fixture-key", server.URL).GetComputerRun(context.Background(), uuid.New())
+		server.Close()
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.Code != "invalid_request" || apiErr.Message != want {
+			t.Fatalf("%s surfaced as %v", body, err)
+		}
+	}
+}
+
+func TestComputerStartWhileLastRunSettlesSaysWhenToRetry(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "42")
+		w.WriteHeader(409)
+		_, _ = w.Write([]byte(`{"detail":"run_conflict","reason":"previous_run_settling"}`))
+	}))
+	defer server.Close()
+	_, err := NewClientWithBaseURL("fixture-key", server.URL).GetComputerRun(context.Background(), uuid.New())
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Code != "run_conflict" || apiErr.RefusalReason != "previous_run_settling" || apiErr.RetryAfter.Seconds() != 42 || apiErr.Hint != "Retry the start in about 42s." {
+		t.Fatalf("settling refusal surfaced as %+v", apiErr)
+	}
+}
+
 func TestComputerGuestPathValidation(t *testing.T) {
 	for _, path := range []string{"", "/absolute", "../escape", "a/../b", "a//b", "a/./b", "a\\b", "a:b", "a\n", strings.Repeat("a", 1025)} {
 		if ValidateComputerPath(path) == nil {

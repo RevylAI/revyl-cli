@@ -236,6 +236,23 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 					refusal.Message = "a persistent computer stops to save its disk before its lifetime ends, so it needs a timeout of at least " + minimum
 					refusal.Hint = "Pass --timeout " + minimum + " or longer."
 				}
+				if refusal.Code == "invalid_request" && safe.MinTimeoutSeconds == nil && safe.Errors != nil {
+					for _, issue := range *safe.Errors {
+						if computerRefusalNameValid(issue.Field) && computerRefusalNameValid(issue.Message) {
+							refusal.ValidationIssues = append(refusal.ValidationIssues, APIValidationIssue{Field: issue.Field, Message: issue.Message, Type: issue.Reason})
+						}
+					}
+					if len(refusal.ValidationIssues) > 0 {
+						first := refusal.ValidationIssues[0]
+						refusal.Message = "computer request refused: invalid_request: " + first.Field + ": " + first.Message
+					}
+				}
+				if refusal.Code == "run_conflict" && safe.Reason != nil && *safe.Reason == ComputerAPIErrorReasonPreviousRunSettling {
+					refusal.RefusalReason = string(ComputerAPIErrorReasonPreviousRunSettling)
+					refusal.RetryAfter = ParseRetryAfter(response.Header.Get("Retry-After"))
+					refusal.Message = "the computer's last run is still stopping, so nothing was started"
+					refusal.Hint = "Retry the start in " + computerRetryWait(refusal.RetryAfter, 15*time.Second) + "."
+				}
 				if repository := safe.Repository; refusal.Code == "repository_unavailable" && repository != nil && computerRefusalNameValid(*repository) {
 					branch := "the default branch"
 					if name := safe.GitBranchName; name != nil && computerRefusalNameValid(*name) {

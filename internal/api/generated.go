@@ -2537,14 +2537,17 @@ func (e ComputerAPIErrorPhase) Valid() bool {
 
 // Defines values for ComputerAPIErrorReason.
 const (
-	ComputerAPIErrorReasonNoComputerHost ComputerAPIErrorReason = "no_computer_host"
-	ComputerAPIErrorReasonScreenStarting ComputerAPIErrorReason = "screen_starting"
+	ComputerAPIErrorReasonNoComputerHost      ComputerAPIErrorReason = "no_computer_host"
+	ComputerAPIErrorReasonPreviousRunSettling ComputerAPIErrorReason = "previous_run_settling"
+	ComputerAPIErrorReasonScreenStarting      ComputerAPIErrorReason = "screen_starting"
 )
 
 // Valid indicates whether the value is a known member of the ComputerAPIErrorReason enum.
 func (e ComputerAPIErrorReason) Valid() bool {
 	switch e {
 	case ComputerAPIErrorReasonNoComputerHost:
+		return true
+	case ComputerAPIErrorReasonPreviousRunSettling:
 		return true
 	case ComputerAPIErrorReasonScreenStarting:
 		return true
@@ -10131,6 +10134,9 @@ type ComputerAPIError struct {
 	Code   *ComputerAPIErrorCode   `json:"code,omitempty"`
 	Detail ComputerAPIError_Detail `json:"detail"`
 
+	// Errors With invalid_request, each field the request got wrong and why, when Revyl can name it.
+	Errors *[]ComputerRequestError `json:"errors,omitempty"`
+
 	// GitBranchName With repository_unavailable, the branch Revyl couldn't read; absent when the failed read wasn't of a named branch.
 	GitBranchName *string `json:"git_branch_name,omitempty"`
 
@@ -10150,7 +10156,7 @@ type ComputerAPIError struct {
 	Offer *ComputerLimitOffer    `json:"offer,omitempty"`
 	Phase *ComputerAPIErrorPhase `json:"phase,omitempty"`
 
-	// Reason With runtime_unavailable, no_computer_host means no live host could take the computer, so nothing was created; retry after Retry-After.
+	// Reason With runtime_unavailable, no_computer_host means no live host could take the computer, so nothing was created; retry after Retry-After. With run_conflict, previous_run_settling means the computer's last run is still stopping or reporting its save, so nothing was started; retry after Retry-After.
 	Reason *ComputerAPIErrorReason `json:"reason,omitempty"`
 
 	// Repository With repository_unavailable, the namespace/name of the repository holding the session profile Revyl couldn't read.
@@ -10183,7 +10189,7 @@ type ComputerAPIErrorMessage string
 // ComputerAPIErrorPhase defines model for ComputerAPIError.Phase.
 type ComputerAPIErrorPhase string
 
-// ComputerAPIErrorReason With runtime_unavailable, no_computer_host means no live host could take the computer, so nothing was created; retry after Retry-After.
+// ComputerAPIErrorReason With runtime_unavailable, no_computer_host means no live host could take the computer, so nothing was created; retry after Retry-After. With run_conflict, previous_run_settling means the computer's last run is still stopping or reporting its save, so nothing was started; retry after Retry-After.
 type ComputerAPIErrorReason string
 
 // ComputerATIFAgent defines model for ComputerATIFAgent.
@@ -11081,6 +11087,18 @@ type ComputerReportDetailRelease string
 
 // ComputerReportDetailState defines model for ComputerReportDetail.State.
 type ComputerReportDetailState string
+
+// ComputerRequestError One part of a request refused as invalid_request, and why.
+type ComputerRequestError struct {
+	// Field Where the request is wrong: body for the body as a whole, a dotted body field such as body.display.width, query.<parameter> or path.<parameter>.
+	Field string `json:"field"`
+
+	// Message The reason in a sentence.
+	Message string `json:"message"`
+
+	// Reason A stable machine-readable reason, such as missing, literal_error, string_too_long, too_large or unknown_parameter.
+	Reason string `json:"reason"`
+}
 
 // ComputerRunCreate defines model for ComputerRunCreate.
 type ComputerRunCreate struct {
