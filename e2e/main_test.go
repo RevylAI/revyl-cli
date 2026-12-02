@@ -66,7 +66,12 @@ func TestMain(m *testing.M) {
 	fmt.Fprintf(os.Stderr, "\n")
 	fmt.Fprintf(os.Stderr, "  Building CLI binary...\n")
 
-	buildCmd := exec.Command("go", "build", "-o", revylBin, "./cmd/revyl")
+	cliVersion, err := os.ReadFile(filepath.Join(cliRoot, "VERSION"))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "FATAL: failed to read CLI version: %v\n", err)
+		os.Exit(1)
+	}
+	buildCmd := exec.Command("go", "build", "-ldflags", "-X main.version="+strings.TrimSpace(string(cliVersion)), "-o", revylBin, "./cmd/revyl")
 	buildCmd.Dir = cliRoot
 	buildCmd.Stderr = os.Stderr
 	if err := buildCmd.Run(); err != nil {
