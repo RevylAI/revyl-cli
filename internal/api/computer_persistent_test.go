@@ -121,3 +121,74 @@ func TestPersistentComputerResponsesBindToTheRequestedComputer(t *testing.T) {
 		})
 	}
 }
+
+func TestPersistentComputerStartWaitFollowsARestoreThatReplacedItsStart(t *testing.T) {
+	previousPoll, previousGrace := computerPersistentPollInterval, computerPersistentRestartGrace
+	computerPersistentPollInterval, computerPersistentRestartGrace = time.Millisecond, time.Millisecond
+	t.Cleanup(func() { computerPersistentPollInterval, computerPersistentRestartGrace = previousPoll, previousGrace })
+	for name, test := range map[string]struct {
+		reads []string
+		want  PersistentComputerStatusState
+	}{
+		"replaced_by_a_restore": {[]string{"stopped", "starting", "running"}, PersistentComputerStatusStateRunning},
+		"reread_unavailable":    {[]string{"stopped", "unavailable", "starting", "running"}, PersistentComputerStatusStateRunning},
+		"stopped_for_good":      {[]string{"stopped", "stopped"}, PersistentComputerStatusStateStopped},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var mu sync.Mutex
+			reads := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				defer mu.Unlock()
+				state := test.reads[min(reads, len(test.reads)-1)]
+				reads++
+				if state == "unavailable" {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					_ = json.NewEncoder(w).Encode(map[string]any{"detail": "evidence_unavailable"})
+					return
+				}
+				body := computerValidReportJSON()
+				body["persistent"] = computerPersistentJSON(state, "2026-10-10T00:04:00Z")
+				_ = json.NewEncoder(w).Encode(body)
+			}))
+			defer server.Close()
+			client := NewClientWithBaseURL("fixture-key", server.URL)
+			var starting PersistentComputerStatus
+			raw, _ := json.Marshal(computerPersistentJSON("starting", "2026-10-10T00:04:00Z"))
+			if err := json.Unmarshal(raw, &starting); err != nil {
+				t.Fatal(err)
+			}
+
+			status, err := client.AwaitPersistentComputerStart(context.Background(), &starting)
+
+			if err != nil || status.State != test.want || reads != len(test.reads) {
+				t.Fatalf("start wait returned %v, %v after %d reads, want %s after %d", status, err, reads, test.want, len(test.reads))
+			}
+		})
+	}
+}
+
+func TestPersistentComputerStartWaitEndingBeforeItConfirmsAStopReturnsItStarting(t *testing.T) {
+	previousPoll, previousGrace := computerPersistentPollInterval, computerPersistentRestartGrace
+	computerPersistentPollInterval, computerPersistentRestartGrace = time.Millisecond, time.Hour
+	t.Cleanup(func() { computerPersistentPollInterval, computerPersistentRestartGrace = previousPoll, previousGrace })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := computerValidReportJSON()
+		body["persistent"] = computerPersistentJSON("stopped", "2026-10-10T00:04:00Z")
+		_ = json.NewEncoder(w).Encode(body)
+	}))
+	defer server.Close()
+	var starting PersistentComputerStatus
+	raw, _ := json.Marshal(computerPersistentJSON("starting", "2026-10-10T00:04:00Z"))
+	if err := json.Unmarshal(raw, &starting); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	status, err := NewClientWithBaseURL("fixture-key", server.URL).AwaitPersistentComputerStart(ctx, &starting)
+
+	if err != nil || status.State != PersistentComputerStatusStateStarting {
+		t.Fatalf("start wait ending inside its grace returned %v, %v, want starting", status, err)
+	}
+}

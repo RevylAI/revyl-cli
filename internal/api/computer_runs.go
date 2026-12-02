@@ -35,6 +35,11 @@ var computerReleasePollInterval = time.Second
 
 var computerPersistentPollInterval = 2 * time.Second
 
+// computerPersistentRestartGrace covers an older backend that stops a computer
+// for a moment while it replaces a start that waited for its host with a
+// restore, before the restore makes the computer starting again.
+var computerPersistentRestartGrace = 5 * time.Second
+
 func (c *Client) CreateComputerRun(ctx context.Context, request ComputerRunCreate) (*ComputerReport, error) {
 	return c.CreateComputerRunOnHost(ctx, request, "")
 }
@@ -418,18 +423,59 @@ func (c *Client) AwaitPersistentComputer(ctx context.Context, status *Persistent
 			return status, nil
 		case <-time.After(computerPersistentPollInterval):
 		}
-		detail, err := c.GetComputerRun(ctx, status.ComputerId)
-		var apiErr *APIError
+		read, err := c.readPersistentComputer(ctx, status.ComputerId)
 		switch {
-		case err == nil && detail.Persistent != nil && detail.Persistent.ComputerId == status.ComputerId:
-			status = detail.Persistent
-		case err == nil:
-			return nil, errComputerResponse
+		case read != nil:
+			status = read
+		case err != nil:
+			return nil, err
 		case ctx.Err() != nil:
 			return status, nil
-		case errors.Is(err, errComputerReadFailed), errors.As(err, &apiErr) && (apiErr.Code == "evidence_unavailable" || apiErr.Code == "" && apiErr.StatusCode >= 500):
-		default:
-			return nil, err
+		}
+	}
+	return status, nil
+}
+
+// readPersistentComputer reads a persistent computer's status once, returning
+// neither a status nor an error when the read failed transiently.
+func (c *Client) readPersistentComputer(ctx context.Context, id uuid.UUID) (*PersistentComputerStatus, error) {
+	detail, err := c.GetComputerRun(ctx, id)
+	var apiErr *APIError
+	switch {
+	case err == nil && detail.Persistent != nil && detail.Persistent.ComputerId == id:
+		return detail.Persistent, nil
+	case err == nil:
+		return nil, errComputerResponse
+	case ctx.Err() != nil, errors.Is(err, errComputerReadFailed), errors.As(err, &apiErr) && (apiErr.Code == "evidence_unavailable" || apiErr.Code == "" && apiErr.StatusCode >= 500):
+		return nil, nil
+	default:
+		return nil, err
+	}
+}
+
+// AwaitPersistentComputerStart waits until ctx ends while a persistent computer
+// is starting, following it onto any run that replaces its start. A starting
+// computer that then reads stopped is read again after
+// computerPersistentRestartGrace and waited on again when it is starting once
+// more; when ctx ends before that read, the stop is unconfirmed and the
+// computer's last starting status is returned.
+func (c *Client) AwaitPersistentComputerStart(ctx context.Context, status *PersistentComputerStatus) (*PersistentComputerStatus, error) {
+	for status.State == PersistentComputerStatusStateStarting {
+		starting := status
+		stopped, err := c.AwaitPersistentComputer(ctx, status, PersistentComputerStatusStateStarting)
+		if err != nil || stopped.State != PersistentComputerStatusStateStopped {
+			return stopped, err
+		}
+		status = nil
+		for wait := computerPersistentRestartGrace; status == nil; wait = computerPersistentPollInterval {
+			select {
+			case <-ctx.Done():
+				return starting, nil
+			case <-time.After(wait):
+			}
+			if status, err = c.readPersistentComputer(ctx, stopped.ComputerId); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return status, nil

@@ -292,7 +292,7 @@ command setup check-url --json --timeout=
 command setup report --json --outcome= --platform= --reason=
 command upgrade --check --force --json --prerelease
 command device
-command device start --all-branches --app= --app-id= --app-link= --app-url= --branch= --browser= --build-selection= --build-version-id= --commit= --computer= --cookies-file= --device --device-model= --device-name= --inference= --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --locale= --no-inherited-launch-vars --no-open --open --orientation= --os-version= --platform= --session-profile= --timeout= --url= --viewport=
+command device start --all-branches --app= --app-id= --app-link= --app-url= --appearance= --branch= --browser= --build-selection= --build-version-id= --commit= --computer= --cookies-file= --device --device-model= --device-name= --font-size= --inference= --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --locale= --no-inherited-launch-vars --no-open --open --orientation= --os-version= --platform= --session-profile= --timeout= --url= --viewport=
 command device stop --all --json --s= --session-id=
 command device screenshot --json --out= --s= --session-id=
 command device hierarchy --json --out= --s= --session-id=
@@ -339,6 +339,8 @@ command device requests --follow --interval= --json --no-follow --s= --session-i
 command device logs --follow --interval= --json --no-follow --s= --session-id=
 command device push --badge= --body= --bundle-id= --json --s= --session-id= --title=
 command device push apns --s= --session-id=
+command device set-font-size --json --s= --session-id=
+command device set-appearance --json --s= --session-id=
 command device set-fold-state --json --s= --session-id=
 command device permissions
 command device permissions set --bundle-id= --json --s= --session-id=
@@ -355,10 +357,11 @@ command device scroll --amount= --direction= --json --s= --session-id= --target=
 command device select --json --s= --session-id= --target= --x= --y=
 command device tunnel --json --s= --selector= --session-id=
 command computer --json
-command computer create --branch= --display= --from-checkout --from-snapshot= --id= --inference --os= --persistent --session-profile= --timeout= --wait --wait-timeout=
-command computer list --limit= --persistent
+command computer create --branch= --display= --from-checkout --from-snapshot= --id= --inference --label= --name= --os= --persistent --session-profile= --timeout= --wait --wait-timeout=
+command computer list --label= --limit= --name= --persistent
 command computer start --display= --no-inference --timeout= --wait --wait-timeout=
 command computer delete --yes
+command computer rename --clear
 command computer snapshot
 command computer snapshot save --description= --name=
 command computer snapshot list --limit=
@@ -373,11 +376,13 @@ command computer sessions --limit=
 command computer export --format= --out=
 command computer operation
 command computer operation get
-command computer exec --cwd= --env= --request-id= --stdin= --timeout=
+command computer exec --cwd= --env= --no-stream --request-id= --stdin= --stream --timeout=
 command computer files
 command computer files read --max-bytes= --request-id= --timeout=
 command computer files write --from= --request-id= --timeout=
 command computer files stat --request-id= --timeout=
+command computer upload --append
+command computer download
 command computer process
 command computer process list --max-items= --request-id= --timeout=
 command computer process inspect --request-id= --timeout=

@@ -387,7 +387,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			if err != nil || !wait {
 				return status, err
 			}
-			return awaitPersistentComputer(ctx, cmd, client, invocation, status, "waiting for the computer to become active", api.PersistentComputerStatusStateStarting)
+			return awaitPersistentComputerStart(ctx, cmd, client, invocation, status)
 		})
 	}
 	command.AddCommand(start)
@@ -864,6 +864,20 @@ func awaitPersistentComputer(ctx context.Context, cmd *cobra.Command, client *ap
 		fmt.Fprintln(cmd.ErrOrStderr(), waitText)
 	}
 	status, err := client.AwaitPersistentComputer(ctx, status, waiting...)
+	if err == nil && cmd.Context().Err() != nil {
+		return nil, cmd.Context().Err()
+	}
+	return status, err
+}
+
+// awaitPersistentComputerStart waits until ctx ends while a persistent
+// computer is starting, on its first run or one that replaced it.
+func awaitPersistentComputerStart(ctx context.Context, cmd *cobra.Command, client *api.Client, invocation *computerInvocation, status *api.PersistentComputerStatus) (*api.PersistentComputerStatus, error) {
+	invocation.waited = true
+	if status.State == api.PersistentComputerStatusStateStarting {
+		fmt.Fprintln(cmd.ErrOrStderr(), "waiting for the computer to become active")
+	}
+	status, err := client.AwaitPersistentComputerStart(ctx, status)
 	if err == nil && cmd.Context().Err() != nil {
 		return nil, cmd.Context().Err()
 	}
