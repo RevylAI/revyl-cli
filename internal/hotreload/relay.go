@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
@@ -30,6 +31,8 @@ var (
 	relayHeartbeatFailuresBeforeFatal = 5
 	relayReconnectFailureTimeout      = 90 * time.Second
 )
+
+const relayRestartReconnectJitterMax = 250 * time.Millisecond
 
 var relayHopByHopHeaders = map[string]bool{
 	"connection":               true,
@@ -249,10 +252,10 @@ func (r *relayRuntime) stop() {
 
 func (r *relayRuntime) readLoop() {
 	defer r.stop()
-	defer r.signalDisconnect(fmt.Errorf("relay websocket disconnected"))
 	for {
 		_, message, err := r.conn.ReadMessage()
 		if err != nil {
+			r.signalDisconnect(fmt.Errorf("relay websocket disconnected: %w", err))
 			return
 		}
 		var env relayEnvelope
@@ -836,6 +839,9 @@ type RelayTunnelBackend struct {
 	stopped         bool
 	disconnects     chan error
 	tcpBridge       *TCPBridge
+
+	restartReconnectJitter func() time.Duration
+	reconnectAfter         func(time.Duration) <-chan time.Time
 }
 
 func NewRelayTunnelBackend(client *api.Client, provider string) TunnelBackend {
@@ -1210,11 +1216,19 @@ func (r *RelayTunnelBackend) reconnectLoop(ctx context.Context) {
 			relayID := session.RelayID
 			r.log("[relay] connection lost: %v", err)
 			reconnectStarted := time.Now()
+			reconnectAfter := r.reconnectAfter
+			if reconnectAfter == nil {
+				reconnectAfter = time.After
+			}
+			reconnectDelay := relayReconnectBackoff
+			if isRelayServiceRestart(err) {
+				reconnectDelay = r.restartReconnectDelay()
+			}
 			for {
 				select {
 				case <-ctx.Done():
 					return
-				case <-time.After(relayReconnectBackoff):
+				case <-reconnectAfter(reconnectDelay):
 				}
 				if !r.currentRelayMatches(relayID) {
 					r.log("[relay] skipping stale reconnect for relay id=%s", relayID)
@@ -1239,6 +1253,7 @@ func (r *RelayTunnelBackend) reconnectLoop(ctx context.Context) {
 						})
 						return
 					}
+					reconnectDelay = relayReconnectBackoff
 					continue
 				}
 				currentRelayID := r.currentRelayID()
@@ -1250,6 +1265,13 @@ func (r *RelayTunnelBackend) reconnectLoop(ctx context.Context) {
 			}
 		}
 	}
+}
+
+func (r *RelayTunnelBackend) restartReconnectDelay() time.Duration {
+	if r.restartReconnectJitter != nil {
+		return r.restartReconnectJitter()
+	}
+	return rand.N(relayRestartReconnectJitterMax) // #nosec G404 -- jitter only spreads reconnect timing; it is not a security value
 }
 
 func (r *RelayTunnelBackend) currentRelayID() string {
@@ -1300,6 +1322,11 @@ func (r *RelayTunnelBackend) Stop() error {
 		}
 	}
 	return nil
+}
+
+func isRelayServiceRestart(err error) bool {
+	var closeErr *websocket.CloseError
+	return errors.As(err, &closeErr) && closeErr.Code == websocket.CloseServiceRestart
 }
 
 func isRelayNotFoundError(err error) bool {

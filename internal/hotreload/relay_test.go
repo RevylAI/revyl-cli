@@ -929,6 +929,117 @@ capturedOldSession:
 	assertNoRuntimeFailure(t, relayBackend.Failures())
 }
 
+func TestRelayReconnectDelayAfterDisconnect(t *testing.T) {
+	const restartJitter = 137 * time.Millisecond
+	tests := []struct {
+		name          string
+		dropFirstConn func(*websocket.Conn)
+		wantWaits     []time.Duration
+	}{
+		{
+			name: "service restart close reconnects after jitter then backs off",
+			dropFirstConn: func(conn *websocket.Conn) {
+				_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseServiceRestart, "relay restarting"), time.Now().Add(time.Second))
+			},
+			wantWaits: []time.Duration{restartJitter, relayReconnectBackoff},
+		},
+		{
+			name: "going away close keeps backoff",
+			dropFirstConn: func(conn *websocket.Conn) {
+				_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseGoingAway, ""), time.Now().Add(time.Second))
+			},
+			wantWaits: []time.Duration{relayReconnectBackoff, relayReconnectBackoff},
+		},
+		{
+			name:          "abnormal closure keeps backoff",
+			dropFirstConn: func(conn *websocket.Conn) { _ = conn.Close() },
+			wantWaits:     []time.Duration{relayReconnectBackoff, relayReconnectBackoff},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			waits := make(chan time.Duration, len(test.wantWaits)+1)
+			var attempts int32
+			firstConn := make(chan *websocket.Conn, 1)
+			reconnected := make(chan struct{})
+			upgrader := websocket.Upgrader{CheckOrigin: func(_ *http.Request) bool { return true }}
+			relayServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				attempt := atomic.AddInt32(&attempts, 1)
+				if attempt == 2 {
+					http.Error(w, "relay unavailable", http.StatusServiceUnavailable)
+					return
+				}
+				conn, err := upgrader.Upgrade(w, r, nil)
+				if err != nil {
+					t.Errorf("websocket upgrade: %v", err)
+					return
+				}
+				t.Cleanup(func() { _ = conn.Close() })
+				if attempt == 1 {
+					firstConn <- conn
+					return
+				}
+				close(reconnected)
+			}))
+			t.Cleanup(relayServer.Close)
+
+			relayBackend := &RelayTunnelBackend{
+				session: &api.HotReloadRelaySession{
+					RelayID:    "a-test",
+					ConnectURL: "ws" + strings.TrimPrefix(relayServer.URL, "http") + "/connect",
+				},
+				localPort:              freePort(t),
+				failures:               make(chan RuntimeFailure, 1),
+				disconnects:            make(chan error, 1),
+				restartReconnectJitter: func() time.Duration { return restartJitter },
+				reconnectAfter: func(d time.Duration) <-chan time.Time {
+					waits <- d
+					fired := make(chan time.Time, 1)
+					fired <- time.Time{}
+					return fired
+				},
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			loopDone := make(chan struct{})
+			t.Cleanup(func() {
+				cancel()
+				<-loopDone
+				relayBackend.mu.Lock()
+				runtime := relayBackend.runtime
+				relayBackend.mu.Unlock()
+				if runtime != nil {
+					runtime.stop()
+				}
+			})
+			if err := relayBackend.connectRuntime(ctx, relayBackend.localPort); err != nil {
+				t.Fatalf("connectRuntime() error = %v", err)
+			}
+			go func() {
+				defer close(loopDone)
+				relayBackend.reconnectLoop(ctx)
+			}()
+
+			test.dropFirstConn(<-firstConn)
+
+			for i, want := range test.wantWaits {
+				select {
+				case got := <-waits:
+					if got != want {
+						t.Fatalf("reconnect wait %d = %s, want %s", i+1, got, want)
+					}
+				case <-time.After(2 * time.Second):
+					t.Fatalf("timed out waiting for reconnect wait %d", i+1)
+				}
+			}
+			select {
+			case <-reconnected:
+			case <-time.After(2 * time.Second):
+				t.Fatal("relay agent did not reconnect")
+			}
+		})
+	}
+}
+
 func TestRelayRuntimeClassifiesLocalWebSocketConnectionRefused(t *testing.T) {
 	clientConn, serverConn := newRelayRuntimeTestWebSocket(t)
 	failures := make(chan RuntimeFailure, 1)
