@@ -1206,14 +1206,8 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 			if deviceModelFlag == "" {
 				return fmt.Errorf("--device-model and --os-version must both be provided")
 			}
-			targetCatalog := loadCommandDeviceTargetCatalog(cmd.Context(), cmd)
-			if osVersionFlag == "" {
-				osVersionFlag, err = defaultOSVersionForModel(cmd, targetCatalog, platform, deviceModelFlag)
-				if err != nil {
-					return err
-				}
-			}
-			if err := targetCatalog.ValidateDevicePair(platform, deviceModelFlag, osVersionFlag); err != nil {
+			osVersionFlag, err = resolveDeviceOSVersion(cmd, loadCommandDeviceTargetCatalog(cmd.Context(), cmd), platform, deviceModelFlag, osVersionFlag)
+			if err != nil {
 				return err
 			}
 			selectedDeviceModel = deviceModelFlag
@@ -4616,13 +4610,13 @@ func init() {
 	deviceCmd.AddCommand(devicePushCmd)
 }
 
-// defaultOSVersionForModel picks the newest runtime the device-target catalog
-// supports for a model when --device-model is given without --os-version, and
-// announces the choice.
-func defaultOSVersionForModel(cmd *cobra.Command, catalog *devicetargets.Catalog, platform, model string) (string, error) {
-	runtime, err := catalog.NewestRuntime(platform, model)
-	if err != nil {
-		return "", err
+// resolveDeviceOSVersion validates --device-model and --os-version against the
+// device-target catalog. Without --os-version it uses the newest runtime the
+// model supports and announces the choice.
+func resolveDeviceOSVersion(cmd *cobra.Command, catalog *devicetargets.Catalog, platform, model, osVersion string) (string, error) {
+	runtime, defaulted, err := catalog.ResolveRuntime(platform, model, osVersion)
+	if err != nil || !defaulted {
+		return runtime, err
 	}
 	ui.PrintInfo("Using %s for --device-model %q (the newest runtime it supports). Pass --os-version to choose another.", runtime, model)
 	recordAppliedDefault(cmd, appliedDefault{Flag: "os-version", Value: runtime, Reason: "newest_runtime_for_model"})

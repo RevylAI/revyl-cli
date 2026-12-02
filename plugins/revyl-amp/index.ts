@@ -314,6 +314,8 @@ export default async function (amp: PluginAPI) {
 				app_id: { type: 'string', description: "The app's ID from list_apps; installs its default build." },
 				build_id: { type: 'string', description: 'One exact build ID instead of the default build.' },
 				branch: { type: 'string', description: "Use this branch's newest completed build." },
+				device_model: { type: 'string', description: 'Device to start instead of the default, such as "iPhone 16" or "Pixel 7".' },
+				os_version: { type: 'string', description: 'OS version for device_model, such as "iOS 18.5". Defaults to the newest that model supports.' },
 				intent: { type: 'string', description: 'What the device is for, in a few plain words. No secrets or code.' },
 			},
 			required: ['platform'],

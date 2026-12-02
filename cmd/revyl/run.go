@@ -1625,15 +1625,10 @@ func resolveDeviceSelectionForTest(
 		return "", "", fmt.Errorf("test %s is a Web test, which runs in a desktop browser: drop --device-model, --os-version, and --device", testID)
 	}
 
-	targetCatalog := loadRuntimeDeviceTargetCatalog(cmd.Context(), client)
+	targetCatalog := devicetargets.LoadCatalog(cmd.Context(), client)
 	if !interactive {
-		if osVersion == "" {
-			osVersion, err = defaultOSVersionForModel(cmd, targetCatalog, test.Platform, deviceModel)
-			if err != nil {
-				return "", "", err
-			}
-		}
-		if err := targetCatalog.ValidateDevicePair(test.Platform, deviceModel, osVersion); err != nil {
+		osVersion, err = resolveDeviceOSVersion(cmd, targetCatalog, test.Platform, deviceModel, osVersion)
+		if err != nil {
 			return "", "", err
 		}
 		return deviceModel, osVersion, nil

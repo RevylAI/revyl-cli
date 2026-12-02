@@ -18,6 +18,7 @@ import (
 	"github.com/revyl/cli/internal/billingstatus"
 	"github.com/revyl/cli/internal/config"
 	startdevice "github.com/revyl/cli/internal/device"
+	"github.com/revyl/cli/internal/devicetargets"
 	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -195,7 +196,7 @@ func (s *Server) registerDeviceTools() {
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "start_device_session",
 		Meta:        s.workspaceToolMeta(),
-		Description: "Provision a cloud-hosted Android, iOS, or Web session. Web requires app_id and uses its latest URL build by default; url creates or reuses a URL build on that app. Returns session_id and viewer_url. Pass session_id to later device tools whenever several sessions may be live. When every device is busy the start waits for one and returns queue_notice. This tool always starts a standalone device, billed on its own; on a Revyl computer, run `revyl device start` there to start one inside it.",
+		Description: "Provision a cloud-hosted Android, iOS, or Web session. Web requires app_id and uses its latest URL build by default; url creates or reuses a URL build on that app. device_model and os_version pick an Android or iOS device, as revyl device start --device-model does. Returns session_id and viewer_url. Pass session_id to later device tools whenever several sessions may be live. When every device is busy the start waits for one and returns queue_notice. This tool always starts a standalone device, billed on its own; on a Revyl computer, run `revyl device start` there to start one inside it.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:           "Start Device Session",
 			DestructiveHint: boolPtr(false),
@@ -609,6 +610,8 @@ type StartDeviceSessionInput struct {
 	DisableInheritedLaunchVars bool                   `json:"disable_inherited_launch_vars,omitempty" jsonschema:"Ignore REVYL_INHERITED_LAUNCH_ENV_VAR_IDS entirely; explicit launch_vars still apply."`
 	TestID                     string                 `json:"test_id,omitempty" jsonschema:"Test ID to link session to"`
 	IdleTimeout                int                    `json:"idle_timeout,omitempty" jsonschema:"Idle timeout in seconds; when omitted, the project's session idle timeout, else 600 on Web and 900 on Android and iOS"`
+	DeviceModel                string                 `json:"device_model,omitempty" jsonschema:"iOS or Android device model (e.g. iPhone 16, Pixel 7); a model the device catalog does not offer is refused. Not available on Web."`
+	OsVersion                  string                 `json:"os_version,omitempty" jsonschema:"OS version for device_model (e.g. iOS 18.5, Android 14); needs device_model, defaults to the newest runtime that model supports, and an incompatible pair is refused"`
 	NoOpen                     bool                   `json:"no_open,omitempty" jsonschema:"Skip opening the local browser (default: false). The experimental workspace always skips local browser opening."`
 }
 
@@ -699,6 +702,8 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		DisableInheritedLaunchVars: input.DisableInheritedLaunchVars,
 		TestID:                     input.TestID,
 		IdleTimeout:                timeout,
+		DeviceModel:                normalizeOptionalToolInput(input.DeviceModel),
+		OsVersion:                  normalizeOptionalToolInput(input.OsVersion),
 	}
 	if platform == "web" || input.Viewport != nil {
 		opts.Web = &api.DeviceWebOptions{Viewport: input.Viewport}
@@ -710,6 +715,19 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		return nil, StartDeviceSessionOutput{Success: false, Error: err.Error()}, nil
 	}
 	var warnings []string
+	if opts.OsVersion != "" && opts.DeviceModel == "" {
+		return nil, StartDeviceSessionOutput{Success: false, Error: "os_version needs device_model; pass device_model, and os_version defaults to the newest runtime that model supports"}, nil
+	}
+	if opts.DeviceModel != "" {
+		var runtimeDefaulted bool
+		opts.OsVersion, runtimeDefaulted, err = devicetargets.LoadCatalog(ctx, s.sessionMgr.APIClient()).ResolveRuntime(platform, opts.DeviceModel, opts.OsVersion)
+		if err != nil {
+			return nil, StartDeviceSessionOutput{Success: false, Error: err.Error()}, nil
+		}
+		if runtimeDefaulted {
+			warnings = append(warnings, fmt.Sprintf("Using %s for device_model %q (the newest runtime it supports); pass os_version to choose another.", opts.OsVersion, opts.DeviceModel))
+		}
+	}
 	opts.OnWarning = func(warning string) { warnings = append(warnings, warning) }
 	opts.SessionProfile, err = s.sessionProfileStart(ctx, strings.TrimSpace(input.SessionProfile))
 	if err != nil {

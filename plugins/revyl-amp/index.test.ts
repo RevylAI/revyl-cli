@@ -104,6 +104,17 @@ test('starting a device returns its screen and adds Watch live and Stop devices 
 	)
 })
 
+test('starting a device passes the requested device model and OS version to the hosted server', async () => {
+	const loaded = loadPlugin(calls)
+	await plugin(loaded.amp as any)
+	const input = { platform: 'android', app_id: 'app-1', device_model: 'Pixel 7', os_version: 'Android 14' }
+	await loaded.tools.revyl_start_device.execute(input, loaded.ctx)
+
+	assert.deepEqual(calls.find((call) => call.name === 'revyl.start_device_session')?.input, input)
+	assert.ok(loaded.tools.revyl_start_device.inputSchema.properties.device_model)
+	assert.ok(loaded.tools.revyl_start_device.inputSchema.properties.os_version)
+})
+
 test('each live Watch button of one platform gets its own number, and stopped numbers are reused', async () => {
 	const loaded = loadPlugin(calls)
 	await plugin(loaded.amp as any)

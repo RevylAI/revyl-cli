@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -731,6 +732,92 @@ func TestStartDeviceSessionSendsLaunchEnv(t *testing.T) {
 	}
 	if !maps.Equal(sentEnv, want) {
 		t.Fatalf("start_device env_vars = %v, want %v", sentEnv, want)
+	}
+}
+
+func TestStartDeviceSessionSendsTheRequestedDeviceModelAndOSVersion(t *testing.T) {
+	const workflowID = "00000000-0000-0000-0000-000000000005"
+	const sessionID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa05"
+	const catalog = `{"platforms":{"ios":{"default_pair":{"model":"iPhone 16","runtime":"iOS 26.5"},"available_runtimes":["iOS 26.5","iOS 27.0"],"available_models":["iPhone 16","iPhone Air"],"compatible_runtimes":{"iPhone 16":["iOS 26.5","iOS 27.0"],"iPhone Air":["iOS 27.0"]}}}}`
+	for _, tc := range []struct {
+		name          string
+		input         StartDeviceSessionInput
+		wantModel     string
+		wantOSVersion string
+		wantWarnings  []string
+		wantError     string
+	}{
+		{name: "explicit pair", input: StartDeviceSessionInput{DeviceModel: "iPhone 16", OsVersion: "iOS 26.5"}, wantModel: "iPhone 16", wantOSVersion: "iOS 26.5"},
+		{
+			name:  "model alone takes its newest runtime",
+			input: StartDeviceSessionInput{DeviceModel: "iPhone 16"}, wantModel: "iPhone 16", wantOSVersion: "iOS 27.0",
+			wantWarnings: []string{`Using iOS 27.0 for device_model "iPhone 16" (the newest runtime it supports); pass os_version to choose another.`},
+		},
+		{name: "os version without a model", input: StartDeviceSessionInput{OsVersion: "iOS 27.0"}, wantError: "os_version needs device_model"},
+		{name: "incompatible pair", input: StartDeviceSessionInput{DeviceModel: "iPhone Air", OsVersion: "iOS 26.5"}, wantError: `incompatible ios target "iPhone Air" / "iOS 26.5"`},
+		{name: "unknown model", input: StartDeviceSessionInput{DeviceModel: "iPhone 99"}, wantError: `unsupported ios device model "iPhone 99"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var started []api.StartDeviceRequest
+			apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/api/v1/execution/device-targets":
+					_, _ = w.Write([]byte(catalog))
+				case "/api/v1/execution/start_device":
+					var body api.StartDeviceRequest
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Errorf("decode start_device body: %v", err)
+					}
+					started = append(started, body)
+					_, _ = fmt.Fprintf(w, `{"workflow_run_id":%q,"session_id":%q}`, workflowID, sessionID)
+				case "/api/v1/execution/streaming/worker-connection/" + workflowID:
+					_, _ = fmt.Fprintf(w, `{"status":"ready","workflow_run_id":%q,"worker_ws_url":%q}`, workflowID, "ws://"+r.Host+"/ws/stream")
+				case "/api/v1/execution/device-proxy/" + workflowID + "/health":
+					_, _ = w.Write([]byte(`{"status":"ok","device_connected":true}`))
+				case "/api/v1/telemetry/cli-traces":
+					w.WriteHeader(http.StatusNoContent)
+				default:
+					t.Errorf("unexpected API call: %s", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer apiServer.Close()
+			mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", apiServer.URL), t.TempDir())
+			t.Cleanup(func() {
+				mgr.mu.Lock()
+				defer mgr.mu.Unlock()
+				for _, timer := range mgr.idleTimers {
+					timer.Stop()
+				}
+			})
+			server := &Server{sessionMgr: mgr}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			input := tc.input
+			input.Platform, input.NoOpen, input.DisableInheritedLaunchVars = "ios", true, true
+
+			_, result, err := server.handleStartDeviceSession(ctx, nil, input)
+
+			if err != nil {
+				t.Fatalf("unexpected Go error: %v", err)
+			}
+			if tc.wantError != "" {
+				if result.Success || !strings.Contains(result.Error, tc.wantError) || len(started) != 0 {
+					t.Fatalf("result = %+v after %d starts, want refusal containing %q and no start", result, len(started), tc.wantError)
+				}
+				return
+			}
+			if !result.Success || len(started) != 1 {
+				t.Fatalf("result = %+v after %d starts, want one successful start", result, len(started))
+			}
+			if started[0].DeviceModel != tc.wantModel || started[0].OsVersion != tc.wantOSVersion {
+				t.Fatalf("start_device = %q on %q, want %q on %q", started[0].DeviceModel, started[0].OsVersion, tc.wantModel, tc.wantOSVersion)
+			}
+			if !slices.Equal(result.Warnings, tc.wantWarnings) {
+				t.Fatalf("warnings = %q, want %q", result.Warnings, tc.wantWarnings)
+			}
+		})
 	}
 }
 
