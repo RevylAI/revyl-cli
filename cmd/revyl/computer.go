@@ -882,15 +882,19 @@ func awaitPersistentComputerStart(ctx context.Context, cmd *cobra.Command, clien
 	return status, err
 }
 
-// computerStartSettleWindow covers the backend's SAVED_DISK_HOST_SETTLE_SECONDS:
-// a start right after a stop whose save is still only on its Mac is refused
-// as run_conflict until that Mac finishes the stop. A refused start changes nothing.
+// A start is refused as run_conflict while the computer's last run settles:
+// its Mac finishing the stop, or that Mac paused until the save is copied off
+// it. A refused start changes nothing, so --wait retries it until its
+// --wait-timeout, and computerStartSettleWindow bounds a context without one.
 // The retry waits the refusal's Retry-After, the end of the backend's hold,
 // and computerStartSettleInterval only for a refusal without one.
 var computerStartSettleWindow, computerStartSettleInterval = 90 * time.Second, 5 * time.Second
 
 func retryStartWhileLastStopSettles(ctx context.Context, cmd *cobra.Command, status *api.PersistentComputerStatus, err error, start func() (*api.PersistentComputerStatus, error)) (*api.PersistentComputerStatus, error) {
-	deadline := time.Now().Add(computerStartSettleWindow)
+	deadline, bounded := ctx.Deadline()
+	if !bounded {
+		deadline = time.Now().Add(computerStartSettleWindow)
+	}
 	announced := false
 	for {
 		var refusal *api.APIError

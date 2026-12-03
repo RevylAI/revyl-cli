@@ -306,28 +306,32 @@ func TestComputerStartHeldForItsLastRunsSaveSaysWhy(t *testing.T) {
 
 func TestComputerStartWaitRetriesWhileTheLastStopSettles(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		args      []string
-		window    time.Duration
-		conflicts int
-		requests  int
-		started   bool
+		name       string
+		args       []string
+		retryAfter string
+		conflicts  int
+		requests   int
+		started    bool
 	}{
-		{"wait outlasts the settle", []string{"--wait"}, time.Minute, 2, 3, true},
-		{"wait past the settle window", []string{"--wait"}, 0, 2, 1, false},
-		{"no wait", nil, time.Minute, 2, 1, false},
+		{"wait outlasts the settle", []string{"--wait"}, "", 2, 3, true},
+		{"wait retries until its own timeout, not the settle window", []string{"--wait"}, "", 20, 21, true},
+		{"retry lands past the wait timeout", []string{"--wait", "--wait-timeout", "1s"}, "5", 2, 1, false},
+		{"no wait", nil, "", 2, 1, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			window, interval := computerStartSettleWindow, computerStartSettleInterval
-			computerStartSettleWindow, computerStartSettleInterval = tc.window, time.Millisecond
+			computerStartSettleWindow, computerStartSettleInterval = 0, time.Millisecond
 			t.Cleanup(func() { computerStartSettleWindow, computerStartSettleInterval = window, interval })
 			requests := 0
 			_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.Method == http.MethodPost {
 					requests++
 					if requests <= tc.conflicts {
+						if tc.retryAfter != "" {
+							w.Header().Set("Retry-After", tc.retryAfter)
+						}
 						w.WriteHeader(http.StatusConflict)
-						fmt.Fprint(w, `{"detail":"run_conflict"}`)
+						fmt.Fprint(w, `{"detail":"run_conflict","reason":"previous_run_settling"}`)
 						return
 					}
 				}
