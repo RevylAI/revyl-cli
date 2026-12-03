@@ -12,6 +12,7 @@ DELETE /api/v1/atlas/v2/apps/{app_id}/annotation-comments/{comment_id}
 DELETE /api/v1/atlas/v2/apps/{app_id}/share/{token}
 DELETE /api/v1/automations/triggers/{automation_trigger_id}
 DELETE /api/v1/automations/{automation_id}
+DELETE /api/v1/automations/{automation_id}/pin
 DELETE /api/v1/files/{file_id}
 DELETE /api/v1/hotreload/relays/{relay_id}
 DELETE /api/v1/modules/delete/{module_id}
@@ -209,6 +210,8 @@ POST /api/v1/workflows/create
 POST /api/v1/workflows/share/generate_shareable_link
 POST /api/v1/workflows/share/unified-report
 PUT /api/v1/automations/{automation_id}
+PUT /api/v1/automations/{automation_id}/pin
+PUT /api/v1/automations/{automation_id}/tags
 PUT /api/v1/files/{file_id}
 PUT /api/v1/files/{file_id}/replace-url
 PUT /api/v1/integrations/gitlab/connection

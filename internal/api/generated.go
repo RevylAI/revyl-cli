@@ -8549,7 +8549,10 @@ type AutomationCreateRequest struct {
 	Name               string                                     `json:"name"`
 	RunAsPrincipalKind *AutomationCreateRequestRunAsPrincipalKind `json:"run_as_principal_kind,omitempty"`
 	RunAsUserId        *openapi_types.UUID                        `json:"run_as_user_id,omitempty"`
-	Triggers           *[]AutomationCreateRequest_Triggers_Item   `json:"triggers,omitempty"`
+
+	// TagNames Tags to put on the automation, matched to the organization's tags in any case; a name the organization doesn't have creates that tag.
+	TagNames *[]string                                `json:"tag_names,omitempty"`
+	Triggers *[]AutomationCreateRequest_Triggers_Item `json:"triggers,omitempty"`
 }
 
 // AutomationCreateRequest_ActionConfig defines model for AutomationCreateRequest.ActionConfig.
@@ -8683,16 +8686,22 @@ type AutomationResponse struct {
 	Description             *string                         `json:"description"`
 	Id                      openapi_types.UUID              `json:"id"`
 	IsEnabled               bool                            `json:"is_enabled"`
-	LastRun                 *AutomationLastRunResponse      `json:"last_run,omitempty"`
-	Name                    string                          `json:"name"`
-	OrgId                   openapi_types.UUID              `json:"org_id"`
+
+	// IsPinned Pinned for everyone in the organization; pinned automations list first.
+	IsPinned bool                       `json:"is_pinned"`
+	LastRun  *AutomationLastRunResponse `json:"last_run,omitempty"`
+	Name     string                     `json:"name"`
+	OrgId    openapi_types.UUID         `json:"org_id"`
 
 	// OrgRolesThatCanEditAutomation The roles whose every member may change this run_agent automation; a Member or Internal run-as may also change their own. Null for another action, or when the run-as user's role couldn't be read.
 	OrgRolesThatCanEditAutomation *[]AutomationResponseOrgRolesThatCanEditAutomation `json:"org_roles_that_can_edit_automation,omitempty"`
 	RunAsPrincipalKind            *AutomationResponseRunAsPrincipalKind              `json:"run_as_principal_kind"`
 	RunAsUserId                   *openapi_types.UUID                                `json:"run_as_user_id"`
-	Triggers                      *[]AutomationTriggerResponse                       `json:"triggers,omitempty"`
-	UpdatedAt                     time.Time                                          `json:"updated_at"`
+
+	// Tags The organization's tags on this automation, by name.
+	Tags      []AutomationTagResponse      `json:"tags"`
+	Triggers  *[]AutomationTriggerResponse `json:"triggers,omitempty"`
+	UpdatedAt time.Time                    `json:"updated_at"`
 }
 
 // AutomationResponse_ActionConfig defines model for AutomationResponse.ActionConfig.
@@ -8844,6 +8853,19 @@ type AutomationRunListItemResponseTriggerType string
 type AutomationRunListResponse struct {
 	Items      *[]AutomationRunListItemResponse `json:"items,omitempty"`
 	NextCursor *string                          `json:"next_cursor,omitempty"`
+}
+
+// AutomationTagResponse One of the organization's tags, the same tags its tests use.
+type AutomationTagResponse struct {
+	Color *string            `json:"color"`
+	Id    openapi_types.UUID `json:"id"`
+	Name  string             `json:"name"`
+}
+
+// AutomationTagsReplaceRequest defines model for AutomationTagsReplaceRequest.
+type AutomationTagsReplaceRequest struct {
+	// TagNames The automation's whole set of tags, matched to the organization's tags in any case; a name the organization doesn't have creates that tag, and an empty list takes every tag off.
+	TagNames []string `json:"tag_names"`
 }
 
 // AutomationTriggerConfigUpdateRequest defines model for AutomationTriggerConfigUpdateRequest.
@@ -17121,6 +17143,10 @@ type ListAutomationsParams struct {
 	Name        *string                             `form:"name,omitempty" json:"name,omitempty"`
 	IsEnabled   *bool                               `form:"is_enabled,omitempty" json:"is_enabled,omitempty"`
 	TriggerType *[]ListAutomationsParamsTriggerType `form:"trigger_type,omitempty" json:"trigger_type,omitempty"`
+	OnlyPinned  *bool                               `form:"only_pinned,omitempty" json:"only_pinned,omitempty"`
+
+	// TagNames Only automations with any of these tags, matched in any case.
+	TagNames *[]string `form:"tag_names,omitempty" json:"tag_names,omitempty"`
 }
 
 // ListAutomationsParamsTriggerType defines parameters for ListAutomations.
@@ -17729,6 +17755,9 @@ type PatchAutomationJSONRequestBody = AutomationPatchRequest
 
 // UpdateAutomationJSONRequestBody defines body for UpdateAutomation for application/json ContentType.
 type UpdateAutomationJSONRequestBody = AutomationUpdateRequest
+
+// ReplaceAutomationTagsJSONRequestBody defines body for ReplaceAutomationTags for application/json ContentType.
+type ReplaceAutomationTagsJSONRequestBody = AutomationTagsReplaceRequest
 
 // CreateAutomationTriggerJSONRequestBody defines body for CreateAutomationTrigger for application/json ContentType.
 type CreateAutomationTriggerJSONRequestBody CreateAutomationTriggerJSONBody

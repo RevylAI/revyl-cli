@@ -52,6 +52,19 @@ func (c *Client) DeleteAutomation(ctx context.Context, automationID string) erro
 	return automationDelete(ctx, c, fmt.Sprintf("/api/v1/automations/%s", url.PathEscape(automationID)))
 }
 
+func (c *Client) PinAutomation(ctx context.Context, automationID string) (*AutomationResponse, error) {
+	return automationRequest[AutomationResponse](ctx, c, http.MethodPut, fmt.Sprintf("/api/v1/automations/%s/pin", url.PathEscape(automationID)), nil, nil)
+}
+
+func (c *Client) UnpinAutomation(ctx context.Context, automationID string) (*AutomationResponse, error) {
+	return automationRequest[AutomationResponse](ctx, c, http.MethodDelete, fmt.Sprintf("/api/v1/automations/%s/pin", url.PathEscape(automationID)), nil, nil)
+}
+
+// ReplaceAutomationTags makes the automation's tags exactly request's names.
+func (c *Client) ReplaceAutomationTags(ctx context.Context, automationID string, request AutomationTagsReplaceRequest) (*AutomationResponse, error) {
+	return automationRequest[AutomationResponse](ctx, c, http.MethodPut, fmt.Sprintf("/api/v1/automations/%s/tags", url.PathEscape(automationID)), request, nil)
+}
+
 func (c *Client) AddAutomationTrigger(ctx context.Context, automationID string, request AutomationCreateRequest_Triggers_Item) (*AutomationTriggerMutationResponse, error) {
 	return automationRequest[AutomationTriggerMutationResponse](ctx, c, http.MethodPost, fmt.Sprintf("/api/v1/automations/%s/triggers", url.PathEscape(automationID)), request, nil)
 }

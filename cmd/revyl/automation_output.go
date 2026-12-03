@@ -138,6 +138,12 @@ func printAutomationSummary(ctx context.Context, client *api.Client, w io.Writer
 	fmt.Fprintf(table, "Automation\t%s\n", automation.Name)
 	fmt.Fprintf(table, "ID\t%s\n", automation.Id)
 	fmt.Fprintf(table, "Status\t%s\n", automationOnOff(automation.IsEnabled))
+	pinned := "no"
+	if automation.IsPinned {
+		pinned = "yes"
+	}
+	fmt.Fprintf(table, "Pinned\t%s\n", pinned)
+	fmt.Fprintf(table, "Tags\t%s\n", automationTagsSummary(automation.Tags))
 	fmt.Fprintf(table, "Action\t%s\n", describeAutomationAction(string(automation.ActionType), automation.ActionConfig))
 	if automation.ActionType == api.AutomationResponseActionType(automationActionTypeRunAgent) {
 		kind := ""
@@ -174,13 +180,28 @@ func printAutomationSummary(ctx context.Context, client *api.Client, w io.Writer
 func printAutomationList(w io.Writer, automations []api.AutomationResponse) {
 	rows := make([][]string, 0, len(automations))
 	for _, automation := range automations {
+		pinned := "-"
+		if automation.IsPinned {
+			pinned = "yes"
+		}
 		lastRun := "-"
 		if automation.LastRun != nil {
 			lastRun = fmt.Sprintf("%s %s", automation.LastRun.RunStatus, formatAutomationTime(automation.LastRun.CreatedAt))
 		}
-		rows = append(rows, []string{automation.Name, automationOnOff(automation.IsEnabled), automationTriggerTypesSummary(automation.Triggers), lastRun, automation.Id.String()})
+		rows = append(rows, []string{pinned, automation.Name, automationOnOff(automation.IsEnabled), automationTagsSummary(automation.Tags), automationTriggerTypesSummary(automation.Triggers), lastRun, automation.Id.String()})
 	}
-	printAutomationTable(w, []string{"NAME", "STATUS", "TRIGGERS", "LAST RUN", "ID"}, rows)
+	printAutomationTable(w, []string{"PINNED", "NAME", "STATUS", "TAGS", "TRIGGERS", "LAST RUN", "ID"}, rows)
+}
+
+func automationTagsSummary(tags []api.AutomationTagResponse) string {
+	if len(tags) == 0 {
+		return "-"
+	}
+	tagNames := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		tagNames = append(tagNames, escapeControlCharacters(tag.Name))
+	}
+	return strings.Join(tagNames, ", ")
 }
 
 func automationTriggerTypesSummary(triggers *[]api.AutomationTriggerResponse) string {

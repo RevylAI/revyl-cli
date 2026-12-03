@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -29,6 +30,8 @@ const (
 	automationActionTypeRunAgent = "run_agent"
 	automationRunAsOrganization  = "organization_runtime_principal"
 	automationPromptMaxChars     = 32000
+	automationTagNameMaxChars    = 100
+	automationMaxTags            = 64
 	automationListDefaultLimit   = 25
 	automationListMaxLimit       = 100
 
@@ -82,7 +85,10 @@ Admins the organization or anyone who isn't an Owner, and other members only
 themselves.
 
 With --no-enable the automation starts off, so only a manual run starts it until
-'revyl automation enable'.`,
+'revyl automation enable'.
+
+Each --tag puts one of your organization's tags on it, the same tags tests use.
+A name your organization doesn't have creates that tag; repeat for several.`,
 		Example: `  revyl automation create --name nightly-smoke --action-type run_test --test login-flow
   revyl automation create --name checkout-canary --action-type run_test --test <test-id> --description "Checkout on every merge" --no-enable --json
   revyl automation create --name checkout-triage --action-type run_agent --prompt "Run the checkout tests against the latest staging build and summarize anything that broke." --repository-url https://github.com/acme/shop --repository-branch main
@@ -99,6 +105,7 @@ With --no-enable the automation starts off, so only a manual run starts it until
 	create.Flags().String("repository-branch", "", "With --repository-url, the branch whose newest commit each run checks out; defaults to the default branch")
 	create.Flags().String("run-as", "", "With --action-type run_agent, whom each run acts as: a member's email, a user ID, or organization; defaults to you")
 	create.Flags().String("description", "", "What the automation is for")
+	create.Flags().StringArray("tag", nil, "Put this tag on it; a new name creates the tag in your organization; repeat for several")
 	create.Flags().Bool("no-enable", false, "Create it off, so only a manual run starts it until 'revyl automation enable'")
 	create.MarkFlagsMutuallyExclusive("prompt", "prompt-file")
 	_ = create.MarkFlagRequired("name")
@@ -107,8 +114,8 @@ With --no-enable the automation starts off, so only a manual run starts it until
 	get := &cobra.Command{
 		Use:   "get <automation-name|id>",
 		Short: "Read one automation, with its triggers and last run",
-		Long: `Read one automation: whether it's on, its action, each trigger with its ID, type,
-config and next fire time, and its last run.
+		Long: `Read one automation: whether it's on or pinned, its tags, its action, each
+trigger with its ID, type, config and next fire time, and its last run.
 
 With --json, stdout is the automation object, in the shape
 'revyl automation apply' takes back.`,
@@ -120,13 +127,14 @@ With --json, stdout is the automation object, in the shape
 
 	list := &cobra.Command{
 		Use:   "list",
-		Short: "List automations, newest first",
-		Long: `List your organization's automations, newest first.
+		Short: "List automations, pinned first, then newest first",
+		Long: `List your organization's automations, pinned first, then newest first.
 
 Every filter applies before the page is cut, so a page holds up to --limit
 matching automations. When there are more, the command prints the cursor that
 reads the next page.`,
 		Example: `  revyl automation list
+  revyl automation list --only-pinned --tag smoke --tag nightly
   revyl automation list --only-enabled --trigger-type schedule
   revyl automation list --search smoke --limit 50 --json`,
 		Args: cobra.NoArgs,
@@ -135,6 +143,8 @@ reads the next page.`,
 	list.Flags().String("search", "", "Only automations whose name contains this text")
 	list.Flags().Bool("only-enabled", false, "Only the automations that are on")
 	list.Flags().Bool("only-disabled", false, "Only the automations that are off")
+	list.Flags().Bool("only-pinned", false, "Only pinned automations")
+	list.Flags().StringArray("tag", nil, "Only automations with any of these tags, matched in any case; repeat for several")
 	list.Flags().StringArray("trigger-type", nil, "Only automations with a trigger of this type, e.g. schedule; repeat for any of several")
 	list.Flags().Int("limit", automationListDefaultLimit, "Page size, 1 to 100")
 	list.Flags().String("cursor", "", "The next_cursor from the previous page")
@@ -142,8 +152,8 @@ reads the next page.`,
 
 	update := &cobra.Command{
 		Use:   "update <automation-name|id>",
-		Short: "Change an automation's name, description or action",
-		Long: `Change an automation's name, description or action. Only the values you pass
+		Short: "Change an automation's name, description, action or tags",
+		Long: `Change an automation's name, description, action or tags. Only the values you pass
 change.
 
 Runs that already exist keep the action they were created with. An empty
@@ -151,9 +161,14 @@ Runs that already exist keep the action they were created with. An empty
 action, written as in 'revyl automation create'. On a run_agent automation each
 of --prompt, --prompt-file, --repository-url, --repository-branch,
 --no-repository and --run-as changes only its own field, and --run-as follows
-the same rule as on create.`,
+the same rule as on create.
+
+--add-tag puts a tag on it, creating the tag if your organization doesn't have
+that name. --remove-tag takes it off without deleting the tag. Both match names
+in any case and can be repeated; a name in both is removed.`,
 		Example: `  revyl automation update nightly-smoke --name morning-smoke
   revyl automation update nightly-smoke --description ""
+  revyl automation update nightly-smoke --add-tag smoke --remove-tag nightly
   revyl automation update nightly-smoke --action-type run_test --test checkout-flow --json
   revyl automation update checkout-triage --run-as organization`,
 		Args: cobra.ExactArgs(1),
@@ -161,6 +176,8 @@ the same rule as on create.`,
 	}
 	update.Flags().String("name", "", "The automation's new name: 1 to 120 characters, unique in your organization")
 	update.Flags().String("description", "", "The new description; an empty string clears it")
+	update.Flags().StringArray("add-tag", nil, "Put this tag on it, creating the tag if your organization has none by that name; repeat for several")
+	update.Flags().StringArray("remove-tag", nil, "Take this tag off; the tag itself stays; repeat for several")
 	update.Flags().String("action-type", "", "Replace the action: run_test, with the test --test names, or run_agent, with a prompt")
 	update.Flags().String("test", "", "With --action-type run_test, the test each new run starts: its name or ID")
 	update.Flags().String("prompt", "", "On a run_agent automation, what the agent does on every run: 1 to 32,000 characters")
@@ -195,6 +212,23 @@ Starting a run by hand still works.`,
 		RunE:    func(cmd *cobra.Command, args []string) error { return runAutomationSetEnabled(cmd, args[0], false) },
 	}
 
+	pin := &cobra.Command{
+		Use:     "pin <automation-name|id>",
+		Short:   "Pin an automation for everyone in the organization",
+		Long:    "Pin an automation for everyone in the organization. Pinned automations list first. Pinning an already pinned automation changes nothing.",
+		Example: "  revyl automation pin nightly-smoke",
+		Args:    cobra.ExactArgs(1),
+		RunE:    func(cmd *cobra.Command, args []string) error { return runAutomationSetPinned(cmd, args[0], true) },
+	}
+	unpin := &cobra.Command{
+		Use:     "unpin <automation-name|id>",
+		Short:   "Unpin an automation for everyone in the organization",
+		Long:    "Unpin an automation for everyone in the organization. Unpinning an automation that isn't pinned changes nothing.",
+		Example: "  revyl automation unpin nightly-smoke",
+		Args:    cobra.ExactArgs(1),
+		RunE:    func(cmd *cobra.Command, args []string) error { return runAutomationSetPinned(cmd, args[0], false) },
+	}
+
 	deleteCommand := &cobra.Command{
 		Use:   "delete <automation-name|id>",
 		Short: "Delete an automation",
@@ -217,6 +251,8 @@ no terminal is attached.`,
 		update,
 		enable,
 		disable,
+		pin,
+		unpin,
 		deleteCommand,
 		newAutomationApplyCommand(),
 		newAutomationTriggerCommand(),
@@ -318,6 +354,12 @@ func automationRequestError(cmd *cobra.Command, domain, action string, err error
 		switch {
 		case automationRoutesMissing(apiErr):
 			recordAutomationOutcome(cmd, domain, "unsupported_server", "")
+			switch action {
+			case "pin automation", "unpin automation":
+				return usageErrorf("this Revyl server doesn't support pinning yet; try again after it updates")
+			case "update automation tags":
+				return usageErrorf("this Revyl server doesn't support tags yet; try again after it updates")
+			}
 			return usageErrorf("%s", automationUnsupportedServerMessage)
 		case code == "automation_run_as_not_allowed":
 			return usageErrorf("you aren't allowed to choose that automation run-as; use yourself or a member the organization lets you select")
@@ -585,6 +627,10 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 		enabled := false
 		request.IsEnabled = &enabled
 	}
+	if cmd.Flags().Changed("tag") {
+		tagNames, _ := cmd.Flags().GetStringArray("tag")
+		request.TagNames = &tagNames
+	}
 	created, err := client.CreateAutomation(cmd.Context(), request)
 	if err != nil {
 		return automationRequestError(cmd, automationAnalyticsDomain, "create automation", err)
@@ -619,6 +665,8 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 	search, _ := cmd.Flags().GetString("search")
 	onlyEnabled, _ := cmd.Flags().GetBool("only-enabled")
 	onlyDisabled, _ := cmd.Flags().GetBool("only-disabled")
+	onlyPinned, _ := cmd.Flags().GetBool("only-pinned")
+	tagNames, _ := cmd.Flags().GetStringArray("tag")
 	triggerTypes, _ := cmd.Flags().GetStringArray("trigger-type")
 	limit, _ := cmd.Flags().GetInt("limit")
 	cursor, _ := cmd.Flags().GetString("cursor")
@@ -638,6 +686,12 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 	}
 	for _, triggerType := range triggerTypes {
 		query.Add("trigger_type", strings.TrimSpace(triggerType))
+	}
+	if onlyPinned {
+		query.Set("only_pinned", "true")
+	}
+	for _, tagName := range tagNames {
+		query.Add("tag_names", strings.TrimSpace(tagName))
 	}
 	if strings.TrimSpace(cursor) != "" {
 		query.Set("cursor", cursor)
@@ -673,8 +727,10 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 	flags := cmd.Flags()
 	actionFlagsChanged := flags.Changed("action-type") || flags.Changed("test") || flags.Changed("prompt") || flags.Changed("prompt-file") || flags.Changed("repository-url") || flags.Changed("repository-branch") || flags.Changed("no-repository")
-	if !flags.Changed("name") && !flags.Changed("description") && !actionFlagsChanged && !flags.Changed("run-as") {
-		return usageErrorf("nothing to change: pass an automation field such as --name, --description, --prompt, --repository-url or --run-as")
+	automationFieldsChanged := flags.Changed("name") || flags.Changed("description") || actionFlagsChanged || flags.Changed("run-as")
+	tagsChanged := flags.Changed("add-tag") || flags.Changed("remove-tag")
+	if !automationFieldsChanged && !tagsChanged {
+		return usageErrorf("nothing to change: pass an automation field such as --name, --description, --prompt, --repository-url, --run-as, --add-tag or --remove-tag")
 	}
 	if err := validateRunAsFlagNotEmpty(cmd); err != nil {
 		return err
@@ -787,15 +843,93 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 		request.RunAsPrincipalKind, request.RunAsUserId = &parsedKind, userID
 	}
 
-	updated, err := client.PatchAutomation(cmd.Context(), automation.Id.String(), request, clearDescription)
-	if err != nil {
-		return automationRequestError(cmd, automationAnalyticsDomain, "update automation", err)
+	var tagNames []string
+	if tagsChanged {
+		addedTagNames, _ := flags.GetStringArray("add-tag")
+		removedTagNames, _ := flags.GetStringArray("remove-tag")
+		tagNames = make([]string, 0, len(automation.Tags)+len(addedTagNames))
+		for _, tag := range automation.Tags {
+			tagNames = append(tagNames, tag.Name)
+		}
+		for _, tagName := range addedTagNames {
+			tagName = strings.TrimSpace(tagName)
+			if !slices.ContainsFunc(tagNames, func(existing string) bool { return strings.EqualFold(existing, tagName) }) {
+				tagNames = append(tagNames, tagName)
+			}
+		}
+		tagNames = slices.DeleteFunc(tagNames, func(tagName string) bool {
+			return slices.ContainsFunc(removedTagNames, func(removed string) bool { return strings.EqualFold(tagName, strings.TrimSpace(removed)) })
+		})
+		if err := checkAutomationTagNames(tagNames); err != nil {
+			return err
+		}
+	}
+
+	updated := automation
+	if automationFieldsChanged {
+		updated, err = client.PatchAutomation(cmd.Context(), automation.Id.String(), request, clearDescription)
+		if err != nil {
+			return automationRequestError(cmd, automationAnalyticsDomain, "update automation", err)
+		}
+	}
+	if tagsChanged {
+		tagged, err := client.ReplaceAutomationTags(cmd.Context(), automation.Id.String(), api.AutomationTagsReplaceRequest{TagNames: tagNames})
+		if err != nil {
+			tagErr := automationRequestError(cmd, automationAnalyticsDomain, "update automation tags", err)
+			if automationFieldsChanged {
+				return fmt.Errorf("updated automation %s, but not its tags: %w; retry them with only --add-tag and --remove-tag", updated.Name, tagErr)
+			}
+			return tagErr
+		}
+		updated = tagged
 	}
 	recordAutomationOutcome(cmd, automationAnalyticsDomain, "updated", "")
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, updated)
 	}
 	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), updated)
+	return nil
+}
+
+// checkAutomationTagNames refuses the tag names Revyl would refuse before any
+// write, so a command never saves an automation and then fails on its tags.
+func checkAutomationTagNames(tagNames []string) error {
+	if len(tagNames) > automationMaxTags {
+		return usageErrorf("an automation takes at most %d tags, and this would give it %d", automationMaxTags, len(tagNames))
+	}
+	for _, tagName := range tagNames {
+		if tagName == "" || utf8.RuneCountInString(tagName) > automationTagNameMaxChars || strings.ContainsRune(tagName, 0) {
+			return usageErrorf("tag %q isn't a name Revyl accepts: a tag name is 1 to %d characters, with no NUL character", tagName, automationTagNameMaxChars)
+		}
+	}
+	return nil
+}
+
+func runAutomationSetPinned(cmd *cobra.Command, reference string, pinned bool) error {
+	client, err := automationClient(cmd)
+	if err != nil {
+		return err
+	}
+	automation, err := resolveAutomation(cmd, client, automationAnalyticsDomain, reference)
+	if err != nil {
+		return err
+	}
+	var updated *api.AutomationResponse
+	action, status := "unpin automation", "unpinned"
+	if pinned {
+		action, status = "pin automation", "pinned"
+		updated, err = client.PinAutomation(cmd.Context(), automation.Id.String())
+	} else {
+		updated, err = client.UnpinAutomation(cmd.Context(), automation.Id.String())
+	}
+	if err != nil {
+		return automationRequestError(cmd, automationAnalyticsDomain, action, err)
+	}
+	recordAutomationOutcome(cmd, automationAnalyticsDomain, status, "")
+	if automationJSONOutput(cmd) {
+		return writeAutomationJSON(cmd, updated)
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is %s for everyone in the organization.\n", updated.Name, status)
 	return nil
 }
 

@@ -92,7 +92,7 @@ EXAMPLES:
 var tagDeleteCmd = &cobra.Command{
 	Use:   "delete <name|id>",
 	Short: "Delete a tag",
-	Long: `Delete a tag. This removes it from all tests that use it.
+	Long: `Delete a tag. This removes it from all tests and automations that use it.
 
 EXAMPLES:
   revyl tag delete regression

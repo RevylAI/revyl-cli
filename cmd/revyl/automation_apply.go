@@ -21,7 +21,7 @@ const automationApplyMaxFileBytes = 1 << 20
 // Fields 'revyl automation get --json' prints that Revyl sets itself, so a file
 // copied from that output applies without editing.
 var (
-	automationServerSetFields        = []string{"org_id", "created_by_user_id", "created_at", "updated_at", "deleted_at", "last_run", "caller_can_edit_automation", "org_roles_that_can_edit_automation"}
+	automationServerSetFields        = []string{"org_id", "created_by_user_id", "created_at", "updated_at", "deleted_at", "last_run", "caller_can_edit_automation", "org_roles_that_can_edit_automation", "is_pinned"}
 	automationTriggerServerSetFields = []string{"org_id", "automation_id", "next_fire_at", "created_at", "updated_at", "incoming_webhook_url"}
 )
 
@@ -31,12 +31,18 @@ func newAutomationApplyCommand() *cobra.Command {
 		Short: "Create or update a whole automation from a YAML or JSON file",
 		Long: `Create or update a whole automation from one YAML or JSON file, or - for stdin,
 in the shape 'revyl automation get --json' prints: name, description,
-is_enabled, action_type, action_config and triggers. Fields Revyl sets itself,
-such as created_at and last_run, are ignored, so that output applies as it is.
+is_enabled, action_type, action_config, tags and triggers. Fields Revyl sets
+itself, such as created_at, last_run and is_pinned, are ignored, so that output
+applies as it is. Apply never changes a pin.
 
 It updates the automation that has the file's id, or else its name, and creates
 one when there is none. The file is the whole automation: a field it leaves out
 takes its default (is_enabled is true, description is empty).
+
+Tags change only when the file has a tags key. It takes tag names, such as
+tags: [smoke, nightly], or objects with a name, as 'get --json' prints. A new
+name creates the tag in your organization; tags: [] removes every tag from
+the automation. Without tags, an existing automation keeps its tags.
 
 Its triggers end up matching the file: one with an id is changed in place, one
 identical to an existing trigger is left alone, any other is added, and an
@@ -87,6 +93,14 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	tagNames, err := automationDocumentTagNames(document)
+	if err != nil {
+		return err
+	}
+	if err := checkAutomationTagNames(tagNames); err != nil {
+		return err
+	}
+	delete(document, "tags")
 
 	client, err := automationClient(cmd)
 	if err != nil {
@@ -124,11 +138,15 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		automation  api.AutomationResponse
 		webhookURLs []api.AutomationIncomingWebhookUrl
 		verb        string
+		tagErr      error
 	)
 	if existing == nil {
 		var request api.AutomationCreateRequest
 		if err := decodeAutomationDocument(document, &request); err != nil {
 			return err
+		}
+		if tagNames != nil {
+			request.TagNames = &tagNames
 		}
 		created, err := client.CreateAutomation(cmd.Context(), request)
 		if err != nil {
@@ -161,7 +179,17 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		if updated.IncomingWebhookUrls != nil {
 			webhookURLs = *updated.IncomingWebhookUrls
 		}
-		recordAutomationOutcome(cmd, automationAnalyticsDomain, "updated", "")
+		if tagNames != nil {
+			tagged, err := client.ReplaceAutomationTags(cmd.Context(), automation.Id.String(), api.AutomationTagsReplaceRequest{TagNames: tagNames})
+			if err != nil {
+				tagErr = automationRequestError(cmd, automationAnalyticsDomain, "update automation tags", err)
+			} else {
+				automation = *tagged
+			}
+		}
+		if tagErr == nil {
+			recordAutomationOutcome(cmd, automationAnalyticsDomain, "updated", "")
+		}
 	}
 
 	if automationJSONOutput(cmd) {
@@ -169,16 +197,22 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		return writeAutomationJSON(cmd, output)
+		if err := writeAutomationJSON(cmd, output); err != nil {
+			return err
+		}
+	} else {
+		out := cmd.OutOrStdout()
+		fmt.Fprintf(out, "%s automation %s.\n\n", verb, automation.Name)
+		printAutomationSummary(cmd.Context(), client, out, &automation)
+		for _, webhook := range webhookURLs {
+			fmt.Fprintf(out, "\nIncoming webhook URL of trigger %s:\n%s\n", webhook.TriggerId, webhook.Url)
+		}
+		if len(webhookURLs) > 0 {
+			fmt.Fprintln(automationProgress(cmd), "\nThis is the only time Revyl shows these URLs: each holds a secret token, so keep it like a password.")
+		}
 	}
-	out := cmd.OutOrStdout()
-	fmt.Fprintf(out, "%s automation %s.\n\n", verb, automation.Name)
-	printAutomationSummary(cmd.Context(), client, out, &automation)
-	for _, webhook := range webhookURLs {
-		fmt.Fprintf(out, "\nIncoming webhook URL of trigger %s:\n%s\n", webhook.TriggerId, webhook.Url)
-	}
-	if len(webhookURLs) > 0 {
-		fmt.Fprintln(automationProgress(cmd), "\nThis is the only time Revyl shows these URLs: each holds a secret token, so keep it like a password.")
+	if tagErr != nil {
+		return fmt.Errorf("updated automation %s, but not its tags: %w; apply the same file again to set them", automation.Name, tagErr)
 	}
 	return nil
 }
@@ -245,6 +279,29 @@ func automationDocumentTriggers(document map[string]any) ([]map[string]any, erro
 	return triggers, nil
 }
 
+func automationDocumentTagNames(document map[string]any) ([]string, error) {
+	rawTags, present := document["tags"]
+	if !present || rawTags == nil {
+		return nil, nil
+	}
+	tags, ok := rawTags.([]any)
+	if !ok {
+		return nil, usageErrorf("the file's tags must be a list of names or objects with a name; use tags: [] to remove every tag")
+	}
+	tagNames := make([]string, 0, len(tags))
+	for index, tag := range tags {
+		if fields, ok := tag.(map[string]any); ok {
+			tag = fields["name"]
+		}
+		tagName, ok := tag.(string)
+		if !ok || strings.TrimSpace(tagName) == "" {
+			return nil, usageErrorf("tag %d in the file must be a non-empty name or an object with a non-empty name", index+1)
+		}
+		tagNames = append(tagNames, strings.TrimSpace(tagName))
+	}
+	return tagNames, nil
+}
+
 func decodeAutomationDocument(document map[string]any, request any) error {
 	encoded, err := json.Marshal(document)
 	if err != nil {
@@ -253,7 +310,7 @@ func decodeAutomationDocument(document map[string]any, request any) error {
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(request); err != nil {
-		return usageErrorf("the file doesn't match an automation (%v): it takes name, description, is_enabled, action_type, action_config and triggers, in the shape 'revyl automation get --json' prints", err)
+		return usageErrorf("the file doesn't match an automation (%v): it takes name, description, is_enabled, action_type, action_config, tags and triggers, in the shape 'revyl automation get --json' prints", err)
 	}
 	return nil
 }
