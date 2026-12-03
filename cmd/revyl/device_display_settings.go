@@ -66,6 +66,42 @@ var deviceSetAppearanceCmd = &cobra.Command{
 	},
 }
 
+var deviceSetOrientationCmd = &cobra.Command{
+	Use:   "set-orientation <portrait|landscape>",
+	Short: "Rotate a running iOS or Android device without restarting the session",
+	Long: `Rotate the device in a running session. The session, app and app state stay
+as they are; take a new screenshot before you tap by coordinates, because the
+screen size changes.
+
+An iOS device rotates to portrait or landscape. An Android device that supports
+exact rotation also takes landscape_left, landscape_right and upside_down;
+others refuse them.
+
+On an iPhone Duo the orientation is the device's own: unfolded in portrait, the
+inner display is wider than it is tall, and landscape stands it upright.`,
+	Example: `  revyl device set-orientation landscape -s 0
+  revyl device set-orientation portrait --session-id <session-id> --json`,
+	Args:      cobra.ExactArgs(1),
+	ValidArgs: api.DeviceOrientations,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		orientation, err := api.ParseDeviceOrientation(args[0], "")
+		if err != nil {
+			return err
+		}
+		if err := applyDeviceDisplaySetting(cmd, "set_orientation", func(platform string) (any, error) {
+			_, err := api.ParseDeviceOrientation(orientation, platform)
+			return api.DeviceSetOrientationRequest{Orientation: orientation}, err
+		}); err != nil {
+			return err
+		}
+		jsonOrPrint(cmd, struct {
+			Orientation string `json:"orientation"`
+			Status      string `json:"status"`
+		}{Orientation: orientation, Status: "set"}, fmt.Sprintf("Orientation set to %s", orientation))
+		return nil
+	},
+}
+
 func applyDeviceDisplaySetting(cmd *cobra.Command, action string, requestFor func(platform string) (any, error)) error {
 	mgr, err := getDeviceSessionMgr(cmd)
 	if err != nil {
@@ -87,7 +123,7 @@ func applyDeviceDisplaySetting(cmd *cobra.Command, action string, requestFor fun
 }
 
 func init() {
-	for _, cmd := range []*cobra.Command{deviceSetFontSizeCmd, deviceSetAppearanceCmd} {
+	for _, cmd := range []*cobra.Command{deviceSetFontSizeCmd, deviceSetAppearanceCmd, deviceSetOrientationCmd} {
 		cmd.Flags().Bool("json", false, "Output as JSON")
 		registerSessionTargetFlags(cmd)
 		deviceCmd.AddCommand(cmd)

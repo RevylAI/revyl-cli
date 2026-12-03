@@ -18,6 +18,14 @@ type DeviceSetAppearanceRequest struct {
 	Appearance string `json:"appearance"`
 }
 
+type DeviceSetOrientationRequest struct {
+	Orientation string `json:"orientation"`
+}
+
+// DeviceOrientations are the orientations a running device can rotate to.
+// Only Android rotates to the last three.
+var DeviceOrientations = []string{"portrait", "landscape", "landscape_left", "landscape_right", "upside_down"}
+
 // DeviceAccessibilitySettingsRequest names the accessibility settings to change
 // on a running simulator or emulator; nil and empty fields stay as they are.
 type DeviceAccessibilitySettingsRequest struct {
@@ -70,6 +78,19 @@ func ParseDeviceAppearance(value string) (string, error) {
 		return "", fmt.Errorf("appearance must be 'light' or 'dark'; got %q", strings.TrimSpace(value))
 	}
 	return appearance, nil
+}
+
+// ParseDeviceOrientation checks an orientation against what the platform can
+// rotate to. An empty platform checks only that the value is an orientation.
+func ParseDeviceOrientation(value, platform string) (string, error) {
+	orientation := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(value)), "-", "_")
+	if !slices.Contains(DeviceOrientations, orientation) {
+		return "", fmt.Errorf("orientation must be %s; got %q", strings.Join(DeviceOrientations, ", "), strings.TrimSpace(value))
+	}
+	if orientation != "portrait" && orientation != "landscape" && strings.EqualFold(strings.TrimSpace(platform), "ios") {
+		return "", fmt.Errorf("orientation %q is available only on Android; an iOS device rotates to portrait or landscape", orientation)
+	}
+	return orientation, nil
 }
 
 // ParseDeviceFontSize checks a text size against what the platform accepts.

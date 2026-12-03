@@ -482,6 +482,20 @@ prints nothing on stdout. With `--json`, `set-appearance dark` prints:
 `set-font-size ax-xxxl` prints the same shape with `"font_size": "ax-xxxl"`. Web
 sessions and physical iPhones refuse both commands.
 
+To rotate a running iOS or Android device without starting a new session:
+
+```bash
+revyl device set-orientation landscape --session-id "$SESSION_ID" --json
+revyl device set-orientation portrait --session-id "$SESSION_ID"
+```
+
+`set-orientation` takes `portrait` or `landscape`. An Android device that
+supports exact rotation also takes `landscape_left`, `landscape_right`, and
+`upside_down`; iOS refuses those before it contacts the device. The app keeps
+its state, and the screen size changes, so take a new screenshot before you tap
+by coordinates. With `--json`, `set-orientation landscape` prints
+`{"orientation": "landscape", "status": "set"}`. Web sessions refuse it.
+
 `revyl device a11y` reads, changes, and resets text size, appearance, and the
 accessibility settings of a running session in one place:
 

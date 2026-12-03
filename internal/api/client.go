@@ -3922,6 +3922,8 @@ type DeviceExecutionModeConfig struct {
 	InitialDisplaySize string `json:"initial_display_size,omitempty"`
 
 	InitialIncreaseContrast bool `json:"initial_increase_contrast,omitempty"`
+
+	InitialFoldState DeviceFoldState `json:"initial_fold_state,omitempty"`
 }
 
 // StartDevice starts a device session and returns the augmented StartDeviceResult.

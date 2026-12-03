@@ -417,6 +417,7 @@ func (s *Server) registerDeviceTools() {
 
 	s.registerDeviceNavigateTool()
 	s.registerDeviceSetFoldStateTool()
+	s.registerDeviceSetOrientationTool()
 	s.registerDeviceRecordTools()
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
@@ -608,6 +609,8 @@ type StartDeviceSessionInput struct {
 	DeviceModel                string                 `json:"device_model,omitempty" jsonschema:"iOS or Android device model (e.g. iPhone 16, Pixel 7); a model the device catalog does not offer is refused. Not available on Web."`
 	OsVersion                  string                 `json:"os_version,omitempty" jsonschema:"OS version for device_model (e.g. iOS 18.5, Android 14); needs device_model, defaults to the newest runtime that model supports, and an incompatible pair is refused"`
 	NoOpen                     bool                   `json:"no_open,omitempty" jsonschema:"Skip opening the local browser (default: false). The experimental workspace always skips local browser opening."`
+	Orientation                string                 `json:"orientation,omitempty" jsonschema:"Initial orientation on iOS or Android: portrait or landscape. Rotate later with device_set_orientation."`
+	FoldState                  string                 `json:"fold_state,omitempty" jsonschema:"Start a foldable device folded or unfolded, before the app launches; needs device_model iPhone Duo."`
 }
 
 type StartDeviceSessionOutput struct {
@@ -701,6 +704,8 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		IdleTimeout:                timeout,
 		DeviceModel:                normalizeOptionalToolInput(input.DeviceModel),
 		OsVersion:                  normalizeOptionalToolInput(input.OsVersion),
+		InitialOrientation:         strings.ToLower(normalizeOptionalToolInput(input.Orientation)),
+		InitialFoldState:           normalizeOptionalToolInput(input.FoldState),
 	}
 	if platform == "web" || input.Viewport != nil {
 		opts.Web = &api.DeviceWebOptions{Viewport: input.Viewport}

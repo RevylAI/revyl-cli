@@ -1147,6 +1147,7 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 		if initialOrientation != "" && initialOrientation != "portrait" && initialOrientation != "landscape" {
 			return fmt.Errorf("invalid --orientation value %q: must be 'portrait' or 'landscape'", initialOrientation)
 		}
+		initialFoldState, _ := cmd.Flags().GetString("fold-state")
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		appID = normalizeOptionalDeviceFlagValue(appID)
 		buildVersionID = normalizeOptionalDeviceFlagValue(buildVersionID)
@@ -1332,6 +1333,7 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 			InitialReduceMotion:        initialReduceMotion,
 			InitialDisplaySize:         initialDisplaySize,
 			InitialIncreaseContrast:    initialIncreaseContrast,
+			InitialFoldState:           initialFoldState,
 			IdleTimeout:                time.Duration(timeout) * time.Second,
 			DeviceModel:                selectedDeviceModel,
 			OsVersion:                  selectedOsVersion,
@@ -4399,6 +4401,7 @@ func init() {
 	deviceStartCmd.Flags().Bool("reduce-motion", false, "Start an Android emulator with animations removed (all three animation scales at 0); iOS simulators refuse it")
 	deviceStartCmd.Flags().String("display-size", "", "Initial Android display size, one of Android's own steps: small, default, large or largest; iOS simulators refuse it")
 	deviceStartCmd.Flags().Bool("increase-contrast", false, "Start with Increase Contrast on an iOS simulator, or high contrast text on an Android emulator")
+	deviceStartCmd.Flags().String("fold-state", "", "Start a foldable iPhone Duo folded or unfolded, before the app launches (folded or unfolded)")
 	deviceStartCmd.Flags().Bool("json", false, "Output as JSON")
 	deviceStartCmd.Flags().Bool("device", false, "Interactively select device model and OS version")
 	deviceStartCmd.Flags().String("device-model", "", "Target device model (e.g. \"iPhone 16\")")

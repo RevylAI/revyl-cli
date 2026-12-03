@@ -175,7 +175,7 @@ func ValidateWebSessionStartOptions(opts StartSessionOptions) error {
 		{"skip_app_install", opts.SkipAppInstall}, {"orientation", opts.InitialOrientation != ""}, {"locale", opts.InitialLocale != ""},
 		{"font_size", opts.InitialFontSize != ""}, {"appearance", opts.InitialAppearance != ""},
 		{"bold_text", opts.InitialBoldText != nil}, {"reduce_motion", opts.InitialReduceMotion != nil}, {"display_size", opts.InitialDisplaySize != ""}, {"increase_contrast", opts.InitialIncreaseContrast != nil},
-		{"device_model", opts.DeviceModel != ""}, {"os_version", opts.OsVersion != ""}, {"device_runner_id", opts.DeviceRunnerID != ""},
+		{"fold_state", opts.InitialFoldState != ""}, {"device_model", opts.DeviceModel != ""}, {"os_version", opts.OsVersion != ""}, {"device_runner_id", opts.DeviceRunnerID != ""},
 	}
 	for _, input := range phoneInputs {
 		if input.present {
