@@ -486,14 +486,18 @@ func decodeComputerOperation(body []byte, id, operationID uuid.UUID) (*ComputerC
 }
 
 type ComputerExecution struct {
-	Outcome   string
-	Kind      string
-	ErrorCode string
-	ExitCode  *int
-	Stdout    []byte
-	Stderr    []byte
-	Data      []byte
-	Queued    bool
+	Outcome         string
+	Kind            string
+	ErrorCode       string
+	ExitCode        *int
+	Stdout          []byte
+	Stderr          []byte
+	Data            []byte
+	Queued          bool
+	OutputTruncated bool
+	StdoutByteCount *int
+	StderrByteCount *int
+	SizeBytes       *int
 }
 
 func InspectComputerExecution(response ComputerCommandResponse) (ComputerExecution, error) {
@@ -582,6 +586,8 @@ func inspectComputerResult(body []byte, id uuid.UUID, defaultKind ...string) (Co
 			return info, err
 		}
 		info.Stdout, info.Stderr, info.ExitCode = stdout, stderr, &result.ExitCode
+		info.OutputTruncated = result.OutputTruncated != nil && *result.OutputTruncated
+		info.StdoutByteCount, info.StderrByteCount = result.StdoutByteCount, result.StderrByteCount
 	case "file_read":
 		var result ComputerFileReadResult
 		if decodeComputerJSON(body, &result, "kind", "data") != nil {
@@ -602,6 +608,7 @@ func inspectComputerResult(body []byte, id uuid.UUID, defaultKind ...string) (Co
 		if decodeComputerJSON(body, &result, "kind", "file_kind", "size_bytes") != nil || result.SizeBytes < 0 || result.FileKind != "file" && result.FileKind != "directory" {
 			return info, errComputerResponse
 		}
+		info.SizeBytes = &result.SizeBytes
 	case "process_list":
 		var result ComputerProcessListResult
 		if decodeComputerJSON(body, &result, "kind", "processes") != nil || len(result.Processes) > ComputerMaxItems {

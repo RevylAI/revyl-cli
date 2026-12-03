@@ -10449,11 +10449,20 @@ type ComputerExecResult struct {
 	ExitCode int    `json:"exit_code"`
 	Kind     string `json:"kind,omitempty"`
 
+	// OutputTruncated Output past the first 1,048,576 bytes of stdout and stderr combined was dropped.
+	OutputTruncated *bool `json:"output_truncated,omitempty"`
+
 	// Stderr Padded URL-safe base64 bytes, bounded to 1,048,576 decoded bytes; standard base64 input is also accepted.
 	Stderr *string `json:"stderr,omitempty"`
 
+	// StderrByteCount Bytes the command wrote to stderr, which may exceed what stderr keeps; omitted when unknown.
+	StderrByteCount *int `json:"stderr_byte_count,omitempty"`
+
 	// Stdout Padded URL-safe base64 bytes, bounded to 1,048,576 decoded bytes; standard base64 input is also accepted.
 	Stdout *string `json:"stdout,omitempty"`
+
+	// StdoutByteCount Bytes the command wrote to stdout, which may exceed what stdout keeps; omitted when unknown.
+	StdoutByteCount *int `json:"stdout_byte_count,omitempty"`
 }
 
 // ComputerExecResultEvent The last event of a stream that ran. The exec result's stdout and stderr

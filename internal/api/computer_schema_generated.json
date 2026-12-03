@@ -669,6 +669,12 @@
           "title": "Kind",
           "type": "string"
         },
+        "output_truncated": {
+          "default": false,
+          "description": "Output past the first 1,048,576 bytes of stdout and stderr combined was dropped.",
+          "title": "Output Truncated",
+          "type": "boolean"
+        },
         "stderr": {
           "contentEncoding": "base64",
           "contentMediaType": "application/octet-stream",
@@ -678,6 +684,20 @@
           "title": "Stderr",
           "type": "string"
         },
+        "stderr_byte_count": {
+          "anyOf": [
+            {
+              "maximum": 9.223372036854776e+18,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bytes the command wrote to stderr, which may exceed what stderr keeps; omitted when unknown.",
+          "title": "Stderr Byte Count"
+        },
         "stdout": {
           "contentEncoding": "base64",
           "contentMediaType": "application/octet-stream",
@@ -686,6 +706,20 @@
           "maxLength": 1398104,
           "title": "Stdout",
           "type": "string"
+        },
+        "stdout_byte_count": {
+          "anyOf": [
+            {
+              "maximum": 9.223372036854776e+18,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bytes the command wrote to stdout, which may exceed what stdout keeps; omitted when unknown.",
+          "title": "Stdout Byte Count"
         }
       },
       "required": [

@@ -170,22 +170,28 @@ func TestComputerExecHumanOutputNoticesExactLimit(t *testing.T) {
 		exitCode   int
 		json       bool
 		wantNotice bool
+		counts     string
+		notice     string
 	}{
-		{"exact", "exec", api.ComputerMaxOutputBytes - 1, 1, 0, false, true},
-		{"stdout_only", "exec", api.ComputerMaxOutputBytes, 0, 0, false, true},
-		{"stderr_only", "exec", 0, api.ComputerMaxOutputBytes, 0, false, true},
-		{"under", "exec", api.ComputerMaxOutputBytes - 1, 0, 0, false, false},
-		{"nonzero", "exec", api.ComputerMaxOutputBytes - 1, 1, 7, false, true},
-		{"json", "exec", api.ComputerMaxOutputBytes - 1, 1, 0, true, false},
-		{"json_nonzero", "exec", api.ComputerMaxOutputBytes - 1, 1, 7, true, false},
-		{"file_read", "file_read", api.ComputerMaxOutputBytes, 0, 0, false, true},
-		{"file_read_under", "file_read", api.ComputerMaxOutputBytes - 1, 0, 0, false, false},
+		{"exact", "exec", api.ComputerMaxOutputBytes - 1, 1, 0, false, true, "", ""},
+		{"stdout_only", "exec", api.ComputerMaxOutputBytes, 0, 0, false, true, "", ""},
+		{"stderr_only", "exec", 0, api.ComputerMaxOutputBytes, 0, false, true, "", ""},
+		{"under", "exec", api.ComputerMaxOutputBytes - 1, 0, 0, false, false, "", ""},
+		{"nonzero", "exec", api.ComputerMaxOutputBytes - 1, 1, 7, false, true, "", ""},
+		{"json", "exec", api.ComputerMaxOutputBytes - 1, 1, 0, true, false, "", ""},
+		{"json_nonzero", "exec", api.ComputerMaxOutputBytes - 1, 1, 7, true, false, "", ""},
+		{"counted_truncated", "exec", api.ComputerMaxOutputBytes - 1, 1, 0, false, true, `,"output_truncated":true,"stdout_byte_count":5000000,"stderr_byte_count":1`, "revyl: output reached the 1 MiB limit; the rest of the 5000000 stdout and 1 stderr bytes the command wrote was dropped (pipe through head or redirect to a file)\n"},
+		{"counted_whole", "exec", api.ComputerMaxOutputBytes, 0, 0, false, false, `,"stdout_byte_count":1048576,"stderr_byte_count":0`, ""},
+		{"counted_json", "exec", 1, 0, 0, true, false, `,"output_truncated":true,"stdout_byte_count":5000000,"stderr_byte_count":0`, ""},
+		{"dropped_in_transit", "exec", 10, 0, 0, false, true, `,"output_truncated":true`, "revyl: some output was dropped on its way back (write it to a file in the computer and read that)\n"},
+		{"file_read", "file_read", api.ComputerMaxOutputBytes, 0, 0, false, true, "", ""},
+		{"file_read_under", "file_read", api.ComputerMaxOutputBytes - 1, 0, 0, false, false, "", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			stdoutData := bytes.Repeat([]byte{'o'}, test.stdoutLen)
 			stderrData := bytes.Repeat([]byte{'e'}, test.stderrLen)
 			outcome := "succeeded"
-			result := fmt.Sprintf(`{"kind":"exec","exit_code":%d,"stdout":%q,"stderr":%q}`, test.exitCode, api.EncodeComputerBytes(stdoutData), api.EncodeComputerBytes(stderrData))
+			result := fmt.Sprintf(`{"kind":"exec","exit_code":%d,"stdout":%q,"stderr":%q%s}`, test.exitCode, api.EncodeComputerBytes(stdoutData), api.EncodeComputerBytes(stderrData), test.counts)
 			if test.kind == "file_read" {
 				result = fmt.Sprintf(`{"kind":"file_read","data":%q}`, api.EncodeComputerBytes(stdoutData))
 			}
@@ -238,11 +244,16 @@ func TestComputerExecHumanOutputNoticesExactLimit(t *testing.T) {
 				if stdout.String() != string(wantJSON)+"\n" || stderr.String() != prefix {
 					t.Fatal("JSON output or its stderr changed")
 				}
+				if test.counts != "" && !strings.Contains(stdout.String(), test.counts[1:]) {
+					t.Fatalf("JSON output dropped the truncation fields: %s", stdout.String())
+				}
 				return
 			}
 			wantStderr := prefix + string(stderrData)
 			if test.wantNotice && test.kind == "file_read" {
 				wantStderr += fmt.Sprintf("revyl: the read stopped at the %d-byte --max-bytes limit, so the file may be longer; revyl computer download copies a whole file\n", api.ComputerMaxOutputBytes)
+			} else if test.wantNotice && test.notice != "" {
+				wantStderr += test.notice
 			} else if test.wantNotice {
 				wantStderr += notice
 			}
@@ -252,6 +263,68 @@ func TestComputerExecHumanOutputNoticesExactLimit(t *testing.T) {
 			}
 			if combined.String() != prefix+string(stdoutData)+strings.TrimPrefix(wantStderr, prefix) {
 				t.Fatal("notice was not written after both output streams")
+			}
+		})
+	}
+}
+
+func TestComputerFileReadThatFillsItsLimitReportsTheFileSize(t *testing.T) {
+	testutil.SetHomeDir(t, t.TempDir())
+	id, requestID := uuid.New(), uuid.New()
+	data := []byte("12345678")
+	for _, jsonOutput := range []bool{false, true} {
+		t.Run(fmt.Sprintf("json=%t", jsonOutput), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var sent struct {
+					RequestID uuid.UUID `json:"request_id"`
+					Command   struct {
+						Kind string `json:"kind"`
+					} `json:"command"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+					t.Error(err)
+				}
+				result := fmt.Sprintf(`{"kind":"file_read","data":%q}`, api.EncodeComputerBytes(data))
+				if sent.Command.Kind == "file_stat" {
+					result = `{"kind":"file_stat","file_kind":"file","size_bytes":20}`
+				}
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintf(w, `{"computer_session_id":%q,"operation_id":%q,"evidence":"recorded","execution":{"outcome":"succeeded","result":%s}}`, id, api.ComputerOperationID(id, sent.RequestID), result)
+			}))
+			defer server.Close()
+			t.Setenv("REVYL_BACKEND_URL", server.URL)
+			t.Setenv("REVYL_API_KEY", "fixture-key")
+			root := &cobra.Command{Use: "revyl", SilenceUsage: true, SilenceErrors: true}
+			root.AddCommand(newComputerCommand())
+			var stdout, stderr bytes.Buffer
+			root.SetOut(&stdout)
+			root.SetErr(&stderr)
+			args := []string{"computer", "files", "read", id.String(), "file", "--max-bytes", "8", "--request-id", requestID.String()}
+			if jsonOutput {
+				args = append(args, "--json")
+			}
+			root.SetArgs(args)
+
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+
+			if !jsonOutput {
+				if stdout.String() != string(data) || !strings.Contains(stderr.String(), "revyl: read only the first 8 of the file's 20 bytes; revyl computer download copies a whole file\n") {
+					t.Fatalf("human read didn't report the file's size: %q", stderr.String())
+				}
+				return
+			}
+			var read struct {
+				OperationID uuid.UUID `json:"operation_id"`
+				Truncated   bool      `json:"truncated"`
+				SizeBytes   int       `json:"size_bytes"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &read); err != nil {
+				t.Fatal(err)
+			}
+			if read.OperationID != api.ComputerOperationID(id, requestID) || !read.Truncated || read.SizeBytes != 20 {
+				t.Fatalf("JSON read didn't report the file's size: %s", stdout.String())
 			}
 		})
 	}

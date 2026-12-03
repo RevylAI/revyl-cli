@@ -1116,10 +1116,17 @@ directory and environment names and values; a streamed exec sends stdin
 separately, up to 1,048,576 bytes. Buffered exec keeps the
 first 1,048,576 bytes (1 MiB) of combined stdout/stderr, and streamed exec up to
 64 MiB; the command still runs to
-completion and reports its real exit code, and later output is dropped. Reads accept
+completion and reports its real exit code, and later output is dropped. A
+buffered exec result that dropped output carries `"output_truncated": true`
+and, when the computer counted it, `stdout_byte_count` and
+`stderr_byte_count`: the bytes the command wrote to each stream. A computer
+that can't count flags any result whose kept output is exactly 1 MiB, so output
+of exactly that size reads as truncated there. Reads accept
 `--max-bytes 1..1048576` and return at most that many bytes from the start of
-the file; a read that fills the limit notes on stderr that the file may be
-longer, so use `download` for larger files. Writes accept at most 65,536 bytes, `upload` and
+the file. A read that fills the limit then stats the file: when it is longer, a
+note on stderr gives both sizes and `--json` adds `"truncated": true` and
+`size_bytes`; when the size can't be read, the note says the file may be
+longer. Use `download` for larger files. Writes accept at most 65,536 bytes, `upload` and
 `download` move at most 1 GiB (1,073,741,824 bytes), and process lists
 accept `--max-items 1..64`. Guest paths other than `--cwd` are
 relative, at most 1,024 UTF-8 bytes, without empty/dot/traversal components,
@@ -1133,7 +1140,7 @@ including padded URL-safe base64 binary fields; `exec --stream --json` instead
 writes one JSON event per line. Without JSON, exec writes exact
 stdout/stderr bytes to their corresponding streams; file read writes exact bytes
 to stdout. Identity/outcome notices go to stderr, including a note when exec output
-reached the 1 MiB limit or a streamed exec dropped output. JSON and ATIF reports always emit JSON,
+reached the 1 MiB limit, with the bytes each stream wrote when known, or a streamed exec dropped output. JSON and ATIF reports always emit JSON,
 including the server's ATIF projection; the CLI has no separate ATIF exporter.
 Performance reports use a human-readable table unless `--json` is set.
 

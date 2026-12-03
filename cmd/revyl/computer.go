@@ -65,6 +65,7 @@ type computerInvocation struct {
 	addressedByName    bool
 	fileKind           string
 	readMaxBytes       int
+	readFileSizeBytes  *int
 	streamedJSON       bool
 	createRefused      bool
 }
@@ -1172,10 +1173,45 @@ func newComputerOperationCommand(use, short, kind string) *cobra.Command {
 			if streamExec {
 				return streamComputerExec(cmd, client, request, stdin, invocation)
 			}
-			return client.SubmitComputerOperation(cmd.Context(), request)
+			response, err := client.SubmitComputerOperation(cmd.Context(), request)
+			if err == nil && kind == "file_read" {
+				invocation.readFileSizeBytes = statComputerFilePastRead(cmd, client, *response, id, args[1], timeoutMs, invocation.readMaxBytes)
+			}
+			return response, err
 		})
 	}
 	return command
+}
+
+// computerFileReadJSON is a file read's JSON once a read that filled its
+// --max-bytes limit learned the file's size.
+type computerFileReadJSON struct {
+	api.ComputerCommandResponse
+	Truncated bool `json:"truncated"`
+	SizeBytes int  `json:"size_bytes"`
+}
+
+// statComputerFilePastRead returns the size of the file a read filled up to
+// maxBytes, so the output can tell a whole file from one cut short; nil when
+// the read was shorter or the size couldn't be read.
+func statComputerFilePastRead(cmd *cobra.Command, client *api.Client, read api.ComputerCommandResponse, id uuid.UUID, path string, timeoutMs, maxBytes int) *int {
+	info, err := api.InspectComputerExecution(read)
+	if err != nil || info.Kind != "file_read" || len(info.Data) != maxBytes {
+		return nil
+	}
+	request := api.ComputerCommandRequest{ComputerSessionId: id, RequestId: uuid.New()}
+	if request.Command.FromComputerFileStat(api.ComputerFileStat{Path: path, TimeoutMs: &timeoutMs}) != nil {
+		return nil
+	}
+	response, err := client.SubmitComputerOperation(cmd.Context(), request)
+	if err != nil {
+		return nil
+	}
+	stat, err := api.InspectComputerExecution(*response)
+	if err != nil {
+		return nil
+	}
+	return stat.SizeBytes
 }
 
 // computerExecStreams says whether exec streams its output: --stream or
@@ -1567,15 +1603,28 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			if err := writeComputerOutput(cmd.ErrOrStderr(), info.Stderr, api.ComputerMaxOutputBytes); err != nil {
 				return err
 			}
-			if info.Kind == "exec" && len(info.Stdout)+len(info.Stderr) == api.ComputerMaxOutputBytes {
-				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: output reached the %g MiB limit; the rest was dropped (pipe through head or redirect to a file)\n", float64(api.ComputerMaxOutputBytes)/(1<<20))
+			kept := len(info.Stdout) + len(info.Stderr)
+			if info.Kind == "exec" && info.OutputTruncated && kept < api.ComputerMaxOutputBytes {
+				fmt.Fprintln(cmd.ErrOrStderr(), "revyl: some output was dropped on its way back (write it to a file in the computer and read that)")
+			} else if info.Kind == "exec" && (info.OutputTruncated || info.StdoutByteCount == nil && kept == api.ComputerMaxOutputBytes) {
+				written := ""
+				if info.StdoutByteCount != nil && info.StderrByteCount != nil {
+					written = fmt.Sprintf(" of the %d stdout and %d stderr bytes the command wrote", *info.StdoutByteCount, *info.StderrByteCount)
+				}
+				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: output reached the %g MiB limit; the rest%s was dropped (pipe through head or redirect to a file)\n", float64(api.ComputerMaxOutputBytes)/(1<<20), written)
 			}
-			if info.Kind == "file_read" && invocation.readMaxBytes > 0 && len(info.Data) == invocation.readMaxBytes {
+			if size := invocation.readFileSizeBytes; size != nil && *size > len(info.Data) {
+				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: read only the first %d of the file's %d bytes; revyl computer download copies a whole file\n", len(info.Data), *size)
+			} else if size == nil && info.Kind == "file_read" && invocation.readMaxBytes > 0 && len(info.Data) == invocation.readMaxBytes {
 				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: the read stopped at the %d-byte --max-bytes limit, so the file may be longer; revyl computer download copies a whole file\n", invocation.readMaxBytes)
 			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "\noperation_id=%s outcome=%s evidence=%s\n", result.OperationId, info.Outcome, result.Evidence)
 		} else if !jsonOutput && info.Kind == "" && info.Outcome != "succeeded" {
 			fmt.Fprintf(cmd.ErrOrStderr(), "operation_id=%s outcome=%s evidence=%s\n", result.OperationId, info.Outcome, result.Evidence)
+		} else if size := invocation.readFileSizeBytes; size != nil {
+			if err := writeComputerJSON(cmd.OutOrStdout(), computerFileReadJSON{ComputerCommandResponse: *result, Truncated: *size > len(info.Data), SizeBytes: *size}, api.ComputerMaxResponseJSON); err != nil {
+				return err
+			}
 		} else if err := writeComputerJSON(cmd.OutOrStdout(), result, api.ComputerMaxResponseJSON); err != nil {
 			return err
 		}
