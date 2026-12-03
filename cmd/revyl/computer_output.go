@@ -67,12 +67,16 @@ var computerFailureReasons = map[string]string{
 	"retried":              "Revyl started this computer again in a new session, so this one never ran. Your computer isn't affected",
 	"host_start_failed":    "Its host couldn't start this computer. Start it again; contact support if this keeps happening",
 	"control_plane_failed": "Revyl couldn't connect to this computer after its host started it. Start it again; contact support if this keeps happening",
+	"host_unavailable":     "Its host stopped answering while this computer ran, so Revyl ended it. Start it again; contact support if this keeps happening",
+	"connection_lost":      "Revyl lost its connection to this computer while it ran, so it ended. Start it again; contact support if this keeps happening",
+	"disk_not_saved":       "Its host couldn't save this computer's disk when it stopped, so the computer is back on its last save without this session's changes",
 }
 
 const computerInferenceNoHostMessage = "No Mac with its own vision model was free to start this computer. Enterprise gets dedicated local inference capacity: " + api.EnterpriseContactURL
 
-// computerFailureText says why a computer failed to start, naming Enterprise
-// when one created with inference found no model host free.
+// computerFailureText says why a computer failed, or why one that stopped lost
+// its changes, naming Enterprise when one created with inference found no model
+// host free.
 func computerFailureText(reason string, createdWithInference bool) string {
 	if reason == "no_host" && createdWithInference {
 		return computerInferenceNoHostMessage

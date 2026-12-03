@@ -605,6 +605,8 @@ func TestComputerGetSaysWhyAStartFailed(t *testing.T) {
 		{"restore_failed", false, "Its host couldn't load this computer's saved disk. Start it again; contact support if this keeps happening", false},
 		{"retried", false, "Revyl started this computer again in a new session, so this one never ran. Your computer isn't affected", false},
 		{"host_start_failed", false, "Its host couldn't start this computer. Start it again; contact support if this keeps happening", false},
+		{"host_unavailable", false, "Its host stopped answering while this computer ran, so Revyl ended it. Start it again; contact support if this keeps happening", false},
+		{"disk_not_saved", false, "Its host couldn't save this computer's disk when it stopped, so the computer is back on its last save without this session's changes", false},
 		{"added_later", false, "added_later", false},
 	} {
 		inference := ""

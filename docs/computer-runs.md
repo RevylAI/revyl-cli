@@ -451,7 +451,12 @@ saved disk (start it again), `host_start_failed` when its Mac couldn't start
 it for another reason (start it again), `control_plane_failed` when Revyl
 couldn't connect to the computer its Mac started (start it again), or
 `retried` when Revyl started the computer again in a new run in its place, so
-the computer itself is fine.
+the computer itself is fine. A run that went active and then failed reads
+`host_unavailable` when its Mac stopped answering, or `connection_lost` when
+Revyl lost its connection to the computer; start it again. A run that went
+active, failed or `stopped`, reads `disk_not_saved` when its Mac couldn't
+save the disk at its end, so the computer is back on its last save without
+that run's changes. Any other run that stopped has no `failure_reason`.
 
 `stop` ends the current run and saves the disk on the Mac it runs on.
 Without `--wait` it returns while the computer is still `stopping`;
