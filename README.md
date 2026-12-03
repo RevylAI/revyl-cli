@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.150-9D61FF" alt="Version" /></a>
+  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.151-9D61FF" alt="Version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/RevylAI/homebrew-tap"><img src="https://img.shields.io/badge/brew-RevylAI/tap/revyl-orange" alt="Homebrew" /></a>
   <a href="https://pypi.org/project/revyl/"><img src="https://img.shields.io/pypi/v/revyl" alt="PyPI" /></a>
@@ -107,9 +107,6 @@ revyl auth login                        # Approve in a browser, then credentials
 The CLI prints an approval URL and a short code and waits. Open the URL wherever
 you are signed in — it does not have to be this machine, so the same command
 works over SSH, in a container, and in a cloud agent.
-
-To create an account without a browser, run `revyl auth signup`. Revyl emails a
-6-digit code; entering it creates the account and signs the CLI in.
 
 For an unattended machine, use an API key from your dashboard instead:
 
