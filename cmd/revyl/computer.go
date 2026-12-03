@@ -21,7 +21,7 @@ import (
 	"github.com/revyl/cli/internal/ui"
 )
 
-const computerStopReleaseWait = time.Minute
+var computerStopReleaseWait = time.Minute
 
 const computerSessionProfileFlagUsage = "Session profile from .revyl/config.yaml to run on the Mac before you use it (waits until it finishes); default: the checkout's session.default_profile; none for no profile"
 
@@ -572,7 +572,7 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 						}
 						return awaitPersistentComputer(ctx, cmd, client, invocation, persistent, waitText, api.PersistentComputerStatusStateStopping, api.PersistentComputerStatusStateStarting)
 					}
-					if err != nil || !api.ComputerRunUnsettled(api.InspectComputerReport(*report)) {
+					if err != nil || !api.ComputerRunUnsettled(*report) {
 						return report, err
 					}
 					fmt.Fprintln(cmd.ErrOrStderr(), "waiting for the computer's release to be confirmed")
@@ -1626,10 +1626,11 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		completion.Properties["computer_release"] = status.Release
 		analytics.SetCommandCompletion(cmd.Context(), completion)
 		if cmd.Name() == "stop" {
-			if status.Release == "pending" {
+			switch {
+			case status.Release == "pending" || api.ComputerReleaseSettling(*result):
 				exitCode = 75
-			}
-			if status.Release == "unknown" || status.State == "owner_lost" {
+				exitMessage = "the computer is stopped, but its Mac hasn't confirmed the cleanup yet; run revyl computer stop " + result.ComputerSessionId.String() + " again to confirm it"
+			case status.Release == "unknown" || status.State == "owner_lost":
 				exitCode = 125
 			}
 			if exitCode == 0 && status.Evidence != "recorded" {

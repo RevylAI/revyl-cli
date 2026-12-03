@@ -89,12 +89,21 @@ func (c *Client) AwaitComputerRunStarted(ctx context.Context, report *ComputerRe
 
 func (c *Client) AwaitComputerRunSettled(ctx context.Context, report *ComputerReport) (*ComputerReport, error) {
 	return c.awaitComputerRun(ctx, report, computerReleasePollInterval, func(report ComputerReport) bool {
-		return ComputerRunUnsettled(InspectComputerReport(report))
+		return ComputerRunUnsettled(report)
 	})
 }
 
-func ComputerRunUnsettled(status ComputerReportStatus) bool {
-	return status.Release == "pending" || status.Evidence == "pending"
+func ComputerRunUnsettled(report ComputerReport) bool {
+	status := InspectComputerReport(report)
+	return status.Release == "pending" || status.Evidence == "pending" || ComputerReleaseSettling(report)
+}
+
+// ComputerReleaseSettling reports a stopped computer whose release is not
+// confirmed yet while its owner still retries it, which it does until the
+// computer's lifetime ends.
+func ComputerReleaseSettling(report ComputerReport) bool {
+	status := InspectComputerReport(report)
+	return status.State == "stopped" && status.Release == "unknown" && time.Now().Before(report.ExpiresAt)
 }
 
 func (c *Client) awaitComputerRun(ctx context.Context, report *ComputerReport, interval time.Duration, waiting func(ComputerReport) bool) (*ComputerReport, error) {

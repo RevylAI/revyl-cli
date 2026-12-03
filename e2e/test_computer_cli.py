@@ -30,14 +30,18 @@ class ComputerCLI:
     app: FastAPI
 
     def run(
-        self, *args: str, data: bytes | None = None, token: str = "synthetic-owner"
+        self,
+        *args: str,
+        data: bytes | None = None,
+        token: str = "synthetic-owner",
+        timeout: float = 15,
     ) -> subprocess.CompletedProcess[bytes]:
         return subprocess.run(
             [str(self.binary), "computer", *args],
             input=data,
             capture_output=True,
             env=self.env | {"REVYL_API_KEY": token},
-            timeout=15,
+            timeout=timeout,
             check=False,
         )
 
@@ -255,7 +259,7 @@ def test_computer_cli_truthful_outcomes_and_bounds(cli: ComputerCLI) -> None:
         assert b"private-canary" not in invalid.stdout + invalid.stderr
     assert len(cli.executor.dispatches) == count
     cli.executor.release_confirmation = "unknown"
-    stopped = read_json(cli.run("stop", c1, "--json"), 125)
+    stopped = read_json(cli.run("stop", c1, "--json", timeout=90), 75)
     assert stopped["release"] == "unknown"
 
 

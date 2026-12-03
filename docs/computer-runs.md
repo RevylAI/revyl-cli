@@ -143,7 +143,10 @@ than the default. When no host can apply a display size yet, create returns
 `display_unsupported` (HTTP 409) without creating anything; omit `--display` to
 start at the default. `stop` waits up to a minute for a pending release and evidence to
 settle, re-reading the computer every second, so stopping a computer that is
-still starting exits 0 once its release is confirmed. A computer stopped
+still starting exits 0 once its release is confirmed. A stopped computer whose
+release reads `unknown` before its lifetime ends is still settling, because
+Revyl keeps retrying its cleanup until then, so `stop` waits for it the same
+way. A computer stopped
 before it started reads `stopped` with no start time. Other commands require
 C1 explicitly. `exec` requires `--`
 before structured argv and never invokes a local shell. `--stdin -` and
@@ -1185,11 +1188,11 @@ Execution outcome (`succeeded`, `failed`, `timed_out`, `unknown`), evidence heal
 | 1–255 | A command that exited non-zero exits with the guest's code and prints `Command exited with code N`. A guest code outside 1–255, such as a signal's negative code, exits 1 with the same message. |
 | 1 | Invalid input, authentication/API/transport failure, or another failed operation (`Command failed: <code>`; for `exec`, `not_found` means the program or `--cwd` directory doesn't exist). Without `--json`, stdout carries only the command's own output; `--json` prints the remote result. |
 | 74 | Execution succeeded but evidence is not recorded. |
-| 75 | Operation result remains pending, or a stopped computer's release is still pending after stop's one-minute wait. |
+| 75 | Operation result remains pending, or a stopped computer's release is still pending, or still `unknown` before its lifetime ends, after stop's one-minute wait; run `stop` again to confirm it. |
 | 124 | Execution timed out (`Command timed out`); JSON retains termination certainty. |
 | 124 | Performance watch reached its timeout; the computer is not stopped. |
 | 130 | Performance watch was canceled; the computer is not stopped. |
-| 125 | Execution/release is unknown, or creation returned failed/lost-owner state. |
+| 125 | Execution is unknown, release is unknown past the computer's lifetime or on a failed or lost-owner computer, or creation returned failed/lost-owner state. |
 
 A report read succeeds even when describing a failed historical operation. Stop
 does not delete evidence or treat unknown physical release as confirmation.
