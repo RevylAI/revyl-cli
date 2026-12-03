@@ -439,8 +439,11 @@ returns the same object for each computer. The top-level `state` and
 run `failed` while the computer is `stopped` on its disk. Use `persistent.state`
 to decide whether to start, stop or snapshot a persistent computer. Such a
 run's `failure_reason` is `restore_failed` when its Mac couldn't load the
-saved disk (start it again), or `retried` when Revyl started the computer
-again in a new run in its place, so the computer itself is fine.
+saved disk (start it again), `host_start_failed` when its Mac couldn't start
+it for another reason (start it again), `control_plane_failed` when Revyl
+couldn't connect to the computer its Mac started (start it again), or
+`retried` when Revyl started the computer again in a new run in its place, so
+the computer itself is fine.
 
 `stop` ends the current run and saves the disk on the Mac it runs on.
 Without `--wait` it returns while the computer is still `stopping`;

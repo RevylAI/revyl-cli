@@ -530,6 +530,7 @@ func TestComputerGetSaysWhyAStartFailed(t *testing.T) {
 		{"device_limit", false, "All of your organization's device slots were in use, so this computer didn't start", false},
 		{"restore_failed", false, "Its host couldn't load this computer's saved disk. Start it again; contact support if this keeps happening", false},
 		{"retried", false, "Revyl started this computer again in a new session, so this one never ran. Your computer isn't affected", false},
+		{"host_start_failed", false, "Its host couldn't start this computer. Start it again; contact support if this keeps happening", false},
 		{"added_later", false, "added_later", false},
 	} {
 		inference := ""
