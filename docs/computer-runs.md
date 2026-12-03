@@ -460,7 +460,7 @@ as it was; `stop --wait` waits for that start to end too and exits 0 once the
 computer is stopped, or 124 if it is still ending its start at `--wait-timeout`. Reaching the end of a run's lifetime also stops the computer and
 keeps its disk. A persistent run starts saving 3 minutes before its
 `expires_at`, so a run lasts about 3 minutes less than its lifetime, and a
-persistent create or start with a `--timeout` under 6m30s, which covers that
+persistent create or start with a `--timeout` under 9m, which covers that
 save and a slow start, is refused with `invalid_request` naming that minimum. Give
 each run a lifetime of at least several minutes, or extend it with
 `revyl computer extend`.
@@ -475,7 +475,7 @@ that Mac loses the save.
 ID stays, the run gets a new `run_session_id`, and the serial number and
 hardware UUID are the ones the computer had before. Memory and running
 processes don't survive a stop, so a start is a cold boot. `start` takes
-`--display` and `--timeout` (6m30s up to the server's cap, 72h today; default 2h) for the new run, as create
+`--display` and `--timeout` (9m up to the server's cap, 72h today; default 2h) for the new run, as create
 does, and `--wait` with `--wait-timeout` (default 10m, 1s to 30m); a computer
 still starting at that timeout exits 124 and keeps starting. A start goes to
 the Mac that holds the save while it is online, and waits like a create when
