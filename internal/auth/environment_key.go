@@ -6,7 +6,10 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
+
+	"github.com/revyl/cli/internal/repoprocess"
 )
 
 const (
@@ -50,11 +53,20 @@ func environmentAPIKeyConcealed() bool {
 }
 
 func rememberEnvironmentAPIKey(value string, configured bool) {
+	repoprocess.ConcealValue(value)
 	concealedEnvironmentAPIKey.Lock()
 	defer concealedEnvironmentAPIKey.Unlock()
 	concealedEnvironmentAPIKey.concealed = true
 	concealedEnvironmentAPIKey.value = value
 	concealedEnvironmentAPIKey.configured = configured
+}
+
+// holdsAPIKey reports whether an environment entry's value is the API key,
+// whatever the variable is called.
+func holdsAPIKey(entry, key string) bool {
+	_, value, _ := strings.Cut(entry, "=")
+	key = strings.TrimSpace(key)
+	return key != "" && strings.TrimSpace(value) == key
 }
 
 // newAPIKeyPipe returns the read end of a pipe that already holds value and

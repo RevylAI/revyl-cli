@@ -826,7 +826,7 @@ func sessionIDParam(sessionID string) string {
 type StopDeviceSessionInput struct {
 	SessionIndex *int   `json:"session_index,omitempty" jsonschema:"Session index to stop. Omit to stop the active session."`
 	SessionID    string `json:"session_id,omitempty" jsonschema:"Server-issued session ID from start_device_session or list_device_sessions. Wins over session_index and never falls back to the active session, so pass it whenever several sessions are live."`
-	All          bool   `json:"all,omitempty" jsonschema:"Stop your sessions and sessions started or explicitly selected here."`
+	All          bool   `json:"all,omitempty" jsonschema:"Stop sessions started or selected here; others are listed, not stopped."`
 }
 
 type StopDeviceSessionOutput struct {
@@ -837,6 +837,8 @@ type StopDeviceSessionOutput struct {
 	SessionSettled  bool                                    `json:"session_settled"`
 	DeviceReleased  bool                                    `json:"device_released"`
 	Results         []devicesession.DeviceSessionStopResult `json:"results,omitempty"`
+	// NotStartedHereSessionIDs are left running; stop one by session_id.
+	NotStartedHereSessionIDs []string `json:"not_started_here_session_ids,omitempty"`
 }
 
 func (s *Server) handleStopDeviceSession(ctx context.Context, req *mcp.CallToolRequest, input StopDeviceSessionInput) (*mcp.CallToolResult, StopDeviceSessionOutput, error) {
@@ -846,7 +848,7 @@ func (s *Server) handleStopDeviceSession(ctx context.Context, req *mcp.CallToolR
 		output := StopDeviceSessionOutput{
 			Success: result.RequestAccepted, RequestAccepted: result.RequestAccepted,
 			SessionSettled: result.SessionSettled, DeviceReleased: result.DeviceReleased,
-			Results: result.Results,
+			Results: result.Results, NotStartedHereSessionIDs: result.NotStartedHereSessionIDs,
 		}
 		if err != nil {
 			output.Error = err.Error()
@@ -868,6 +870,9 @@ func (s *Server) handleStopDeviceSession(ctx context.Context, req *mcp.CallToolR
 		resolved, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID)
 		if err != nil {
 			return nil, StopDeviceSessionOutput{Success: false, Error: err.Error()}, nil
+		}
+		if strings.TrimSpace(input.SessionID) == "" && !s.sessionMgr.StartedOrSelectedHere(resolved) {
+			return nil, StopDeviceSessionOutput{Success: false, Error: fmt.Sprintf("session %d was not started or selected here; it matches your account, so another agent sharing your API key may be using it. If it is yours, stop it with session_id %s", resolved.Index, resolved.SessionID)}, nil
 		}
 		session = resolved
 	}

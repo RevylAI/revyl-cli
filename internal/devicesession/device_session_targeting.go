@@ -142,6 +142,29 @@ func (m *DeviceSessionManager) RecordUntargetedChoice(session *DeviceSession) {
 	_ = m.persistSessionsWithMutation(sessionCacheMutation{untargetedChoice: session})
 }
 
+// StartedOrSelectedHere reports whether this directory started the session or
+// selected it with device attach or device use. Every other listed session
+// matched only by account email, which all agents sharing an API key share.
+func (m *DeviceSessionManager) StartedOrSelectedHere(session *DeviceSession) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.startedOrSelectedHereLocked(session)
+}
+
+func (m *DeviceSessionManager) startedOrSelectedHereLocked(session *DeviceSession) bool {
+	identity := sessionCacheIdentityFor(session)
+	if m.selected != nil && sessionCacheIdentitiesMatch(*m.selected, identity) {
+		return true
+	}
+	for _, started := range m.startedHere {
+		if sessionCacheIdentitiesMatch(started, identity) {
+			return true
+		}
+	}
+	local, ok := m.sessions[session.Index]
+	return ok && m.ownedSessions[session.Index] && sessionCacheIdentitiesMatch(sessionCacheIdentityFor(local), identity)
+}
+
 func (m *DeviceSessionManager) loadDirectoryTargeting(state persistedState) {
 	m.startedHere = make([]sessionCacheIdentity, 0, len(state.StartedHere))
 	for _, ref := range state.StartedHere {

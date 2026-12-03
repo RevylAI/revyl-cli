@@ -81,7 +81,7 @@ type DeviceSessionInput struct {
 	Timeout                    int      `json:"timeout,omitempty" jsonschema:"Idle timeout in seconds."`
 	SessionIndex               *int     `json:"session_index,omitempty" jsonschema:"Session index for stop, switch, info, or doctor."`
 	SessionID                  string   `json:"session_id,omitempty" jsonschema:"Server-issued session ID for stop, info, or doctor. Wins over session_index; pass it whenever several sessions are live."`
-	All                        bool     `json:"all,omitempty" jsonschema:"Stop your sessions and sessions started or explicitly selected here."`
+	All                        bool     `json:"all,omitempty" jsonschema:"Stop sessions started or selected here; others are listed, not stopped."`
 }
 
 func (s *Server) registerDevProfileTools() {

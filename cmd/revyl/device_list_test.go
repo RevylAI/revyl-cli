@@ -27,8 +27,9 @@ func TestDeviceListDisplayPreservesPhoneAndJSON(t *testing.T) {
 		{name: "unknown", platform: "linux", wantLabel: "linux"},
 		{name: "missing", wantLabel: "Unknown"},
 	} {
-		for _, jsonOutput := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/json=%t", test.name, jsonOutput), func(t *testing.T) {
+		for _, run := range []struct{ jsonOutput, startedHere bool }{{false, true}, {true, true}, {false, false}, {true, false}} {
+			jsonOutput, startedHere := run.jsonOutput, run.startedHere
+			t.Run(fmt.Sprintf("%s/json=%t/started_here=%t", test.name, jsonOutput, startedHere), func(t *testing.T) {
 				dir := t.TempDir()
 				withWorkingDirectory(t, dir)
 				t.Setenv("REVYL_API_KEY", "fixture-key")
@@ -55,6 +56,14 @@ func TestDeviceListDisplayPreservesPhoneAndJSON(t *testing.T) {
 					Index: 0, SessionID: "fixture-session", WorkflowRunID: "fixture-workflow", Platform: test.platform,
 					StartedAt: now, LastActivity: now, IdleTimeout: time.Minute,
 				}}}
+				wantFields := 10
+				if test.platform == "ios" {
+					state.Sessions[0].DeviceModel, state.Sessions[0].OsVersion = "iPhone 16", "iOS 18.5"
+					wantFields = 12
+				}
+				if startedHere {
+					state.StartedHere = []map[string]string{{"session_id": "fixture-session"}}
+				}
 				data, err := json.Marshal(state)
 				if err != nil {
 					t.Fatal(err)
@@ -70,7 +79,7 @@ func TestDeviceListDisplayPreservesPhoneAndJSON(t *testing.T) {
 				cmd.Flags().Bool("json", jsonOutput, "")
 				cmd.Flags().Bool("dev", false, "")
 				var runErr error
-				stdout := captureStdout(t, func() { runErr = deviceListCmd.RunE(cmd, nil) })
+				stdout, stderr := captureStdoutAndStderrSeparate(t, func() { runErr = deviceListCmd.RunE(cmd, nil) })
 				if runErr != nil {
 					t.Fatal(runErr)
 				}
@@ -79,7 +88,7 @@ func TestDeviceListDisplayPreservesPhoneAndJSON(t *testing.T) {
 					if err := json.Unmarshal([]byte(stdout), &sessions); err != nil {
 						t.Fatalf("invalid JSON: %v", err)
 					}
-					if len(sessions) != 1 || sessions[0]["platform"] != test.platform || len(sessions[0]) != 9 {
+					if len(sessions) != 1 || sessions[0]["platform"] != test.platform || len(sessions[0]) != wantFields || sessions[0]["started_or_selected_here"] != startedHere {
 						t.Fatalf("JSON contract changed: %s", stdout)
 					}
 					if detailReads.Load() != 0 {
@@ -90,11 +99,18 @@ func TestDeviceListDisplayPreservesPhoneAndJSON(t *testing.T) {
 				lines := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
 				header := fmt.Sprintf("  %-3s %-10s %-10s %-12s %s", "#", "PLATFORM", "STATUS", "SESSION ID", "UPTIME")
 				prefix := fmt.Sprintf("* %-3d %-10s %-10s %-12s ", 0, test.wantLabel, "running", "fixture-")
-				if len(lines) != 2 || lines[0] != header || !strings.HasPrefix(lines[1], prefix) {
+				suffix := ""
+				if !startedHere {
+					suffix = "  not started here"
+				}
+				if len(lines) != 2 || lines[0] != header || !strings.HasPrefix(lines[1], prefix) || !strings.HasSuffix(lines[1], suffix) {
 					t.Fatalf("human output = %q, want original header and row prefix %q", stdout, prefix)
 				}
-				if _, err := time.ParseDuration(strings.TrimPrefix(lines[1], prefix)); err != nil {
+				if _, err := time.ParseDuration(strings.TrimSuffix(strings.TrimPrefix(lines[1], prefix), suffix)); err != nil {
 					t.Fatalf("uptime format changed: %q", lines[1])
+				}
+				if note := strings.Contains(stderr, "revyl device stop --session-id fixture-session"); note == startedHere {
+					t.Fatalf("stderr = %q, want a note naming the stop by ID only for a session not started here", stderr)
 				}
 				if detailReads.Load() != 0 {
 					t.Fatalf("display fetched session details %d times", detailReads.Load())

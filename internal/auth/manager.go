@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/revyl/cli/internal/repoprocess"
 )
 
 const (
@@ -287,8 +289,19 @@ func (m *Manager) GetCredentials() (*Credentials, error) {
 	return resolution.Credentials, nil
 }
 
-// ResolveCredentials selects credentials and reports environment and Cloud context diagnostics.
+// ResolveCredentials selects credentials and reports environment and Cloud
+// context diagnostics. Repository code this process runs never sees the
+// selected credentials, under any variable name.
 func (m *Manager) ResolveCredentials() (CredentialResolution, error) {
+	resolution, err := m.selectCredentials()
+	if credentials := resolution.Credentials; credentials != nil {
+		repoprocess.ConcealValue(credentials.APIKey)
+		repoprocess.ConcealValue(credentials.AccessToken)
+	}
+	return resolution, err
+}
+
+func (m *Manager) selectCredentials() (CredentialResolution, error) {
 	envKey, envKeyConfigured := EnvironmentAPIKey()
 	apiKeyEnvironment := classifyAPIKeyEnvironment(envKey, envKeyConfigured)
 	if apiKeyEnvironment != APIKeyEnvironmentPresent {

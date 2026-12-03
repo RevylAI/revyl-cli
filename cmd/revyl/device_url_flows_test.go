@@ -24,6 +24,8 @@ type persistedDeviceSessionState struct {
 	Active   int                      `json:"active"`
 	NextIdx  int                      `json:"next_index"`
 	Sessions []persistedDeviceSession `json:"sessions"`
+	// StartedHere names the sessions this directory started.
+	StartedHere []map[string]string `json:"started_here,omitempty"`
 }
 
 type persistedDeviceSession struct {
@@ -36,6 +38,8 @@ type persistedDeviceSession struct {
 	StartedAt     time.Time     `json:"started_at"`
 	LastActivity  time.Time     `json:"last_activity"`
 	IdleTimeout   time.Duration `json:"idle_timeout"`
+	DeviceModel   string        `json:"device_model,omitempty"`
+	OsVersion     string        `json:"os_version,omitempty"`
 }
 
 // withWorkingDirectory switches the process working directory for one test.
@@ -315,6 +319,48 @@ func TestDeviceReportCommand_JSONListsStartSettingsOnlyWhenTheReportHasThem(t *t
 				t.Fatalf("launch_start_settings = %s, want %s", compact.String(), tc.wantStartSettings)
 			}
 		})
+	}
+}
+
+func TestDeviceReportCommand_JSONLeavesOutArtifactLinkSignatures(t *testing.T) {
+	t.Setenv("REVYL_API_KEY", "test-api-key")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"id": "report-1",
+			"org_id": "org-1",
+			"total_steps": 3,
+			"hardware_metrics_url": "https://bucket.example/s/hardware_metrics.json.gz?X-Amz-Credential=cred&X-Amz-Signature=sig",
+			"network_requests_url": "https://bucket.example/s/network_requests.json.gz?X-Amz-Signature=sig#part",
+			"perfetto_trace_url": null
+		}`))
+	}))
+	defer server.Close()
+	t.Setenv("REVYL_BACKEND_URL", server.URL)
+	cmd := newDeviceReportTestCommand(context.Background())
+	for flag, value := range map[string]string{"session-id": "sess-report", "json": "true"} {
+		if err := cmd.Flags().Set(flag, value); err != nil {
+			t.Fatalf("set %s flag: %v", flag, err)
+		}
+	}
+
+	output := captureStdout(t, func() {
+		if err := deviceReportCmd.RunE(cmd, nil); err != nil {
+			t.Fatalf("device report error = %v", err)
+		}
+	})
+
+	var printed map[string]any
+	if err := json.Unmarshal([]byte(output), &printed); err != nil {
+		t.Fatalf("unmarshal output: %v\noutput=%s", err, output)
+	}
+	if strings.Contains(output, "X-Amz-") || strings.Contains(output, "#part") {
+		t.Fatalf("report output kept a link signature:\n%s", output)
+	}
+	if printed["hardware_metrics_url"] != "https://bucket.example/s/hardware_metrics.json.gz" ||
+		printed["network_requests_url"] != "https://bucket.example/s/network_requests.json.gz" ||
+		printed["perfetto_trace_url"] != nil || printed["total_steps"] != float64(3) {
+		t.Fatalf("report output = %s, want the links without their queries and the rest unchanged", output)
 	}
 }
 

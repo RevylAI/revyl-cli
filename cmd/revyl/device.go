@@ -1504,9 +1504,10 @@ started or selected, which other device commands here act on too. When none
 of them belongs to this directory it stops nothing and lists each one with the
 command that stops it, since another agent may still be using it.
 
-Discovery and --all include only sessions with a verified matching owner, sessions
-started in this directory, and the session explicitly selected with device attach
-or device use. Other sessions stay accessible by --session-id when authorized.`,
+device list shows every live session on your account, but -s <index>, a stop
+that names no session, and --all stop only sessions started in this directory
+or selected here with device attach or device use. Another agent sharing your
+API key can own the rest, so stop one of those only by --session-id.`,
 	Example: `  revyl device stop
   revyl device stop --all
   revyl device stop -s 1 --wait`,
@@ -1532,8 +1533,17 @@ or device use. Other sessions stay accessible by --session-id when authorized.`,
 				"device_released": result.DeviceReleased,
 				"results":         result.Results,
 			}
+			if others := result.NotStartedHereSessionIDs; len(others) > 0 {
+				output["not_started_here_session_ids"] = others
+				ui.PrintWarning("%d live session(s) on your account were not started or selected in this directory and were left running, since another agent sharing your API key may be using them (%s); stop one that is yours with 'revyl device stop --session-id %s'",
+					len(others), strings.Join(others, ", "), others[0])
+			}
 			if stopErr == nil && len(result.Results) == 0 && nothingToStopBlocker(mgr) == nil {
-				reportNothingToStop(cmd, "device_session_stop", "No active device sessions to stop; nothing to do.", output)
+				message := "No active device sessions to stop; nothing to do."
+				if len(result.NotStartedHereSessionIDs) > 0 {
+					message = "No device session started or selected in this directory to stop."
+				}
+				reportNothingToStop(cmd, "device_session_stop", message, output)
 				return nil
 			}
 			message := "All sessions stopped."
@@ -1591,6 +1601,14 @@ or device use. Other sessions stay accessible by --session-id when authorized.`,
 				reportNothingToStop(cmd, "device_session_stop", notice, map[string]interface{}{"stopped": false})
 				return nil
 			}
+			if !mgr.StartedOrSelectedHere(session) {
+				analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{
+					Domain:       "device_session_stop",
+					DomainStatus: "refused_not_started_here",
+				})
+				return fmt.Errorf("session %s was not started or selected in this directory; it matches your account, so another agent sharing your API key may be using it. If it is yours, stop it by ID: revyl device stop --session-id %s",
+					sessionDisplayLabel(session), session.SessionID)
+			}
 		}
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		if !jsonOutput {
@@ -1618,7 +1636,7 @@ or device use. Other sessions stay accessible by --session-id when authorized.`,
 			jsonOrPrint(cmd, map[string]interface{}{"stopped": false, "error": cancelErr.Error(), "session_id": session.SessionID}, "Device stop request failed; the session remains available for retry.")
 			return cancelErr
 		}
-		jsonOrPrint(cmd, map[string]bool{"stopped": true}, "Device session stopped.")
+		jsonOrPrint(cmd, map[string]interface{}{"stopped": true, "session_id": session.SessionID}, "Device session stopped.")
 		return nil
 	},
 }
@@ -1672,9 +1690,11 @@ func stopAllDeviceSessionsUntilSettled(ctx context.Context, mgr *devicesession.D
 	outcomes := []devicesession.DeviceSessionStopResult{}
 	positionByIndex := map[int]int{}
 	var stopErr error
+	var notStartedHere []string
 	waitForDeviceStopToSettle(ctx, settleTimeout, func() bool {
 		var batch devicesession.DeviceSessionStopBatchResult
 		batch, stopErr = mgr.StopAllSessions(ctx)
+		notStartedHere = batch.NotStartedHereSessionIDs
 		for _, outcome := range batch.Results {
 			if position, seen := positionByIndex[outcome.SessionIndex]; seen {
 				outcomes[position] = outcome
@@ -1685,7 +1705,7 @@ func stopAllDeviceSessionsUntilSettled(ctx context.Context, mgr *devicesession.D
 		}
 		return stopErr == nil && !(batch.SessionSettled && batch.DeviceReleased)
 	})
-	result := devicesession.DeviceSessionStopBatchResult{RequestAccepted: true, SessionSettled: true, DeviceReleased: true, Results: outcomes}
+	result := devicesession.DeviceSessionStopBatchResult{RequestAccepted: true, SessionSettled: true, DeviceReleased: true, Results: outcomes, NotStartedHereSessionIDs: notStartedHere}
 	for _, outcome := range outcomes {
 		result.RequestAccepted = result.RequestAccepted && outcome.RequestAccepted
 		result.SessionSettled = result.SessionSettled && outcome.SessionSettled
@@ -1747,7 +1767,7 @@ func untargetedStopSession(cmd *cobra.Command, mgr *devicesession.DeviceSessionM
 			truncatePrefix(session.SessionID, 8), session.Platform, age, selector)
 	}
 	return nil, fmt.Errorf(
-		"%s, so 'revyl device stop' did not pick one. Stop the one you started, or stop them all with 'revyl device stop --all':%s",
+		"%s, so 'revyl device stop' did not pick one. Stop the one you started by its ID:%s",
 		lead, list.String(),
 	)
 }
@@ -2913,7 +2933,9 @@ directly without needing to attach first.
 With --json the report includes launch_start_settings: the settings the session
 started with, such as locale, text size, appearance and accessibility settings,
 each with its kind, key, label and value. --no-steps keeps launch_start_settings;
-it leaves out only the steps and their actions.
+it leaves out only the steps and their actions. Artifact links in --json carry
+no download signature; print or download one with --artifact perf, network or
+trace.
 
 	Examples:
 	  revyl device report                                          # active session
@@ -3014,6 +3036,9 @@ it leaves out only the steps and their actions.
 			return nil
 		}
 		reportJSON, err := runinspect.LabelReportActionScreenshots(envelope.Raw)
+		if err == nil {
+			reportJSON, err = withoutArtifactURLSignatures(reportJSON)
+		}
 		if err != nil {
 			return fmt.Errorf("failed to read session report: %w", err)
 		}
@@ -3044,6 +3069,30 @@ func formatSessionReportFallback(r *api.ReportContextResponse, sessionID string)
 		b.WriteString(fmt.Sprintf("  Report:   %s\n", *r.ReportUrl))
 	}
 	return b.String()
+}
+
+// withoutArtifactURLSignatures drops the query from each artifact link in a
+// report, since it carries a signature that grants download access to whoever
+// reads the output. --artifact prints or downloads one signed link on request.
+func withoutArtifactURLSignatures(report json.RawMessage) (json.RawMessage, error) {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(report, &root); err != nil {
+		return nil, fmt.Errorf("invalid report")
+	}
+	for _, field := range []string{"hardware_metrics_url", "network_requests_url", "perfetto_trace_url"} {
+		var link string
+		if json.Unmarshal(root[field], &link) != nil || link == "" {
+			continue
+		}
+		parsed, err := url.Parse(link)
+		if err != nil {
+			delete(root, field)
+			continue
+		}
+		parsed.RawQuery, parsed.Fragment = "", ""
+		root[field], _ = json.Marshal(parsed.String())
+	}
+	return json.Marshal(root)
 }
 
 func resolveReportArtifact(r *api.ReportContextResponse, kind string) (string, string, error) {
@@ -3611,7 +3660,7 @@ var deviceListCmd = &cobra.Command{
 			return err
 		}
 
-		entries := deviceListEntries(mgr.ListSessions(), mgr.UnreachableSessions())
+		entries := deviceListEntries(mgr, mgr.ListSessions(), mgr.UnreachableSessions())
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 
 		if jsonOutput {
@@ -3627,7 +3676,7 @@ var deviceListCmd = &cobra.Command{
 
 		activeIdx := mgr.ActiveIndex()
 		fmt.Printf("  %-3s %-10s %-10s %-12s %s\n", "#", "PLATFORM", "STATUS", "SESSION ID", "UPTIME")
-		var notReady *deviceListEntry
+		var notReady, notHere *deviceListEntry
 		for i, s := range entries {
 			marker := " "
 			index := strconv.Itoa(s.Index)
@@ -3647,10 +3696,20 @@ var deviceListCmd = &cobra.Command{
 			if status == "" {
 				status = "running"
 			}
-			fmt.Printf("%s %-3s %-10s %-10s %-12s %s\n", marker, index, label, status, idShort, uptime)
+			here := ""
+			if !s.StartedOrSelectedHere {
+				here = "  not started here"
+				if notHere == nil {
+					notHere = &entries[i]
+				}
+			}
+			fmt.Printf("%s %-3s %-10s %-10s %-12s %s%s\n", marker, index, label, status, idShort, uptime, here)
 		}
 		if notReady != nil {
 			ui.PrintDim("Sessions without a # have no ready device yet; target one by ID, e.g. -s %s.", notReady.SessionID)
+		}
+		if notHere != nil {
+			ui.PrintDim("Sessions marked not started here match your account but were not started or selected in this directory; another agent sharing your API key may be using them. Stop one only by ID, e.g. revyl device stop --session-id %s.", notHere.SessionID)
 		}
 		return nil
 	},
@@ -3661,13 +3720,14 @@ var deviceListCmd = &cobra.Command{
 // backend's status, such as "queued" or "starting".
 type deviceListEntry struct {
 	*devicesession.DeviceSession
-	Status string `json:"status,omitempty"`
+	Status                string `json:"status,omitempty"`
+	StartedOrSelectedHere bool   `json:"started_or_selected_here"`
 }
 
-func deviceListEntries(attached []*devicesession.DeviceSession, notReady []devicesession.DeviceSession) []deviceListEntry {
+func deviceListEntries(mgr *devicesession.DeviceSessionManager, attached []*devicesession.DeviceSession, notReady []devicesession.DeviceSession) []deviceListEntry {
 	entries := make([]deviceListEntry, 0, len(attached)+len(notReady))
 	for _, session := range attached {
-		entries = append(entries, deviceListEntry{DeviceSession: session})
+		entries = append(entries, deviceListEntry{DeviceSession: session, StartedOrSelectedHere: mgr.StartedOrSelectedHere(session)})
 	}
 	for i := range notReady {
 		session := &notReady[i]
@@ -3675,7 +3735,7 @@ func deviceListEntries(attached []*devicesession.DeviceSession, notReady []devic
 		if status == "" {
 			status = "starting"
 		}
-		entries = append(entries, deviceListEntry{DeviceSession: session, Status: status})
+		entries = append(entries, deviceListEntry{DeviceSession: session, Status: status, StartedOrSelectedHere: mgr.StartedOrSelectedHere(session)})
 	}
 	return entries
 }
@@ -4412,7 +4472,7 @@ func init() {
 
 	// Stop
 	deviceStopCmd.Flags().Bool("json", false, "Output as JSON")
-	deviceStopCmd.Flags().Bool("all", false, "Stop all sessions owned by or explicitly attached to this CLI")
+	deviceStopCmd.Flags().Bool("all", false, "Stop every session started or selected in this directory")
 	deviceStopCmd.Flags().Bool("wait", false, "Wait up to 30 seconds for each stopped session to settle and release its device")
 	sessionFlag(deviceStopCmd)
 

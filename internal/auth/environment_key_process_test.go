@@ -42,6 +42,32 @@ func TestConcealEnvironmentAPIKeyLeavesTheKeyOutOfEveryProcessRecord(t *testing.
 	}
 }
 
+func TestConcealEnvironmentAPIKeyAlsoRemovesCopiesOfTheKeyUnderOtherNames(t *testing.T) {
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := exec.Command(executable, "-test.run=^TestEnvironmentKeyHelperProcess$")
+	command.Env = append(withoutAPIKeyVariables(os.Environ()), environmentKeyHelperVariable+"=parent", "REVYL_API_KEY="+environmentKeySentinel, "CI_REVYL_SECRET="+environmentKeySentinel)
+
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("helper: %v", err)
+	}
+
+	for _, line := range []string{
+		"parent record holds key=false",
+		"parent environment holds key=false",
+		"parent key=" + environmentKeySentinel,
+		"child record holds key=false",
+		"child environment holds key=false",
+	} {
+		if !strings.Contains(string(output), line+"\n") {
+			t.Errorf("helper output lacks %q:\n%s", line, output)
+		}
+	}
+}
+
 func TestConcealEnvironmentAPIKeyKeepsTheKeyWhenStartedWithClosedStandardDescriptors(t *testing.T) {
 	executable, err := os.Executable()
 	if err != nil {

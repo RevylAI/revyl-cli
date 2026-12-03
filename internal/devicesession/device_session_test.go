@@ -507,6 +507,7 @@ func TestDeviceSessionManager_StopAllSessions_ResetsNextIndex(t *testing.T) {
 		sessions:      make(map[int]*DeviceSession),
 		idleTimers:    make(map[int]*time.Timer),
 		screenAnchors: make(map[int]*screenAnchorState),
+		ownedSessions: map[int]bool{0: true, 1: true, 2: true},
 		activeIndex:   0,
 		nextIndex:     3,
 	}

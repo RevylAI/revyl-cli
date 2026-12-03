@@ -44,6 +44,38 @@ func TestAppFlagsAcceptAppIDWithoutListingIt(t *testing.T) {
 	}
 }
 
+func TestAppFlagsRefuseTwoDifferentAppsThroughAppAndAppID(t *testing.T) {
+	for _, tc := range []struct {
+		args    []string
+		want    string
+		refused bool
+	}{
+		{[]string{"--app", "Shop", "--app-id", "Bank"}, "", true},
+		{[]string{"--app-id", "Shop", "--app", "Bank"}, "", true},
+		{[]string{"--app", "Shop", "--app-id", "Shop"}, "Shop", false},
+		{[]string{"--app-id", "Shop"}, "Shop", false},
+	} {
+		cmd := &cobra.Command{Use: "list", Run: func(*cobra.Command, []string) {}}
+		cmd.Flags().String("app", "", "App name or ID")
+		acceptAppIDForAppFlags(cmd)
+
+		err := cmd.ParseFlags(tc.args)
+
+		if tc.refused {
+			if err == nil || !strings.Contains(err.Error(), "--app and --app-id must name the same app") {
+				t.Fatalf("%v parsed with err %v, want the same-app refusal", tc.args, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%v refused: %v", tc.args, err)
+		}
+		if got, _ := cmd.Flags().GetString("app"); got != tc.want {
+			t.Fatalf("%v set --app to %q, want %q", tc.args, got, tc.want)
+		}
+	}
+}
+
 func TestRevylCommandsAcceptAppIDExceptOpenApp(t *testing.T) {
 	acceptAppIDForAppFlags(rootCmd)
 

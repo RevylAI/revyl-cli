@@ -28,7 +28,6 @@ func TestUntargetedDeviceStopRefusesSeveralLiveSessions(t *testing.T) {
 	}
 	for _, want := range []string{
 		"multiple device sessions are live and none was started or selected in this directory, so 'revyl device stop' did not pick one",
-		"revyl device stop --all",
 		"9f3c1a2b  ios",
 		"revyl device stop -s " + flowSessionID,
 		"aaaaaaaa  android",
@@ -51,7 +50,9 @@ func TestUntargetedDeviceStopRefusesSeveralLiveSessions(t *testing.T) {
 
 func TestTargetedDeviceStopsIgnoreOtherLiveSessions(t *testing.T) {
 	for _, args := range [][]string{{"--json", "-s", "1"}, {"--json", "--all"}} {
-		withWorkingDirectory(t, t.TempDir())
+		dir := t.TempDir()
+		withWorkingDirectory(t, dir)
+		seedSessionsStartedHere(t, dir, flowSessionID, secondFlowSessionID)
 		t.Setenv("REVYL_API_KEY", "test-api-key")
 		t.Setenv(sessionIDEnvVar, "")
 		flow := newInventoryStopAllServer(t)
@@ -71,6 +72,7 @@ func TestUntargetedDeviceStopStopsTheOnlyLiveSession(t *testing.T) {
 	dir := t.TempDir()
 	withWorkingDirectory(t, dir)
 	seedSessionCache(t, dir, liveStartedAt, nil)
+	seedSessionsStartedHere(t, dir, secondFlowSessionID)
 	t.Setenv("REVYL_API_KEY", "test-api-key")
 	t.Setenv(sessionIDEnvVar, "")
 	flow := newSingleLiveSessionFlow(t, liveStartedAt)
@@ -84,6 +86,75 @@ func TestUntargetedDeviceStopStopsTheOnlyLiveSession(t *testing.T) {
 	}
 	if flow.CancelCalls.Load() != 1 || !strings.Contains(stdout, `"stopped": true`) {
 		t.Fatalf("cancel calls = %d, stdout = %s; want one confirmed stop", flow.CancelCalls.Load(), stdout)
+	}
+}
+
+func TestDeviceStopRefusesAnIndexOrNoTargetForASessionNotStartedHere(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		seed func(t *testing.T, dir string) (cancelCalls func() int32, wantID string)
+	}{
+		{"by index", []string{"--json", "-s", "0"}, func(t *testing.T, dir string) (func() int32, string) {
+			flow := newInventoryStopAllServer(t)
+			t.Setenv("REVYL_BACKEND_URL", flow.Server.URL)
+			return flow.CancelCalls.Load, flowSessionID
+		}},
+		{"only live session, no target", []string{"--json"}, func(t *testing.T, dir string) (func() int32, string) {
+			liveStartedAt := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
+			seedSessionCache(t, dir, liveStartedAt, nil)
+			flow := newSingleLiveSessionFlow(t, liveStartedAt)
+			t.Setenv("REVYL_BACKEND_URL", flow.Server.URL)
+			return flow.CancelCalls.Load, secondFlowSessionID
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			withWorkingDirectory(t, dir)
+			t.Setenv("REVYL_API_KEY", "test-api-key")
+			t.Setenv(sessionIDEnvVar, "")
+			cancelCalls, wantID := tc.seed(t, dir)
+
+			_, _, err, terminal := runStopWithAnalytics(t, newStopTestCommand(t, tc.args...), deviceStopCmd.RunE, nil)
+
+			if err == nil || !strings.Contains(err.Error(), "was not started or selected in this directory") || !strings.Contains(err.Error(), "revyl device stop --session-id "+wantID) {
+				t.Fatalf("device stop %v error = %v, want a refusal naming the stop by ID", tc.args, err)
+			}
+			if cancelCalls() != 0 {
+				t.Fatalf("cancel calls = %d, want none for a session this directory did not start", cancelCalls())
+			}
+			if terminal["domain_status"] != "refused_not_started_here" {
+				t.Fatalf("terminal analytics = %+v, want refused_not_started_here", terminal)
+			}
+		})
+	}
+}
+
+func TestDeviceStopAllLeavesSessionsNotStartedHereRunning(t *testing.T) {
+	dir := t.TempDir()
+	withWorkingDirectory(t, dir)
+	seedSessionsStartedHere(t, dir, secondFlowSessionID)
+	t.Setenv("REVYL_API_KEY", "test-api-key")
+	t.Setenv(sessionIDEnvVar, "")
+	flow := newInventoryStopAllServer(t)
+	t.Setenv("REVYL_BACKEND_URL", flow.Server.URL)
+
+	stdout, stderr, err, _ := runStopWithAnalytics(t, newStopTestCommand(t, "--json", "--all"), deviceStopCmd.RunE, nil)
+
+	if err != nil {
+		t.Fatalf("device stop --all error = %v", err)
+	}
+	if runs := flow.cancelledWorkflowRuns(); len(runs) != 1 || runs[0] != secondFlowWorkflowRunID {
+		t.Fatalf("cancelled runs = %v, want only the run started here", runs)
+	}
+	var payload struct {
+		NotStartedHere []string `json:"not_started_here_session_ids"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &payload); err != nil || len(payload.NotStartedHere) != 1 || payload.NotStartedHere[0] != flowSessionID {
+		t.Fatalf("stdout = %s, want the other session listed as left running", stdout)
+	}
+	if !strings.Contains(stderr, "revyl device stop --session-id "+flowSessionID) {
+		t.Fatalf("stderr = %q, want the command that stops the other session by ID", stderr)
 	}
 }
 

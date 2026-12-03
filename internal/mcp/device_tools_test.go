@@ -235,6 +235,23 @@ func newSessionSyncTestServer(t *testing.T) *httptest.Server {
 	}))
 }
 
+func TestHandleStopDeviceSession_RefusesAnIndexForASessionNotStartedHere(t *testing.T) {
+	apiServer := newSessionSyncTestServer(t)
+	defer apiServer.Close()
+	mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())
+	srv := &Server{sessionMgr: mgr}
+	index := 0
+
+	_, output, err := srv.handleStopDeviceSession(context.Background(), nil, StopDeviceSessionInput{SessionIndex: &index})
+
+	if err != nil {
+		t.Fatalf("handleStopDeviceSession(index) error = %v", err)
+	}
+	if output.Success || !strings.Contains(output.Error, "stop it with session_id sess-1") {
+		t.Fatalf("handleStopDeviceSession(index) = %+v, want a refusal that names the session_id", output)
+	}
+}
+
 func TestHandleStopDeviceSession_AllHydratesFromBackend(t *testing.T) {
 	var cancelCalls atomic.Int32
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -273,7 +290,15 @@ func TestHandleStopDeviceSession_AllHydratesFromBackend(t *testing.T) {
 	}))
 	defer apiServer.Close()
 
-	mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".revyl"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	startedHere := `{"active":-1,"next_index":0,"sessions":[],"started_here":[{"session_id":"sess-1"}]}`
+	if err := os.WriteFile(filepath.Join(dir, ".revyl", "device-sessions.json"), []byte(startedHere), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), dir)
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleStopDeviceSession(context.Background(), nil, StopDeviceSessionInput{All: true})

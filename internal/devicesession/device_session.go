@@ -90,6 +90,8 @@ var (
 	deviceHealthPollDelay        = 2 * time.Second
 	deviceConnectRetryDelay      = time.Second
 	deviceSessionStateCheckDelay = 5 * time.Second
+	// A web stop takes about 7 seconds to confirm.
+	failedStartCleanupTimeout = 15 * time.Second
 )
 
 func boolPointer(value bool) *bool { return &value }
@@ -1097,31 +1099,38 @@ func (m *DeviceSessionManager) settleAfterSessionProfileError(platform, sessionI
 	}
 	var stopErr error
 	if platform == "web" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), failedStartCleanupTimeout)
 		defer cancel()
 		_, stopErr = m.apiClient.StopDeviceSession(ctx, sessionID)
 	} else {
 		_, stopErr = m.apiClient.CancelDevice(context.Background(), workflowRunID)
 	}
-	var pending *api.DeviceSessionStopPendingError
-	switch {
-	case errors.As(stopErr, &pending):
-		return fmt.Errorf("%w; Revyl accepted the stop of session %s but hasn't confirmed its cleanup; check 'revyl device list --json' or retry 'revyl device stop -s %s'", profileErr, sessionID, sessionID)
-	case stopErr != nil:
-		return fmt.Errorf("%w; cleanup request failed; run 'revyl device stop -s %s'", profileErr, sessionID)
+	if stopErr != nil {
+		return fmt.Errorf("%w; %s", profileErr, failedStartCleanupHint(sessionID, stopErr))
 	}
 	return fmt.Errorf("%w, so the session was stopped", profileErr)
 }
 
 func (m *DeviceSessionManager) requestRuntimeStartCleanup(sessionID string, startErr error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), failedStartCleanupTimeout)
 	defer cancel()
-	_, err := m.apiClient.StopDeviceSession(ctx, sessionID)
-	var pending *api.DeviceSessionStopPendingError
-	if err != nil && !errors.As(err, &pending) {
-		return fmt.Errorf("%w; cleanup request failed; run 'revyl device stop -s %s'", startErr, sessionID)
+	if _, err := m.apiClient.StopDeviceSession(ctx, sessionID); err != nil {
+		return fmt.Errorf("%w; %s", startErr, failedStartCleanupHint(sessionID, err))
 	}
 	return startErr
+}
+
+// failedStartCleanupHint says what is known about the stop a failed start
+// requested: accepted but unconfirmed, unanswered in time, or refused.
+func failedStartCleanupHint(sessionID string, stopErr error) string {
+	var pending *api.DeviceSessionStopPendingError
+	switch {
+	case errors.As(stopErr, &pending):
+		return fmt.Sprintf("Revyl accepted the stop of session %s but hasn't confirmed its cleanup; check 'revyl device list --json' or retry 'revyl device stop -s %s'", sessionID, sessionID)
+	case errors.Is(stopErr, context.DeadlineExceeded):
+		return fmt.Sprintf("the stop of session %s was requested but not confirmed within %s; check 'revyl device list --json' or retry 'revyl device stop -s %s'", sessionID, failedStartCleanupTimeout, sessionID)
+	}
+	return fmt.Sprintf("cleanup request failed; run 'revyl device stop -s %s'", sessionID)
 }
 
 func (m *DeviceSessionManager) readRuntimeReadyLocked(ctx context.Context, session *DeviceSession) ([]byte, string, error) {
@@ -1287,11 +1296,17 @@ type DeviceSessionStopBatchResult struct {
 	SessionSettled  bool                      `json:"session_settled"`
 	DeviceReleased  bool                      `json:"device_released"`
 	Results         []DeviceSessionStopResult `json:"results"`
+	// NotStartedHereSessionIDs are live sessions left running because this
+	// directory neither started nor selected them.
+	NotStartedHereSessionIDs []string `json:"not_started_here_session_ids,omitempty"`
 }
 
 const stopAllSessionsConcurrency = 8
 
-// StopAllSessions retains pending sessions and returns errors only for failed requests.
+// StopAllSessions stops the sessions this directory started or selected,
+// retains pending ones, and returns errors only for failed requests. Other
+// sessions on the account are left running and listed, since another agent
+// sharing the API key may be using them.
 func (m *DeviceSessionManager) StopAllSessions(ctx context.Context) (DeviceSessionStopBatchResult, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1308,6 +1323,15 @@ func (m *DeviceSessionManager) StopAllSessions(ctx context.Context) (DeviceSessi
 		indices = append(indices, idx)
 	}
 	sort.Ints(indices)
+	ownIndices := indices[:0]
+	for _, idx := range indices {
+		if m.startedOrSelectedHereLocked(m.sessions[idx]) {
+			ownIndices = append(ownIndices, idx)
+		} else {
+			result.NotStartedHereSessionIDs = append(result.NotStartedHereSessionIDs, m.sessions[idx].SessionID)
+		}
+	}
+	indices = ownIndices
 	stopErrsByPosition, stopRequestedByPosition := m.requestSessionStopsLocked(ctx, indices)
 	for position, idx := range indices {
 		session := m.sessions[idx]

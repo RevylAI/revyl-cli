@@ -142,19 +142,41 @@ func Execute() {
 // acceptAppIDForAppFlags lets each command whose --app names an app also take
 // --app-id, the spelling device start and dev use. The alias is a normalized
 // flag name, so help and revyl schema still list only --app. device open-app is
-// skipped because its --app names a system app or bundle ID.
+// skipped because its --app names a system app or bundle ID. Naming two
+// different apps through the two spellings is refused rather than letting the
+// last one win.
 func acceptAppIDForAppFlags(cmd *cobra.Command) {
-	if cmd != deviceOpenAppCmd && cmd.Flags().Lookup("app") != nil && cmd.Flags().Lookup("app-id") == nil {
+	appFlag := cmd.Flags().Lookup("app")
+	if cmd != deviceOpenAppCmd && appFlag != nil && cmd.Flags().Lookup("app-id") == nil {
 		cmd.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 			if name == "app-id" {
 				return "app"
 			}
 			return pflag.NormalizedName(name)
 		})
+		if _, wrapped := appFlag.Value.(singleAppValue); !wrapped && appFlag.Value.Type() == "string" {
+			appFlag.Value = singleAppValue{Value: appFlag.Value, flag: appFlag}
+		}
 	}
 	for _, child := range cmd.Commands() {
 		acceptAppIDForAppFlags(child)
 	}
+}
+
+// singleAppValue refuses a second, different app once --app or --app-id has
+// named one. Resetting to the default stays allowed for callers that clear
+// parsed flags.
+type singleAppValue struct {
+	pflag.Value
+	flag *pflag.Flag
+}
+
+func (v singleAppValue) Set(value string) error {
+	current := v.Value.String()
+	if v.flag.Changed && value != current && value != v.flag.DefValue {
+		return fmt.Errorf("--app and --app-id must name the same app; got %q and %q", current, value)
+	}
+	return v.Value.Set(value)
 }
 
 // commandExitError ends the CLI with code instead of 1, for an outcome a command

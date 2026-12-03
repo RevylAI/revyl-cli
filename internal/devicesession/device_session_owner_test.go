@@ -149,11 +149,14 @@ func TestSyncSessionsFailsClosedOnSessionOwner(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantStops := 0
-			if tc.wantIncluded {
+			if tc.wantIncluded && (tc.started || tc.attached || tc.selected) {
 				wantStops = 1
 			}
 			if len(result.Results) != wantStops || int(stopCalls.Load()) != wantStops {
 				t.Fatalf("stop-all results=%d backend calls=%d, want %d", len(result.Results), stopCalls.Load(), wantStops)
+			}
+			if tc.wantIncluded && wantStops == 0 && (len(result.NotStartedHereSessionIDs) != 1 || result.NotStartedHereSessionIDs[0] != startIDSessionID) {
+				t.Fatalf("stop-all left %v running, want the email-matched session listed", result.NotStartedHereSessionIDs)
 			}
 		})
 	}

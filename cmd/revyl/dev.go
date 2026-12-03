@@ -795,7 +795,7 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 			return fmt.Errorf("read selected build's Expo metadata: %w", err)
 		}
 		if providerCfg == nil {
-			return fmt.Errorf("selected build does not contain Expo dev-client metadata; rerun with --build to create a compatible build")
+			return fmt.Errorf("selected build does not contain Expo dev-client metadata; if another branch has a dev-client build, rerun with --branch <name> ('revyl build list --app %s' lists builds by branch), or rerun with --build to create a compatible build", selectedAppID)
 		}
 	}
 	if externalTunnel.tunnelURL == "" {

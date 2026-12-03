@@ -95,6 +95,9 @@ func TestDeviceStopWithWaitAsksAgainUntilTheSessionSettles(t *testing.T) {
 			if payload["stopped"] != tc.wantStopped || asks != tc.wantAsks || len(*sleeps) != len(tc.wantSleeps) {
 				t.Fatalf("stopped = %v after %d asks and sleeps %v; want %v after %d asks and sleeps %v", payload["stopped"], asks, *sleeps, tc.wantStopped, tc.wantAsks, tc.wantSleeps)
 			}
+			if payload["session_id"] != flowSessionID {
+				t.Fatalf("session_id = %v, want the stopped session %s", payload["session_id"], flowSessionID)
+			}
 			for i, want := range tc.wantSleeps {
 				if (*sleeps)[i] != want {
 					t.Fatalf("sleeps = %v, want %v", *sleeps, tc.wantSleeps)
@@ -141,7 +144,9 @@ func TestDeviceStopWithWaitReportsPendingWhenTheSessionNeverSettlesWithinThirtyS
 }
 
 func TestDeviceStopAllWithWaitAsksAgainOnlyForPendingSessions(t *testing.T) {
-	withWorkingDirectory(t, t.TempDir())
+	dir := t.TempDir()
+	withWorkingDirectory(t, dir)
+	seedSessionsStartedHere(t, dir, flowSessionID, secondFlowSessionID)
 	t.Setenv("REVYL_API_KEY", "test-api-key")
 	t.Setenv(sessionIDEnvVar, "")
 	sleeps := useFakeDeviceStopClock(t)
@@ -255,7 +260,9 @@ func TestDeviceStopSuggestsWaitOnlyWhenItDidNotWait(t *testing.T) {
 }
 
 func TestDeviceStopAllReturnsOnceEveryStopIsAcceptedWithoutWait(t *testing.T) {
-	withWorkingDirectory(t, t.TempDir())
+	dir := t.TempDir()
+	withWorkingDirectory(t, dir)
+	seedSessionsStartedHere(t, dir, flowSessionID, secondFlowSessionID)
 	t.Setenv("REVYL_API_KEY", "test-api-key")
 	t.Setenv(sessionIDEnvVar, "")
 	sleeps := useFakeDeviceStopClock(t)

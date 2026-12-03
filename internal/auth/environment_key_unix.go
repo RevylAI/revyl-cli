@@ -25,9 +25,9 @@ func ReadInheritedAPIKey() {
 	rememberEnvironmentAPIKey(value, err == nil)
 }
 
-// ConcealEnvironmentAPIKey moves REVYL_API_KEY out of the process environment
-// into memory, so no child process inherits it and EnvironmentAPIKey still
-// returns it. The environment a process starts with stays readable by other
+// ConcealEnvironmentAPIKey moves REVYL_API_KEY, and every other variable that
+// holds the same key, out of the process environment into memory, so no child
+// process inherits it and EnvironmentAPIKey still returns it. The environment a process starts with stays readable by other
 // processes of the same user (/proc/<pid>/environ, KERN_PROCARGS2), so when
 // the key arrived that way the CLI executes itself again without it and reads
 // it back from an inherited pipe. Call it after ReadInheritedAPIKey, before a
@@ -43,6 +43,12 @@ func ConcealEnvironmentAPIKey() error {
 	rememberEnvironmentAPIKey(value, configured)
 	if strings.TrimSpace(value) == "" {
 		return nil
+	}
+	for _, entry := range os.Environ() {
+		if holdsAPIKey(entry, value) {
+			name, _, _ := strings.Cut(entry, "=")
+			_ = os.Unsetenv(name)
+		}
 	}
 	executable, err := os.Executable()
 	if err != nil {
@@ -103,9 +109,10 @@ func PassEnvironmentAPIKey(cmd *exec.Cmd) (release func(), err error) {
 }
 
 func withoutAPIKeyVariables(environment []string) []string {
+	key := EnvironmentAPIKeyValue()
 	filtered := make([]string, 0, len(environment))
 	for _, entry := range environment {
-		if strings.HasPrefix(entry, apiKeyEnvironmentVariable+"=") || strings.HasPrefix(entry, apiKeyDescriptorVariable+"=") {
+		if strings.HasPrefix(entry, apiKeyEnvironmentVariable+"=") || strings.HasPrefix(entry, apiKeyDescriptorVariable+"=") || holdsAPIKey(entry, key) {
 			continue
 		}
 		filtered = append(filtered, entry)

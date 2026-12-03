@@ -219,6 +219,35 @@ func seedForeignSessionCache(t *testing.T, dir string) []byte {
 	return contents
 }
 
+// seedSessionsStartedHere records sessionIDs as started in dir, which a stop by
+// index, a stop that names no session, and --all require. It keeps whatever
+// else the session cache in dir already holds.
+func seedSessionsStartedHere(t *testing.T, dir string, sessionIDs ...string) {
+	t.Helper()
+	path := filepath.Join(dir, ".revyl", "device-sessions.json")
+	state := map[string]interface{}{"active": -1, "next_index": 0, "sessions": []interface{}{}}
+	if data, err := os.ReadFile(path); err == nil {
+		if err := json.Unmarshal(data, &state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refs := make([]map[string]string, 0, len(sessionIDs))
+	for _, id := range sessionIDs {
+		refs = append(refs, map[string]string{"session_id": id})
+	}
+	state["started_here"] = refs
+	data, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // assertSessionCacheUnchanged fails when an ID-targeted command mutated the
 // shared session file that parallel batch workers depend on.
 func assertSessionCacheUnchanged(t *testing.T, dir string, want []byte) {
@@ -627,7 +656,9 @@ func TestDeviceStopReportsUnsettledAndPartialOutcomes(t *testing.T) {
 		{"pending_and_rejected", true, `{"success":true,"session_settled":true,"device_released":false}`, true, false, `{"success":false,"message":"stop rejected"}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			withWorkingDirectory(t, t.TempDir())
+			dir := t.TempDir()
+			withWorkingDirectory(t, dir)
+			seedSessionsStartedHere(t, dir, flowSessionID, secondFlowSessionID)
 			t.Setenv("REVYL_API_KEY", "test-api-key")
 			t.Setenv(sessionIDEnvVar, "")
 			useFakeDeviceStopClock(t)
@@ -771,6 +802,7 @@ func TestDeviceStopAll_HydratesWhenDurableIDPresent(t *testing.T) {
 			tmpDir := t.TempDir()
 			withWorkingDirectory(t, tmpDir)
 			_ = seedForeignSessionCache(t, tmpDir)
+			seedSessionsStartedHere(t, tmpDir, flowSessionID, secondFlowSessionID)
 
 			t.Setenv("REVYL_API_KEY", "test-api-key")
 			t.Setenv(sessionIDEnvVar, tc.envID)
