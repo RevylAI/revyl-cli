@@ -21,9 +21,9 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devloop"
 	"github.com/revyl/cli/internal/hotreload"
-	mcppkg "github.com/revyl/cli/internal/mcp"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -212,7 +212,7 @@ func TestWithDevStartLaunchVarsCopiesLaunchVarsIntoStartOptions(t *testing.T) {
 
 	devStartLaunchVars = []string{"REVYL_AUTH_BYPASS_ENABLED", "REVYL_AUTH_BYPASS_TOKEN"}
 	devDisableInheritedLaunchVars = true
-	opts, err := withDevStartLaunchVars(context.Background(), mcppkg.StartSessionOptions{Platform: "ios"})
+	opts, err := withDevStartLaunchVars(context.Background(), devicesession.StartSessionOptions{Platform: "ios"})
 	if err != nil {
 		t.Fatalf("withDevStartLaunchVars() error = %v", err)
 	}
@@ -418,11 +418,11 @@ func TestDevStartLaunchVarsReachSessionStartOptions(t *testing.T) {
 
 	starter := &fakeDevSessionStarter{
 		index:   1,
-		session: &mcppkg.DeviceSession{Index: 1, Platform: "ios"},
+		session: &devicesession.DeviceSession{Index: 1, Platform: "ios"},
 	}
 	recorder := &devSessionProgressRecorder{}
 
-	startOpts, err := withDevStartLaunchVars(context.Background(), mcppkg.StartSessionOptions{Platform: "ios"})
+	startOpts, err := withDevStartLaunchVars(context.Background(), devicesession.StartSessionOptions{Platform: "ios"})
 	if err != nil {
 		t.Fatalf("withDevStartLaunchVars() error = %v", err)
 	}
@@ -523,7 +523,7 @@ func TestExtractInstallBundleID_InvalidBody(t *testing.T) {
 }
 
 func TestIsUnsupportedWorkerRoute_Matches404Path(t *testing.T) {
-	err := &mcppkg.WorkerHTTPError{
+	err := &devicesession.WorkerHTTPError{
 		StatusCode: 404,
 		Path:       "/open_url",
 		Body:       `{"detail":"Not Found"}`,
@@ -534,7 +534,7 @@ func TestIsUnsupportedWorkerRoute_Matches404Path(t *testing.T) {
 }
 
 func TestIsUnsupportedWorkerRoute_UsesErrorsAs(t *testing.T) {
-	base := &mcppkg.WorkerHTTPError{
+	base := &devicesession.WorkerHTTPError{
 		StatusCode: 404,
 		Path:       "/open_url",
 		Body:       `{"detail":"Not Found"}`,
@@ -546,7 +546,7 @@ func TestIsUnsupportedWorkerRoute_UsesErrorsAs(t *testing.T) {
 }
 
 func TestIsUnsupportedWorkerRoute_Non404OrDifferentPath(t *testing.T) {
-	err := &mcppkg.WorkerHTTPError{
+	err := &devicesession.WorkerHTTPError{
 		StatusCode: 500,
 		Path:       "/open_url",
 		Body:       `{"detail":"boom"}`,
@@ -555,7 +555,7 @@ func TestIsUnsupportedWorkerRoute_Non404OrDifferentPath(t *testing.T) {
 		t.Fatal("isUnsupportedWorkerRoute() = true for non-404, want false")
 	}
 
-	err = &mcppkg.WorkerHTTPError{
+	err = &devicesession.WorkerHTTPError{
 		StatusCode: 404,
 		Path:       "/launch",
 		Body:       `{"detail":"Not Found"}`,
@@ -1252,14 +1252,14 @@ func TestStartDevSessionWithProgress_PrintsTimedHintsForSlowProvisioning(t *test
 	starter := &fakeDevSessionStarter{
 		delay:   70 * time.Millisecond,
 		index:   2,
-		session: &mcppkg.DeviceSession{Index: 2, Platform: "ios"},
+		session: &devicesession.DeviceSession{Index: 2, Platform: "ios"},
 	}
 	recorder := &devSessionProgressRecorder{}
 
 	idx, session, err := startDevSessionWithProgress(
 		context.Background(),
 		starter,
-		mcppkg.StartSessionOptions{Platform: "ios"},
+		devicesession.StartSessionOptions{Platform: "ios"},
 		20*time.Millisecond,
 		recorder.hooks(),
 	)
@@ -1292,14 +1292,14 @@ func TestStartDevSessionWithProgress_FastSuccessSkipsTimedHints(t *testing.T) {
 	starter := &fakeDevSessionStarter{
 		delay:   5 * time.Millisecond,
 		index:   1,
-		session: &mcppkg.DeviceSession{Index: 1, Platform: "android"},
+		session: &devicesession.DeviceSession{Index: 1, Platform: "android"},
 	}
 	recorder := &devSessionProgressRecorder{}
 
 	idx, session, err := startDevSessionWithProgress(
 		context.Background(),
 		starter,
-		mcppkg.StartSessionOptions{Platform: "android"},
+		devicesession.StartSessionOptions{Platform: "android"},
 		time.Hour,
 		recorder.hooks(),
 	)
@@ -1332,7 +1332,7 @@ func TestStartDevSessionWithProgress_ReturnsStartError(t *testing.T) {
 	_, _, err := startDevSessionWithProgress(
 		context.Background(),
 		starter,
-		mcppkg.StartSessionOptions{Platform: "ios"},
+		devicesession.StartSessionOptions{Platform: "ios"},
 		time.Hour,
 		recorder.hooks(),
 	)
@@ -1364,7 +1364,7 @@ func TestStartDevSessionWithProgress_ReturnsContextCanceled(t *testing.T) {
 		_, _, err := startDevSessionWithProgress(
 			ctx,
 			starter,
-			mcppkg.StartSessionOptions{Platform: "ios"},
+			devicesession.StartSessionOptions{Platform: "ios"},
 			10*time.Millisecond,
 			recorder.hooks(),
 		)
@@ -1389,16 +1389,16 @@ func TestStartDevSessionWithProgress_ReturnsContextCanceled(t *testing.T) {
 type fakeDevSessionStarter struct {
 	delay         time.Duration
 	index         int
-	session       *mcppkg.DeviceSession
+	session       *devicesession.DeviceSession
 	err           error
 	waitForCancel bool
-	opts          mcppkg.StartSessionOptions
+	opts          devicesession.StartSessionOptions
 }
 
 func (f *fakeDevSessionStarter) StartSession(
 	ctx context.Context,
-	opts mcppkg.StartSessionOptions,
-) (int, *mcppkg.DeviceSession, error) {
+	opts devicesession.StartSessionOptions,
+) (int, *devicesession.DeviceSession, error) {
 	f.opts = opts
 	if f.waitForCancel {
 		<-ctx.Done()
@@ -1465,7 +1465,7 @@ type fakeWorkerSessionRequester struct {
 
 func (f *fakeWorkerSessionRequester) WorkerRequestOnSession(
 	ctx context.Context,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	path string,
 	body interface{},
 ) ([]byte, error) {
@@ -1832,7 +1832,7 @@ func TestWaitForExpectedDevRebuildCompletionReturnsRetainedResultAfterNextRebuil
 	devRebuildPollInterval = time.Millisecond
 	t.Cleanup(func() { devRebuildPollInterval = previousInterval })
 	statusPath := testRuntimePath(filepath.Join(t.TempDir(), "status.json"))
-	session := &mcppkg.DeviceSession{SessionID: "session-1"}
+	session := &devicesession.DeviceSession{SessionID: "session-1"}
 	writeDevStatus(
 		statusPath,
 		session,
@@ -2052,7 +2052,7 @@ func TestWriteDevStatus_Success(t *testing.T) {
 	dir := t.TempDir()
 	statusPath := testRuntimePath(dir + "/status.json")
 
-	session := &mcppkg.DeviceSession{
+	session := &devicesession.DeviceSession{
 		SessionID: "sess-123",
 		ViewerURL: "https://app.revyl.ai/device/sess-123",
 	}
@@ -2137,7 +2137,7 @@ func TestWriteDevStatus_Success(t *testing.T) {
 
 func TestWriteDevStatus_PreservesSeedMetadata(t *testing.T) {
 	statusPath := testRuntimePath(filepath.Join(t.TempDir(), "status.json"))
-	session := &mcppkg.DeviceSession{SessionID: "sess-seeded"}
+	session := &devicesession.DeviceSession{SessionID: "sess-seeded"}
 
 	writeDevStatusRemoteBuildRunning(
 		statusPath,
@@ -2217,7 +2217,7 @@ func TestWriteDevStatusRemoteBuildRunningPreservesLegacyValues(t *testing.T) {
 			statusPath := testRuntimePath(filepath.Join(t.TempDir(), "status.json"))
 			writeDevStatusRemoteBuildRunning(
 				statusPath,
-				&mcppkg.DeviceSession{SessionID: "session-1"},
+				&devicesession.DeviceSession{SessionID: "session-1"},
 				"https://viewer.example",
 				"ios",
 				"ios-dev",
@@ -2303,7 +2303,7 @@ func TestWriteDevStatus_DoesNotCarrySeedToDifferentSession(t *testing.T) {
 
 	writeDevStatus(
 		statusPath,
-		&mcppkg.DeviceSession{SessionID: "new-session"},
+		&devicesession.DeviceSession{SessionID: "new-session"},
 		"",
 		"",
 		"",
@@ -2333,7 +2333,7 @@ func TestWriteDevStatusRebuildStarted(t *testing.T) {
 
 	writeDevStatusRebuildStarted(
 		statusPath,
-		&mcppkg.DeviceSession{SessionID: "sess-123"},
+		&devicesession.DeviceSession{SessionID: "sess-123"},
 		"https://app.revyl.ai/sessions/sess-123",
 		"https://hr-abc.revyl.ai",
 		"myapp://expo-development-client/?url=https://hr-abc.revyl.ai",

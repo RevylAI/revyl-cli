@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestGetBillingStatusComposesPlanAndPrepaidFields(t *testing.T) {
@@ -59,7 +60,7 @@ func TestStartDeviceSessionBillingDenialGivesTheLinkAndNoCommand(t *testing.T) {
 				_, _ = w.Write([]byte(`{"detail":"Billing action is required.","code":"billing_denied","billing_url":"` + billingURL + `","billing_action":"` + string(action) + `"}`))
 			}))
 			t.Cleanup(server.Close)
-			srv := &Server{sessionMgr: NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())}
+			srv := &Server{sessionMgr: devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())}
 
 			_, output, err := srv.handleStartDeviceSession(context.Background(), nil, StartDeviceSessionInput{
 				Platform: "ios", NoOpen: true, DisableInheritedLaunchVars: true,
@@ -89,7 +90,7 @@ func TestStartDeviceSessionConcurrencyRefusalPassesUpgradeBenefits(t *testing.T)
 		_, _ = w.Write([]byte(`{"status":"cancelled","platform":"ios","retry_allowed":true,"error":` + strconv.Quote(message) + `,"billing_url":"https://app.example.test/settings/billing?add_card=1","billing_action":"add_card","upgrade_benefits":{"concurrent_devices_now":2,"concurrent_devices_payg":10}}`))
 	}))
 	t.Cleanup(server.Close)
-	srv := &Server{sessionMgr: NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())}
+	srv := &Server{sessionMgr: devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())}
 
 	_, output, err := srv.handleStartDeviceSession(context.Background(), nil, StartDeviceSessionInput{
 		Platform: "ios", NoOpen: true, DisableInheritedLaunchVars: true,
@@ -119,7 +120,7 @@ func TestStartDeviceSessionReturnsTheQueueNoticeOfAStartThatWaited(t *testing.T)
 		t.Run(tc.name, func(t *testing.T) {
 			server := newStartSessionIDServer(t, `{"workflow_run_id":"`+startIDWorkflowRunID+`","session_id":"`+startIDSessionID+`"`+tc.queueNotice+`}`, &startIDCallCounts{})
 			t.Cleanup(server.Close)
-			srv := &Server{sessionMgr: NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())}
+			srv := &Server{sessionMgr: devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())}
 
 			_, output, err := srv.handleStartDeviceSession(context.Background(), nil, StartDeviceSessionInput{
 				Platform: "ios", NoOpen: true, DisableInheritedLaunchVars: true,
@@ -153,7 +154,7 @@ func TestStartDeviceSessionRefusalNamesTheAgentsNextStepPerAction(t *testing.T) 
 				_, _ = w.Write([]byte(`{"status":"cancelled","platform":"ios","error":"All 2 devices are busy.","billing_url":"https://app.example.test/settings/billing","billing_action":"` + string(action) + `","upgrade_benefits":{"concurrent_devices_now":2,"concurrent_devices_payg":10}}`))
 			}))
 			t.Cleanup(server.Close)
-			srv := &Server{sessionMgr: NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())}
+			srv := &Server{sessionMgr: devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())}
 
 			_, output, err := srv.handleStartDeviceSession(context.Background(), nil, StartDeviceSessionInput{
 				Platform: "ios", NoOpen: true, DisableInheritedLaunchVars: true,

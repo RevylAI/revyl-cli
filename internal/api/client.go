@@ -4301,6 +4301,32 @@ func (c *Client) DeleteApp(ctx context.Context, appID string) (*CLIDeleteAppResp
 	return &result, nil
 }
 
+type ExpoProjectConfig struct {
+	ProjectID       string `json:"project_id"`
+	ProjectName     string `json:"project_name,omitempty"`
+	ExpoProjectName string `json:"expo_project_name,omitempty"`
+	AutoSyncEnabled bool   `json:"auto_sync_enabled"`
+	AndroidAppID    string `json:"android_app_id,omitempty"`
+	IOSAppID        string `json:"ios_app_id,omitempty"`
+}
+
+type expoProjectListResponse struct {
+	Projects []ExpoProjectConfig `json:"projects"`
+}
+
+func (c *Client) ListExpoProjectConfigs(ctx context.Context) ([]ExpoProjectConfig, error) {
+	resp, err := c.doRequest(ctx, "GET", "/api/v1/integrations/expo/projects", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var result expoProjectListResponse
+	if err := parseResponse(resp, &result); err != nil {
+		return nil, err
+	}
+	return result.Projects, nil
+}
+
 type DeleteBuildVersionResponse struct {
 	Message string `json:"message"`
 }
@@ -5414,6 +5440,25 @@ type RuntimeSummaryPage struct {
 	DroppedBeforeCursor bool                 `json:"dropped_before_cursor"`
 }
 
+// RuntimePageLogLine is one redacted console, exception or failed-request
+// line from a Web session's page, as its Logs panel shows it.
+type RuntimePageLogLine struct {
+	Sequence int64  `json:"sequence"`
+	LoggedAt string `json:"logged_at"`
+	Level    string `json:"level"`
+	Source   string `json:"source"`
+	Text     string `json:"text"`
+}
+
+// RuntimePageLogPage is a cursor page of page log lines; DroppedLines and
+// TruncatedLines count every line the worker dropped or cut since the session began.
+type RuntimePageLogPage struct {
+	Entries        []RuntimePageLogLine `json:"entries"`
+	NextCursor     int64                `json:"next_cursor"`
+	DroppedLines   int64                `json:"dropped_lines"`
+	TruncatedLines int64                `json:"truncated_lines"`
+}
+
 func (c *Client) ProxyWorkerRequestWithScreenToken(ctx context.Context, workflowRunID, action string, body interface{}, noRetry bool) ([]byte, int, string, error) {
 	resp, err := c.ProxyWorkerRequestDetailed(ctx, workflowRunID, action, body, noRetry)
 	return resp.Body, resp.StatusCode, resp.ScreenToken, err
@@ -5500,7 +5545,7 @@ func proxyWorkerMethodForAction(action string) string {
 		base = action[:idx]
 	}
 	switch base {
-	case "screenshot", "health", "device_info", "step_status", "install_status", "hierarchy", "performance_metrics", "network_requests", "device_logs", "logs", "requests", "tabs", "accessibility_settings":
+	case "screenshot", "health", "device_info", "step_status", "install_status", "hierarchy", "performance_metrics", "network_requests", "device_logs", "logs", "requests", "page_logs", "tabs", "accessibility_settings":
 		return http.MethodGet
 	default:
 		return http.MethodPost

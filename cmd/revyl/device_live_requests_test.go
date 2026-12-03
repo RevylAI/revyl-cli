@@ -2,18 +2,20 @@ package main
 
 import "testing"
 
-func TestValidateLiveNetworkPlatform(t *testing.T) {
+func TestValidateLiveNetworkPlatformAcceptsEveryPlatformThatServesRequests(t *testing.T) {
 	t.Parallel()
 
-	if err := validateLiveNetworkPlatform("ios"); err != nil {
-		t.Fatalf("validateLiveNetworkPlatform(ios) error = %v, want nil", err)
+	for _, platform := range []string{"ios", "android", "web", "Android"} {
+		if err := validateLiveNetworkPlatform(platform); err != nil {
+			t.Fatalf("validateLiveNetworkPlatform(%s) error = %v, want nil", platform, err)
+		}
 	}
 
-	err := validateLiveNetworkPlatform("android")
+	err := validateLiveNetworkPlatform("macos")
 	if err == nil {
-		t.Fatal("validateLiveNetworkPlatform(android) error = nil, want non-nil")
+		t.Fatal("validateLiveNetworkPlatform(macos) error = nil, want non-nil")
 	}
-	if got := err.Error(); got != "live network requests are currently supported only for iOS sessions (got android)" {
-		t.Fatalf("validateLiveNetworkPlatform(android) = %q", got)
+	if got := err.Error(); got != "live network requests are supported only for iOS, Android, and Web sessions (got macos)" {
+		t.Fatalf("validateLiveNetworkPlatform(macos) = %q", got)
 	}
 }

@@ -85,6 +85,23 @@ echo "E2E_USER_ID=user-9"
 	}
 }
 
+func TestRun_LeavesTheRevylAPIKeyOutOfTheScriptEnvironment(t *testing.T) {
+	skipPOSIXShellFixture(t)
+	t.Setenv("REVYL_API_KEY", "revyl_sk_parent")
+	root := newRepoRoot(t)
+	writeScript(t, root, "scripts/key.sh", `#!/bin/sh
+echo "KEY_MARKER=${REVYL_API_KEY-absent}"
+`)
+
+	result, err := Run(context.Background(), root, testBeforeScript("scripts/key.sh", 0))
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if got := result.Values["KEY_MARKER"]; got != "absent" {
+		t.Fatalf("script saw REVYL_API_KEY as %q, want it absent", got)
+	}
+}
+
 func TestRun_RunsFromRepoRootRegardlessOfWorkingDirectory(t *testing.T) {
 	skipPOSIXShellFixture(t)
 	root := newRepoRoot(t)

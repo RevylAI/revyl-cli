@@ -70,6 +70,10 @@ published name, so use plain names like shot.png or preview.gif.
 Publishing is a disclosure: the returned URL, and the session's report, become
 readable by anyone who has the link.
 
+The URL works only while the session's public link does. If the session is
+shared with --expires, or a workspace member turns its link off, published
+images can stop rendering too; share without --expires when they must last.
+
 Examples:
   revyl session publish shot.png --session d437c539-8e4d-45cb-aad9-5f88dca32cc7
   revyl session publish preview.gif --session <sessionId> --json`,

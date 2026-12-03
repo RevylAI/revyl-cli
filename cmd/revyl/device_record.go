@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/revyl/cli/internal/analytics"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -41,7 +41,7 @@ var deviceRecordStartCmd = &cobra.Command{
 		}
 		start, err := mgr.StartScreenRecording(cmd.Context(), session)
 		if err != nil {
-			recordScreenRecordingOutcome(cmd, session, mcppkg.ScreenRecordingFailureStatus(err))
+			recordScreenRecordingOutcome(cmd, session, devicesession.ScreenRecordingFailureStatus(err))
 			return err
 		}
 		recordScreenRecordingOutcome(cmd, session, "started")
@@ -76,10 +76,10 @@ var deviceRecordStopCmd = &cobra.Command{
 		}
 		clip, err := mgr.StopScreenRecording(cmd.Context(), session, recordingID, output)
 		if err != nil {
-			recordScreenRecordingOutcome(cmd, session, mcppkg.ScreenRecordingFailureStatus(err))
+			recordScreenRecordingOutcome(cmd, session, devicesession.ScreenRecordingFailureStatus(err))
 			return err
 		}
-		recordScreenRecordingOutcome(cmd, session, mcppkg.ScreenRecordingSavedStatus(clip))
+		recordScreenRecordingOutcome(cmd, session, devicesession.ScreenRecordingSavedStatus(clip))
 		jsonOrPrint(cmd, clip, fmt.Sprintf("Saved %.1f s recording (%.1f MB) to %s", clip.DurationSeconds, float64(clip.SizeBytes)/1e6, clip.Path))
 		if clip.Warning != "" {
 			ui.PrintWarning("%s", clip.Warning)
@@ -91,8 +91,8 @@ var deviceRecordStopCmd = &cobra.Command{
 	},
 }
 
-func recordScreenRecordingOutcome(cmd *cobra.Command, session *mcppkg.DeviceSession, status string) {
-	completion := analytics.CommandCompletion{Domain: mcppkg.ScreenRecordingAnalyticsDomain, DomainStatus: status}
+func recordScreenRecordingOutcome(cmd *cobra.Command, session *devicesession.DeviceSession, status string) {
+	completion := analytics.CommandCompletion{Domain: devicesession.ScreenRecordingAnalyticsDomain, DomainStatus: status}
 	if session != nil && session.SessionID != "" {
 		completion.Properties = map[string]interface{}{"entity_id": session.SessionID}
 	}

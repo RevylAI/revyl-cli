@@ -115,7 +115,8 @@ DEVICE APPROVAL (default):
 
 API KEY AUTHENTICATION (--api-key):
   1. Get your API key from https://app.revyl.ai/settings/api-keys
-  2. Enter the API key when prompted
+  2. Enter the API key when prompted, or pipe it on stdin so it stays out of
+     the command line and the environment
   3. Credentials are saved to ~/.revyl/credentials.json (or REVYL_AUTH_DIRECTORY)
 
 LOOPBACK BROWSER (--browser):
@@ -130,6 +131,7 @@ EXAMPLES:
 	Example: `  revyl auth login
   revyl auth login --api-key=revyl_sk_xxx
   revyl auth login --api-key
+  printf '%s\n' "$KEY" | revyl auth login --api-key
   revyl auth login --browser
   REVYL_API_KEY=revyl_sk_xxx revyl auth status`,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -247,7 +249,7 @@ present, add REVYL_API_KEY as a Runtime Secret and start a fresh agent, or run
 //   - authPersistCloudEnvironmentOutput: Secret-free persistence result.
 //   - error: A missing-key or persistence error; error text never contains the API key.
 func persistCloudAuthenticationContext(manager *auth.Manager) (authPersistCloudEnvironmentOutput, error) {
-	apiKey, apiKeyConfigured := os.LookupEnv("REVYL_API_KEY")
+	apiKey, apiKeyConfigured := auth.EnvironmentAPIKey()
 	if auth.IsUnresolvedAPIKeyEnvironmentValue(apiKey) {
 		apiKey = ""
 		apiKeyConfigured = false
@@ -491,7 +493,7 @@ func completeInteractiveLogin(
 
 	// When REVYL_API_KEY is set, mark the file credentials as the local
 	// interactive override so subsequent commands resolve the browser account.
-	if os.Getenv("REVYL_API_KEY") != "" {
+	if auth.EnvironmentAPIKeyValue() != "" {
 		if err := mgr.SetLocalAuthOverride(); err != nil {
 			ui.PrintWarning("Could not persist local auth override: %v", err)
 		}
@@ -506,7 +508,7 @@ func completeInteractiveLogin(
 	if userInfo.OrgID != "" {
 		ui.PrintInfo("Organization: %s", userInfo.OrgID)
 	}
-	if os.Getenv("REVYL_API_KEY") != "" {
+	if auth.EnvironmentAPIKeyValue() != "" {
 		ui.PrintDim("  Browser login is now active (overriding REVYL_API_KEY for local commands)")
 	}
 	ui.PrintInfo("Credentials saved to %s", mgr.CredentialsDisplayPath())
@@ -624,7 +626,7 @@ var authLogoutCmd = &cobra.Command{
 		}
 
 		ui.PrintSuccess("Cleared stored credentials")
-		if apiKey := os.Getenv("REVYL_API_KEY"); apiKey != "" && !auth.IsUnresolvedAPIKeyEnvironmentValue(apiKey) {
+		if apiKey := auth.EnvironmentAPIKeyValue(); apiKey != "" && !auth.IsUnresolvedAPIKeyEnvironmentValue(apiKey) {
 			ui.PrintWarning("REVYL_API_KEY env var is still set — it will continue to authenticate.")
 			ui.PrintInfo("To fully log out: unset REVYL_API_KEY")
 		}
@@ -771,7 +773,7 @@ var authStatusCmd = &cobra.Command{
 		// Show masked token/key
 		token, _ := mgr.GetActiveToken()
 		if len(token) > 12 {
-			maskedToken := token[:8] + "..." + token[len(token)-4:]
+			maskedToken := maskCredentialForDisplay(token)
 			if auth.IsPersistentAPIKeyAuthMethod(creds.AuthMethod) {
 				ui.PrintInfo("API Key: %s", maskedToken)
 			} else {
@@ -783,6 +785,17 @@ var authStatusCmd = &cobra.Command{
 
 		return nil
 	},
+}
+
+// maskCredentialForDisplay shows a credential's last four characters, after
+// the fixed revyl_sk_ prefix when it has one, so a screen share or recording of
+// the status shows no more of the secret than that.
+func maskCredentialForDisplay(credential string) string {
+	masked := "..." + credential[len(credential)-4:]
+	if strings.HasPrefix(credential, "revyl_sk_") {
+		return "revyl_sk_" + masked
+	}
+	return masked
 }
 
 // formatDuration formats a duration in a human-readable way with proper rounding.

@@ -10,7 +10,7 @@ import (
 
 	"github.com/revyl/cli/internal/beforesession"
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 // rememberBeforeSessionBootValues persists minted values for later auth refresh.
@@ -277,15 +277,15 @@ func cloneAuthoredBeforeScript(cfg *config.AuthoredBeforeScript) *config.Authore
 //   - opts: Session start options assembled by the caller.
 //
 // Returns:
-//   - mcppkg.StartSessionOptions: Options with launch vars and session-scoped
+//   - devicesession.StartSessionOptions: Options with launch vars and session-scoped
 //     launch environment applied.
 //   - error: A secret-free setup failure. Callers must abort session start;
 //     because no session exists yet there is nothing to tear down.
 func prepareSessionStartOptions(
 	ctx context.Context,
-	opts mcppkg.StartSessionOptions,
-) (mcppkg.StartSessionOptions, error) {
-	if err := mcppkg.ValidateComputerSessionStart(opts, opts.Platform, opts.ComputerSessionID); err != nil {
+	opts devicesession.StartSessionOptions,
+) (devicesession.StartSessionOptions, error) {
+	if err := devicesession.ValidateComputerSessionStart(opts, opts.Platform, opts.ComputerSessionID); err != nil {
 		return opts, err
 	}
 	if err := devBeforeSession.Run(ctx); err != nil {
@@ -313,14 +313,14 @@ func prepareSessionStartOptions(
 //   - values: Values printed by the before_session script.
 //
 // Returns:
-//   - mcppkg.StartSessionOptions: Options carrying the session-scoped values.
+//   - devicesession.StartSessionOptions: Options carrying the session-scoped values.
 //     Explicit --launch-env entries win; any key supplied inline is dropped
 //     from LaunchVars so it is not also looked up in org state, where it may
 //     not exist at all.
 func applyBeforeSessionLaunchEnv(
-	opts mcppkg.StartSessionOptions,
+	opts devicesession.StartSessionOptions,
 	values map[string]string,
-) mcppkg.StartSessionOptions {
+) devicesession.StartSessionOptions {
 	if len(values) == 0 {
 		return opts
 	}

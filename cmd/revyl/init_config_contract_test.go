@@ -818,3 +818,14 @@ func TestPreserveManagedReviewProfileRejectsFrameworkChange(t *testing.T) {
 		t.Fatalf("preserveManagedReviewProfile() error = %v, want framework-change guidance", err)
 	}
 }
+
+func TestProjectCommandsOutsideAGitRepositoryNameTheFileTheyNeed(t *testing.T) {
+	for _, code := range gitWorktreeConfigErrorCodes {
+		message := actionableLocalConfigMessage(&config.ConfigError{Code: code}).Error()
+		for _, want := range []string{".revyl/config.yaml at the root of a Git repository", "-C <repo-dir>", "git init", "revyl init -y"} {
+			if !strings.Contains(message, want) {
+				t.Fatalf("%s said %q, want %q", code, message, want)
+			}
+		}
+	}
+}

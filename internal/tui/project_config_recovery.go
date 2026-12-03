@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"runtime"
 	"strings"
 
@@ -268,20 +267,16 @@ func actionableProjectConfigError(err error) error {
 	return &projectConfigRecoveryError{cause: err, recovery: recovery}
 }
 
-func configMigrationExecCmd(devMode bool) *exec.Cmd {
-	exe, err := os.Executable()
-	if err != nil || strings.TrimSpace(exe) == "" {
-		exe = "revyl"
-	}
+func configMigrationArgs(devMode bool) []string {
 	args := []string{"config", "migrate"}
 	if devMode {
 		args = append([]string{"--dev"}, args...)
 	}
-	return exec.Command(exe, args...)
+	return args
 }
 
 func runProjectConfigMigrationCmd(devMode bool) tea.Cmd {
-	return tea.ExecProcess(configMigrationExecCmd(devMode), func(err error) tea.Msg {
+	return runRevylChild(func(err error) tea.Msg {
 		return ProjectConfigMigrationDoneMsg{Err: err}
-	})
+	}, configMigrationArgs(devMode)...)
 }

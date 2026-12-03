@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -162,15 +163,29 @@ func GetBackendURL(devMode bool) string {
 }
 
 // GetAppURL resolves the app URL in order: REVYL_APP_URL (trimmed of trailing
-// slashes), localhost via GetFrontendPortWithAutoDetect in devMode, or ProdAppURL.
+// slashes), localhost via GetFrontendPortWithAutoDetect in devMode or when
+// REVYL_BACKEND_URL names a loopback host, or ProdAppURL.
 func GetAppURL(devMode bool) string {
 	if envURL := os.Getenv("REVYL_APP_URL"); envURL != "" {
 		return strings.TrimRight(envURL, "/")
 	}
-	if devMode {
+	if devMode || isLoopbackURL(os.Getenv("REVYL_BACKEND_URL")) {
 		return fmt.Sprintf("http://localhost:%s", GetFrontendPortWithAutoDetect())
 	}
 	return ProdAppURL
+}
+
+func isLoopbackURL(rawURL string) bool {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := parsed.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func HasURLOverride() bool {

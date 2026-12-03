@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/revyl/cli/internal/analytics"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 var devicePermissionsCmd = &cobra.Command{
@@ -41,7 +41,7 @@ app, set permissions, then launch it.`,
   revyl device launch com.example.app`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		permissions, err := mcppkg.ParseDevicePermissionAssignments(args)
+		permissions, err := devicesession.ParseDevicePermissionAssignments(args)
 		if err != nil {
 			return err
 		}

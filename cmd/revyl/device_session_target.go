@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/revyl/cli/internal/analytics"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -155,11 +155,11 @@ func sessionTargetFromCommand(cmd *cobra.Command) (sessionTarget, error) {
 //
 // Returns:
 //   - string: A label suitable for progress and status messages.
-func sessionDisplayLabel(session *mcppkg.DeviceSession) string {
+func sessionDisplayLabel(session *devicesession.DeviceSession) string {
 	if session == nil {
 		return "unknown"
 	}
-	if session.Index == mcppkg.UnattachedSessionIndex {
+	if session.Index == devicesession.UnattachedSessionIndex {
 		return session.SessionID
 	}
 	return fmt.Sprintf("%d (%s)", session.Index, session.SessionID)
@@ -242,22 +242,22 @@ func lookupSessionFlag(cmd *cobra.Command, name string) string {
 //   - mgr: The device session manager.
 //
 // Returns:
-//   - *mcppkg.DeviceSession: The resolved session.
+//   - *devicesession.DeviceSession: The resolved session.
 //   - error: A humanized resolution failure naming the next useful action.
-func resolveSessionTarget(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManager) (*mcppkg.DeviceSession, error) {
+func resolveSessionTarget(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager) (*devicesession.DeviceSession, error) {
 	session, err := resolveSessionTargetUnchecked(cmd, mgr)
 	if err != nil {
 		return nil, err
 	}
 	for action := cmd; action != nil && action.Name() != "device"; action = action.Parent() {
-		if err := mcppkg.CheckDeviceActionPlatform(session, action.Name()); err != nil {
+		if err := devicesession.CheckDeviceActionPlatform(session, action.Name()); err != nil {
 			return nil, err
 		}
 	}
 	return session, nil
 }
 
-func resolveSessionTargetUnchecked(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManager) (*mcppkg.DeviceSession, error) {
+func resolveSessionTargetUnchecked(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager) (*devicesession.DeviceSession, error) {
 	target, err := sessionTargetFromCommand(cmd)
 	if err != nil {
 		return nil, err
@@ -267,8 +267,8 @@ func resolveSessionTargetUnchecked(cmd *cobra.Command, mgr *mcppkg.DeviceSession
 	}
 
 	session, err := resolveExactSessionTarget(cmd, mgr)
-	var lookupErr *mcppkg.SessionLookupError
-	if err == nil || !errors.As(err, &lookupErr) || lookupErr.Reason != mcppkg.SessionLookupIndexNotFound {
+	var lookupErr *devicesession.SessionLookupError
+	if err == nil || !errors.As(err, &lookupErr) || lookupErr.Reason != devicesession.SessionLookupIndexNotFound {
 		return session, err
 	}
 
@@ -307,10 +307,10 @@ func resolveSessionTargetUnchecked(cmd *cobra.Command, mgr *mcppkg.DeviceSession
 // DeviceSessionManager.ResolveUntargetedSession). It announces the choice when
 // it changes from the previous untargeted command here, and refuses when
 // several sessions are live and none belongs to this directory.
-func resolveUntargetedSession(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManager) (*mcppkg.DeviceSession, error) {
+func resolveUntargetedSession(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager) (*devicesession.DeviceSession, error) {
 	choice, err := mgr.ResolveUntargetedSession()
-	var lookupErr *mcppkg.SessionLookupError
-	if errors.As(err, &lookupErr) && lookupErr.Reason == mcppkg.SessionLookupNoneStartedHere {
+	var lookupErr *devicesession.SessionLookupError
+	if errors.As(err, &lookupErr) && lookupErr.Reason == devicesession.SessionLookupNoneStartedHere {
 		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{
 			Domain:       "device_session_target",
 			DomainStatus: "refused_none_started_here",
@@ -333,10 +333,10 @@ func resolveUntargetedSession(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManag
 		return choice.Session, nil
 	}
 
-	why := map[mcppkg.UntargetedRule]string{
-		mcppkg.UntargetedSelected:    "last started or selected in this directory",
-		mcppkg.UntargetedStartedHere: fmt.Sprintf("most recently started of %d live sessions started here", choice.StartedHere),
-		mcppkg.UntargetedOnlyLive:    "the only live session",
+	why := map[devicesession.UntargetedRule]string{
+		devicesession.UntargetedSelected:    "last started or selected in this directory",
+		devicesession.UntargetedStartedHere: fmt.Sprintf("most recently started of %d live sessions started here", choice.StartedHere),
+		devicesession.UntargetedOnlyLive:    "the only live session",
 	}[choice.Rule]
 	flag, selector := sessionTargetFlagFor(cmd, choice.Session)
 	ui.PrintInfo("Using session %d, %s %s (%s). Pass %s to choose another.",
@@ -348,7 +348,7 @@ func resolveUntargetedSession(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManag
 // sessionTargetFlagFor names the session-targeting flag this command accepts
 // and the value that selects the session with it. Commands with -s take an
 // index or session ID; commands with only --session-id take the ID.
-func sessionTargetFlagFor(cmd *cobra.Command, session *mcppkg.DeviceSession) (flag, value string) {
+func sessionTargetFlagFor(cmd *cobra.Command, session *devicesession.DeviceSession) (flag, value string) {
 	if cmd.Flags().Lookup(sessionFlagName) != nil {
 		if session.SessionID == "" {
 			return sessionFlagName, strconv.Itoa(session.Index)
@@ -368,7 +368,7 @@ func sessionTargetFlagUsage(flag string) string {
 // untargetedSessionRefusal lists the live sessions with the command that
 // targets each one, for an untargeted command that found several live
 // sessions and none started or selected in this directory.
-func untargetedSessionRefusal(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManager) error {
+func untargetedSessionRefusal(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager) error {
 	live := mgr.ListSessions()
 	for _, unreachable := range mgr.UnreachableSessions() {
 		live = append(live, &unreachable)
@@ -383,9 +383,9 @@ func untargetedSessionRefusal(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManag
 		}
 		age := "age unknown"
 		if !session.StartedAt.IsZero() {
-			age = "started " + mcppkg.FormatAge(time.Since(session.StartedAt)) + " ago"
+			age = "started " + devicesession.FormatAge(time.Since(session.StartedAt)) + " ago"
 		}
-		if session.Index == mcppkg.UnattachedSessionIndex {
+		if session.Index == devicesession.UnattachedSessionIndex {
 			age = "still starting"
 		}
 		fmt.Fprintf(&list, "\n  %-8s  %-7s  %-16s  %s %s %s", truncatePrefix(session.SessionID, 8), session.Platform, age, commandPath, flagSpelling, selector)
@@ -399,7 +399,7 @@ func untargetedSessionRefusal(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManag
 // resolveExactSessionTarget resolves the requested session and never
 // substitutes another one for a stale index. Teardown uses it so a stop can
 // only ever end the session the caller named.
-func resolveExactSessionTarget(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManager) (*mcppkg.DeviceSession, error) {
+func resolveExactSessionTarget(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager) (*devicesession.DeviceSession, error) {
 	target, err := sessionTargetFromCommand(cmd)
 	if err != nil {
 		return nil, err

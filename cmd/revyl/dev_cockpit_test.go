@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/build"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestDevCockpitRoutesAndTokenEnforcement(t *testing.T) {
@@ -319,7 +319,7 @@ func TestDevCockpitRebuildRunningGuidance(t *testing.T) {
 	cwd := seedDevCockpitContext(t)
 	writeDevStatusRebuildStarted(
 		devCtxStatusPath(cwd, "default"),
-		&mcppkg.DeviceSession{SessionID: "sess-123"},
+		&devicesession.DeviceSession{SessionID: "sess-123"},
 		"https://app.revyl.ai/sessions/sess-123",
 		"https://hr-a-test.relay.revyl.ai",
 		"nof1://expo-development-client/?url=https%3A%2F%2Fhr-a-test.relay.revyl.ai",
@@ -446,7 +446,7 @@ func seedDevCockpitContext(t *testing.T) string {
 	}
 	writeDevStatus(
 		devCtxStatusPath(cwd, "default"),
-		&mcppkg.DeviceSession{SessionID: "sess-123"},
+		&devicesession.DeviceSession{SessionID: "sess-123"},
 		"https://app.revyl.ai/sessions/sess-123",
 		"https://hr-a-test.relay.revyl.ai",
 		"nof1://expo-development-client/?url=https%3A%2F%2Fhr-a-test.relay.revyl.ai",
@@ -472,7 +472,7 @@ func seedDevCockpitFailureContext(t *testing.T) string {
 	cwd := seedDevCockpitContext(t)
 	writeDevStatus(
 		devCtxStatusPath(cwd, "default"),
-		&mcppkg.DeviceSession{SessionID: "sess-123"},
+		&devicesession.DeviceSession{SessionID: "sess-123"},
 		"https://app.revyl.ai/sessions/sess-123",
 		"https://hr-a-test.relay.revyl.ai",
 		"nof1://expo-development-client/?url=https%3A%2F%2Fhr-a-test.relay.revyl.ai",

@@ -15,6 +15,7 @@ import (
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 const (
@@ -113,31 +114,21 @@ func newSessionIDToolServer(t *testing.T) (*Server, *sessionIDToolBackend) {
 	t.Cleanup(apiServer.Close)
 
 	now := time.Now()
-	session := func(index int, sessionID, workflowRunID string) *DeviceSession {
-		return &DeviceSession{
+	session := func(index int, sessionID, workflowRunID string) *devicesession.DeviceSession {
+		return &devicesession.DeviceSession{
 			Index: index, SessionID: sessionID, WorkflowRunID: workflowRunID, Platform: "ios",
 			ScreenWidth: 402, ScreenHeight: 874,
 			StartedAt: now, LastActivity: now, IdleTimeout: 5 * time.Minute,
 		}
 	}
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-api-key", apiServer.URL),
-		sessions: map[int]*DeviceSession{
-			0: session(0, activeSessionID, activeWorkflowRunID),
-			1: session(1, otherSessionID, otherWorkflowRunID),
-		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-		nextIndex:   2,
-	}
-	t.Cleanup(func() {
-		mgr.mu.Lock()
-		defer mgr.mu.Unlock()
-		for _, timer := range mgr.idleTimers {
-			timer.Stop()
-		}
+	mgr := seededManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), "", 0, map[int]*devicesession.DeviceSession{
+		0: session(0, activeSessionID, activeWorkflowRunID),
+		1: session(1, otherSessionID, otherWorkflowRunID),
 	})
-	return &Server{apiClient: mgr.apiClient, sessionMgr: mgr}, backend
+	t.Cleanup(func() {
+		mgr.StopIdleTimersForTest()
+	})
+	return &Server{apiClient: mgr.APIClient(), sessionMgr: mgr}, backend
 }
 
 func intInput(value int) *int { return &value }
@@ -182,7 +173,11 @@ func TestDeviceToolRefusesSessionIndexThatNamesADifferentSession(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, backend := newSessionIDToolServer(t)
-			srv.sessionMgr.apiClient = nil
+			srv.sessionMgr = seededManager(nil, "", srv.sessionMgr.ActiveIndex(), map[int]*devicesession.DeviceSession{
+				0: srv.sessionMgr.GetSession(0),
+				1: srv.sessionMgr.GetSession(1),
+			})
+			t.Cleanup(srv.sessionMgr.StopIdleTimersForTest)
 
 			_, output, err := srv.handleScreenshot(context.Background(), nil, ScreenshotInput{SessionIndex: intInput(tc.index), SessionID: otherSessionID})
 			if err != nil {
@@ -302,7 +297,7 @@ func TestSessionIDReachesAgentsFromStartAndList(t *testing.T) {
 	apiServer := newSessionSyncTestServer(t)
 	defer apiServer.Close()
 
-	srv := &Server{sessionMgr: NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())}
+	srv := &Server{sessionMgr: devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())}
 	_, listed, err := srv.handleListDeviceSessions(context.Background(), nil, ListDeviceSessionsInput{})
 	if err != nil {
 		t.Fatalf("list_device_sessions error = %v", err)
@@ -371,13 +366,11 @@ func TestInteractFailsInsteadOfSwitchingDevicesWhenItsIndexIsReused(t *testing.T
 			return
 		}
 		swapped.Do(func() {
-			mgr.mu.Lock()
-			defer mgr.mu.Unlock()
 			now := time.Now()
-			mgr.sessions[0] = &DeviceSession{
+			mgr.SeedSessionsForTest(mgr.ActiveIndex(), map[int]*devicesession.DeviceSession{0: {
 				Index: 0, SessionID: "dddddddd-4444-4444-8444-444444444444", WorkflowRunID: "wf-new", Platform: "ios",
 				StartedAt: now, LastActivity: now, IdleTimeout: 5 * time.Minute,
-			}
+			}})
 		})
 	}
 

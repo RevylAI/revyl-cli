@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/spf13/cobra"
 )
 
@@ -79,7 +79,7 @@ func resolvePushBundleID(payload map[string]any, flagValue string) string {
 func pushNotificationToDevice(
 	ctx context.Context,
 	requester workerSessionRequester,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	payload map[string]any,
 	bundleID string,
 ) (string, error) {

@@ -52,6 +52,7 @@ func TestShouldAutoOpenViewer(t *testing.T) {
 	prevNoOpen, prevOpen := devStartNoOpen, devStartOpen
 	t.Cleanup(func() { devStartNoOpen, devStartOpen = prevNoOpen, prevOpen })
 	devStartNoOpen, devStartOpen = false, true
+	clearDetectedAgent(t)
 	t.Setenv("CI", "")
 	t.Setenv("SSH_CONNECTION", "")
 	// CI runners are headless Linux; satisfy the no-display guard so the
@@ -83,6 +84,12 @@ func TestShouldAutoOpenViewer(t *testing.T) {
 		t.Fatal("SSH session must disable auto-open")
 	}
 	t.Setenv("SSH_CONNECTION", "")
+
+	t.Setenv("CODEX_SHELL", "1")
+	if shouldAutoOpenViewer(cmd, dir) {
+		t.Fatal("a coding agent must not get the viewer opened unasked")
+	}
+	t.Setenv("CODEX_SHELL", "")
 
 	if err := os.MkdirAll(filepath.Join(dir, ".revyl"), 0755); err != nil {
 		t.Fatal(err)

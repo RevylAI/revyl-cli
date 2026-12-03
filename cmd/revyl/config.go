@@ -187,7 +187,7 @@ func localConfigRecoveryError(configError *config.ConfigError, configFilePath st
 	}
 	doctor := cliRecoveryCommand("doctor")
 	if slices.Contains(gitWorktreeConfigErrorCodes, configError.Code) {
-		return fmt.Errorf("the current directory is not a usable Git worktree; run from the project directory or pass '-C <project-dir>'; for a new repository, run 'git init', then %q", initialize)
+		return fmt.Errorf("project commands read .revyl/config.yaml at the root of a Git repository, and the current directory is not inside a usable one; run from your app's repository or pass '-C <repo-dir>', or for a new project run 'git init', then %q", initialize)
 	}
 	switch configError.Code {
 	case "legacy_config_requires_migration", "mixed_config_formats":

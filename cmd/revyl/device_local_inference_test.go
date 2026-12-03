@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestLiveStepEngineStatusNamesWhoAnsweredALocalInferenceStep(t *testing.T) {
@@ -19,7 +19,7 @@ func TestLiveStepEngineStatusNamesWhoAnsweredALocalInferenceStep(t *testing.T) {
 		{output: `{"status":"success","engine":"other"}`, want: ""},
 		{output: `{"status":"success"}`, want: ""},
 	} {
-		got := liveStepEngineStatus(&mcppkg.LiveStepResponse{StepOutput: json.RawMessage(tc.output)})
+		got := liveStepEngineStatus(&devicesession.LiveStepResponse{StepOutput: json.RawMessage(tc.output)})
 		if got != tc.want {
 			t.Errorf("liveStepEngineStatus(%s) = %q, want %q", tc.output, got, tc.want)
 		}

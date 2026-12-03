@@ -25,7 +25,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/buildselection"
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/privatefs"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -671,7 +671,7 @@ func readDevCtxPIDFile(path privateRuntimePath) (pid int, nonce int64) {
 //
 // Returns:
 //   - int: current session index, or -1 if the session cannot be found
-func resolveSessionIndexByID(mgr *mcppkg.DeviceSessionManager, sessionID string) int {
+func resolveSessionIndexByID(mgr *devicesession.DeviceSessionManager, sessionID string) int {
 	if sessionID == "" || mgr == nil {
 		return -1
 	}
@@ -691,7 +691,7 @@ func resolveSessionIndexByID(mgr *mcppkg.DeviceSessionManager, sessionID string)
 //   - Session: the resolved live device session
 //   - SessionOwned: whether the context owns (created) this session
 type SessionReuseResult struct {
-	Session      *mcppkg.DeviceSession
+	Session      *devicesession.DeviceSession
 	SessionOwned bool
 }
 
@@ -710,7 +710,7 @@ type SessionReuseResult struct {
 //   - *SessionReuseResult: non-nil if a live session was resolved
 func tryReuseDevContextSession(
 	ctx context.Context,
-	mgr *mcppkg.DeviceSessionManager,
+	mgr *devicesession.DeviceSessionManager,
 	saved *DevContext,
 	requestedPlatform string,
 	requestedComputerSessionID string,
@@ -963,7 +963,7 @@ func runDevAttach(cmd *cobra.Command, args []string) error {
 	}
 
 	target := strings.TrimSpace(args[0])
-	var session *mcppkg.DeviceSession
+	var session *devicesession.DeviceSession
 	var sessionIdx int
 
 	switch {
@@ -1273,7 +1273,7 @@ func soleLiveDevContextForUntargetedStop(cmd *cobra.Command, cwd string) (*DevCo
 			state = "loop running"
 		}
 		if !entry.ctx.CreatedAt.IsZero() {
-			state += ", started " + mcppkg.FormatAge(time.Since(entry.ctx.CreatedAt)) + " ago"
+			state += ", started " + devicesession.FormatAge(time.Since(entry.ctx.CreatedAt)) + " ago"
 		}
 		fmt.Fprintf(&list, "\n  %-16s  %-7s  %-36s  revyl dev stop %s", entry.ctx.Name, entry.ctx.Platform, state, entry.ctx.Name)
 	}
@@ -1314,7 +1314,7 @@ func stopOneDevContext(cmd *cobra.Command, cwd, name string) error {
 			idx := resolveSessionIndexByID(mgr, ctx.SessionID)
 			if idx >= 0 {
 				var stopErr error
-				waitForDeviceStopToSettle(cmd.Context(), func() bool {
+				waitForDeviceStopToSettle(cmd.Context(), deviceStopSettleTimeout, func() bool {
 					stopErr = mgr.StopSession(cmd.Context(), idx)
 					var pending *api.DeviceSessionStopPendingError
 					return errors.As(stopErr, &pending)

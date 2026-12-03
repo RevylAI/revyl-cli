@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/testutil"
 	"github.com/spf13/cobra"
 )
@@ -135,7 +135,7 @@ func TestLegacyDevRuntimeUpgradeAcrossDetachedLifecycle(t *testing.T) {
 		t.Fatalf("detach log did not preserve legacy and new output: %q, error=%v", log, err)
 	}
 	statusPath := devCtxStatusPath(root, "legacy")
-	writeDevStatusRebuildStarted(statusPath, &mcppkg.DeviceSession{SessionID: "fixture-session"}, "", "", "", "", "android", 2, true, "android")
+	writeDevStatusRebuildStarted(statusPath, &devicesession.DeviceSession{SessionID: "fixture-session"}, "", "", "", "", "android", 2, true, "android")
 	status := readDevStatusSnapshot(statusPath)
 	if status == nil || status.State != "building" || status.LastRebuild == nil || status.LastRebuild.Seq != 2 {
 		t.Fatalf("rebuild status was not persisted: %+v", status)

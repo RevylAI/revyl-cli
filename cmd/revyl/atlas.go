@@ -463,7 +463,9 @@ func atlasQueryFor(cmd *cobra.Command, client *api.Client) (api.AtlasQuery, *api
 	}
 	fromTime := atlasFrom
 	if fromTime == "" && atlasSince != "" {
-		fromTime = atlasSinceToTime(atlasSince)
+		if fromTime, err = atlasSinceToTime(atlasSince, time.Now()); err != nil {
+			return api.AtlasQuery{}, nil, err
+		}
 	}
 	includeVariants := atlasIncludeVariants
 	var launchTerms []string
@@ -497,27 +499,22 @@ func atlasQueryFor(cmd *cobra.Command, client *api.Client) (api.AtlasQuery, *api
 	return query, app, nil
 }
 
-func atlasSinceToTime(value string) string {
-	text := strings.TrimSpace(strings.ToLower(value))
-	if len(text) < 2 {
-		return value
+func atlasSinceToTime(value string, now time.Time) (string, error) {
+	text := strings.TrimSpace(value)
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02"} {
+		if _, err := time.Parse(layout, text); err == nil {
+			return text, nil
+		}
 	}
-	unit := text[len(text)-1]
-	countText := text[:len(text)-1]
-	var count int
-	if _, err := fmt.Sscanf(countText, "%d", &count); err != nil || count <= 0 {
-		return value
+	lower := strings.ToLower(text)
+	units := map[string]time.Duration{"h": time.Hour, "d": 24 * time.Hour}
+	if len(lower) >= 2 {
+		count, err := strconv.Atoi(lower[:len(lower)-1])
+		if unit, known := units[lower[len(lower)-1:]]; known && err == nil && count > 0 {
+			return now.Add(-time.Duration(count) * unit).UTC().Format(time.RFC3339), nil
+		}
 	}
-	var duration time.Duration
-	switch unit {
-	case 'h':
-		duration = time.Duration(count) * time.Hour
-	case 'd':
-		duration = time.Duration(count) * 24 * time.Hour
-	default:
-		return value
-	}
-	return time.Now().Add(-duration).UTC().Format(time.RFC3339)
+	return "", fmt.Errorf("--since must be a positive number of hours or days, such as 12h or 7d, or an ISO timestamp")
 }
 
 func atlasJSONOutput(cmd *cobra.Command) bool {
@@ -1127,6 +1124,12 @@ func runAtlasOpen(cmd *cobra.Command, args []string) error {
 	}
 	if encoded := params.Encode(); encoded != "" {
 		viewerURL += "?" + encoded
+	}
+	if atlasJSONOutput(cmd) {
+		return writeIndentedJSON(cmd.OutOrStdout(), struct {
+			URL    string `json:"url"`
+			Opened bool   `json:"opened"`
+		}{viewerURL, ui.OpenBrowser(viewerURL) == nil})
 	}
 	ui.PrintLink("Atlas", viewerURL)
 	return ui.OpenBrowser(viewerURL)

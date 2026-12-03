@@ -160,10 +160,11 @@ intended compatibility workflow; it does not claim that a Claude Cloud
 end-to-end run has been performed.
 
 With `device stop --json`, `stopped: true` confirms both session settlement and
-device release. Each stop waits up to 30 seconds for cleanup, asking again
-every 2 seconds. `stop_requested: true` with `stopped: false` means cleanup
-was still pending when that wait ended; keep the session ID and check or retry the stop. Older backends
-that only acknowledge the request also produce this pending result. Rejected
+device release. A stop returns once Revyl accepts the request;
+`stop_requested: true` with `stopped: false` means cleanup was still pending
+then, so keep the session ID and check or retry the stop. Pass `--wait` to wait
+up to 30 seconds for cleanup instead, asking again every 2 seconds; a pending
+result then means cleanup was still pending when that wait ended. Rejected
 requests return a nonzero exit status. With `--all`, accepted pending requests
 return exit zero with `stop_requested: true` and `stopped_all: false`. A nonzero
 exit means at least one request failed. Batch acceptance, settlement, and release

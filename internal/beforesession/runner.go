@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/repoprocess"
 )
 
 var maxCapturedOutputBytes = 1 << 20
@@ -59,6 +60,7 @@ func Run(ctx context.Context, repoRoot string, cfg *config.AuthoredBeforeScript)
 	stdoutWriter := &limitedWriter{buf: &stdout, remaining: maxCapturedOutputBytes}
 	cmd := exec.CommandContext(runCtx, scriptPath)
 	cmd.Dir = repoRoot
+	cmd.Env = repoprocess.Environment(os.Environ())
 	cmd.Stdout = stdoutWriter
 	cmd.Stderr = &limitedWriter{buf: &stderr, remaining: maxCapturedOutputBytes}
 	// A surviving descendant can hold the output pipes open after cancellation.

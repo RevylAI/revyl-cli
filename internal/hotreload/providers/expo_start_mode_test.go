@@ -36,6 +36,21 @@ func TestExpoEnvironment_NonDebugClearsCI(t *testing.T) {
 	}
 }
 
+func TestDevServerEnvironmentsLeaveOutTheRevylAPIKey(t *testing.T) {
+	t.Setenv("REVYL_API_KEY", "fixture-key")
+	for name, env := range map[string][]string{
+		"expo":       NewExpoDevServer(".", "demo", 8081, false).expoEnvironment(),
+		"bare metro": NewBareRNDevServer(".", 8081).metroEnvironment(),
+	} {
+		if containsEnvKey(env, "REVYL_API_KEY") {
+			t.Fatalf("%s environment carries REVYL_API_KEY", name)
+		}
+		if !containsEnvKey(env, "PATH") {
+			t.Fatalf("%s environment lost the rest of the parent environment", name)
+		}
+	}
+}
+
 func TestExpoEnvironment_DebugClearsCI(t *testing.T) {
 	server := NewExpoDevServer(".", "demo", 8081, false)
 	server.SetDebugMode(true)

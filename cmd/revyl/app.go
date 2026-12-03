@@ -68,6 +68,10 @@ var appDeleteCmd = &cobra.Command{
 	Short: "Delete an app",
 	Long: `Delete an app and all its build versions.
 
+Tests that use the app lose their version, branch and build pins. The app is
+unlinked from the org's Expo project configs; a config left with no app turns
+off auto-sync and Revyl tries to delete its webhook from your EAS account.
+
 Examples:
   revyl app delete "My App iOS"         # Delete by name
   revyl app delete <uuid>               # Delete by ID
@@ -359,6 +363,11 @@ func runAppDelete(cmd *cobra.Command, args []string) error {
 		ui.Println()
 		ui.PrintInfo("Delete app \"%s\" (%s)?", appName, appID)
 		ui.PrintDim("  - Remote: will delete app and ALL build versions")
+		ui.PrintDim("  - Tests: will clear the version, branch and build pins of every test that uses it")
+		expoConfigs, expoErr := client.ListExpoProjectConfigs(cmd.Context())
+		for _, line := range appDeleteExpoImpact(appID, expoConfigs, expoErr) {
+			ui.PrintDim("  - Expo: %s", line)
+		}
 		if len(configRefs) > 0 {
 			ui.PrintDim("  - Config: will remove app_id from profile recipes: %v", configRefs)
 		}
@@ -414,6 +423,37 @@ func runAppDelete(cmd *cobra.Command, args []string) error {
 	ui.Println()
 	ui.PrintSuccess("App \"%s\" deleted successfully.", appName)
 	return nil
+}
+
+// appDeleteExpoImpact describes what deleting appID does to the org's Expo
+// project configs, which the delete route unlinks it from. A config left with
+// no app also loses auto-sync and its webhook on the customer's EAS account.
+func appDeleteExpoImpact(appID string, configs []api.ExpoProjectConfig, listErr error) []string {
+	if listErr != nil {
+		return []string{"will unlink it from any Expo project config; a config left with no app turns off auto-sync and Revyl tries to delete its webhook from your EAS account"}
+	}
+	var lines []string
+	for _, cfg := range configs {
+		unlinksAndroid := cfg.AndroidAppID == appID
+		unlinksIOS := cfg.IOSAppID == appID
+		if !unlinksAndroid && !unlinksIOS {
+			continue
+		}
+		name := cfg.ExpoProjectName
+		if name == "" {
+			name = cfg.ProjectName
+		}
+		if name == "" {
+			name = cfg.ProjectID
+		}
+		leftEmpty := (unlinksAndroid || cfg.AndroidAppID == "") && (unlinksIOS || cfg.IOSAppID == "")
+		if leftEmpty && cfg.AutoSyncEnabled {
+			lines = append(lines, fmt.Sprintf("will unlink it from project %q, which then has no app, so auto-sync turns off and Revyl tries to delete its webhook from your EAS account", name))
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("will unlink it from project %q", name))
+	}
+	return lines
 }
 
 type projectAppRecipeRef struct {

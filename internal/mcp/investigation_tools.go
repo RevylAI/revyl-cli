@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/revyl/cli/internal/auth"
 )
 
 const investigationOutputLimitBytes = 60000
@@ -125,6 +126,11 @@ func runInvestigationCommand(ctx context.Context, args []string, stdin []byte) (
 	command.WaitDelay = 2 * time.Second
 	var stdout bytes.Buffer
 	command.Stdout = &stdout
+	releaseAPIKey, err := auth.PassEnvironmentAPIKey(command)
+	if err != nil {
+		return nil, err
+	}
+	defer releaseAPIKey()
 	err = command.Run()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return nil, fmt.Errorf("investigation exceeded 90 seconds")

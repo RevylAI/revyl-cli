@@ -2364,7 +2364,10 @@ func (m hubModel) executeQuickAction() (tea.Model, tea.Cmd) {
 }
 
 func runDevLoopProcessCmd(devMode bool, branches ...string) tea.Cmd {
-	cmd := devLoopExecCmd(devMode, branches...)
+	cmd, err := devLoopExecCmd(devMode, branches...)
+	if err != nil {
+		return func() tea.Msg { return DevLoopDoneMsg{Err: err} }
+	}
 	wrapper := &devLoopExec{cmd: cmd}
 	return tea.Exec(wrapper, func(err error) tea.Msg {
 		detail := wrapper.lastStderrLine()
@@ -2425,11 +2428,34 @@ func (d *devLoopExec) lastStderrLine() string {
 	return ""
 }
 
-func devLoopExecCmd(devMode bool, branches ...string) *exec.Cmd {
+// revylChildCommand returns a command for this revyl binary that receives
+// REVYL_API_KEY through an inherited pipe rather than its environment. Bubble
+// Tea runs the command, so this process keeps the pipe's read end, which the
+// child has emptied, until the TUI exits.
+func revylChildCommand(args ...string) (*exec.Cmd, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		exe = "revyl"
+		return nil, fmt.Errorf("find this revyl binary to run revyl %s: %w", strings.Join(args, " "), err)
 	}
+	// #nosec G204 -- this runs the CLI's own binary with fixed subcommands, without a shell.
+	command := exec.Command(exe, args...)
+	if _, err := auth.PassEnvironmentAPIKey(command); err != nil {
+		return nil, fmt.Errorf("pass the Revyl API key to revyl %s: %w", strings.Join(args, " "), err)
+	}
+	return command, nil
+}
+
+// runRevylChild runs this revyl binary with args in the terminal and reports
+// its result, or the error that kept it from starting, through done.
+func runRevylChild(done tea.ExecCallback, args ...string) tea.Cmd {
+	command, err := revylChildCommand(args...)
+	if err != nil {
+		return func() tea.Msg { return done(err) }
+	}
+	return tea.ExecProcess(command, done)
+}
+
+func devLoopExecCmd(devMode bool, branches ...string) (*exec.Cmd, error) {
 	args := []string{"dev"}
 	if len(branches) > 0 && branches[0] != "" {
 		args = append(args, "--branch", branches[0])
@@ -2437,7 +2463,7 @@ func devLoopExecCmd(devMode bool, branches ...string) *exec.Cmd {
 	if devMode {
 		args = append([]string{"--dev"}, args...)
 	}
-	return exec.Command(exe, args...)
+	return revylChildCommand(args...)
 }
 
 // validateDevLoopPrereqs checks that the project is configured for `revyl dev`
@@ -5066,9 +5092,9 @@ func (m hubModel) handleHelpKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		for _, step := range m.setupSteps {
 			if step.Label == "Log in" && (step.Status == "current" || step.Status == "hint") {
 				m.returnToDashboardAfterAuth = true
-				return m, tea.ExecProcess(authLoginCmd(true), func(err error) tea.Msg {
+				return m, runRevylChild(func(err error) tea.Msg {
 					return SetupActionMsg{Action: setupActionLogin, Err: err}
-				})
+				}, authLoginArgs(true)...)
 			}
 		}
 	}

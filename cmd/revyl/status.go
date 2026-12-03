@@ -18,7 +18,7 @@ import (
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -513,7 +513,7 @@ func showEveryTestStatus(cmd *cobra.Command, client *api.Client, devMode, jsonOu
 			}
 		}
 		if runAt, ok := parseRunTime(runTime); ok {
-			lastRun = mcppkg.FormatAge(time.Since(runAt)) + " ago"
+			lastRun = devicesession.FormatAge(time.Since(runAt)) + " ago"
 		}
 		if gitCommitSHA != "" {
 			commitSHA = truncatePrefix(gitCommitSHA, 12)

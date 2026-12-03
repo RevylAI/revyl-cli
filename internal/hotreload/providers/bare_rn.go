@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/hotreload"
+	"github.com/revyl/cli/internal/repoprocess"
 )
 
 func init() {
@@ -292,8 +293,7 @@ func (b *BareRNDevServer) metroStartArgs() []string {
 }
 
 func (b *BareRNDevServer) metroEnvironment() []string {
-	env := envWithoutKey(os.Environ(), "CI")
-	return env
+	return repoprocess.Environment(envWithoutKey(os.Environ(), "CI"))
 }
 
 func (b *BareRNDevServer) isReadyIndicator(line string) bool {

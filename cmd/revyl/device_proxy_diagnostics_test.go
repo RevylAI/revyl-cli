@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/revyl/cli/internal/analytics"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestGroundedTapPreservesSafeProxyFailureWithoutInputOrJSONBanner(t *testing.T) {
@@ -49,7 +49,7 @@ func TestGroundedTapPreservesSafeProxyFailureWithoutInputOrJSONBanner(t *testing
 			var stdout bytes.Buffer
 			cmd.SetOut(&stdout)
 			err := deviceTapCmd.RunE(cmd, nil)
-			var workerErr *mcppkg.WorkerHTTPError
+			var workerErr *devicesession.WorkerHTTPError
 			if !errors.As(err, &workerErr) || workerErr.Code != "request_timeout" || workerErr.ExecutionUncertain || resolveCalls != 1 {
 				t.Fatalf("failure lost or input replayed: calls=%d err=%v", resolveCalls, err)
 			}
@@ -96,7 +96,7 @@ func TestGroundedTapFollowupTimeoutDoesNotRepeatDeliveredInput(t *testing.T) {
 				t.Fatal(err)
 			}
 			err := deviceTapCmd.RunE(cmd, nil)
-			var workerErr *mcppkg.WorkerHTTPError
+			var workerErr *devicesession.WorkerHTTPError
 			if !errors.As(err, &workerErr) || workerErr.ExecutionUncertain || workerErr.InputDispatched == nil || !*workerErr.InputDispatched || resolveCalls != 1 || inputCalls != 1 {
 				t.Fatalf("delivered input lost or repeated: resolve=%d input=%d err=%v", resolveCalls, inputCalls, err)
 			}

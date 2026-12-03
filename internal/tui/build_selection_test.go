@@ -516,7 +516,10 @@ func TestDeviceBranchPickerCancellationReturnsToAppSelection(t *testing.T) {
 }
 
 func TestDevLoopExplicitBranchIsPassedAsAnArgument(t *testing.T) {
-	cmd := devLoopExecCmd(true, "feature/release candidate")
+	cmd, err := devLoopExecCmd(true, "feature/release candidate")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := strings.Join(cmd.Args[1:], "|"); got != "--dev|dev|--branch|feature/release candidate" {
 		t.Fatalf("branch not forwarded exactly: %s", got)
 	}

@@ -38,3 +38,7 @@
 /api/v1/computer-runs/%s/snapshots
 /api/v1/computer-runs/snapshots
 /api/v1/computer-runs/snapshots/%s
+
+# App delete reads the org's Expo project configs only to name the ones the
+# delete will unlink, through a handwritten model of the few fields it shows.
+/api/v1/integrations/expo/projects

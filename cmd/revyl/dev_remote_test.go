@@ -17,14 +17,14 @@ import (
 
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devloop"
-	mcppkg "github.com/revyl/cli/internal/mcp"
 )
 
 type fakeRemoteDevInstaller struct {
-	requests    []mcppkg.DeviceInstallRequest
+	requests    []devicesession.DeviceInstallRequest
 	workerPaths []string
-	results     []*mcppkg.WorkerActionResponse
+	results     []*devicesession.WorkerActionResponse
 	errors      []error
 }
 
@@ -41,13 +41,13 @@ type fakeRemoteDevBuildDetailResolver struct {
 //   - req: Typed install request to record.
 //
 // Returns:
-//   - *mcppkg.WorkerActionResponse: Configured result for this invocation.
+//   - *devicesession.WorkerActionResponse: Configured result for this invocation.
 //   - error: Configured error for this invocation.
 func (f *fakeRemoteDevInstaller) InstallAppForSession(
 	ctx context.Context,
 	index int,
-	req mcppkg.DeviceInstallRequest,
-) (*mcppkg.WorkerActionResponse, error) {
+	req devicesession.DeviceInstallRequest,
+) (*devicesession.WorkerActionResponse, error) {
 	_ = ctx
 	_ = index
 	call := len(f.requests)
@@ -71,7 +71,7 @@ func (f *fakeRemoteDevInstaller) InstallAppForSession(
 //   - error: Always nil.
 func (f *fakeRemoteDevInstaller) WorkerRequestOnSession(
 	ctx context.Context,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	path string,
 	body interface{},
 ) ([]byte, error) {
@@ -102,7 +102,7 @@ func (f *fakeRemoteDevBuildDetailResolver) GetBuildVersionDownloadURL(
 
 func TestInstallRemoteDevBuild_OrdersSeedAndFreshInstalls(t *testing.T) {
 	installer := &fakeRemoteDevInstaller{
-		results: []*mcppkg.WorkerActionResponse{
+		results: []*devicesession.WorkerActionResponse{
 			{
 				Success:  true,
 				Action:   "install",
@@ -115,7 +115,7 @@ func TestInstallRemoteDevBuild_OrdersSeedAndFreshInstalls(t *testing.T) {
 			},
 		},
 	}
-	session := &mcppkg.DeviceSession{Index: 7}
+	session := &devicesession.DeviceSession{Index: 7}
 
 	seedBundleID, _, err := installRemoteDevBuild(
 		context.Background(),
@@ -158,8 +158,8 @@ func TestInstallRemoteDevBuild_OrdersSeedAndFreshInstalls(t *testing.T) {
 			seedBundleID,
 		)
 	}
-	if installer.requests[0].InstallMode != mcppkg.DeviceInstallModeFast ||
-		installer.requests[1].InstallMode != mcppkg.DeviceInstallModeFast {
+	if installer.requests[0].InstallMode != devicesession.DeviceInstallModeFast ||
+		installer.requests[1].InstallMode != devicesession.DeviceInstallModeFast {
 		t.Fatalf("install modes = %q, %q; want fast", installer.requests[0].InstallMode, installer.requests[1].InstallMode)
 	}
 	if freshBundleID != "com.whop.ios" {
@@ -169,7 +169,7 @@ func TestInstallRemoteDevBuild_OrdersSeedAndFreshInstalls(t *testing.T) {
 
 func TestInstallRemoteDevBuild_ReturnsTerminalWorkerFailure(t *testing.T) {
 	installer := &fakeRemoteDevInstaller{
-		results: []*mcppkg.WorkerActionResponse{
+		results: []*devicesession.WorkerActionResponse{
 			{
 				Success: false,
 				Action:  "install",
@@ -181,7 +181,7 @@ func TestInstallRemoteDevBuild_ReturnsTerminalWorkerFailure(t *testing.T) {
 	_, _, err := installRemoteDevBuild(
 		context.Background(),
 		installer,
-		&mcppkg.DeviceSession{Index: 1},
+		&devicesession.DeviceSession{Index: 1},
 		&api.BuildVersionDetail{DownloadURL: "https://example.test/broken.zip"},
 		"",
 	)
@@ -296,7 +296,7 @@ func TestInstallAndLaunchRemoteDevBuildPublishesDeviceProgress(t *testing.T) {
 		},
 	}
 	deviceMgr := &fakeRemoteDevInstaller{
-		results: []*mcppkg.WorkerActionResponse{{
+		results: []*devicesession.WorkerActionResponse{{
 			Success:  true,
 			Action:   "install",
 			BundleID: "com.example.app",
@@ -309,7 +309,7 @@ func TestInstallAndLaunchRemoteDevBuildPublishesDeviceProgress(t *testing.T) {
 		context.Background(),
 		resolver,
 		deviceMgr,
-		&mcppkg.DeviceSession{Index: 7, SessionID: "session-1"},
+		&devicesession.DeviceSession{Index: 7, SessionID: "session-1"},
 		"ios",
 		remoteDevBuildResult{
 			jobID:     "job-1",

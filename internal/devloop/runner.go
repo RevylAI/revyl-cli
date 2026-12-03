@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/launcharguments"
 )
 
@@ -526,7 +527,13 @@ func runRebuildJSONWithProgress(
 	if err != nil {
 		return result, fmt.Errorf("open revyl rebuild stderr: %w", err)
 	}
-	if err := command.Start(); err != nil {
+	releaseAPIKey, err := auth.PassEnvironmentAPIKey(command)
+	if err != nil {
+		return result, fmt.Errorf("pass the Revyl API key to revyl %s: %w", strings.Join(args, " "), err)
+	}
+	err = command.Start()
+	releaseAPIKey()
+	if err != nil {
 		return result, fmt.Errorf("start revyl %s: %w", strings.Join(args, " "), err)
 	}
 
@@ -748,6 +755,11 @@ func runJSONWithEnvironment[T any](
 	stderr := newBoundedTailBuffer(maxCommandStderrBytes)
 	command.Stdout = &stdout
 	command.Stderr = stderr
+	releaseAPIKey, err := auth.PassEnvironmentAPIKey(command)
+	if err != nil {
+		return result, fmt.Errorf("pass the Revyl API key to revyl %s: %w", strings.Join(args, " "), err)
+	}
+	defer releaseAPIKey()
 	runErr := command.Run()
 	if stdout.Len() > 0 {
 		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {

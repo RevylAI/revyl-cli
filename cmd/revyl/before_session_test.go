@@ -14,7 +14,7 @@ import (
 
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/testutil"
 )
 
@@ -82,7 +82,7 @@ func TestPrepareSessionStartOptions_AppliesMintedValuesAsSessionScoped(t *testin
 	))
 	initDevBeforeSession(testAuthoredBeforeScript("./setup.sh"), root)
 
-	opts, err := prepareSessionStartOptions(context.Background(), mcppkg.StartSessionOptions{Platform: "ios"})
+	opts, err := prepareSessionStartOptions(context.Background(), devicesession.StartSessionOptions{Platform: "ios"})
 	if err != nil {
 		t.Fatalf("prepareSessionStartOptions() error = %v", err)
 	}
@@ -103,7 +103,7 @@ func TestPrepareSessionStartOptions_ExplicitLaunchEnvWins(t *testing.T) {
 	root := newBeforeSessionRepo(t, "", "#!/bin/sh\necho \"TOKEN=from-script\"\n")
 	initDevBeforeSession(testAuthoredBeforeScript("./setup.sh"), root)
 
-	opts, err := prepareSessionStartOptions(context.Background(), mcppkg.StartSessionOptions{
+	opts, err := prepareSessionStartOptions(context.Background(), devicesession.StartSessionOptions{
 		Platform:  "ios",
 		LaunchEnv: map[string]string{"TOKEN": "from-flag"},
 	})
@@ -122,7 +122,7 @@ func TestPrepareSessionStartOptions_ScriptFailureIsFatal(t *testing.T) {
 	root := newBeforeSessionRepo(t, "", "#!/bin/sh\necho \"leaked-token\" >&2\nexit 1\n")
 	initDevBeforeSession(testAuthoredBeforeScript("./setup.sh"), root)
 
-	_, err := prepareSessionStartOptions(context.Background(), mcppkg.StartSessionOptions{Platform: "ios"})
+	_, err := prepareSessionStartOptions(context.Background(), devicesession.StartSessionOptions{Platform: "ios"})
 	if err == nil {
 		t.Fatal("prepareSessionStartOptions() error = nil, want a fatal setup failure")
 	}
@@ -142,7 +142,7 @@ func TestPrepareSessionStartOptions_RejectsMixedDeepLinkResolution(t *testing.T)
 	initDevAuthBypass(testAuthoredAuthBypass(nil, "myapp://auth?token=${INLINE_TOKEN}&env=${ORG_ENV}"))
 	initDevBeforeSession(testAuthoredBeforeScript("./setup.sh"), root)
 
-	_, err := prepareSessionStartOptions(context.Background(), mcppkg.StartSessionOptions{Platform: "ios"})
+	_, err := prepareSessionStartOptions(context.Background(), devicesession.StartSessionOptions{Platform: "ios"})
 	if err == nil {
 		t.Fatal("prepareSessionStartOptions() error = nil, want mixed resolution rejected")
 	}
@@ -167,7 +167,7 @@ func TestPrepareSessionStartOptions_AllowsFullyOrgResolvedDeepLink(t *testing.T)
 	initDevAuthBypass(testAuthoredAuthBypass(nil, deepLink))
 	initDevBeforeSession(testAuthoredBeforeScript("./setup.sh"), root)
 
-	if _, err := prepareSessionStartOptions(context.Background(), mcppkg.StartSessionOptions{Platform: "ios"}); err != nil {
+	if _, err := prepareSessionStartOptions(context.Background(), devicesession.StartSessionOptions{Platform: "ios"}); err != nil {
 		t.Fatalf("prepareSessionStartOptions() error = %v, want org-only resolution allowed", err)
 	}
 	// Nothing to substitute, so the template goes to the backend unchanged.
@@ -392,7 +392,7 @@ func TestPrepareSessionStartOptions_RunsScriptOnlyForComputerStartsThatTakeLaunc
 			root := newBeforeSessionRepo(t, "", "#!/bin/sh\ntouch ran\necho \"E2E_AUTH_TOKEN=tok-123\"\n")
 			initDevBeforeSession(testAuthoredBeforeScript("./setup.sh"), root)
 
-			opts, err := prepareSessionStartOptions(context.Background(), mcppkg.StartSessionOptions{
+			opts, err := prepareSessionStartOptions(context.Background(), devicesession.StartSessionOptions{
 				Platform:          tc.platform,
 				ComputerSessionID: devTestComputerID,
 				LaunchVars:        []string{"FEATURE_FLAG"},

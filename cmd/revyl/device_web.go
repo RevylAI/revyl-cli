@@ -16,7 +16,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/billingstatus"
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/ui"
 	"github.com/spf13/cobra"
@@ -102,7 +102,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 		}
 	}
 	inference, _ := cmd.Flags().GetString("inference")
-	opts := mcppkg.StartSessionOptions{Platform: "web", AppID: strings.TrimSpace(appID), BranchName: branchName, BuildSelection: buildSelection, BuildVersionID: strings.TrimSpace(buildID), WebURL: webURL, WebCommitSHA: strings.TrimSpace(commit), LaunchEnv: launchEnv, Web: &api.DeviceWebOptions{SecretEnvVars: secretLaunchEnv, Viewport: viewport, Browser: browser}, ComputerSessionID: computerSessionID, Inference: strings.TrimSpace(inference)}
+	opts := devicesession.StartSessionOptions{Platform: "web", AppID: strings.TrimSpace(appID), BranchName: branchName, BuildSelection: buildSelection, BuildVersionID: strings.TrimSpace(buildID), WebURL: webURL, WebCommitSHA: strings.TrimSpace(commit), LaunchEnv: launchEnv, Web: &api.DeviceWebOptions{SecretEnvVars: secretLaunchEnv, Viewport: viewport, Browser: browser}, ComputerSessionID: computerSessionID, Inference: strings.TrimSpace(inference)}
 	if !cmd.Flags().Changed("computer") {
 		opts.DefaultComputerSessionID = opts.ComputerSessionID
 		opts.ComputerSessionID = ""
@@ -110,7 +110,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 	if cookiesState != nil && opts.ComputerSessionID != "" {
 		return errCookiesFileInsideComputer
 	}
-	if err := mcppkg.ValidateWebSessionStartOptions(opts); err != nil {
+	if err := devicesession.ValidateWebSessionStartOptions(opts); err != nil {
 		return err
 	}
 	cwd, err := os.Getwd()
@@ -125,7 +125,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 	if err != nil {
 		return actionableLocalConfigError(err)
 	}
-	opts.Web.SignIn = mcppkg.WebSignInFromSession(&sessionConfig)
+	opts.Web.SignIn = devicesession.WebSignInFromSession(&sessionConfig)
 	sessionProfilePick, _ := cmd.Flags().GetString("session-profile")
 	sessionProfilePick = strings.TrimSpace(sessionProfilePick)
 	if err := checkSessionProfilePick(sessionConfig, sessionProfilePick); err != nil {
@@ -149,7 +149,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 	}
 	opts.IdleTimeout = time.Duration(timeout) * time.Second
 	if opts.WebURL != "" {
-		if err := mcppkg.ValidateComputerSessionStart(opts, "web", computerSessionID); err != nil {
+		if err := devicesession.ValidateComputerSessionStart(opts, "web", computerSessionID); err != nil {
 			return err
 		}
 	}
@@ -205,7 +205,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 	jsonOutput, _ := cmd.Flags().GetBool("json")
 	if jsonOutput {
 		output := struct {
-			*mcppkg.DeviceSession
+			*devicesession.DeviceSession
 			QueueNotice    *billingstatus.QueueNotice `json:"queue_notice,omitempty"`
 			SessionProfile string                     `json:"session_profile,omitempty"`
 		}{session, queueNotice, devSessionProfile.appliedProfileName()}

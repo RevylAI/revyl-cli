@@ -28,13 +28,13 @@ import (
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/buildselection"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devloop"
 	"github.com/revyl/cli/internal/devpush"
 	"github.com/revyl/cli/internal/hotreload"
 	_ "github.com/revyl/cli/internal/hotreload/providers" // Register providers
 	"github.com/revyl/cli/internal/launcharguments"
 	"github.com/revyl/cli/internal/launchvars"
-	mcppkg "github.com/revyl/cli/internal/mcp"
 	"github.com/revyl/cli/internal/sigutil"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -257,12 +257,12 @@ func effectiveDevOpenBrowser(cmd *cobra.Command, _ string) bool {
 //   - opts: Session start options assembled by the dev loop.
 //
 // Returns:
-//   - mcppkg.StartSessionOptions: Options ready to pass to StartSession.
+//   - devicesession.StartSessionOptions: Options ready to pass to StartSession.
 //   - error: A setup failure that must abort the dev loop.
 func withDevStartLaunchVars(
 	ctx context.Context,
-	opts mcppkg.StartSessionOptions,
-) (mcppkg.StartSessionOptions, error) {
+	opts devicesession.StartSessionOptions,
+) (devicesession.StartSessionOptions, error) {
 	opts.DisableInheritedLaunchVars = devDisableInheritedLaunchVars
 	if len(devStartLaunchVars) > 0 {
 		opts.LaunchVars = append([]string(nil), devStartLaunchVars...)
@@ -541,7 +541,7 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 	sessionProfilePick := strings.TrimSpace(devStartSessionProfile)
 	profileSession := invocation.Session
 	if computer.SessionID != "" {
-		if err := mcppkg.ValidateComputerSessionStart(mcppkg.StartSessionOptions{
+		if err := devicesession.ValidateComputerSessionStart(devicesession.StartSessionOptions{
 			LaunchVars:      devStartLaunchVars,
 			LaunchArgSets:   devStartLaunchArgSets,
 			LaunchArguments: devStartLaunchArguments,
@@ -927,7 +927,7 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 		return err
 	}
 
-	var session *mcppkg.DeviceSession
+	var session *devicesession.DeviceSession
 	sessionOwned := true
 	if savedCtx, _ := loadDevContext(cwd, ctxName); savedCtx != nil && savedCtx.SessionID != "" {
 		reuse := tryReuseDevContextSession(ctx, deviceMgr, savedCtx, devicePlatform, computer.SessionID)
@@ -951,7 +951,7 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 
 	if session == nil {
 		printDevDeviceStart(computer)
-		startOpts, prepErr := withDevStartLaunchVars(ctx, computer.startOptions(mcppkg.StartSessionOptions{
+		startOpts, prepErr := withDevStartLaunchVars(ctx, computer.startOptions(devicesession.StartSessionOptions{
 			Platform:       devicePlatform,
 			AppID:          selectedAppID,
 			BuildVersionID: buildVersionID,
@@ -1017,7 +1017,7 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 		if err == nil {
 			break
 		}
-		var workerErr *mcppkg.WorkerHTTPError
+		var workerErr *devicesession.WorkerHTTPError
 		failureClass := analytics.FailureClassForError(err)
 		isDeviceNotReady := errors.As(err, &workerErr) && workerErr.StatusCode == 503 &&
 			failureClass != analytics.FailureClassDeviceNotReady && failureClass != analytics.FailureClassSessionEnded
@@ -1500,7 +1500,7 @@ func isCIEnvironment() bool {
 
 // devSessionViewerURL returns the canonical session viewer route for the active
 // device session, preferring `/sessions/<session_id>` over legacy viewer paths.
-func devSessionViewerURL(session *mcppkg.DeviceSession, devMode bool) string {
+func devSessionViewerURL(session *devicesession.DeviceSession, devMode bool) string {
 	if session == nil {
 		return ""
 	}
@@ -1632,7 +1632,7 @@ func recoverHotReloadRelayForDevLoop(
 	ctx context.Context,
 	manager *hotreload.Manager,
 	requester workerSessionRequester,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	packagerHostLaunch bool,
 	devicePlatform string,
 	bundleID string,
@@ -1653,7 +1653,7 @@ func recoverHotReloadRelayForDevLoop(
 func retargetHotReloadDevice(
 	ctx context.Context,
 	requester workerSessionRequester,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	packagerHostLaunch bool,
 	devicePlatform string,
 	bundleID string,
@@ -1836,7 +1836,7 @@ func buildBranchRow(buildBranch, currentBranch string) *ui.PreflightRow {
 }
 
 type devSessionStarter interface {
-	StartSession(ctx context.Context, opts mcppkg.StartSessionOptions) (int, *mcppkg.DeviceSession, error)
+	StartSession(ctx context.Context, opts devicesession.StartSessionOptions) (int, *devicesession.DeviceSession, error)
 }
 
 type devSessionProgressHooks struct {
@@ -1847,7 +1847,7 @@ type devSessionProgressHooks struct {
 
 type devSessionStartResult struct {
 	index   int
-	session *mcppkg.DeviceSession
+	session *devicesession.DeviceSession
 	err     error
 }
 
@@ -1862,10 +1862,10 @@ func defaultDevSessionProgressHooks() devSessionProgressHooks {
 func startDevSessionWithProgress(
 	ctx context.Context,
 	starter devSessionStarter,
-	opts mcppkg.StartSessionOptions,
+	opts devicesession.StartSessionOptions,
 	hintEvery time.Duration,
 	hooks *devSessionProgressHooks,
-) (int, *mcppkg.DeviceSession, error) {
+) (int, *devicesession.DeviceSession, error) {
 	if starter == nil {
 		return -1, nil, fmt.Errorf("device session starter is required")
 	}
@@ -1946,7 +1946,7 @@ func isContextCanceledError(err error) bool {
 }
 
 func ensureWorkerActionSucceeded(respBody []byte, expectedAction string) error {
-	return mcppkg.EnsureWorkerActionSucceeded(respBody, expectedAction)
+	return devicesession.EnsureWorkerActionSucceeded(respBody, expectedAction)
 }
 
 type workerInstallMetadata struct {
@@ -1975,7 +1975,7 @@ func isReplaceableInstallConflict(err error) bool {
 }
 
 func isUnsupportedWorkerRoute(err error, path string) bool {
-	var workerErr *mcppkg.WorkerHTTPError
+	var workerErr *devicesession.WorkerHTTPError
 	if !errors.As(err, &workerErr) {
 		return false
 	}
@@ -2128,13 +2128,13 @@ func formatInstalledAppIdentifier(devicePlatform, identifier string) string {
 // session. Taking the session rather than its local index lets these helpers
 // serve sessions targeted by durable ID, which carry no local index.
 type workerSessionRequester interface {
-	WorkerRequestOnSession(ctx context.Context, session *mcppkg.DeviceSession, path string, body interface{}) ([]byte, error)
+	WorkerRequestOnSession(ctx context.Context, session *devicesession.DeviceSession, path string, body interface{}) ([]byte, error)
 }
 
 func tryLaunchInstalledApp(
 	ctx context.Context,
 	requester workerSessionRequester,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	devicePlatform string,
 	appIdentifier string,
 	packagerHost string,
@@ -2195,7 +2195,7 @@ func (e *sessionProfileFirstLaunchError) Unwrap() error { return e.err }
 func launchInstalledApp(
 	ctx context.Context,
 	requester workerSessionRequester,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	appIdentifier string,
 	packagerHost string,
 	packagerScheme string,
@@ -2234,7 +2234,7 @@ func launchInstalledApp(
 func launchIOSAppAfterDeltaInstall(
 	ctx context.Context,
 	requester workerSessionRequester,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	devicePlatform string,
 	installedBundleID string,
 	fallbackBundleID string,
@@ -2459,7 +2459,7 @@ func runDevRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation, apiK
 	}
 
 	bundleID := strings.TrimSpace(buildDetail.PackageName)
-	var session *mcppkg.DeviceSession
+	var session *devicesession.DeviceSession
 	sessionOwned := true
 	if savedCtx, _ := loadDevContext(cwd, ctxName); savedCtx != nil && savedCtx.SessionID != "" {
 		reuse := tryReuseDevContextSession(ctx, deviceMgr, savedCtx, devicePlatform, computer.SessionID)
@@ -2483,7 +2483,7 @@ func runDevRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation, apiK
 
 	if session == nil {
 		printDevDeviceStart(computer)
-		startOpts, prepErr := withDevStartLaunchVars(ctx, computer.startOptions(mcppkg.StartSessionOptions{
+		startOpts, prepErr := withDevStartLaunchVars(ctx, computer.startOptions(devicesession.StartSessionOptions{
 			Platform:       devicePlatform,
 			AppID:          appID,
 			BuildVersionID: selectedVersion.ID,
@@ -2543,7 +2543,7 @@ func runDevRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation, apiK
 		if err == nil {
 			break
 		}
-		var workerErr *mcppkg.WorkerHTTPError
+		var workerErr *devicesession.WorkerHTTPError
 		failureClass := analytics.FailureClassForError(err)
 		isDeviceNotReady := errors.As(err, &workerErr) && workerErr.StatusCode == 503 &&
 			failureClass != analytics.FailureClassDeviceNotReady && failureClass != analytics.FailureClassSessionEnded
@@ -3019,8 +3019,8 @@ func drainStdinKeys(ch <-chan byte) bool {
 // The caller must cancel rebuildCtx when the rebuild finishes to stop polling.
 func monitorSessionDuringRebuild(
 	rebuildCtx context.Context,
-	deviceMgr *mcppkg.DeviceSessionManager,
-	session *mcppkg.DeviceSession,
+	deviceMgr *devicesession.DeviceSessionManager,
+	session *devicesession.DeviceSession,
 	cancelParent context.CancelFunc,
 ) {
 	t := time.NewTicker(defaultDevSessionPollInterval)
@@ -3324,8 +3324,8 @@ func devBuildAndDeltaPush(
 	cancelParent context.CancelFunc,
 	invocation projectDevInvocation,
 	devicePlatform, bundleID string,
-	session *mcppkg.DeviceSession,
-	deviceMgr *mcppkg.DeviceSessionManager,
+	session *devicesession.DeviceSession,
+	deviceMgr *devicesession.DeviceSessionManager,
 	client *api.Client,
 	transport devpush.WorkerTransport,
 	cachedManifest *build.AppManifest,
@@ -3564,11 +3564,11 @@ func devBuildAndDeltaPush(
 		bundleID = detectedBID
 	}
 
-	installReq := mcppkg.DeviceInstallRequest{
+	installReq := devicesession.DeviceInstallRequest{
 		AppURL:      downloadURL,
 		BuildID:     uploadedBuildID,
 		Platform:    devicePlatform,
-		InstallMode: mcppkg.DeviceInstallModeFast,
+		InstallMode: devicesession.DeviceInstallModeFast,
 	}
 	if bundleID != "" {
 		installReq.BundleID = bundleID
@@ -3577,7 +3577,7 @@ func devBuildAndDeltaPush(
 	appendAndPublishDevRebuildLog(&result, publishLog, "info", "Installing full build on device")
 	// Async install (submit + poll) so a large app never exceeds the
 	// device-proxy gateway timeout; surface each status change as progress.
-	var installResp *mcppkg.WorkerActionResponse
+	var installResp *devicesession.WorkerActionResponse
 	runInstall := func() (string, error) {
 		var err error
 		installResp, err = deviceMgr.InstallAppForSessionWithProgress(
@@ -3602,7 +3602,7 @@ func devBuildAndDeltaPush(
 	}
 	var installErr error
 	if clean {
-		var outcome *mcppkg.CleanInstallOutcome
+		var outcome *devicesession.CleanInstallOutcome
 		outcome, installErr = deviceMgr.CleanInstallOnSession(ctx, session, bundleID, runInstall)
 		if installErr == nil {
 			appendAndPublishDevRebuildLog(&result, publishLog, "info", "Clean install: app data reset (%s)", outcome.Method)
@@ -3878,7 +3878,7 @@ var devBillingNotice *api.UsageNotice
 
 func writeDevStatusIdle(
 	statusPath privateRuntimePath,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	viewerURL string,
 	tunnelURL string,
 	deepLinkURL string,
@@ -3905,7 +3905,7 @@ func writeDevStatusIdle(
 
 func writeDevStatusRebuildStarted(
 	statusPath privateRuntimePath,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	viewerURL string,
 	tunnelURL string,
 	deepLinkURL string,
@@ -3989,7 +3989,7 @@ func appendDevStatusRebuildLog(statusPath privateRuntimePath, entry devRebuildLo
 
 func writeDevStatus(
 	statusPath privateRuntimePath,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	viewerURL string,
 	tunnelURL string,
 	deepLinkURL string,

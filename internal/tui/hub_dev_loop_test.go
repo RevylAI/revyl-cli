@@ -61,7 +61,10 @@ func TestQuickActionsDevLoopPosition(t *testing.T) {
 }
 
 func TestDevLoopExecCmd_Default(t *testing.T) {
-	cmd := devLoopExecCmd(false)
+	cmd, err := devLoopExecCmd(false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(cmd.Args) < 2 {
 		t.Fatalf("expected at least executable + command args, got %v", cmd.Args)
 	}
@@ -76,7 +79,10 @@ func TestDevLoopExecCmd_Default(t *testing.T) {
 }
 
 func TestDevLoopExecCmd_DevMode(t *testing.T) {
-	cmd := devLoopExecCmd(true)
+	cmd, err := devLoopExecCmd(true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(cmd.Args) < 3 {
 		t.Fatalf("expected executable + --dev + dev, got %v", cmd.Args)
 	}
@@ -219,7 +225,11 @@ func TestStderrCaptureEmpty(t *testing.T) {
 }
 
 func TestDevLoopExecLastStderrLine(t *testing.T) {
-	d := &devLoopExec{cmd: devLoopExecCmd(false)}
+	cmd, err := devLoopExecCmd(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &devLoopExec{cmd: cmd}
 	_, _ = d.stderr.Write([]byte("some debug output\n✗ Project not initialized\n\n"))
 
 	line := d.lastStderrLine()

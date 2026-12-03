@@ -17,6 +17,7 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devloop"
 )
 
@@ -596,16 +597,15 @@ func TestStartDevLoopInputStillDecodesDeprecatedPlatformKey(t *testing.T) {
 
 func TestHandleStartDevLoopCommandDisablesDelegatedSessionIdleTimer(t *testing.T) {
 	projectDir := writeDevLoopTestProject(t)
-	sessionManager := NewDeviceSessionManager(
+	sessionManager := devicesession.NewDeviceSessionManager(
 		api.NewClientWithBaseURL("test-key", "http://127.0.0.1"),
 		projectDir,
 	)
-	sessionManager.sessions[3] = &DeviceSession{
+	sessionManager.SeedSessionsForTest(3, map[int]*devicesession.DeviceSession{3: {
 		Index:       3,
 		SessionID:   "delegated-session",
 		IdleTimeout: 40 * time.Millisecond,
-	}
-	sessionManager.activeIndex = 3
+	}})
 	runner := &fakeDevLoopRunner{startResult: devloop.StartResult{
 		Context:      "default",
 		SessionID:    "delegated-session",
@@ -639,11 +639,12 @@ func TestHandleStartDevLoopCommandDisablesDelegatedSessionIdleTimer(t *testing.T
 	if sessionManager.GetSession(3) == nil {
 		t.Fatal("delegated session was removed by MCP idle enforcement")
 	}
-	if !sessionManager.idleTimerDisabled[3] {
+	armedTimers, idleDisabled := sessionManager.IdleTimerStateForTest(3)
+	if !idleDisabled {
 		t.Fatal("delegated session idle enforcement was not disabled")
 	}
-	if len(sessionManager.idleTimers) != 0 {
-		t.Fatalf("delegated session idle timers = %d, want 0", len(sessionManager.idleTimers))
+	if armedTimers != 0 {
+		t.Fatalf("delegated session idle timers = %d, want 0", armedTimers)
 	}
 }
 
@@ -658,7 +659,7 @@ func TestHandleStartDevLoopCommandFailsWhenSessionAttachFails(t *testing.T) {
 	server := &Server{
 		workDir:       projectDir,
 		devLoopRunner: runner,
-		sessionMgr:    NewDeviceSessionManager(nil, projectDir),
+		sessionMgr:    devicesession.NewDeviceSessionManager(nil, projectDir),
 	}
 
 	toolResult, output, err := server.handleStartDevLoopCommand(

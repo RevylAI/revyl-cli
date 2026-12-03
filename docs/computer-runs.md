@@ -17,9 +17,11 @@ A configured computer runtime is required; a server without one returns
 `runtime_unavailable` on create, and there is no fake mode. Create also returns
 `runtime_unavailable` when no registered host can run a computer for its full
 lifetime; that refusal carries `reason: no_computer_host` and a `Retry-After`
-header, nothing is created, and the CLI says so instead of leaving the printed
-`computer_session_id` to look up. A `runtime_unavailable` without that reason is
-a transient service fault; retry after a few seconds. A create whose
+header. Nothing is created, so the CLI says the proposed `computer_session_id`
+was not created, `--json` omits it, and `next_step` says to tell the person or
+try once more in a few minutes rather than retry in a loop. A
+`runtime_unavailable` without that reason is a transient service fault; retry
+after a few seconds. Every other refused create also names no computer ID. A create whose
 computer was recorded but could not be started returns `start_failed`, and
 that computer reads as `failed`. Reading and stopping an existing computer
 still work. A hosted server admits only organizations enabled for computers,

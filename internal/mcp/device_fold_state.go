@@ -6,24 +6,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 )
-
-func (m *DeviceSessionManager) SetFoldStateOnSession(ctx context.Context, session *DeviceSession, state api.DeviceFoldState) error {
-	if session == nil {
-		return fmt.Errorf("no session resolved for set_fold_state")
-	}
-	if session.Platform != "ios" {
-		return fmt.Errorf("set_fold_state is not supported on platform %s; select a multi-display iOS session (currently iPhone Duo)", session.Platform)
-	}
-	body, err := m.workerRequestForSession(ctx, session, "/set_fold_state", api.DeviceSetFoldStateRequest{FoldState: state})
-	if err != nil {
-		return fmt.Errorf("set_fold_state completion is unconfirmed: %w; inspect the same session before issuing another fold action", err)
-	}
-	if err := EnsureWorkerActionSucceeded(body, "set_fold_state"); err != nil {
-		return fmt.Errorf("set_fold_state was not confirmed: %w; fold control requires a multi-display iOS device (currently iPhone Duo); inspect the same session before issuing another fold action", err)
-	}
-	return nil
-}
 
 type DeviceSetFoldStateInput struct {
 	FoldState    string `json:"fold_state" jsonschema:"Fold state: folded or unfolded"`
@@ -32,10 +16,10 @@ type DeviceSetFoldStateInput struct {
 }
 
 type DeviceSetFoldStateOutput struct {
-	Success   bool                `json:"success"`
-	FoldState api.DeviceFoldState `json:"fold_state,omitempty"`
-	Error     string              `json:"error,omitempty"`
-	NextSteps []NextStep          `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	FoldState api.DeviceFoldState      `json:"fold_state,omitempty"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) registerDeviceSetFoldStateTool() {
@@ -78,6 +62,6 @@ func (s *Server) handleDeviceSetFoldState(ctx context.Context, req *mcp.CallTool
 	}
 	return nil, DeviceSetFoldStateOutput{
 		Success: true, FoldState: state,
-		NextSteps: []NextStep{{Tool: "screenshot", Params: screenshotTarget, Reason: "Inspect the same session after the fold state change"}},
+		NextSteps: []devicesession.NextStep{{Tool: "screenshot", Params: screenshotTarget, Reason: "Inspect the same session after the fold state change"}},
 	}, nil
 }

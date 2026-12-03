@@ -3,8 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -169,6 +172,15 @@ func compareAtlasIDs(base, head []map[string]interface{}, key string) atlasEvide
 	return result
 }
 
+func requireAtlasBuildOfApp(ctx context.Context, client *api.Client, appID, buildID string) error {
+	build, err := client.GetBuildVersionDetail(ctx, buildID, false)
+	var apiErr *api.APIError
+	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound || err == nil && !strings.EqualFold(build.AppID, appID) {
+		return fmt.Errorf("build %s is not a build of app %s; list the app's builds with revyl build list --app %s", buildID, appID, appID)
+	}
+	return err
+}
+
 func newAtlasCompareCommand() *cobra.Command {
 	command := &cobra.Command{Use: "compare", Short: "Compare observed Atlas screen and transition identities across two builds", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		appID, _ := cmd.Flags().GetString("app")
@@ -189,6 +201,11 @@ func newAtlasCompareCommand() *cobra.Command {
 		}
 		ctx, cancel := context.WithTimeout(cmd.Context(), 55*time.Second)
 		defer cancel()
+		for _, buildID := range []string{baseID, headID} {
+			if err := requireAtlasBuildOfApp(ctx, client, appID, buildID); err != nil {
+				return err
+			}
+		}
 		base, err := readInvestigationGraph(ctx, client, appID, baseID, "", limit)
 		if err != nil {
 			return err

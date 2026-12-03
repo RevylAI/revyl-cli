@@ -66,6 +66,7 @@ type computerInvocation struct {
 	fileKind           string
 	readMaxBytes       int
 	streamedJSON       bool
+	createRefused      bool
 }
 
 type computerPerformanceResult struct {
@@ -239,7 +240,6 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			if err := profile.RequireHostedRun(cmd.Context(), client); err != nil {
 				return nil, err
 			}
-			fmt.Fprintf(cmd.ErrOrStderr(), "computer_session_id=%s\n", id)
 			ctx := cmd.Context()
 			if wait {
 				var cancel context.CancelFunc
@@ -247,6 +247,9 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 				defer cancel()
 			}
 			report, err := client.CreateComputerRunOnHost(ctx, request, host)
+			if invocation.createRefused = computerCreateRefused(err); !invocation.createRefused {
+				fmt.Fprintf(cmd.ErrOrStderr(), "computer_session_id=%s\n", id)
+			}
 			var refusal *api.APIError
 			if request.SessionProfile != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" && refusal.Hint == "" {
 				refusal.Hint = computerSessionProfileUnsupportedHint
@@ -265,6 +268,8 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 					refusal.Message = computerNotEnabledMessage(osName, refusal)
 				case "display_unsupported":
 					refusal.Message = computerDisplayUnsupportedMessage
+				case "runtime_unavailable":
+					refusal.Message, refusal.Hint = computerNoCapacityMessage, computerNoCapacityNextStep
 				}
 			}
 			if err == nil && report.SessionProfile != nil && report.SessionProfile.MissingGitBranchName != nil {
@@ -1323,6 +1328,15 @@ func computerDisplaySize(value string) (*api.ComputerDisplaySize, error) {
 	return &api.ComputerDisplaySize{Width: width, Height: height}, nil
 }
 
+// computerCreateRefused reports whether the server refused a create outright,
+// so no computer exists under the requested ID. A start_failed computer was
+// recorded, a request_conflict ID belongs to an existing computer, and an
+// uncoded or transport failure leaves the outcome unknown.
+func computerCreateRefused(err error) bool {
+	var refusal *api.APIError
+	return errors.As(err, &refusal) && refusal.Code != "" && refusal.Code != "start_failed" && refusal.Code != "request_conflict"
+}
+
 func computerDisplayAnalytics(display *api.ComputerDisplaySize) (preset string, sizeBucket string) {
 	if display == nil {
 		return "default", "1280x800"
@@ -1464,6 +1478,12 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			if errors.As(err, &refusal) && refusal.EnterpriseURL != "" {
 				invocation.BillingURL, invocation.BillingAction = refusal.EnterpriseURL, string(api.BillingActionContactSales)
 				invocation.NextStep = "Agents: tell the person Enterprise gets dedicated local inference capacity at the link. Until then, retry later or work without the host's model."
+			}
+			if invocation.createRefused {
+				invocation.ComputerSessionID = ""
+				if refusal.Code == "runtime_unavailable" {
+					invocation.NextStep = computerNoCapacityNextStep
+				}
 			}
 			if outputErr := writeComputerJSON(cmd.OutOrStdout(), invocation, api.ComputerMaxResponseJSON); outputErr != nil {
 				return outputErr

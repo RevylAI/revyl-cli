@@ -8,26 +8,21 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/billingstatus"
 	"github.com/revyl/cli/internal/config"
 	startdevice "github.com/revyl/cli/internal/device"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devicetargets"
 	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/ui"
 )
-
-type NextStep struct {
-	Tool   string `json:"tool"`
-	Params string `json:"params,omitempty"`
-	Reason string `json:"reason"`
-}
 
 func boolPtr(b bool) *bool { return &b }
 
@@ -49,7 +44,7 @@ func shouldRetryResolveAfterSync(err error) bool {
 		strings.Contains(msg, "no session at index")
 }
 
-func (s *Server) resolveSessionWithHydration(ctx context.Context, index int) (*DeviceSession, error) {
+func (s *Server) resolveSessionWithHydration(ctx context.Context, index int) (*devicesession.DeviceSession, error) {
 	session, err := s.sessionMgr.ResolveSession(index)
 	if err == nil || !shouldRetryResolveAfterSync(err) {
 		return session, err
@@ -58,20 +53,20 @@ func (s *Server) resolveSessionWithHydration(ctx context.Context, index int) (*D
 	return s.sessionMgr.ResolveSession(index)
 }
 
-func (s *Server) resolveToolSession(ctx context.Context, sessionIndex *int, sessionID string, actions ...string) (*DeviceSession, error) {
+func (s *Server) resolveToolSession(ctx context.Context, sessionIndex *int, sessionID string, actions ...string) (*devicesession.DeviceSession, error) {
 	session, err := s.resolveToolSessionUnchecked(ctx, sessionIndex, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	for _, action := range actions {
-		if err := CheckDeviceActionPlatform(session, action); err != nil {
+		if err := devicesession.CheckDeviceActionPlatform(session, action); err != nil {
 			return nil, err
 		}
 	}
 	return session, nil
 }
 
-func (s *Server) resolveToolSessionUnchecked(ctx context.Context, sessionIndex *int, sessionID string) (*DeviceSession, error) {
+func (s *Server) resolveToolSessionUnchecked(ctx context.Context, sessionIndex *int, sessionID string) (*devicesession.DeviceSession, error) {
 	s.recordSessionTargetMode(ctx, sessionIndex, sessionID)
 	id := strings.TrimSpace(sessionID)
 	if id == "" {
@@ -105,7 +100,7 @@ func (s *Server) resolveToolSessionUnchecked(ctx context.Context, sessionIndex *
 	return session, nil
 }
 
-func (s *Server) trackedSessionByID(sessionID string) *DeviceSession {
+func (s *Server) trackedSessionByID(sessionID string) *devicesession.DeviceSession {
 	id := strings.TrimSpace(sessionID)
 	if id == "" {
 		return nil
@@ -131,7 +126,7 @@ func explainSessionIDResolveError(err error) error {
 	return err
 }
 
-func pinnedSessionTarget(session *DeviceSession) (*int, string) {
+func pinnedSessionTarget(session *devicesession.DeviceSession) (*int, string) {
 	if session.SessionID != "" {
 		return nil, session.SessionID
 	}
@@ -582,7 +577,7 @@ func (s *Server) registerDeviceTools() {
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "poll_network_requests",
-		Description: "Poll live network requests from an active iOS device session (iOS only; Android and Web sessions return an error). Returns incremental request rows since the last cursor. Use with cursor=\"0\" for the first call, then pass next_cursor from the response for subsequent calls.",
+		Description: "Poll live network requests from an active iOS, Android, or Web device session. Returns incremental request rows since the last cursor; on Android, rows come from a debuggable app launched with the session, and capture_running is false otherwise; on Web, runtime_summary holds only request entries with their status, outcome, origin and route pattern, redacted, without method or query. Use with cursor=\"0\" for the first call, then pass next_cursor from the response for subsequent calls.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:        "Poll Network Requests",
 			ReadOnlyHint: true,
@@ -616,24 +611,24 @@ type StartDeviceSessionInput struct {
 }
 
 type StartDeviceSessionOutput struct {
-	AutoGitBranchEnabled *bool            `json:"auto_git_branch_enabled,omitempty" jsonschema:"Whether automatic Git branch detection was enabled for this app when the build was selected"`
-	GitBranchName        string           `json:"git_branch_name,omitempty" jsonschema:"The project's Git branch the request sent, present only when it was consulted: branch_source is git_branch, or default_branch because that Git branch had no usable build"`
-	BranchSource         api.BranchSource `json:"branch_source,omitempty" jsonschema:"Where the branch came from: git_branch, default_branch, or explicit_branch (requested or saved). auto_git_branch_enabled=false means Git detection was disabled; default_branch with git_branch_name means the Git branch had no usable build. Omitted for an exact build or latest_all_branches"`
-	BuildID              string           `json:"build_id,omitempty"`
-	BranchID             string           `json:"branch_id,omitempty"`
-	BranchName           string           `json:"branch_name,omitempty"`
-	Success              bool             `json:"success"`
-	SessionID            string           `json:"session_id,omitempty"`
-	SessionIndex         int              `json:"session_index"`
-	DeviceReady          *bool            `json:"device_ready,omitempty" jsonschema:"True only after the worker reported a connected device; false means the session was accepted but its device is not confirmed connected yet, so actions can fail"`
-	Platform             string           `json:"platform,omitempty"`
-	SessionProfile       string           `json:"session_profile,omitempty" jsonschema:"The session profile the session started with, which succeeded on Revyl's hosted runner"`
-	Warnings             []string         `json:"warnings,omitempty" jsonschema:"Things to tell the person, such as a session profile that read the default branch because Git has no branch of this checkout's name"`
-	ViewerURL            string           `json:"viewer_url,omitempty"`
-	WhepURL              string           `json:"whep_url,omitempty"`
-	IdleTimeoutSeconds   float64          `json:"idle_timeout_seconds,omitempty"`
-	Error                string           `json:"error,omitempty"`
-	NextSteps            []NextStep       `json:"next_steps,omitempty"`
+	AutoGitBranchEnabled *bool                    `json:"auto_git_branch_enabled,omitempty" jsonschema:"Whether automatic Git branch detection was enabled for this app when the build was selected"`
+	GitBranchName        string                   `json:"git_branch_name,omitempty" jsonschema:"The project's Git branch the request sent, present only when it was consulted: branch_source is git_branch, or default_branch because that Git branch had no usable build"`
+	BranchSource         api.BranchSource         `json:"branch_source,omitempty" jsonschema:"Where the branch came from: git_branch, default_branch, or explicit_branch (requested or saved). auto_git_branch_enabled=false means Git detection was disabled; default_branch with git_branch_name means the Git branch had no usable build. Omitted for an exact build or latest_all_branches"`
+	BuildID              string                   `json:"build_id,omitempty"`
+	BranchID             string                   `json:"branch_id,omitempty"`
+	BranchName           string                   `json:"branch_name,omitempty"`
+	Success              bool                     `json:"success"`
+	SessionID            string                   `json:"session_id,omitempty"`
+	SessionIndex         int                      `json:"session_index"`
+	DeviceReady          *bool                    `json:"device_ready,omitempty" jsonschema:"True only after the worker reported a connected device; false means the session was accepted but its device is not confirmed connected yet, so actions can fail"`
+	Platform             string                   `json:"platform,omitempty"`
+	SessionProfile       string                   `json:"session_profile,omitempty" jsonschema:"The session profile the session started with, which succeeded on Revyl's hosted runner"`
+	Warnings             []string                 `json:"warnings,omitempty" jsonschema:"Things to tell the person, such as a session profile that read the default branch because Git has no branch of this checkout's name"`
+	ViewerURL            string                   `json:"viewer_url,omitempty"`
+	WhepURL              string                   `json:"whep_url,omitempty"`
+	IdleTimeoutSeconds   float64                  `json:"idle_timeout_seconds,omitempty"`
+	Error                string                   `json:"error,omitempty"`
+	NextSteps            []devicesession.NextStep `json:"next_steps,omitempty"`
 
 	BillingURL      string                     `json:"billing_url,omitempty" jsonschema:"Billing link for a refused start. Stop and show the person the error and this link; when billing_action is add_card, recommend upgrading to Pro. Never retry in a loop or add a card yourself."`
 	BillingAction   api.BillingAction          `json:"billing_action,omitempty" jsonschema:"What the refusal needs: add_card, top_up, update_card, raise_limit, request_access, or contact_sales"`
@@ -684,7 +679,7 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		}
 	}
 	timeout := time.Duration(timeoutSecs) * time.Second
-	opts := StartSessionOptions{
+	opts := devicesession.StartSessionOptions{
 		Platform:                   platform,
 		WebURL:                     input.URL,
 		WebCommitSHA:               strings.TrimSpace(input.Commit),
@@ -709,9 +704,9 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		opts.Web = &api.DeviceWebOptions{Viewport: input.Viewport}
 	}
 	if platform == "web" && s.project != nil && s.project.Authored != nil {
-		opts.Web.SignIn = WebSignInFromSession(s.project.Authored.Session)
+		opts.Web.SignIn = devicesession.WebSignInFromSession(s.project.Authored.Session)
 	}
-	if err := ValidateWebSessionStartOptions(opts); err != nil {
+	if err := devicesession.ValidateWebSessionStartOptions(opts); err != nil {
 		return nil, StartDeviceSessionOutput{Success: false, Error: err.Error()}, nil
 	}
 	var warnings []string
@@ -760,7 +755,7 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		}
 	}
 	if err == nil && appLink != "" {
-		if err = OpenURLAfterLaunch(ctx, s.sessionMgr, session, appLink); err != nil {
+		if err = devicesession.OpenURLAfterLaunch(ctx, s.sessionMgr, session, appLink); err != nil {
 			err = fmt.Errorf("app_link failed to open: %w", err)
 		}
 	}
@@ -780,7 +775,7 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		}
 		_ = openDeviceSessionBrowser(reportURL)
 	}
-	nextSteps := []NextStep{
+	nextSteps := []devicesession.NextStep{
 		{Tool: "screenshot", Params: sessionIDParam(session.SessionID), Reason: "See the current device screen"},
 		{Tool: "install_app", Params: sessionIDParam(session.SessionID), Reason: "Install an app on the device"},
 	}
@@ -826,13 +821,13 @@ type StopDeviceSessionInput struct {
 }
 
 type StopDeviceSessionOutput struct {
-	Success         bool                      `json:"success"`
-	Error           string                    `json:"error,omitempty"`
-	NextSteps       []NextStep                `json:"next_steps,omitempty"`
-	RequestAccepted bool                      `json:"request_accepted"`
-	SessionSettled  bool                      `json:"session_settled"`
-	DeviceReleased  bool                      `json:"device_released"`
-	Results         []DeviceSessionStopResult `json:"results,omitempty"`
+	Success         bool                                    `json:"success"`
+	Error           string                                  `json:"error,omitempty"`
+	NextSteps       []devicesession.NextStep                `json:"next_steps,omitempty"`
+	RequestAccepted bool                                    `json:"request_accepted"`
+	SessionSettled  bool                                    `json:"session_settled"`
+	DeviceReleased  bool                                    `json:"device_released"`
+	Results         []devicesession.DeviceSessionStopResult `json:"results,omitempty"`
 }
 
 func (s *Server) handleStopDeviceSession(ctx context.Context, req *mcp.CallToolRequest, input StopDeviceSessionInput) (*mcp.CallToolResult, StopDeviceSessionOutput, error) {
@@ -848,17 +843,17 @@ func (s *Server) handleStopDeviceSession(ctx context.Context, req *mcp.CallToolR
 			output.Error = err.Error()
 		}
 		if !result.SessionSettled || !result.DeviceReleased {
-			output.NextSteps = []NextStep{{Tool: "list_device_sessions", Reason: "Check remaining sessions and retry Stop if needed"}}
+			output.NextSteps = []devicesession.NextStep{{Tool: "list_device_sessions", Reason: "Check remaining sessions and retry Stop if needed"}}
 		}
 		return nil, output, nil
 	}
 
-	var session *DeviceSession
+	var session *devicesession.DeviceSession
 	if id := strings.TrimSpace(input.SessionID); id != "" && input.SessionIndex == nil {
 		s.recordSessionTargetMode(ctx, nil, id)
 		session = s.trackedSessionByID(id)
 		if session == nil {
-			session = &DeviceSession{Index: UnattachedSessionIndex, SessionID: id}
+			session = &devicesession.DeviceSession{Index: devicesession.UnattachedSessionIndex, SessionID: id}
 		}
 	} else {
 		resolved, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID)
@@ -875,7 +870,7 @@ func (s *Server) handleStopDeviceSession(ctx context.Context, req *mcp.CallToolR
 				RequestAccepted: true,
 				SessionSettled:  pending.Response.SessionSettled != nil && *pending.Response.SessionSettled,
 				DeviceReleased:  pending.Response.DeviceReleased != nil && *pending.Response.DeviceReleased,
-				NextSteps:       []NextStep{{Tool: "list_device_sessions", Reason: "Stop requested; check the session while cleanup finishes"}},
+				NextSteps:       []devicesession.NextStep{{Tool: "list_device_sessions", Reason: "Stop requested; check the session while cleanup finishes"}},
 			}, nil
 		}
 		return nil, StopDeviceSessionOutput{Success: false, Error: err.Error()}, nil
@@ -885,7 +880,7 @@ func (s *Server) handleStopDeviceSession(ctx context.Context, req *mcp.CallToolR
 		RequestAccepted: true,
 		SessionSettled:  true,
 		DeviceReleased:  true,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "create_test", Reason: "Save the session as a reusable test"},
 		},
 	}, nil
@@ -894,7 +889,7 @@ func (s *Server) handleStopDeviceSession(ctx context.Context, req *mcp.CallToolR
 type resolveCoordsResult struct {
 	X           int
 	Y           int
-	Session     *DeviceSession
+	Session     *devicesession.DeviceSession
 	ScreenToken string
 }
 
@@ -973,7 +968,7 @@ func (s *Server) resolveCoordsFromAnchor(
 	if err != nil {
 		return nil, err
 	}
-	if session.Index == UnattachedSessionIndex && session.Platform != "web" {
+	if session.Index == devicesession.UnattachedSessionIndex && session.Platform != "web" {
 		return nil, fmt.Errorf(
 			"session %s was not started or listed by this MCP server, so this server keeps no screenshots of it and cannot ground a drag between two targets. Describe the drag as an instruction instead: interact(strategy=\"instruction\", task=\"<the drag>\", session_id=\"%s\")",
 			session.SessionID, session.SessionID,
@@ -981,13 +976,13 @@ func (s *Server) resolveCoordsFromAnchor(
 	}
 	s.sessionMgr.ResetIdleTimer(session.Index)
 
-	var resolved *ResolvedTarget
+	var resolved *devicesession.ResolvedTarget
 	if session.Platform == "web" {
 		runtimeToken, tokenErr := s.sessionMgr.RuntimeScreenTokenForAnchor(session, screenToken)
 		if tokenErr != nil {
 			return nil, tokenErr
 		}
-		resolved, err = s.sessionMgr.resolveTargetViaWorkerWithToken(ctx, session, target, runtimeToken)
+		resolved, err = s.sessionMgr.ResolveTargetViaWorkerWithToken(ctx, session, target, runtimeToken)
 	} else {
 		resolved, err = s.sessionMgr.ResolveTargetFromAnchor(ctx, session.Index, screenToken, target)
 	}
@@ -1002,24 +997,24 @@ func (s *Server) resolveCoordsFromAnchor(
 	}, nil
 }
 
-func errorNextSteps(err error) []NextStep {
-	var workerErr *WorkerHTTPError
+func errorNextSteps(err error) []devicesession.NextStep {
+	var workerErr *devicesession.WorkerHTTPError
 	if errors.As(err, &workerErr) && workerErr.Code == "step_output_not_available" {
-		return []NextStep{{
+		return []devicesession.NextStep{{
 			Tool:   "screenshot",
 			Reason: "This live-step type is unavailable on this Web session; check the page directly",
 		}}
 	}
-	var notFound *TargetNotFoundError
+	var notFound *devicesession.TargetNotFoundError
 	if errors.As(err, &notFound) {
-		return []NextStep{{Tool: "screenshot", Reason: "See the screen, then describe an element you can see or pass x and y"}}
+		return []devicesession.NextStep{{Tool: "screenshot", Reason: "See the screen, then describe an element you can see or pass x and y"}}
 	}
 	msg := err.Error()
 	switch {
 	case strings.Contains(msg, "no active device session"):
-		return []NextStep{{Tool: "start_device_session", Params: "platform=\"android\"", Reason: "Start a session first"}}
+		return []devicesession.NextStep{{Tool: "start_device_session", Params: "platform=\"android\"", Reason: "Start a session first"}}
 	case strings.Contains(msg, "is in terminal state"):
-		return []NextStep{
+		return []devicesession.NextStep{
 			{Tool: "get_session_report", Reason: "The session has ended; read its results by passing the same session_id"},
 			{Tool: "start_device_session", Reason: "Start a new session to keep testing"},
 		}
@@ -1027,18 +1022,18 @@ func errorNextSteps(err error) []NextStep {
 		strings.Contains(msg, "session not found or not accessible") ||
 		strings.Contains(msg, "multiple sessions active") ||
 		strings.Contains(msg, "no session at index"):
-		return []NextStep{{Tool: "list_device_sessions", Reason: "See live sessions and their session_id"}}
+		return []devicesession.NextStep{{Tool: "list_device_sessions", Reason: "See live sessions and their session_id"}}
 	case strings.Contains(msg, "screenshot required") ||
 		strings.Contains(msg, "screen_token") ||
 		strings.Contains(msg, "action limit reached") ||
 		strings.Contains(msg, "re-anchor"):
-		return []NextStep{{Tool: "screenshot", Reason: "Re-anchor to the latest screen before continuing"}}
+		return []devicesession.NextStep{{Tool: "screenshot", Reason: "Re-anchor to the latest screen before continuing"}}
 	case strings.Contains(msg, "could not locate") || strings.Contains(msg, "grounding"):
-		return []NextStep{{Tool: "screenshot", Reason: "See the screen and rephrase the target description"}}
+		return []devicesession.NextStep{{Tool: "screenshot", Reason: "See the screen and rephrase the target description"}}
 	case strings.Contains(msg, "worker"):
-		return []NextStep{{Tool: "device_doctor", Reason: "Diagnose the worker issue"}}
+		return []devicesession.NextStep{{Tool: "device_doctor", Reason: "Diagnose the worker issue"}}
 	default:
-		return []NextStep{{Tool: "device_doctor", Reason: "Run diagnostics to understand the failure"}}
+		return []devicesession.NextStep{{Tool: "device_doctor", Reason: "Run diagnostics to understand the failure"}}
 	}
 }
 
@@ -1123,19 +1118,19 @@ type liveStepOutputSummary struct {
 }
 
 type DeviceLiveStepOutput struct {
-	Success       bool           `json:"success"`
-	StepType      string         `json:"step_type,omitempty"`
-	StepID        string         `json:"step_id,omitempty"`
-	WorkflowRunID string         `json:"workflow_run_id,omitempty"`
-	SessionID     string         `json:"session_id,omitempty"`
-	ExecutionID   string         `json:"execution_id,omitempty"`
-	ReportID      string         `json:"report_id,omitempty"`
-	StepOutput    map[string]any `json:"step_output,omitempty"`
-	Error         string         `json:"error,omitempty"`
-	NextSteps     []NextStep     `json:"next_steps,omitempty"`
+	Success       bool                     `json:"success"`
+	StepType      string                   `json:"step_type,omitempty"`
+	StepID        string                   `json:"step_id,omitempty"`
+	WorkflowRunID string                   `json:"workflow_run_id,omitempty"`
+	SessionID     string                   `json:"session_id,omitempty"`
+	ExecutionID   string                   `json:"execution_id,omitempty"`
+	ReportID      string                   `json:"report_id,omitempty"`
+	StepOutput    map[string]any           `json:"step_output,omitempty"`
+	Error         string                   `json:"error,omitempty"`
+	NextSteps     []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
-func liveStepErrorFromResponse(response *LiveStepResponse) string {
+func liveStepErrorFromResponse(response *devicesession.LiveStepResponse) string {
 	if response == nil {
 		return "live step failed"
 	}
@@ -1155,7 +1150,7 @@ func (s *Server) executeLiveStep(
 	ctx context.Context,
 	sessionIndex *int,
 	sessionID string,
-	request LiveStepRequest,
+	request devicesession.LiveStepRequest,
 	successReason string,
 ) (*DeviceLiveStepOutput, error) {
 	session, err := s.resolveToolSession(ctx, sessionIndex, sessionID)
@@ -1178,7 +1173,7 @@ func (s *Server) executeLiveStep(
 		}, nil
 	}
 
-	outcomeErr := EvaluateLiveStepOutcome(response, request.StepType)
+	outcomeErr := devicesession.EvaluateLiveStepOutcome(response, request.StepType)
 	if outcomeErr != nil {
 		response.Success = false
 	}
@@ -1197,7 +1192,7 @@ func (s *Server) executeLiveStep(
 		StepOutput:    stepOutput,
 	}
 	if response.Success {
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "screenshot", Reason: successReason},
 		}
 		return output, nil
@@ -1245,7 +1240,7 @@ func (s *Server) handleDeviceInstruction(ctx context.Context, req *mcp.CallToolR
 		ctx,
 		input.SessionIndex,
 		input.SessionID,
-		LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType:        "instruction",
 			StepDescription: strings.TrimSpace(input.Description),
 		},
@@ -1268,7 +1263,7 @@ func (s *Server) handleDeviceValidation(ctx context.Context, req *mcp.CallToolRe
 		ctx,
 		input.SessionIndex,
 		input.SessionID,
-		LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType:        "validation",
 			StepDescription: strings.TrimSpace(input.Description),
 		},
@@ -1288,7 +1283,7 @@ func (s *Server) handleDeviceExtract(ctx context.Context, req *mcp.CallToolReque
 		return nil, DeviceLiveStepOutput{Success: false, Error: "description is required"}, nil
 	}
 
-	request := LiveStepRequest{
+	request := devicesession.LiveStepRequest{
 		StepType:        "extract",
 		StepDescription: strings.TrimSpace(input.Description),
 	}
@@ -1319,7 +1314,7 @@ func (s *Server) handleDeviceCodeExecution(ctx context.Context, req *mcp.CallToo
 		ctx,
 		input.SessionIndex,
 		input.SessionID,
-		LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType:        "code_execution",
 			StepDescription: strings.TrimSpace(input.ScriptID),
 		},
@@ -1341,19 +1336,19 @@ type DeviceTapInput struct {
 }
 
 type DeviceTapOutput struct {
-	Success   bool       `json:"success"`
-	X         int        `json:"x"`
-	Y         int        `json:"y"`
-	LatencyMs float64    `json:"latency_ms"`
-	ErrorCode string     `json:"error_code,omitempty"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	X         int                      `json:"x"`
+	Y         int                      `json:"y"`
+	LatencyMs float64                  `json:"latency_ms"`
+	ErrorCode string                   `json:"error_code,omitempty"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func deviceErrorCode(err error) string {
-	var notFound *TargetNotFoundError
+	var notFound *devicesession.TargetNotFoundError
 	if errors.As(err, &notFound) {
-		return TargetNotFoundCode
+		return devicesession.TargetNotFoundCode
 	}
 	return ""
 }
@@ -1413,8 +1408,8 @@ func (s *Server) handleDeviceTap(ctx context.Context, req *mcp.CallToolRequest, 
 			return nil, DeviceTapOutput{Success: false, LatencyMs: latency, Error: fmt.Sprintf("worker tap_target returned invalid JSON: %v", err), NextSteps: errorNextSteps(err)}, nil
 		}
 		if !resp.Found {
-			err := s.sessionMgr.targetNotFound(input.Target, resp.Error)
-			return nil, DeviceTapOutput{Success: false, LatencyMs: latency, ErrorCode: TargetNotFoundCode, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
+			err := s.sessionMgr.TargetNotFound(input.Target, resp.Error)
+			return nil, DeviceTapOutput{Success: false, LatencyMs: latency, ErrorCode: devicesession.TargetNotFoundCode, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
 		}
 		if !resp.Success {
 			err := fmt.Errorf("%s", resp.Error)
@@ -1527,28 +1522,6 @@ type DeviceTypeInput struct {
 
 type DeviceTypeOutput = DeviceTapOutput
 
-var webSecretNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
-
-func ResolveDeviceTypeText(text, textEnv string) (string, error) {
-	if textEnv == "" {
-		if text == "" {
-			return "", fmt.Errorf("text is required -- provide text or text_env")
-		}
-		return text, nil
-	}
-	if text != "" {
-		return "", fmt.Errorf("text and text_env are mutually exclusive")
-	}
-	if !webSecretNamePattern.MatchString(textEnv) {
-		return "", fmt.Errorf("text_env must be an environment variable name matching [A-Za-z_][A-Za-z0-9_]*, at most 128 characters")
-	}
-	value, present := os.LookupEnv(textEnv)
-	if !present || value == "" {
-		return "", fmt.Errorf("text_env must name a non-empty local environment variable")
-	}
-	return value, nil
-}
-
 func (s *Server) handleDeviceType(ctx context.Context, req *mcp.CallToolRequest, input DeviceTypeInput) (*mcp.CallToolResult, DeviceTypeOutput, error) {
 	if req != nil && req.Params != nil {
 		var arguments map[string]json.RawMessage
@@ -1560,7 +1533,7 @@ func (s *Server) handleDeviceType(ctx context.Context, req *mcp.CallToolRequest,
 			}
 		}
 	}
-	text, err := ResolveDeviceTypeText(input.Text, input.TextEnv)
+	text, err := devicesession.ResolveDeviceTypeText(input.Text, input.TextEnv)
 	if err != nil {
 		return nil, DeviceTypeOutput{Success: false, Error: err.Error()}, nil
 	}
@@ -1590,7 +1563,7 @@ func (s *Server) handleDeviceType(ctx context.Context, req *mcp.CallToolRequest,
 	response, err := s.sessionMgr.WorkerRequestOnSession(ctx, rc.Session, "/input", rc.workerBody(body))
 	latency := float64(time.Since(start).Milliseconds())
 	if err == nil && rc.Session.Platform == "web" {
-		err = EnsureWorkerActionSucceeded(response, "")
+		err = devicesession.EnsureWorkerActionSucceeded(response, "")
 	}
 	if err != nil {
 		if input.TextEnv != "" && rc.Session.Platform != "web" {
@@ -1620,7 +1593,7 @@ type DeviceSwipeOutput = DeviceTapOutput
 func (s *Server) handleDeviceSwipe(ctx context.Context, req *mcp.CallToolRequest, input DeviceSwipeInput) (*mcp.CallToolResult, DeviceSwipeOutput, error) {
 	if input.Direction == "" {
 		return nil, DeviceSwipeOutput{Success: false, Error: "direction is required (up, down, left, right)",
-			NextSteps: []NextStep{{Tool: "screenshot", Reason: "See the screen and decide swipe direction"}},
+			NextSteps: []devicesession.NextStep{{Tool: "screenshot", Reason: "See the screen and decide swipe direction"}},
 		}, nil
 	}
 	validDirs := map[string]bool{"up": true, "down": true, "left": true, "right": true}
@@ -1666,10 +1639,10 @@ type DeviceDragInput struct {
 }
 
 type DeviceDragOutput struct {
-	Success   bool       `json:"success"`
-	LatencyMs float64    `json:"latency_ms"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	LatencyMs float64                  `json:"latency_ms"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceDrag(ctx context.Context, req *mcp.CallToolRequest, input DeviceDragInput) (*mcp.CallToolResult, DeviceDragOutput, error) {
@@ -1775,11 +1748,11 @@ type DeviceWaitInput struct {
 }
 
 type DeviceWaitOutput struct {
-	Success    bool       `json:"success"`
-	DurationMs int        `json:"duration_ms"`
-	LatencyMs  float64    `json:"latency_ms"`
-	Error      string     `json:"error,omitempty"`
-	NextSteps  []NextStep `json:"next_steps,omitempty"`
+	Success    bool                     `json:"success"`
+	DurationMs int                      `json:"duration_ms"`
+	LatencyMs  float64                  `json:"latency_ms"`
+	Error      string                   `json:"error,omitempty"`
+	NextSteps  []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceWait(ctx context.Context, req *mcp.CallToolRequest, input DeviceWaitInput) (*mcp.CallToolResult, DeviceWaitOutput, error) {
@@ -1809,7 +1782,7 @@ func (s *Server) handleDeviceWait(ctx context.Context, req *mcp.CallToolRequest,
 		Success:    true,
 		DurationMs: durationMs,
 		LatencyMs:  latency,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "Check the screen after waiting"},
 		},
 	}, nil
@@ -1821,10 +1794,10 @@ type DeviceBackInput struct {
 }
 
 type DeviceBackOutput struct {
-	Success   bool       `json:"success"`
-	LatencyMs float64    `json:"latency_ms"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	LatencyMs float64                  `json:"latency_ms"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceBack(ctx context.Context, req *mcp.CallToolRequest, input DeviceBackInput) (*mcp.CallToolResult, DeviceBackOutput, error) {
@@ -1844,7 +1817,7 @@ func (s *Server) handleDeviceBack(ctx context.Context, req *mcp.CallToolRequest,
 	return nil, DeviceBackOutput{
 		Success:   true,
 		LatencyMs: latency,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "Verify navigation after back action"},
 		},
 	}, nil
@@ -1857,11 +1830,11 @@ type DeviceKeyInput struct {
 }
 
 type DeviceKeyOutput struct {
-	Success   bool       `json:"success"`
-	Key       string     `json:"key,omitempty"`
-	LatencyMs float64    `json:"latency_ms"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	Key       string                   `json:"key,omitempty"`
+	LatencyMs float64                  `json:"latency_ms"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceKey(ctx context.Context, req *mcp.CallToolRequest, input DeviceKeyInput) (*mcp.CallToolResult, DeviceKeyOutput, error) {
@@ -1873,7 +1846,7 @@ func (s *Server) handleDeviceKey(ctx context.Context, req *mcp.CallToolRequest, 
 	if err != nil {
 		return nil, DeviceKeyOutput{Success: false, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
 	}
-	key, err := ParseDeviceKey(input.Key, session.Platform)
+	key, err := devicesession.ParseDeviceKey(input.Key, session.Platform)
 	if err != nil {
 		return nil, DeviceKeyOutput{Success: false, Error: err.Error()}, nil
 	}
@@ -1903,10 +1876,10 @@ type DeviceShakeInput struct {
 }
 
 type DeviceShakeOutput struct {
-	Success   bool       `json:"success"`
-	LatencyMs float64    `json:"latency_ms"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	LatencyMs float64                  `json:"latency_ms"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceShake(ctx context.Context, req *mcp.CallToolRequest, input DeviceShakeInput) (*mcp.CallToolResult, DeviceShakeOutput, error) {
@@ -1926,7 +1899,7 @@ func (s *Server) handleDeviceShake(ctx context.Context, req *mcp.CallToolRequest
 	return nil, DeviceShakeOutput{
 		Success:   true,
 		LatencyMs: latency,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "Verify shake-driven UI changes"},
 		},
 	}, nil
@@ -1938,13 +1911,13 @@ type ScreenshotInput struct {
 }
 
 type ScreenshotOutput struct {
-	Success     bool       `json:"success"`
-	LatencyMs   float64    `json:"latency_ms"`
-	ScreenToken string     `json:"screen_token,omitempty"`
-	ImagePath   string     `json:"image_path,omitempty"`
-	ErrorCode   string     `json:"error_code,omitempty"`
-	Error       string     `json:"error,omitempty"`
-	NextSteps   []NextStep `json:"next_steps,omitempty"`
+	Success     bool                     `json:"success"`
+	LatencyMs   float64                  `json:"latency_ms"`
+	ScreenToken string                   `json:"screen_token,omitempty"`
+	ImagePath   string                   `json:"image_path,omitempty"`
+	ErrorCode   string                   `json:"error_code,omitempty"`
+	Error       string                   `json:"error,omitempty"`
+	NextSteps   []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleScreenshot(ctx context.Context, req *mcp.CallToolRequest, input ScreenshotInput) (*mcp.CallToolResult, ScreenshotOutput, error) {
@@ -1970,7 +1943,7 @@ func (s *Server) handleScreenshot(ctx context.Context, req *mcp.CallToolRequest,
 	}
 
 	result := nativeImageResult(imgBytes)
-	if session.Index == UnattachedSessionIndex && session.Platform != "web" {
+	if session.Index == devicesession.UnattachedSessionIndex && session.Platform != "web" {
 		return result, ScreenshotOutput{Success: true, LatencyMs: latency}, nil
 	}
 	screenToken := s.sessionMgr.MarkScreenshotAnchorWithImage(session.Index, imgBytes)
@@ -2005,18 +1978,18 @@ type InstallAppInput struct {
 }
 
 type InstallAppOutput struct {
-	AutoGitBranchEnabled *bool            `json:"auto_git_branch_enabled,omitempty" jsonschema:"Whether automatic Git branch detection was enabled for this app when the build was selected"`
-	GitBranchName        string           `json:"git_branch_name,omitempty" jsonschema:"The project's Git branch the request sent, present only when it was consulted: branch_source is git_branch, or default_branch because that Git branch had no usable build"`
-	BranchSource         api.BranchSource `json:"branch_source,omitempty" jsonschema:"Where the branch came from: git_branch, default_branch, or explicit_branch (requested or saved). auto_git_branch_enabled=false means Git detection was disabled; default_branch with git_branch_name means the Git branch had no usable build. Omitted for an exact build or latest_all_branches"`
-	BuildID              string           `json:"build_id,omitempty"`
-	BranchID             string           `json:"branch_id,omitempty"`
-	BranchName           string           `json:"branch_name,omitempty"`
-	Success              bool             `json:"success"`
-	BundleID             string           `json:"bundle_id,omitempty"`
-	CleanMethod          string           `json:"clean_method,omitempty" jsonschema:"With clean: uninstall when the app was removed before installing, or clear_data when the device's worker predates uninstall or the bundle ID was unknown, so the installed app's data was cleared instead"`
-	PreviousRemoved      *bool            `json:"previous_install_removed,omitempty" jsonschema:"With clean: whether an installed copy was uninstalled first"`
-	Error                string           `json:"error,omitempty"`
-	NextSteps            []NextStep       `json:"next_steps,omitempty"`
+	AutoGitBranchEnabled *bool                    `json:"auto_git_branch_enabled,omitempty" jsonschema:"Whether automatic Git branch detection was enabled for this app when the build was selected"`
+	GitBranchName        string                   `json:"git_branch_name,omitempty" jsonschema:"The project's Git branch the request sent, present only when it was consulted: branch_source is git_branch, or default_branch because that Git branch had no usable build"`
+	BranchSource         api.BranchSource         `json:"branch_source,omitempty" jsonschema:"Where the branch came from: git_branch, default_branch, or explicit_branch (requested or saved). auto_git_branch_enabled=false means Git detection was disabled; default_branch with git_branch_name means the Git branch had no usable build. Omitted for an exact build or latest_all_branches"`
+	BuildID              string                   `json:"build_id,omitempty"`
+	BranchID             string                   `json:"branch_id,omitempty"`
+	BranchName           string                   `json:"branch_name,omitempty"`
+	Success              bool                     `json:"success"`
+	BundleID             string                   `json:"bundle_id,omitempty"`
+	CleanMethod          string                   `json:"clean_method,omitempty" jsonschema:"With clean: uninstall when the app was removed before installing, or clear_data when the device's worker predates uninstall or the bundle ID was unknown, so the installed app's data was cleared instead"`
+	PreviousRemoved      *bool                    `json:"previous_install_removed,omitempty" jsonschema:"With clean: whether an installed copy was uninstalled first"`
+	Error                string                   `json:"error,omitempty"`
+	NextSteps            []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleInstallApp(ctx context.Context, req *mcp.CallToolRequest, input InstallAppInput) (*mcp.CallToolResult, InstallAppOutput, error) {
@@ -2026,7 +1999,7 @@ func (s *Server) handleInstallApp(ctx context.Context, req *mcp.CallToolRequest,
 	if appURL != "" && buildVersionID != "" {
 		return nil, InstallAppOutput{Success: false, Error: "provide only one of app_url or build_version_id"}, nil
 	}
-	var session *DeviceSession
+	var session *devicesession.DeviceSession
 	var err error
 	if buildVersionID != "" {
 		session, err = s.resolveToolSession(ctx, input.SessionIndex, input.SessionID, "install")
@@ -2093,9 +2066,9 @@ func (s *Server) handleInstallApp(ctx context.Context, req *mcp.CallToolRequest,
 			BundleID string `json:"bundle_id"`
 		}
 		_ = json.Unmarshal(respBody, &installed)
-		return installed.BundleID, EnsureWorkerActionSucceeded(respBody, "install")
+		return installed.BundleID, devicesession.EnsureWorkerActionSucceeded(respBody, "install")
 	}
-	var cleanOutcome *CleanInstallOutcome
+	var cleanOutcome *devicesession.CleanInstallOutcome
 	if input.Clean {
 		cleanOutcome, err = s.sessionMgr.CleanInstallOnSession(ctx, session, bundleID, runInstall)
 	} else {
@@ -2140,13 +2113,13 @@ func (s *Server) handleInstallApp(ctx context.Context, req *mcp.CallToolRequest,
 		if detectedBundleID != "" {
 			launchReason = fmt.Sprintf("Launch the installed app (bundle_id=%q)", detectedBundleID)
 		}
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "launch_app", Reason: launchReason},
 			{Tool: "screenshot", Reason: "See the device screen"},
 		}
 	} else {
 		output.Error = "install reported failure"
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "See the device screen for errors"},
 		}
 	}
@@ -2160,11 +2133,11 @@ type DeviceUninstallAppInput struct {
 }
 
 type DeviceUninstallAppOutput struct {
-	Success      bool       `json:"success"`
-	BundleID     string     `json:"bundle_id,omitempty"`
-	WasInstalled bool       `json:"was_installed"`
-	Error        string     `json:"error,omitempty"`
-	NextSteps    []NextStep `json:"next_steps,omitempty"`
+	Success      bool                     `json:"success"`
+	BundleID     string                   `json:"bundle_id,omitempty"`
+	WasInstalled bool                     `json:"was_installed"`
+	Error        string                   `json:"error,omitempty"`
+	NextSteps    []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceUninstallApp(ctx context.Context, req *mcp.CallToolRequest, input DeviceUninstallAppInput) (*mcp.CallToolResult, DeviceUninstallAppOutput, error) {
@@ -2182,7 +2155,7 @@ func (s *Server) handleDeviceUninstallApp(ctx context.Context, req *mcp.CallTool
 		Success:      true,
 		BundleID:     result.BundleID,
 		WasInstalled: result.WasInstalled,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "install_app", Reason: "Install the app again; it starts with fresh data"},
 		},
 	}, nil
@@ -2197,9 +2170,9 @@ type LaunchAppInput struct {
 }
 
 type LaunchAppOutput struct {
-	Success   bool       `json:"success"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleLaunchApp(ctx context.Context, req *mcp.CallToolRequest, input LaunchAppInput) (*mcp.CallToolResult, LaunchAppOutput, error) {
@@ -2234,13 +2207,13 @@ func (s *Server) handleLaunchApp(ctx context.Context, req *mcp.CallToolRequest, 
 	if err != nil {
 		return nil, LaunchAppOutput{Success: false, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
 	}
-	if err := EnsureWorkerActionSucceeded(respBody, "launch"); err != nil {
+	if err := devicesession.EnsureWorkerActionSucceeded(respBody, "launch"); err != nil {
 		return nil, LaunchAppOutput{Success: false, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
 	}
 
 	return nil, LaunchAppOutput{
 		Success: true,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "See the launched app"},
 		},
 	}, nil
@@ -2263,11 +2236,11 @@ type GetSessionInfoOutput struct {
 	UptimeSeconds float64 `json:"uptime_seconds,omitempty"`
 	IdleSeconds   float64 `json:"idle_seconds,omitempty"`
 	// IdleTimeoutSeconds is the auto-stop threshold; tracked device activity resets the idle timer.
-	IdleTimeoutSeconds float64    `json:"idle_timeout_seconds,omitempty"`
-	LastActivityAt     string     `json:"last_activity_at,omitempty"`
-	TotalSessions      int        `json:"total_sessions"`
-	Error              string     `json:"error,omitempty"`
-	NextSteps          []NextStep `json:"next_steps,omitempty"`
+	IdleTimeoutSeconds float64                  `json:"idle_timeout_seconds,omitempty"`
+	LastActivityAt     string                   `json:"last_activity_at,omitempty"`
+	TotalSessions      int                      `json:"total_sessions"`
+	Error              string                   `json:"error,omitempty"`
+	NextSteps          []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleGetSessionInfo(ctx context.Context, req *mcp.CallToolRequest, input GetSessionInfoInput) (*mcp.CallToolResult, GetSessionInfoOutput, error) {
@@ -2283,7 +2256,7 @@ func (s *Server) handleGetSessionInfo(ctx context.Context, req *mcp.CallToolRequ
 	}
 
 	var sessionIndex *int
-	if session.Index != UnattachedSessionIndex {
+	if session.Index != devicesession.UnattachedSessionIndex {
 		sessionIndex = &session.Index
 	}
 	now := time.Now()
@@ -2299,7 +2272,7 @@ func (s *Server) handleGetSessionInfo(ctx context.Context, req *mcp.CallToolRequ
 		IdleTimeoutSeconds: session.IdleTimeout.Seconds(),
 		LastActivityAt:     session.LastActivity.UTC().Format(time.RFC3339),
 		TotalSessions:      s.sessionMgr.SessionCount(),
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "Re-anchor on the current screen before taking action"},
 		},
 	}, nil
@@ -2310,31 +2283,16 @@ type DeviceDoctorInput struct {
 	SessionID    string `json:"session_id,omitempty" jsonschema:"Server-issued session ID to diagnose. Wins over session_index; omit both to diagnose the active session."`
 }
 
-type DiagnosticCheck struct {
-	Name   string `json:"name"`
-	Status string `json:"status"`
-	Detail string `json:"detail,omitempty"`
-	Fix    string `json:"fix,omitempty"`
-}
-
-type DeviceDoctorOutput struct {
-	Checks           []DiagnosticCheck `json:"checks"`
-	AllPassed        bool              `json:"all_passed"`
-	TroubleshootTips []string          `json:"troubleshoot_tips,omitempty"`
-	Error            string            `json:"error,omitempty"`
-	NextSteps        []NextStep        `json:"next_steps,omitempty"`
-}
-
-func (s *Server) handleDeviceDoctor(ctx context.Context, req *mcp.CallToolRequest, input DeviceDoctorInput) (*mcp.CallToolResult, DeviceDoctorOutput, error) {
-	var checks []DiagnosticCheck
+func (s *Server) handleDeviceDoctor(ctx context.Context, req *mcp.CallToolRequest, input DeviceDoctorInput) (*mcp.CallToolResult, devicesession.DeviceDoctorOutput, error) {
+	var checks []devicesession.DiagnosticCheck
 	allPassed := true
 
 	_, err := s.apiClient.ValidateAPIKey(ctx)
 	if err != nil {
-		checks = append(checks, DiagnosticCheck{Name: "auth", Status: "fail", Detail: err.Error(), Fix: "Set REVYL_API_KEY or run 'revyl auth login'"})
+		checks = append(checks, devicesession.DiagnosticCheck{Name: "auth", Status: "fail", Detail: err.Error(), Fix: "Set REVYL_API_KEY or run 'revyl auth login'"})
 		allPassed = false
 	} else {
-		checks = append(checks, DiagnosticCheck{Name: "auth", Status: "pass"})
+		checks = append(checks, devicesession.DiagnosticCheck{Name: "auth", Status: "pass"})
 	}
 
 	session := s.sessionMgr.GetActive()
@@ -2344,22 +2302,22 @@ func (s *Server) handleDeviceDoctor(ctx context.Context, req *mcp.CallToolReques
 	}
 	switch {
 	case sessionErr != nil:
-		checks = append(checks, DiagnosticCheck{Name: "session", Status: "fail", Detail: sessionErr.Error(), Fix: "Call list_device_sessions() to see live sessions and their IDs"})
+		checks = append(checks, devicesession.DiagnosticCheck{Name: "session", Status: "fail", Detail: sessionErr.Error(), Fix: "Call list_device_sessions() to see live sessions and their IDs"})
 		allPassed = false
 	case session == nil:
-		checks = append(checks, DiagnosticCheck{Name: "session", Status: "none", Detail: "No active session", Fix: "Call start_device_session(platform='android')"})
+		checks = append(checks, devicesession.DiagnosticCheck{Name: "session", Status: "none", Detail: "No active session", Fix: "Call start_device_session(platform='android')"})
 	default:
-		checks = append(checks, DiagnosticCheck{Name: "session", Status: "pass", Detail: fmt.Sprintf("platform=%s, uptime=%.0fs", session.Platform, time.Since(session.StartedAt).Seconds())})
+		checks = append(checks, devicesession.DiagnosticCheck{Name: "session", Status: "pass", Detail: fmt.Sprintf("platform=%s, uptime=%.0fs", session.Platform, time.Since(session.StartedAt).Seconds())})
 
 		respBytes, werr := s.sessionMgr.WorkerRequestOnSession(ctx, session, "/health", nil)
 		if werr != nil {
-			checks = append(checks, DiagnosticCheck{Name: "worker", Status: "fail", Detail: werr.Error(), Fix: "stop_device_session() and start a new one"})
+			checks = append(checks, devicesession.DiagnosticCheck{Name: "worker", Status: "fail", Detail: werr.Error(), Fix: "stop_device_session() and start a new one"})
 			allPassed = false
 		} else {
-			checks = append(checks, DiagnosticCheck{Name: "worker", Status: "pass"})
+			checks = append(checks, devicesession.DiagnosticCheck{Name: "worker", Status: "pass"})
 
-			status, detail := DoctorDeviceHealth(session.Platform, respBytes)
-			deviceCheck := DiagnosticCheck{Name: "device", Status: status, Detail: detail}
+			status, detail := devicesession.DoctorDeviceHealth(session.Platform, respBytes)
+			deviceCheck := devicesession.DiagnosticCheck{Name: "device", Status: status, Detail: detail}
 			switch status {
 			case "fail":
 				deviceCheck.Fix = "stop_device_session() and start a new one"
@@ -2371,29 +2329,29 @@ func (s *Server) handleDeviceDoctor(ctx context.Context, req *mcp.CallToolReques
 		}
 	}
 
-	checks = append(checks, DiagnosticCheck{Name: "cli_version", Status: "info", Detail: s.version})
-	checks = append(checks, DiagnosticCheck{Name: "mcp_dev_mode", Status: "info", Detail: fmt.Sprintf("%t", s.devMode)})
-	checks = append(checks, DiagnosticCheck{Name: "mcp_backend_url", Status: "info", Detail: config.GetBackendURL(s.devMode)})
+	checks = append(checks, devicesession.DiagnosticCheck{Name: "cli_version", Status: "info", Detail: s.version})
+	checks = append(checks, devicesession.DiagnosticCheck{Name: "mcp_dev_mode", Status: "info", Detail: fmt.Sprintf("%t", s.devMode)})
+	checks = append(checks, devicesession.DiagnosticCheck{Name: "mcp_backend_url", Status: "info", Detail: config.GetBackendURL(s.devMode)})
 	if s.workDir != "" {
-		checks = append(checks, DiagnosticCheck{Name: "mcp_workdir", Status: "info", Detail: s.workDir})
+		checks = append(checks, devicesession.DiagnosticCheck{Name: "mcp_workdir", Status: "info", Detail: s.workDir})
 	}
 	if exePath, exeErr := os.Executable(); exeErr == nil && exePath != "" {
-		checks = append(checks, DiagnosticCheck{Name: "mcp_binary", Status: "info", Detail: exePath})
+		checks = append(checks, devicesession.DiagnosticCheck{Name: "mcp_binary", Status: "info", Detail: exePath})
 	}
 
 	persistPath := ""
 	if s.sessionMgr.WorkDir() != "" {
 		persistPath = s.sessionMgr.WorkDir() + "/.revyl/device-sessions.json"
 		if _, fErr := os.Stat(persistPath); fErr == nil {
-			checks = append(checks, DiagnosticCheck{Name: "persist_file", Status: "pass", Detail: persistPath})
+			checks = append(checks, devicesession.DiagnosticCheck{Name: "persist_file", Status: "pass", Detail: persistPath})
 		} else {
-			checks = append(checks, DiagnosticCheck{Name: "persist_file", Status: "none", Detail: "No persisted session file"})
+			checks = append(checks, devicesession.DiagnosticCheck{Name: "persist_file", Status: "none", Detail: "No persisted session file"})
 		}
 	}
 
-	apiKeyMasked := maskEnv("REVYL_API_KEY")
-	checks = append(checks, DiagnosticCheck{Name: "env_api_key", Status: "info", Detail: apiKeyMasked})
-	checks = append(checks, DiagnosticCheck{Name: "env_local", Status: "info", Detail: envOrDefault("LOCAL", "false")})
+	apiKeyMasked := maskValue(auth.EnvironmentAPIKeyValue())
+	checks = append(checks, devicesession.DiagnosticCheck{Name: "env_api_key", Status: "info", Detail: apiKeyMasked})
+	checks = append(checks, devicesession.DiagnosticCheck{Name: "env_local", Status: "info", Detail: envOrDefault("LOCAL", "false")})
 
 	tips := []string{
 		"If worker is unreachable, stop and start a new session.",
@@ -2402,18 +2360,18 @@ func (s *Server) handleDeviceDoctor(ctx context.Context, req *mcp.CallToolReques
 		"Use screenshot() before every action to see the current screen state.",
 	}
 
-	output := DeviceDoctorOutput{Checks: checks, AllPassed: allPassed, TroubleshootTips: tips}
+	output := devicesession.DeviceDoctorOutput{Checks: checks, AllPassed: allPassed, TroubleshootTips: tips}
 	if sessionErr != nil {
 		output.Error = sessionErr.Error()
 		output.NextSteps = errorNextSteps(sessionErr)
 		return &mcp.CallToolResult{IsError: true}, output, nil
 	}
 	if allPassed {
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "Everything looks good -- see the device screen"},
 		}
 	} else {
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "device_doctor", Reason: "Re-run diagnostics after fixing issues"},
 		}
 	}
@@ -2421,7 +2379,10 @@ func (s *Server) handleDeviceDoctor(ctx context.Context, req *mcp.CallToolReques
 }
 
 func maskEnv(key string) string {
-	val := os.Getenv(key)
+	return maskValue(os.Getenv(key))
+}
+
+func maskValue(val string) string {
 	if val == "" {
 		return "(not set)"
 	}
@@ -2453,7 +2414,7 @@ type ListDeviceSessionsSessionItem struct {
 type ListDeviceSessionsOutput struct {
 	Sessions    []ListDeviceSessionsSessionItem `json:"sessions"`
 	ActiveIndex int                             `json:"active_index"`
-	NextSteps   []NextStep                      `json:"next_steps,omitempty"`
+	NextSteps   []devicesession.NextStep        `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleListDeviceSessions(ctx context.Context, req *mcp.CallToolRequest, input ListDeviceSessionsInput) (*mcp.CallToolResult, ListDeviceSessionsOutput, error) {
@@ -2482,18 +2443,18 @@ func (s *Server) handleListDeviceSessions(ctx context.Context, req *mcp.CallTool
 	}
 
 	if len(sessions) == 0 {
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "start_device_session", Params: "platform=\"android\"", Reason: "No sessions -- start one"},
 		}
 	} else {
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "See the active session's screen"},
 		}
 	}
 
 	var labels []string
 	for _, session := range sessions {
-		label := SessionDisplayLabel(session)
+		label := devicesession.SessionDisplayLabel(session)
 		if label != session.Platform {
 			labels = append(labels, fmt.Sprintf("Session %d: %s", session.Index, label))
 		}
@@ -2517,11 +2478,11 @@ type SwitchDeviceSessionInput struct {
 }
 
 type SwitchDeviceSessionOutput struct {
-	Success   bool       `json:"success"`
-	Index     int        `json:"index"`
-	Platform  string     `json:"platform,omitempty"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	Index     int                      `json:"index"`
+	Platform  string                   `json:"platform,omitempty"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleSwitchDeviceSession(ctx context.Context, req *mcp.CallToolRequest, input SwitchDeviceSessionInput) (*mcp.CallToolResult, SwitchDeviceSessionOutput, error) {
@@ -2540,7 +2501,7 @@ func (s *Server) handleSwitchDeviceSession(ctx context.Context, req *mcp.CallToo
 		Success:  true,
 		Index:    input.Index,
 		Platform: platform,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "See the newly active session's screen"},
 		},
 	}, nil
@@ -2552,9 +2513,9 @@ type DeviceGoHomeInput struct {
 }
 
 type DeviceGoHomeOutput struct {
-	Success   bool       `json:"success"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceGoHome(ctx context.Context, req *mcp.CallToolRequest, input DeviceGoHomeInput) (*mcp.CallToolResult, DeviceGoHomeOutput, error) {
@@ -2571,7 +2532,7 @@ func (s *Server) handleDeviceGoHome(ctx context.Context, req *mcp.CallToolReques
 
 	return nil, DeviceGoHomeOutput{
 		Success: true,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "See the home screen"},
 		},
 	}, nil
@@ -2583,9 +2544,9 @@ type DeviceKillAppInput struct {
 }
 
 type DeviceKillAppOutput struct {
-	Success   bool       `json:"success"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceKillApp(ctx context.Context, req *mcp.CallToolRequest, input DeviceKillAppInput) (*mcp.CallToolResult, DeviceKillAppOutput, error) {
@@ -2602,7 +2563,7 @@ func (s *Server) handleDeviceKillApp(ctx context.Context, req *mcp.CallToolReque
 
 	return nil, DeviceKillAppOutput{
 		Success: true,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "See the device screen after killing the app"},
 		},
 	}, nil
@@ -2615,11 +2576,11 @@ type DeviceOpenAppInput struct {
 }
 
 type DeviceOpenAppOutput struct {
-	Success   bool       `json:"success"`
-	App       string     `json:"app,omitempty"`
-	BundleID  string     `json:"bundle_id,omitempty"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	App       string                   `json:"app,omitempty"`
+	BundleID  string                   `json:"bundle_id,omitempty"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceOpenApp(ctx context.Context, req *mcp.CallToolRequest, input DeviceOpenAppInput) (*mcp.CallToolResult, DeviceOpenAppOutput, error) {
@@ -2632,13 +2593,13 @@ func (s *Server) handleDeviceOpenApp(ctx context.Context, req *mcp.CallToolReque
 	}
 	s.sessionMgr.ResetIdleTimer(session.Index)
 
-	bundleID := ResolveSystemApp(session.Platform, input.App)
+	bundleID := devicesession.ResolveSystemApp(session.Platform, input.App)
 	body := map[string]string{"bundle_id": bundleID}
 	respBody, err := s.sessionMgr.WorkerRequestOnSession(ctx, session, "/launch", body)
 	if err != nil {
 		return nil, DeviceOpenAppOutput{Success: false, App: input.App, BundleID: bundleID, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
 	}
-	if err := EnsureWorkerActionSucceeded(respBody, "launch"); err != nil {
+	if err := devicesession.EnsureWorkerActionSucceeded(respBody, "launch"); err != nil {
 		return nil, DeviceOpenAppOutput{Success: false, App: input.App, BundleID: bundleID, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
 	}
 
@@ -2646,7 +2607,7 @@ func (s *Server) handleDeviceOpenApp(ctx context.Context, req *mcp.CallToolReque
 		Success:  true,
 		App:      input.App,
 		BundleID: bundleID,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "See the opened app"},
 		},
 	}, nil
@@ -2659,12 +2620,12 @@ type DeviceNavigateInput struct {
 }
 
 type DeviceNavigateOutput struct {
-	Success    bool       `json:"success"`
-	URL        string     `json:"url,omitempty"`
-	StatusCode *int       `json:"status_code,omitempty"`
-	ErrorCode  string     `json:"error_code,omitempty"`
-	Error      string     `json:"error,omitempty"`
-	NextSteps  []NextStep `json:"next_steps,omitempty"`
+	Success    bool                     `json:"success"`
+	URL        string                   `json:"url,omitempty"`
+	StatusCode *int                     `json:"status_code,omitempty"`
+	ErrorCode  string                   `json:"error_code,omitempty"`
+	Error      string                   `json:"error,omitempty"`
+	NextSteps  []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceNavigate(ctx context.Context, req *mcp.CallToolRequest, input DeviceNavigateInput) (*mcp.CallToolResult, DeviceNavigateOutput, error) {
@@ -2689,7 +2650,7 @@ func (s *Server) handleDeviceNavigate(ctx context.Context, req *mcp.CallToolRequ
 	if err != nil {
 		return nil, DeviceNavigateOutput{Success: false, URL: input.URL, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
 	}
-	if err := EnsureWorkerNavigationSucceeded(respBody, session.Platform); err != nil {
+	if err := devicesession.EnsureWorkerNavigationSucceeded(respBody, session.Platform); err != nil {
 		return nil, DeviceNavigateOutput{Success: false, URL: input.URL, Error: err.Error(), NextSteps: errorNextSteps(err)}, nil
 	}
 	s.sessionMgr.ClearScreenshotAnchor(session.Index)
@@ -2697,8 +2658,8 @@ func (s *Server) handleDeviceNavigate(ctx context.Context, req *mcp.CallToolRequ
 	return nil, DeviceNavigateOutput{
 		Success:    true,
 		URL:        input.URL,
-		StatusCode: WorkerNavigationStatusCode(respBody, session.Platform),
-		NextSteps: []NextStep{
+		StatusCode: devicesession.WorkerNavigationStatusCode(respBody, session.Platform),
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "See what loaded"},
 		},
 	}, nil
@@ -2712,11 +2673,11 @@ type DeviceSetLocationInput struct {
 }
 
 type DeviceSetLocationOutput struct {
-	Success   bool       `json:"success"`
-	Latitude  float64    `json:"latitude,omitempty"`
-	Longitude float64    `json:"longitude,omitempty"`
-	Error     string     `json:"error,omitempty"`
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	Success   bool                     `json:"success"`
+	Latitude  float64                  `json:"latitude,omitempty"`
+	Longitude float64                  `json:"longitude,omitempty"`
+	Error     string                   `json:"error,omitempty"`
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceSetLocation(ctx context.Context, req *mcp.CallToolRequest, input DeviceSetLocationInput) (*mcp.CallToolResult, DeviceSetLocationOutput, error) {
@@ -2742,7 +2703,7 @@ func (s *Server) handleDeviceSetLocation(ctx context.Context, req *mcp.CallToolR
 		Success:   true,
 		Latitude:  input.Latitude,
 		Longitude: input.Longitude,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "Verify the location change"},
 		},
 	}, nil
@@ -2756,12 +2717,12 @@ type DeviceDownloadFileInput struct {
 }
 
 type DeviceDownloadFileOutput struct {
-	Success    bool       `json:"success"`
-	URL        string     `json:"url,omitempty"`
-	Filename   string     `json:"filename,omitempty"`
-	DevicePath string     `json:"device_path,omitempty"`
-	Error      string     `json:"error,omitempty"`
-	NextSteps  []NextStep `json:"next_steps,omitempty"`
+	Success    bool                     `json:"success"`
+	URL        string                   `json:"url,omitempty"`
+	Filename   string                   `json:"filename,omitempty"`
+	DevicePath string                   `json:"device_path,omitempty"`
+	Error      string                   `json:"error,omitempty"`
+	NextSteps  []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleDeviceDownloadFile(ctx context.Context, req *mcp.CallToolRequest, input DeviceDownloadFileInput) (*mcp.CallToolResult, DeviceDownloadFileOutput, error) {
@@ -2782,7 +2743,7 @@ func (s *Server) handleDeviceDownloadFile(ctx context.Context, req *mcp.CallTool
 	response, err := s.sessionMgr.DownloadFileOnSession(
 		ctx,
 		session,
-		DeviceDownloadFileRequest{
+		devicesession.DeviceDownloadFileRequest{
 			URL:      url,
 			Filename: normalizeOptionalToolInput(input.Filename),
 		},
@@ -2797,7 +2758,7 @@ func (s *Server) handleDeviceDownloadFile(ctx context.Context, req *mcp.CallTool
 		Filename:   normalizeOptionalToolInput(input.Filename),
 		DevicePath: response.DevicePath,
 		Error:      response.Error,
-		NextSteps: []NextStep{
+		NextSteps: []devicesession.NextStep{
 			{Tool: "screenshot", Reason: "Verify the file was downloaded"},
 		},
 	}, nil
@@ -2821,7 +2782,7 @@ type GetSessionReportOutput struct {
 	VideoURL      string                          `json:"video_url,omitempty"`
 	Steps         []api.ReportContextStepResponse `json:"steps,omitempty"`
 	Error         string                          `json:"error,omitempty"`
-	NextSteps     []NextStep                      `json:"next_steps,omitempty"`
+	NextSteps     []devicesession.NextStep        `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handleGetSessionReport(ctx context.Context, req *mcp.CallToolRequest, input GetSessionReportInput) (*mcp.CallToolResult, GetSessionReportOutput, error) {
@@ -2842,7 +2803,7 @@ func (s *Server) handleGetSessionReport(ctx context.Context, req *mcp.CallToolRe
 			Success:   false,
 			SessionID: sessionID,
 			Error:     fmt.Sprintf("No report available: %v", err),
-			NextSteps: []NextStep{
+			NextSteps: []devicesession.NextStep{
 				{Tool: "screenshot", Reason: "Session may still be active - take a screenshot to verify"},
 			},
 		}, nil
@@ -2890,16 +2851,16 @@ type PollPerformanceMetricsInput struct {
 }
 
 type PollPerformanceMetricsOutput struct {
-	PerfPollResponse
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	devicesession.PerfPollResponse
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handlePollPerformanceMetrics(ctx context.Context, req *mcp.CallToolRequest, input PollPerformanceMetricsInput) (*mcp.CallToolResult, PollPerformanceMetricsOutput, error) {
 	session, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID)
 	if err != nil {
 		return nil, PollPerformanceMetricsOutput{
-			PerfPollResponse: PerfPollResponse{Success: false},
-			NextSteps: []NextStep{
+			PerfPollResponse: devicesession.PerfPollResponse{Success: false},
+			NextSteps: []devicesession.NextStep{
 				{Tool: "start_device_session", Reason: "No active session to poll metrics from"},
 			},
 		}, nil
@@ -2917,7 +2878,7 @@ func (s *Server) handlePollPerformanceMetrics(ctx context.Context, req *mcp.Call
 	resp, pollErr := s.sessionMgr.PollPerformanceMetricsOnSession(ctx, session, cursor, limit)
 	if pollErr != nil {
 		return nil, PollPerformanceMetricsOutput{
-			PerfPollResponse: PerfPollResponse{
+			PerfPollResponse: devicesession.PerfPollResponse{
 				Success:    false,
 				Platform:   session.Platform,
 				NextCursor: cursor,
@@ -2929,7 +2890,7 @@ func (s *Server) handlePollPerformanceMetrics(ctx context.Context, req *mcp.Call
 		PerfPollResponse: *resp,
 	}
 	if len(resp.Items) > 0 {
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "poll_performance_metrics", Params: fmt.Sprintf("cursor=\"%s\"", resp.NextCursor), Reason: "Continue polling for new samples"},
 		}
 	}
@@ -2947,53 +2908,36 @@ type DeviceStateSessionInput struct {
 
 type DeviceStateListInput = DeviceStateSessionInput
 
-type DeviceStateListOutput struct {
-	Success      bool                     `json:"success"`
-	Platform     string                   `json:"platform,omitempty"`
-	UserDefaults []map[string]interface{} `json:"userdefaults,omitempty"`
-	SQLite       []map[string]interface{} `json:"sqlite,omitempty"`
-	Errors       []string                 `json:"errors,omitempty"`
-	Error        string                   `json:"error,omitempty"`
-}
-
-func (s *Server) handleDeviceStateList(ctx context.Context, req *mcp.CallToolRequest, input DeviceStateListInput) (*mcp.CallToolResult, DeviceStateListOutput, error) {
+func (s *Server) handleDeviceStateList(ctx context.Context, req *mcp.CallToolRequest, input DeviceStateListInput) (*mcp.CallToolResult, devicesession.DeviceStateListOutput, error) {
 	session, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID)
 	if err != nil {
-		return nil, DeviceStateListOutput{Success: false, Error: err.Error()}, nil
+		return nil, devicesession.DeviceStateListOutput{Success: false, Error: err.Error()}, nil
 	}
 	body, err := s.sessionMgr.WorkerRequestOnSession(ctx, session, "/device_state/list", nil)
 	if err != nil {
-		return nil, DeviceStateListOutput{Success: false, Error: err.Error()}, nil
+		return nil, devicesession.DeviceStateListOutput{Success: false, Error: err.Error()}, nil
 	}
-	var out DeviceStateListOutput
+	var out devicesession.DeviceStateListOutput
 	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, DeviceStateListOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
+		return nil, devicesession.DeviceStateListOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
 	}
 	return nil, out, nil
 }
 
 type DeviceStateSnapshotInput = DeviceStateSessionInput
 
-type DeviceStateSnapshotOutput struct {
-	Success    bool                   `json:"success"`
-	Platform   string                 `json:"platform,omitempty"`
-	SnapshotID string                 `json:"snapshot_id,omitempty"`
-	Line       map[string]interface{} `json:"line,omitempty"`
-	Error      string                 `json:"error,omitempty"`
-}
-
-func (s *Server) handleDeviceStateSnapshot(ctx context.Context, req *mcp.CallToolRequest, input DeviceStateSnapshotInput) (*mcp.CallToolResult, DeviceStateSnapshotOutput, error) {
+func (s *Server) handleDeviceStateSnapshot(ctx context.Context, req *mcp.CallToolRequest, input DeviceStateSnapshotInput) (*mcp.CallToolResult, devicesession.DeviceStateSnapshotOutput, error) {
 	session, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID)
 	if err != nil {
-		return nil, DeviceStateSnapshotOutput{Success: false, Error: err.Error()}, nil
+		return nil, devicesession.DeviceStateSnapshotOutput{Success: false, Error: err.Error()}, nil
 	}
 	body, err := s.sessionMgr.WorkerRequestOnSession(ctx, session, "/device_state/snapshot", map[string]any{})
 	if err != nil {
-		return nil, DeviceStateSnapshotOutput{Success: false, Error: err.Error()}, nil
+		return nil, devicesession.DeviceStateSnapshotOutput{Success: false, Error: err.Error()}, nil
 	}
-	var out DeviceStateSnapshotOutput
+	var out devicesession.DeviceStateSnapshotOutput
 	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, DeviceStateSnapshotOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
+		return nil, devicesession.DeviceStateSnapshotOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
 	}
 	return nil, out, nil
 }
@@ -3004,31 +2948,21 @@ type DeviceStateDiffInput struct {
 	SessionID    string `json:"session_id,omitempty" jsonschema:"Server-issued session ID from start_device_session or list_device_sessions. Wins over session_index and never falls back to the active session, so pass it whenever several sessions are live."`
 }
 
-type DeviceStateDiffOutput struct {
-	Success        bool                              `json:"success"`
-	Platform       string                            `json:"platform,omitempty"`
-	FromSnapshotID string                            `json:"from_snapshot_id,omitempty"`
-	ToCursor       string                            `json:"to_cursor,omitempty"`
-	UserDefaults   map[string]map[string]interface{} `json:"userdefaults,omitempty"`
-	SQLite         map[string]map[string]interface{} `json:"sqlite,omitempty"`
-	Error          string                            `json:"error,omitempty"`
-}
-
-func (s *Server) handleDeviceStateDiff(ctx context.Context, req *mcp.CallToolRequest, input DeviceStateDiffInput) (*mcp.CallToolResult, DeviceStateDiffOutput, error) {
+func (s *Server) handleDeviceStateDiff(ctx context.Context, req *mcp.CallToolRequest, input DeviceStateDiffInput) (*mcp.CallToolResult, devicesession.DeviceStateDiffOutput, error) {
 	if strings.TrimSpace(input.SnapshotID) == "" {
-		return nil, DeviceStateDiffOutput{Success: false, Error: "snapshot_id is required"}, nil
+		return nil, devicesession.DeviceStateDiffOutput{Success: false, Error: "snapshot_id is required"}, nil
 	}
 	session, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID)
 	if err != nil {
-		return nil, DeviceStateDiffOutput{Success: false, Error: err.Error()}, nil
+		return nil, devicesession.DeviceStateDiffOutput{Success: false, Error: err.Error()}, nil
 	}
 	body, err := s.sessionMgr.WorkerRequestOnSession(ctx, session, "/device_state/diff", map[string]any{"snapshot_id": input.SnapshotID})
 	if err != nil {
-		return nil, DeviceStateDiffOutput{Success: false, Error: err.Error()}, nil
+		return nil, devicesession.DeviceStateDiffOutput{Success: false, Error: err.Error()}, nil
 	}
-	var out DeviceStateDiffOutput
+	var out devicesession.DeviceStateDiffOutput
 	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, DeviceStateDiffOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
+		return nil, devicesession.DeviceStateDiffOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
 	}
 	return nil, out, nil
 }
@@ -3044,26 +2978,15 @@ type DeviceStateQueryInput struct {
 	SessionID    string        `json:"session_id,omitempty" jsonschema:"Server-issued session ID from start_device_session or list_device_sessions. Wins over session_index and never falls back to the active session, so pass it whenever several sessions are live."`
 }
 
-type DeviceStateQueryOutput struct {
-	Success   bool            `json:"success"`
-	Platform  string          `json:"platform,omitempty"`
-	Error     string          `json:"error,omitempty"`
-	Value     json.RawMessage `json:"value,omitempty"`
-	Found     *bool           `json:"found,omitempty"`
-	Cols      []string        `json:"cols,omitempty"`
-	Rows      [][]interface{} `json:"rows,omitempty"`
-	Truncated bool            `json:"truncated,omitempty"`
-}
-
-func (s *Server) handleDeviceStateQuery(ctx context.Context, req *mcp.CallToolRequest, input DeviceStateQueryInput) (*mcp.CallToolResult, DeviceStateQueryOutput, error) {
+func (s *Server) handleDeviceStateQuery(ctx context.Context, req *mcp.CallToolRequest, input DeviceStateQueryInput) (*mcp.CallToolResult, devicesession.DeviceStateQueryOutput, error) {
 	session, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID)
 	if err != nil {
-		return nil, DeviceStateQueryOutput{Success: false, Error: err.Error()}, nil
+		return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: err.Error()}, nil
 	}
 	switch input.Target {
 	case "userdefaults":
 		if input.PlistPath == "" {
-			return nil, DeviceStateQueryOutput{Success: false, Error: "plist_path required for target=userdefaults"}, nil
+			return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: "plist_path required for target=userdefaults"}, nil
 		}
 		reqBody := map[string]any{"plist_path": input.PlistPath}
 		if input.Key != "" {
@@ -3071,16 +2994,16 @@ func (s *Server) handleDeviceStateQuery(ctx context.Context, req *mcp.CallToolRe
 		}
 		body, err := s.sessionMgr.WorkerRequestOnSession(ctx, session, "/device_state/userdefaults", reqBody)
 		if err != nil {
-			return nil, DeviceStateQueryOutput{Success: false, Error: err.Error()}, nil
+			return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: err.Error()}, nil
 		}
-		var out DeviceStateQueryOutput
+		var out devicesession.DeviceStateQueryOutput
 		if err := json.Unmarshal(body, &out); err != nil {
-			return nil, DeviceStateQueryOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
+			return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
 		}
 		return nil, out, nil
 	case "sqlite":
 		if input.DBPath == "" || input.SQL == "" {
-			return nil, DeviceStateQueryOutput{Success: false, Error: "db_path and sql required for target=sqlite"}, nil
+			return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: "db_path and sql required for target=sqlite"}, nil
 		}
 		params := input.Params
 		if params == nil {
@@ -3093,15 +3016,15 @@ func (s *Server) handleDeviceStateQuery(ctx context.Context, req *mcp.CallToolRe
 		}
 		body, err := s.sessionMgr.WorkerRequestOnSession(ctx, session, "/device_state/sqlite/query", reqBody)
 		if err != nil {
-			return nil, DeviceStateQueryOutput{Success: false, Error: err.Error()}, nil
+			return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: err.Error()}, nil
 		}
-		var out DeviceStateQueryOutput
+		var out devicesession.DeviceStateQueryOutput
 		if err := json.Unmarshal(body, &out); err != nil {
-			return nil, DeviceStateQueryOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
+			return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
 		}
 		return nil, out, nil
 	default:
-		return nil, DeviceStateQueryOutput{Success: false, Error: "target must be 'userdefaults' or 'sqlite'"}, nil
+		return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: "target must be 'userdefaults' or 'sqlite'"}, nil
 	}
 }
 
@@ -3114,16 +3037,16 @@ type PollNetworkRequestsInput struct {
 }
 
 type PollNetworkRequestsOutput struct {
-	NetworkPollResponse
-	NextSteps []NextStep `json:"next_steps,omitempty"`
+	devicesession.NetworkPollResponse
+	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
 
 func (s *Server) handlePollNetworkRequests(ctx context.Context, req *mcp.CallToolRequest, input PollNetworkRequestsInput) (*mcp.CallToolResult, PollNetworkRequestsOutput, error) {
 	session, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID)
 	if err != nil {
 		return nil, PollNetworkRequestsOutput{
-			NetworkPollResponse: NetworkPollResponse{Success: false},
-			NextSteps: []NextStep{
+			NetworkPollResponse: devicesession.NetworkPollResponse{Success: false},
+			NextSteps: []devicesession.NextStep{
 				{Tool: "start_device_session", Reason: "No active session to poll network requests from"},
 			},
 		}, nil
@@ -3145,7 +3068,7 @@ func (s *Server) handlePollNetworkRequests(ctx context.Context, req *mcp.CallToo
 	resp, pollErr := s.sessionMgr.PollNetworkRequestsOnSession(ctx, session, cursor, limit, maxBytes)
 	if pollErr != nil {
 		return nil, PollNetworkRequestsOutput{
-			NetworkPollResponse: NetworkPollResponse{
+			NetworkPollResponse: devicesession.NetworkPollResponse{
 				Success:    false,
 				Platform:   session.Platform,
 				NextCursor: cursor,
@@ -3157,9 +3080,11 @@ func (s *Server) handlePollNetworkRequests(ctx context.Context, req *mcp.CallToo
 		NetworkPollResponse: *resp,
 	}
 	if len(resp.Items) > 0 || (resp.RuntimeSummary != nil && len(resp.RuntimeSummary.Entries) > 0) {
-		output.NextSteps = []NextStep{
+		output.NextSteps = []devicesession.NextStep{
 			{Tool: "poll_network_requests", Params: fmt.Sprintf("cursor=\"%s\"", resp.NextCursor), Reason: "Continue polling for new requests"},
 		}
 	}
 	return nil, output, nil
 }
+
+func boolPointer(value bool) *bool { return &value }

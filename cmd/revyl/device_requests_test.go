@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestClassifyLiveRequestType(t *testing.T) {
@@ -12,12 +12,12 @@ func TestClassifyLiveRequestType(t *testing.T) {
 
 	tests := []struct {
 		name string
-		item mcppkg.LiveNetworkRequestItem
+		item devicesession.LiveNetworkRequestItem
 		want string
 	}{
 		{
 			name: "auth request wins",
-			item: mcppkg.LiveNetworkRequestItem{
+			item: devicesession.LiveNetworkRequestItem{
 				URL:         "https://example.com/oauth/token",
 				Method:      "POST",
 				IsAuth:      true,
@@ -27,7 +27,7 @@ func TestClassifyLiveRequestType(t *testing.T) {
 		},
 		{
 			name: "json content type is api",
-			item: mcppkg.LiveNetworkRequestItem{
+			item: devicesession.LiveNetworkRequestItem{
 				URL:         "https://example.com/api/users",
 				Method:      "GET",
 				ContentType: &jsonCT,
@@ -36,7 +36,7 @@ func TestClassifyLiveRequestType(t *testing.T) {
 		},
 		{
 			name: "image content type is img",
-			item: mcppkg.LiveNetworkRequestItem{
+			item: devicesession.LiveNetworkRequestItem{
 				URL:         "https://cdn.example.com/avatar",
 				Method:      "GET",
 				ContentType: &imageCT,
@@ -45,7 +45,7 @@ func TestClassifyLiveRequestType(t *testing.T) {
 		},
 		{
 			name: "fallback to other",
-			item: mcppkg.LiveNetworkRequestItem{
+			item: devicesession.LiveNetworkRequestItem{
 				URL:    "https://example.com/unknown",
 				Method: "GET",
 			},
@@ -65,7 +65,7 @@ func TestClassifyLiveRequestType(t *testing.T) {
 
 func TestFormatLiveRequestHelpers(t *testing.T) {
 	videoRelative := 2.5
-	item := mcppkg.LiveNetworkRequestItem{
+	item := devicesession.LiveNetworkRequestItem{
 		URL:            "https://example.com/some/really/long/path/that/needs/truncation?with=query",
 		Method:         "get",
 		StatusCode:     201,

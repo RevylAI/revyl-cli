@@ -11,8 +11,8 @@ import (
 
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/execution"
-	mcppkg "github.com/revyl/cli/internal/mcp"
 	"github.com/revyl/cli/internal/testutil"
 )
 
@@ -331,8 +331,8 @@ func TestDeviceScreenCenterPrefersTheWorkersCurrentSize(t *testing.T) {
 				_, _ = w.Write([]byte(tc.healthBody))
 			}))
 			t.Cleanup(server.Close)
-			mgr := mcppkg.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), "")
-			session := &mcppkg.DeviceSession{Index: mcppkg.UnattachedSessionIndex, WorkflowRunID: flowWorkflowRunID, ScreenWidth: 1170, ScreenHeight: 2532}
+			mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), "")
+			session := &devicesession.DeviceSession{Index: devicesession.UnattachedSessionIndex, WorkflowRunID: flowWorkflowRunID, ScreenWidth: 1170, ScreenHeight: 2532}
 			x, y, err := deviceScreenCenter(context.Background(), mgr, session)
 			if err != nil || x != tc.wantX || y != tc.wantY {
 				t.Fatalf("deviceScreenCenter() = %d, %d, %v; want (%d, %d)", x, y, err, tc.wantX, tc.wantY)

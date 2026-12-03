@@ -11,34 +11,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 )
-
-func TestResolveDeviceTypeText(t *testing.T) {
-	t.Setenv("TYPE_TEST_INPUT", "synthetic-value")
-	t.Setenv("EMPTY_TYPE_TEST_INPUT", "")
-	for _, tc := range []struct {
-		name, text, envName, want string
-		wantErr                   bool
-	}{
-		{name: "inline", text: "inline", want: "inline"},
-		{name: "environment", envName: "TYPE_TEST_INPUT", want: "synthetic-value"},
-		{name: "missing input", wantErr: true},
-		{name: "exclusive inputs", text: "synthetic-value", envName: "TYPE_TEST_INPUT", wantErr: true},
-		{name: "empty variable", envName: "EMPTY_TYPE_TEST_INPUT", wantErr: true},
-		{name: "invalid name", envName: "synthetic-value=not-a-name", wantErr: true},
-		{name: "oversized name", envName: strings.Repeat("A", 129), wantErr: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			text, err := ResolveDeviceTypeText(tc.text, tc.envName)
-			if (err != nil) != tc.wantErr || text != tc.want {
-				t.Fatalf("resolution failed for case %s", tc.name)
-			}
-			if err != nil && strings.Contains(err.Error(), "synthetic-value") {
-				t.Fatal("validation error echoed input")
-			}
-		})
-	}
-}
 
 func TestWebDeviceTypeStripsWorkerEchoAndDoesNotRetry(t *testing.T) {
 	const typedText = "synthetic-private-type-value"
@@ -61,9 +35,8 @@ func TestWebDeviceTypeStripsWorkerEchoAndDoesNotRetry(t *testing.T) {
 				w.WriteHeader(status)
 				_ = json.NewEncoder(w).Encode(map[string]any{"success": success, "text": typedText, "error": typedText, "target": typedText, "action": typedText})
 			}))
-			manager := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
-			manager.sessions[0] = &DeviceSession{Index: 0, SessionID: startIDSessionID, WorkflowRunID: startIDWorkflowRunID, Platform: "web"}
-			manager.activeIndex = 0
+			manager := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
+			manager.SeedSessionsForTest(0, map[int]*devicesession.DeviceSession{0: {Index: 0, SessionID: startIDSessionID, WorkflowRunID: startIDWorkflowRunID, Platform: "web"}})
 			server := &Server{sessionMgr: manager}
 			x, y := 10, 20
 			_, result, err := server.handleDeviceType(context.Background(), nil, DeviceTypeInput{TextEnv: "TYPE_TEST_INPUT", X: &x, Y: &y})
@@ -103,9 +76,8 @@ func TestInteractTypeResolvesEnvironmentReferenceLocally(t *testing.T) {
 		}
 	}))
 	t.Cleanup(backend.Close)
-	manager := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
-	manager.sessions[0] = &DeviceSession{Index: 0, SessionID: startIDSessionID, WorkflowRunID: startIDWorkflowRunID, Platform: "web"}
-	manager.activeIndex = 0
+	manager := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
+	manager.SeedSessionsForTest(0, map[int]*devicesession.DeviceSession{0: {Index: 0, SessionID: startIDSessionID, WorkflowRunID: startIDWorkflowRunID, Platform: "web"}})
 	t.Cleanup(func() { manager.StopIdleTimer(0) })
 	server := &Server{sessionMgr: manager}
 	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: json.RawMessage(`{"interaction_type":"type","text_env":"TYPE_TEST_INPUT"}`)}}
@@ -160,9 +132,8 @@ func TestDeviceTypePasswordOnlyTransportScope(t *testing.T) {
 					_, _ = w.Write([]byte(`{"success":true}`))
 				}))
 				t.Cleanup(backend.Close)
-				manager := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
-				manager.sessions[0] = &DeviceSession{Index: 0, SessionID: startIDSessionID, WorkflowRunID: startIDWorkflowRunID, Platform: platform, ScreenWidth: 402, ScreenHeight: 874}
-				manager.activeIndex = 0
+				manager := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
+				manager.SeedSessionsForTest(0, map[int]*devicesession.DeviceSession{0: {Index: 0, SessionID: startIDSessionID, WorkflowRunID: startIDWorkflowRunID, Platform: platform, ScreenWidth: 402, ScreenHeight: 874}})
 				t.Cleanup(func() { manager.StopIdleTimer(0) })
 				server := &Server{sessionMgr: manager}
 				x, y := 10, 20

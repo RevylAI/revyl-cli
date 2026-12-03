@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/revyl/cli/internal/api"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -36,7 +36,7 @@ func resolveDevComputerTarget(cmd *cobra.Command) devComputerTarget {
 // startOptions places a dev-loop start inside the computer. The computer
 // installs the selected build and launches it with its defaults, so the
 // standalone artifact URL, boot link and install skip do not apply.
-func (t devComputerTarget) startOptions(opts mcppkg.StartSessionOptions) mcppkg.StartSessionOptions {
+func (t devComputerTarget) startOptions(opts devicesession.StartSessionOptions) devicesession.StartSessionOptions {
 	if t.SessionID == "" {
 		return opts
 	}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mattn/go-isatty"
+	"github.com/revyl/cli/internal/repoprocess"
 )
 
 // Runner executes build commands in a specified working directory.
@@ -79,7 +80,7 @@ func (r *Runner) RunContext(ctx context.Context, command string, options RunOpti
 		return interruptedCommandError(err, 0)
 	}
 
-	commandEnvironment, err := environmentWithOverrides(os.Environ(), options.Environment)
+	commandEnvironment, err := environmentWithOverrides(repoprocess.Environment(os.Environ()), options.Environment)
 	if err != nil {
 		return err
 	}

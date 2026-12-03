@@ -24,6 +24,7 @@ import (
 	"github.com/revyl/cli/internal/billingstatus"
 	"github.com/revyl/cli/internal/checkoutdefinitions"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devloop"
 	"github.com/revyl/cli/internal/execution"
 	"github.com/revyl/cli/internal/hotreload"
@@ -47,7 +48,7 @@ type Server struct {
 	devMode            bool
 	runInvestigation   investigationRunner
 	rootCmd            *cobra.Command
-	sessionMgr         *DeviceSessionManager
+	sessionMgr         *devicesession.DeviceSessionManager
 
 	hotReloadManager *hotreload.Manager
 	hotReloadMu      sync.Mutex
@@ -151,7 +152,7 @@ func NewServer(version string, devMode bool, opts ...ServerOption) (*Server, err
 		}
 	}
 
-	s.sessionMgr = NewDeviceSessionManager(s.apiClient, workDir)
+	s.sessionMgr = devicesession.NewDeviceSessionManager(s.apiClient, workDir)
 	s.sessionMgr.SetDevMode(devMode)
 
 	// Set the version on the API client so the User-Agent header reflects
@@ -779,7 +780,7 @@ type RunTestOutput struct {
 	TestDefinitionMissingGitBranchName string                           `json:"test_definition_missing_git_branch_name,omitempty"`
 	TestDefinitionSummary              string                           `json:"test_definition_summary,omitempty"`
 	TestDefinitionWarnings             []string                         `json:"test_definition_warnings,omitempty"`
-	NextSteps                          []NextStep                       `json:"next_steps,omitempty"`
+	NextSteps                          []devicesession.NextStep         `json:"next_steps,omitempty"`
 
 	BillingURL      string                     `json:"billing_url,omitempty" jsonschema:"Billing link for a refused start. Stop and show the person the error and this link; when billing_action is add_card, recommend upgrading to Pro. Never retry in a loop or add a card yourself."`
 	BillingAction   api.BillingAction          `json:"billing_action,omitempty" jsonschema:"What the refusal needs: add_card, top_up, update_card, raise_limit, request_access, or contact_sales"`
@@ -936,17 +937,17 @@ func (s *Server) handleRunTest(ctx context.Context, req *mcp.CallToolRequest, in
 
 	switch {
 	case result.Success:
-		out.NextSteps = []NextStep{
+		out.NextSteps = []devicesession.NextStep{
 			{Tool: "open_test_editor", Reason: "View detailed test report in browser"},
 			{Tool: "get_test_status", Params: fmt.Sprintf("task_id=%s", result.TaskID), Reason: "Get step-by-step execution details"},
 		}
 	case result.Status == "cancelled" || result.Status == "timeout":
-		out.NextSteps = []NextStep{
+		out.NextSteps = []devicesession.NextStep{
 			{Tool: "run_test", Params: fmt.Sprintf("test_name=%s", input.TestName), Reason: "Retry the test"},
 			{Tool: "get_test_status", Params: fmt.Sprintf("task_id=%s", result.TaskID), Reason: "Check what happened before cancellation"},
 		}
 	default:
-		out.NextSteps = []NextStep{
+		out.NextSteps = []devicesession.NextStep{
 			{Tool: "get_test_status", Params: fmt.Sprintf("task_id=%s", result.TaskID), Reason: "Get step-by-step failure details"},
 			{Tool: "run_test", Params: fmt.Sprintf("test_name=%s", input.TestName), Reason: "Retry the test after fixing the issue"},
 		}
@@ -999,7 +1000,7 @@ type RunWorkflowOutput struct {
 	TestDefinitionMissingGitBranchName  string                         `json:"test_definition_missing_git_branch_name,omitempty"`
 	TestDefinitionSummary               string                         `json:"test_definition_summary,omitempty"`
 	TestDefinitionWarnings              []string                       `json:"test_definition_warnings,omitempty"`
-	NextSteps                           []NextStep                     `json:"next_steps,omitempty"`
+	NextSteps                           []devicesession.NextStep       `json:"next_steps,omitempty"`
 
 	BillingURL      string               `json:"billing_url,omitempty" jsonschema:"Billing link for a refused start. Stop and show the person the error and this link; when billing_action is add_card, recommend upgrading to Pro. Never retry in a loop or add a card yourself."`
 	BillingAction   api.BillingAction    `json:"billing_action,omitempty" jsonschema:"What the refusal needs: add_card, top_up, update_card, raise_limit, request_access, or contact_sales"`
@@ -1163,19 +1164,19 @@ func (s *Server) handleRunWorkflow(ctx context.Context, req *mcp.CallToolRequest
 
 	switch {
 	case result.Success:
-		out.NextSteps = []NextStep{
+		out.NextSteps = []devicesession.NextStep{
 			{Tool: "open_workflow_editor", Reason: "View detailed workflow report in browser"},
 		}
 	case result.Status == "cancelled" || result.Status == "timeout":
-		out.NextSteps = []NextStep{
+		out.NextSteps = []devicesession.NextStep{
 			{Tool: "run_workflow", Params: fmt.Sprintf("workflow_name=%s", input.WorkflowName), Reason: "Retry the workflow"},
 		}
 	default:
-		out.NextSteps = []NextStep{
+		out.NextSteps = []devicesession.NextStep{
 			{Tool: "run_workflow", Params: fmt.Sprintf("workflow_name=%s", input.WorkflowName), Reason: "Retry the workflow after investigating failures"},
 		}
 		if result.FailedTests > 0 {
-			out.NextSteps = append([]NextStep{
+			out.NextSteps = append([]devicesession.NextStep{
 				{Tool: "open_workflow_editor", Reason: fmt.Sprintf("View details for %d failed test(s)", result.FailedTests)},
 			}, out.NextSteps...)
 		}

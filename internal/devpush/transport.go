@@ -8,7 +8,7 @@ import (
 	"context"
 
 	"github.com/revyl/cli/internal/api"
-	"github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 // WorkerTransport abstracts how the CLI delivers binary artifacts and install
@@ -28,7 +28,7 @@ type WorkerTransport interface {
 	// Returns:
 	//   - ArtifactRef: transport-specific handle the worker understands
 	//   - error: upload or streaming failure
-	PushArtifact(ctx context.Context, session *mcp.DeviceSession, data []byte) (ArtifactRef, error)
+	PushArtifact(ctx context.Context, session *devicesession.DeviceSession, data []byte) (ArtifactRef, error)
 
 	// SendInstall tells the worker to install from the pushed artifact using
 	// the specified install strategy (delta patch, fast install, or default).
@@ -42,7 +42,7 @@ type WorkerTransport interface {
 	// Returns:
 	//   - InstallResult: outcome including install method and data-preservation flag
 	//   - error: worker or transport error
-	SendInstall(ctx context.Context, session *mcp.DeviceSession, ref ArtifactRef, opts InstallOpts) (*InstallResult, error)
+	SendInstall(ctx context.Context, session *devicesession.DeviceSession, ref ArtifactRef, opts InstallOpts) (*InstallResult, error)
 }
 
 // ArtifactRef is a transport-agnostic reference to pushed data. Exactly one
@@ -87,6 +87,6 @@ type InstallResult struct {
 // Parameters:
 //   - apiClient: authenticated API client for presigned URL requests
 //   - sessionMgr: device session manager for proxied worker requests
-func NewTransport(apiClient *api.Client, sessionMgr *mcp.DeviceSessionManager) WorkerTransport {
+func NewTransport(apiClient *api.Client, sessionMgr *devicesession.DeviceSessionManager) WorkerTransport {
 	return &ProxyS3Transport{apiClient: apiClient, sessionMgr: sessionMgr}
 }

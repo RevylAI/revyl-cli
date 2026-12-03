@@ -67,6 +67,7 @@ func TestDeviceStartPlatformFlagDefault(t *testing.T) {
 }
 
 func TestDeviceStartOpenBrowserDefaultsOffInsideComputer(t *testing.T) {
+	allowBrowser(t)
 	t.Setenv("REVYL_COMPUTER_ID", "computer-1")
 
 	cmd := &cobra.Command{}
@@ -92,6 +93,7 @@ func TestDeviceStartOpenBrowserDefaultsOffInsideComputer(t *testing.T) {
 }
 
 func TestDeviceStartNoOpenDisablesBrowser(t *testing.T) {
+	allowBrowser(t)
 	t.Setenv("REVYL_COMPUTER_ID", "")
 	tests := []struct {
 		name string
@@ -118,6 +120,37 @@ func TestDeviceStartNoOpenDisablesBrowser(t *testing.T) {
 			}
 			if got := deviceStartOpensBrowser(cmd, computerSessionIDForStart(cmd)); got != tt.want {
 				t.Fatalf("deviceStartOpensBrowser(%v) = %t, want %t", tt.args, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDeviceStartOpensABrowserForAnAgentOrWithoutATerminalOnlyWhenAsked(t *testing.T) {
+	t.Setenv("REVYL_COMPUTER_ID", "")
+	for _, caller := range []struct {
+		name  string
+		setup func(t *testing.T)
+	}{
+		{name: "coding agent", setup: func(t *testing.T) { allowBrowser(t); t.Setenv("CURSOR_AGENT", "1") }},
+		{name: "no terminal", setup: func(t *testing.T) {
+			allowBrowser(t)
+			runReportBrowserSupportedFn = func() bool { return false }
+		}},
+	} {
+		t.Run(caller.name, func(t *testing.T) {
+			caller.setup(t)
+			cmd := &cobra.Command{Use: "start"}
+			cmd.Flags().Bool("open", true, "")
+			cmd.Flags().Bool("no-open", false, "")
+
+			if deviceStartOpensBrowser(cmd, "") {
+				t.Fatal("device start opened a browser nobody asked for")
+			}
+			if err := cmd.Flags().Set("open", "true"); err != nil {
+				t.Fatal(err)
+			}
+			if !deviceStartOpensBrowser(cmd, "") {
+				t.Fatal("explicit --open should still open the viewer")
 			}
 		})
 	}

@@ -807,6 +807,70 @@ func TestComputerCreateExplainsTheComputerLimitLikeTheUI(t *testing.T) {
 	}
 }
 
+func TestComputerCreateNamesAComputerOnlyWhenOneMayExist(t *testing.T) {
+	testutil.SetHomeDir(t, t.TempDir())
+	t.Chdir(t.TempDir())
+	id := uuid.MustParse(persistentComputerID)
+	for _, tc := range []struct {
+		name          string
+		jsonOutput    bool
+		acceptsCreate bool
+		status        int
+		body          string
+		wantID        bool
+	}{
+		{"no_free_host_text", false, false, http.StatusServiceUnavailable, `{"detail":"runtime_unavailable"}`, false},
+		{"no_free_host_json", true, false, http.StatusServiceUnavailable, `{"detail":"runtime_unavailable"}`, false},
+		{"limit_json", true, false, http.StatusTooManyRequests, `{"detail":"computer_limit"}`, false},
+		{"recorded_but_not_started_json", true, false, http.StatusServiceUnavailable, `{"detail":"start_failed"}`, true},
+		{"unknown_failure_json", true, false, http.StatusBadGateway, `<html>bad gateway</html>`, true},
+		{"accepted_then_refused_while_waiting_json", true, true, http.StatusServiceUnavailable, `{"detail":"runtime_unavailable"}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.acceptsCreate && r.Method == http.MethodPost {
+					fmt.Fprint(w, strings.NewReplacer(`"state":"active"`, `"state":"starting"`, `"execution_started_at":"2026-10-10T00:00:00Z",`, ``).Replace(persistentComputerReportJSON("false")))
+					return
+				}
+				w.WriteHeader(tc.status)
+				fmt.Fprint(w, tc.body)
+			}))
+			defer server.Close()
+			t.Setenv("REVYL_BACKEND_URL", server.URL)
+			t.Setenv("REVYL_API_KEY", "fixture-key")
+			root := &cobra.Command{Use: "revyl", SilenceUsage: true, SilenceErrors: true}
+			root.AddCommand(newComputerCommand())
+			args := []string{"computer", "create", "--os", "macos", "--id", id.String()}
+			if tc.jsonOutput {
+				args = append(args, "--json")
+			}
+			if tc.acceptsCreate {
+				args = append(args, "--wait")
+			}
+			var stdout, stderr bytes.Buffer
+			root.SetOut(&stdout)
+			root.SetErr(&stderr)
+			root.SetArgs(args)
+			err := root.Execute()
+			if err == nil {
+				t.Fatal("computer create succeeded against a refusing server")
+			}
+			if got := strings.Contains(stdout.String(), id.String()) || !tc.jsonOutput && strings.Contains(stderr.String(), id.String()); got != tc.wantID {
+				t.Fatalf("computer create named the requested ID = %v, want %v; stdout %q stderr %q", got, tc.wantID, stdout.String(), stderr.String())
+			}
+			if tc.name == "no_free_host_text" && err.Error() != computerNoCapacityMessage+"\n"+computerNoCapacityNextStep {
+				t.Fatalf("computer create said %q, want the capacity message and its next step", err.Error())
+			}
+			if tc.name == "no_free_host_json" {
+				var payload map[string]any
+				if decodeErr := json.Unmarshal(stdout.Bytes(), &payload); decodeErr != nil || payload["error_code"] != "runtime_unavailable" || payload["next_step"] != computerNoCapacityNextStep {
+					t.Fatalf("computer create --json = %q (%v), want runtime_unavailable with its next step", stdout.String(), decodeErr)
+				}
+			}
+		})
+	}
+}
+
 func TestComputerCreateInferenceAsksForAHostModelAndNamesItsRefusal(t *testing.T) {
 	testutil.SetHomeDir(t, t.TempDir())
 	t.Chdir(t.TempDir())

@@ -55,7 +55,13 @@ func SpawnTelemetry(payload TelemetryPayload, backendURL string) {
 	if err != nil {
 		return
 	}
-	if err := cmd.Start(); err != nil {
+	releaseAPIKey, err := auth.PassEnvironmentAPIKey(cmd)
+	if err != nil {
+		return
+	}
+	err = cmd.Start()
+	releaseAPIKey()
+	if err != nil {
 		return
 	}
 

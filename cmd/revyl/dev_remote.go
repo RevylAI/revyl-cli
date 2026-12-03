@@ -16,8 +16,8 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devloop"
-	mcppkg "github.com/revyl/cli/internal/mcp"
 	"github.com/revyl/cli/internal/sigutil"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -34,8 +34,8 @@ type remoteDevInstaller interface {
 	InstallAppForSession(
 		ctx context.Context,
 		index int,
-		req mcppkg.DeviceInstallRequest,
-	) (*mcppkg.WorkerActionResponse, error)
+		req devicesession.DeviceInstallRequest,
+	) (*devicesession.WorkerActionResponse, error)
 }
 
 // remoteDevBuildDetailResolver resolves a completed remote build artifact.
@@ -126,7 +126,7 @@ func runDevRemoteRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation
 		return err
 	}
 
-	var session *mcppkg.DeviceSession
+	var session *devicesession.DeviceSession
 	sessionOwned := true
 	if savedCtx, _ := loadDevContext(cwd, ctxName); savedCtx != nil && savedCtx.SessionID != "" {
 		reuse := tryReuseDevContextSession(ctx, deviceMgr, savedCtx, devicePlatform, computer.SessionID)
@@ -161,7 +161,7 @@ func runDevRemoteRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation
 	startedHere := session == nil
 	if session == nil {
 		ui.PrintInfo("Starting cloud device session (build continues in background)...")
-		startOpts, prepErr := withDevStartLaunchVars(ctx, computer.startOptions(mcppkg.StartSessionOptions{
+		startOpts, prepErr := withDevStartLaunchVars(ctx, computer.startOptions(devicesession.StartSessionOptions{
 			Platform:    devicePlatform,
 			IdleTimeout: time.Duration(timeout) * time.Second,
 		}))
@@ -501,7 +501,7 @@ func runDevRemoteRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation
 		var installErr error
 		if clean {
 			installStart := time.Now()
-			var outcome *mcppkg.CleanInstallOutcome
+			var outcome *devicesession.CleanInstallOutcome
 			outcome, installErr = deviceMgr.CleanInstallOnSession(ctx, session, bundleID, func() (string, error) {
 				var err error
 				installedBundleID, _, err = installRemoteDevBuild(ctx, deviceMgr, session, buildDetail, bundleID)
@@ -622,8 +622,8 @@ type remoteDevBuildTrigger struct {
 func seedLatestDevBuild(
 	ctx context.Context,
 	client *api.Client,
-	deviceMgr *mcppkg.DeviceSessionManager,
-	session *mcppkg.DeviceSession,
+	deviceMgr *devicesession.DeviceSessionManager,
+	session *devicesession.DeviceSession,
 	devicePlatform string,
 	appID string,
 	explicitVersionID string,
@@ -865,7 +865,7 @@ func remoteDevTriggerRequestFromProject(
 // --detach handshakes) can see the device and the build job immediately.
 func writeDevStatusRemoteBuildRunning(
 	statusPath privateRuntimePath,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	viewerURL string,
 	platform string,
 	platformKey string,
@@ -942,7 +942,7 @@ func installAndLaunchRemoteDevBuild(
 	ctx context.Context,
 	resolver remoteDevBuildDetailResolver,
 	deviceMgr remoteDevInstallLauncher,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	devicePlatform string,
 	remoteBuild remoteDevBuildResult,
 	bundleID *string,
@@ -1225,16 +1225,16 @@ func remoteBuildProgressFromStatus(status *api.RemoteBuildStatusResponse) remote
 func installRemoteDevBuild(
 	ctx context.Context,
 	deviceMgr remoteDevInstaller,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	buildDetail *api.BuildVersionDetail,
 	bundleID string,
 ) (string, time.Duration, error) {
 	start := time.Now()
-	request := mcppkg.DeviceInstallRequest{
+	request := devicesession.DeviceInstallRequest{
 		AppURL:      strings.TrimSpace(buildDetail.DownloadURL),
 		BuildID:     buildDetail.ID,
 		BundleID:    strings.TrimSpace(bundleID),
-		InstallMode: mcppkg.DeviceInstallModeFast,
+		InstallMode: devicesession.DeviceInstallModeFast,
 	}
 
 	ui.PrintInfo("Installing remote build on device...")

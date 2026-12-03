@@ -16,6 +16,7 @@ import (
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/toolcatalog"
 	"github.com/spf13/cobra"
 )
@@ -246,6 +247,11 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 	}
 	sort.Strings(argumentNames)
 	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "investigation." + tool.Name, DomainStatus: "attempted", Properties: map[string]interface{}{"argument_names": argumentNames}})
+	releaseAPIKey, err := auth.PassEnvironmentAPIKey(child)
+	if err != nil {
+		return err
+	}
+	defer releaseAPIKey()
 	err = child.Run()
 	var exitErr *exec.ExitError
 	if tool.Name == "agents.wait" && errors.As(err, &exitErr) {

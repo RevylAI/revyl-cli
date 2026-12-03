@@ -1920,6 +1920,7 @@ func TestProxyWorkerMethodForAction(t *testing.T) {
 		"performance_metrics",
 		"network_requests",
 		"device_logs",
+		"page_logs?cursor=0&limit=100",
 	}
 	for _, action := range getActions {
 		if got := proxyWorkerMethodForAction(action); got != http.MethodGet {

@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/revyl/cli/internal/api"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 const (
@@ -671,7 +671,7 @@ func TestDeviceStopReportsUnsettledAndPartialOutcomes(t *testing.T) {
 			}
 			if tc.all {
 				var batch struct {
-					Results []mcppkg.DeviceSessionStopResult `json:"results"`
+					Results []devicesession.DeviceSessionStopResult `json:"results"`
 				}
 				if err := json.Unmarshal([]byte(output), &batch); err != nil {
 					t.Fatal(err)

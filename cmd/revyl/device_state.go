@@ -2,8 +2,8 @@
 //
 // `revyl device state {list,snapshot,diff,userdefaults,sqlite}` mirrors
 // the MCP tools in internal/mcp/device_tools.go. Both surfaces share
-// the same input/output structs (DeviceStateListOutput etc.) so adding
-// a field threads through once and lands in both.
+// the output structs in internal/devicesession (DeviceStateListOutput etc.)
+// so adding a field threads through once and lands in both.
 
 package main
 
@@ -12,9 +12,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/spf13/cobra"
-
-	mcppkg "github.com/revyl/cli/internal/mcp"
 )
 
 var deviceStateCmd = &cobra.Command{
@@ -43,11 +42,10 @@ var deviceStateListCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-			_, err := cmd.OutOrStdout().Write(body)
+		if handled, err := writeDeviceStateJSONOrFailure(cmd, "list", body); handled || err != nil {
 			return err
 		}
-		var out mcppkg.DeviceStateListOutput
+		var out devicesession.DeviceStateListOutput
 		if err := json.Unmarshal(body, &out); err != nil {
 			return err
 		}
@@ -75,11 +73,10 @@ var deviceStateSnapshotCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-			_, err := cmd.OutOrStdout().Write(body)
+		if handled, err := writeDeviceStateJSONOrFailure(cmd, "snapshot", body); handled || err != nil {
 			return err
 		}
-		var out mcppkg.DeviceStateSnapshotOutput
+		var out devicesession.DeviceStateSnapshotOutput
 		if err := json.Unmarshal(body, &out); err != nil {
 			return err
 		}
@@ -117,11 +114,10 @@ var deviceStateDiffCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-			_, err := cmd.OutOrStdout().Write(body)
+		if handled, err := writeDeviceStateJSONOrFailure(cmd, "diff", body); handled || err != nil {
 			return err
 		}
-		var out mcppkg.DeviceStateDiffOutput
+		var out devicesession.DeviceStateDiffOutput
 		if err := json.Unmarshal(body, &out); err != nil {
 			return err
 		}
@@ -159,11 +155,10 @@ var deviceStateUserDefaultsCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-			_, err := cmd.OutOrStdout().Write(body)
+		if handled, err := writeDeviceStateJSONOrFailure(cmd, "userdefaults read", body); handled || err != nil {
 			return err
 		}
-		var out mcppkg.DeviceStateQueryOutput
+		var out devicesession.DeviceStateQueryOutput
 		if err := json.Unmarshal(body, &out); err != nil {
 			return err
 		}
@@ -216,11 +211,10 @@ var deviceStateSqliteCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-			_, err := cmd.OutOrStdout().Write(body)
+		if handled, err := writeDeviceStateJSONOrFailure(cmd, "sqlite query", body); handled || err != nil {
 			return err
 		}
-		var out mcppkg.DeviceStateQueryOutput
+		var out devicesession.DeviceStateQueryOutput
 		if err := json.Unmarshal(body, &out); err != nil {
 			return err
 		}
@@ -231,13 +225,39 @@ var deviceStateSqliteCmd = &cobra.Command{
 	},
 }
 
+// writeDeviceStateJSONOrFailure writes the response as-is under --json and
+// fails the command when the response reports success: false, so a failed
+// read exits nonzero in both output modes. handled reports that the response
+// was written.
+func writeDeviceStateJSONOrFailure(cmd *cobra.Command, action string, body []byte) (handled bool, err error) {
+	var status struct {
+		Success *bool  `json:"success"`
+		Error   string `json:"error"`
+	}
+	var failure error
+	if json.Unmarshal(body, &status) == nil && status.Success != nil && !*status.Success {
+		reason := status.Error
+		if reason == "" {
+			reason = "the device reported success: false"
+		}
+		failure = fmt.Errorf("%s failed: %s", action, reason)
+	}
+	if jsonOut, _ := cmd.Flags().GetBool("json"); !jsonOut {
+		return false, failure
+	}
+	if _, err := cmd.OutOrStdout().Write(body); err != nil {
+		return true, err
+	}
+	return true, failure
+}
+
 // --- pretty printers ------------------------------------------------------
 //
 // Plain ASCII / minimal markup so output stays scannable when piped to
 // `less` or `grep`. JSON mode (`--json`) is the structured option for
 // programmatic consumption.
 
-func printDeviceStateList(cmd *cobra.Command, out mcppkg.DeviceStateListOutput) error {
+func printDeviceStateList(cmd *cobra.Command, out devicesession.DeviceStateListOutput) error {
 	w := cmd.OutOrStdout()
 	fmt.Fprintln(w, "USERDEFAULTS")
 	if len(out.UserDefaults) == 0 {
@@ -285,7 +305,7 @@ func printDeviceStateList(cmd *cobra.Command, out mcppkg.DeviceStateListOutput) 
 	return nil
 }
 
-func printDeviceStateDiff(cmd *cobra.Command, out mcppkg.DeviceStateDiffOutput) error {
+func printDeviceStateDiff(cmd *cobra.Command, out devicesession.DeviceStateDiffOutput) error {
 	w := cmd.OutOrStdout()
 	fmt.Fprintf(w, "DIFF %s..%s\n", out.FromSnapshotID, out.ToCursor)
 	if len(out.UserDefaults) == 0 && len(out.SQLite) == 0 {
@@ -343,7 +363,7 @@ func printDeviceStateDiff(cmd *cobra.Command, out mcppkg.DeviceStateDiffOutput) 
 	return nil
 }
 
-func printDeviceStateSqlite(cmd *cobra.Command, out mcppkg.DeviceStateQueryOutput) error {
+func printDeviceStateSqlite(cmd *cobra.Command, out devicesession.DeviceStateQueryOutput) error {
 	w := cmd.OutOrStdout()
 	if len(out.Cols) == 0 {
 		fmt.Fprintln(w, "(no columns)")

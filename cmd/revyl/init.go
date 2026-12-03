@@ -1320,7 +1320,7 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 		client := api.NewClientWithDevMode(token, devMode)
 		userInfo, err := client.ValidateAPIKey(ctx)
 		if err == nil {
-			envOverride := os.Getenv("REVYL_API_KEY") != ""
+			envOverride := auth.EnvironmentAPIKeyValue() != ""
 			orgMismatch := configOrgID != "" && userInfo.OrgID != "" && configOrgID != userInfo.OrgID
 
 			if orgMismatch {
@@ -1454,7 +1454,7 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 
 	// Persist the local override so subsequent commands (e.g. revyl dev
 	// launched via syscall.Exec) resolve the browser account, not the env var.
-	if os.Getenv("REVYL_API_KEY") != "" {
+	if auth.EnvironmentAPIKeyValue() != "" {
 		if overrideErr := mgr.SetLocalAuthOverride(); overrideErr != nil {
 			ui.PrintWarning("Could not persist local auth override: %v", overrideErr)
 		}
@@ -3415,7 +3415,7 @@ func sequentialBuildAndUpload(
 			ui.PrintWarning("Upload failed for %s: %v", platform, uploadErr)
 			var apiErr *api.APIError
 			if errors.As(uploadErr, &apiErr) {
-				if apiErr.StatusCode == 401 && os.Getenv("REVYL_API_KEY") != "" {
+				if apiErr.StatusCode == 401 && auth.EnvironmentAPIKeyValue() != "" {
 					ui.PrintDim("  REVYL_API_KEY env var is set — it may point to the wrong org or be revoked.")
 					ui.PrintDim("  Try: unset REVYL_API_KEY && revyl auth login")
 				} else if apiErr.StatusCode == 404 && strings.Contains(apiErr.Detail, "App not found") {
@@ -3729,7 +3729,7 @@ func printWizardBuildResults(results []wizardBuildResult) []string {
 			var apiErr *api.APIError
 			if errors.As(result.Err, &apiErr) {
 				if apiErr.StatusCode == 401 {
-					if os.Getenv("REVYL_API_KEY") != "" {
+					if auth.EnvironmentAPIKeyValue() != "" {
 						ui.PrintDim("  REVYL_API_KEY env var is set — it may point to the wrong org or be revoked.")
 						ui.PrintDim("  Try: unset REVYL_API_KEY && revyl auth login")
 					}
@@ -3814,8 +3814,14 @@ func wizardLaunchDevice(ctx context.Context, cfg *initConfigDraft, devMode bool)
 	}
 
 	// Replace the current process with `revyl dev`
-	env := os.Environ()
+	env, releaseAPIKey, err := auth.ExecEnvironmentWithAPIKey(os.Environ())
+	if err != nil {
+		ui.PrintWarning("Could not pass the Revyl API key to the device session: %v", err)
+		ui.PrintInfo("Run manually: revyl %s", strings.Join(args, " "))
+		return
+	}
 	if err := syscall.Exec(exe, append([]string{"revyl"}, args...), env); err != nil {
+		releaseAPIKey()
 		ui.PrintWarning("Could not launch device session: %v", err)
 		ui.PrintInfo("Run manually: revyl %s", strings.Join(args, " "))
 	}

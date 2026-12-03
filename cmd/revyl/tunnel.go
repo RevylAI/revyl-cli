@@ -24,8 +24,8 @@ import (
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/hotreload"
-	mcppkg "github.com/revyl/cli/internal/mcp"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -136,8 +136,8 @@ type tunnelRun struct {
 	sku       string
 	selectors []tunnelSelector
 	attached  time.Time
-	mgr       *mcppkg.DeviceSessionManager
-	session   *mcppkg.DeviceSession
+	mgr       *devicesession.DeviceSessionManager
+	session   *devicesession.DeviceSession
 	tunnelID  string
 }
 
@@ -276,7 +276,7 @@ func printTunnelActive(cmd *cobra.Command, output tunnelStatusOutput, target str
 }
 
 func tunnelAttachFailure(err error) string {
-	var workerErr *mcppkg.WorkerHTTPError
+	var workerErr *devicesession.WorkerHTTPError
 	if errors.As(err, &workerErr) {
 		switch workerErr.StatusCode {
 		case http.StatusNotFound:
@@ -382,7 +382,7 @@ func (e *tunnelAttachError) Unwrap() error { return e.Err }
 // attachSessionTunnel starts a relay and attaches it to a running iOS or
 // Android session, so the session's selectors reach this machine. The caller
 // owns the returned run and releases it with detachSession.
-func attachSessionTunnel(ctx context.Context, mgr *mcppkg.DeviceSessionManager, session *mcppkg.DeviceSession, selectors []tunnelSelector) (*tunnelRun, error) {
+func attachSessionTunnel(ctx context.Context, mgr *devicesession.DeviceSessionManager, session *devicesession.DeviceSession, selectors []tunnelSelector) (*tunnelRun, error) {
 	run, err := startTunnelRelay(ctx, mgr.APIClient(), session.Platform, selectors)
 	if err != nil {
 		return nil, &tunnelAttachError{Failure: "relay_unavailable", Err: err}

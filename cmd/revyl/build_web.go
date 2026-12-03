@@ -14,7 +14,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -47,7 +47,7 @@ func runWebURLUpload(cmd *cobra.Command, apiKey string) error {
 			return usageErrorf("--%s is not available with --platform web", name)
 		}
 	}
-	webURL, err := mcppkg.NormalizeWebURL(uploadURLFlag)
+	webURL, err := devicesession.NormalizeWebURL(uploadURLFlag)
 	if err != nil {
 		return usageErrorf("--url: %v", err)
 	}

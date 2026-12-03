@@ -9,7 +9,7 @@ import (
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/ui"
 	"github.com/spf13/cobra"
@@ -85,7 +85,7 @@ func sessionWithoutProfilesInsideComputer(session config.AuthoredSession, explic
 
 // prepareStart puts the session profile on a new session's start and reports
 // each status of Revyl's run of it.
-func (r *sessionProfileRuntime) prepareStart(ctx context.Context, opts mcppkg.StartSessionOptions) mcppkg.StartSessionOptions {
+func (r *sessionProfileRuntime) prepareStart(ctx context.Context, opts devicesession.StartSessionOptions) devicesession.StartSessionOptions {
 	if r == nil {
 		return opts
 	}

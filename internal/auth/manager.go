@@ -289,7 +289,7 @@ func (m *Manager) GetCredentials() (*Credentials, error) {
 
 // ResolveCredentials selects credentials and reports environment and Cloud context diagnostics.
 func (m *Manager) ResolveCredentials() (CredentialResolution, error) {
-	envKey, envKeyConfigured := os.LookupEnv("REVYL_API_KEY")
+	envKey, envKeyConfigured := EnvironmentAPIKey()
 	apiKeyEnvironment := classifyAPIKeyEnvironment(envKey, envKeyConfigured)
 	if apiKeyEnvironment != APIKeyEnvironmentPresent {
 		envKey = ""

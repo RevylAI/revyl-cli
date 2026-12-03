@@ -207,11 +207,14 @@ capped at `--limit` with totals.
 `values_truncated` means other values exist and were not read; a secret launch
 key can't be partitioned, because it filters only by whether it was set. Counts are observation counts: the graph doesn't serve
 per-screen run counts. `partial` is true when any graph was truncated, so
-absence is unproven. `atlas compare` remains available for two builds.
+absence is unproven. `atlas compare` remains available for two builds, and it
+refuses a build that isn't a build of `--app`.
 
 `--range` matches the map's time picker: `recent` is the latest 20 builds,
 `1d`, `7d` and `30d` start at UTC midnight that many days ago, and `all`
-removes the window. It can't be combined with `--from`, `--since` or
+removes the window. `--since` takes a positive count of hours or days, such as
+`12h` or `7d`, or an ISO timestamp, and refuses anything else. `--range` can't
+be combined with `--from`, `--since` or
 `--recent-build-limit`. `--os` and `--device` are aliases for `--runtime`
 and `--device-model`. `--build all` with `--branch` or `--branch-id` reads
 every build on that branch; without a branch it still means All branches.
@@ -263,6 +266,7 @@ under `details`.
 `revyl atlas open` accepts the same filters, plus `--test-id`, `--report-id`
 and `--workflow-execution-id`, and opens the map with them applied. A bare
 `--launch KEY` opens as a filter on runs that set the key, shown as `KEY · set`.
+With `--json` it prints `{"url", "opened"}` instead of the link line.
 
 Selected reports can be projected upward with `revyl atlas from-reports --app
 <APP_UUID> --reports <REPORT_UUID>,<REPORT_UUID> --json`. The result retains

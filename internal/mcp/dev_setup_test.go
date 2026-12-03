@@ -13,6 +13,7 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/revyl/cli/internal/auth"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestDevProfileStartsWithoutCredentials(t *testing.T) {
@@ -769,10 +770,7 @@ func TestDevProfileRefreshesCredentialsWithoutResettingSessions(t *testing.T) {
 		t.Fatalf("NewServer() without credentials: %v", err)
 	}
 	sessionManager := server.sessionMgr
-	sessionManager.mu.Lock()
-	sessionManager.sessions[3] = &DeviceSession{Index: 3, SessionID: "existing-session"}
-	sessionManager.activeIndex = 3
-	sessionManager.mu.Unlock()
+	sessionManager.SeedSessionsForTest(3, map[int]*devicesession.DeviceSession{3: {Index: 3, SessionID: "existing-session"}})
 
 	saveServerCredentials(t, &auth.Credentials{
 		APIKey:     "post-startup-api-key",
@@ -796,10 +794,8 @@ func TestDevProfileRefreshesCredentialsWithoutResettingSessions(t *testing.T) {
 	if server.sessionMgr != sessionManager {
 		t.Fatal("credential refresh replaced the device session manager")
 	}
-	sessionManager.mu.RLock()
-	existingSession := sessionManager.sessions[3]
-	activeIndex := sessionManager.activeIndex
-	sessionManager.mu.RUnlock()
+	existingSession := sessionManager.GetSession(3)
+	activeIndex := sessionManager.ActiveIndex()
 	if existingSession == nil || existingSession.SessionID != "existing-session" || activeIndex != 3 {
 		t.Fatalf("session state changed after credential refresh: session=%+v active=%d", existingSession, activeIndex)
 	}

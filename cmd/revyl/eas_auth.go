@@ -8,6 +8,7 @@ import (
 
 	"github.com/mattn/go-isatty"
 
+	"github.com/revyl/cli/internal/repoprocess"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -70,6 +71,7 @@ func ensureExpoEASAuth(cwd string) bool {
 func runEASWhoAmI(cwd string) (string, error) {
 	cmd := exec.Command("npx", "--yes", "eas-cli", "whoami")
 	cmd.Dir = cwd
+	cmd.Env = repoprocess.Environment(os.Environ())
 	output, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(output)), err
 }
@@ -77,6 +79,7 @@ func runEASWhoAmI(cwd string) (string, error) {
 func runEASLoginInteractive(cwd string) error {
 	cmd := exec.Command("npx", "--yes", "eas-cli", "login")
 	cmd.Dir = cwd
+	cmd.Env = repoprocess.Environment(os.Environ())
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

@@ -463,3 +463,72 @@ func TestAtlasGuideListsFiltersAmongTheFirstCommands(t *testing.T) {
 		}
 	}
 }
+func TestAtlasOpenJSONPrintsTheLinkItOpened(t *testing.T) {
+	resetAtlasFilterGlobals(t)
+	t.Cleanup(func() { atlasJSON = false })
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake browser is a shell script")
+	}
+	const appID = "11111111-1111-4111-8111-111111111111"
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/apps/" + appID:
+			_ = json.NewEncoder(w).Encode(api.App{ID: appID})
+		case "/api/v1/apps/" + appID + "/builds":
+			_, _ = w.Write([]byte(`{"items":[],"total":0}`))
+		default:
+			t.Errorf("unexpected request: %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer backend.Close()
+	t.Setenv("REVYL_API_KEY", "fixture-key")
+	t.Setenv("REVYL_BACKEND_URL", backend.URL)
+	browserDir := t.TempDir()
+	for _, name := range []string{"open", "xdg-open"} {
+		if err := os.WriteFile(filepath.Join(browserDir, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", browserDir)
+
+	cmd := newAtlasGraphFamilyCommand("open", runAtlasOpen)
+	var stdout strings.Builder
+	cmd.SetOut(&stdout)
+	cmd.SetArgs([]string{"--app", appID, "--json"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	var result struct {
+		URL    string `json:"url"`
+		Opened bool   `json:"opened"`
+	}
+	if err := json.Unmarshal([]byte(stdout.String()), &result); err != nil {
+		t.Fatalf("--json wrote no JSON object: %v %q", err, stdout.String())
+	}
+	if !strings.Contains(result.URL, "/apps/"+appID+"/atlas") || !result.Opened {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+func TestAtlasSinceAcceptsRelativeAndISOTimesAndRefusesTheRest(t *testing.T) {
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	for value, want := range map[string]string{
+		"7d":                   "2026-11-23T12:00:00Z",
+		"12H":                  "2026-11-30T00:00:00Z",
+		"2026-11-01":           "2026-11-01",
+		"2026-11-01T08:00:00Z": "2026-11-01T08:00:00Z",
+	} {
+		got, err := atlasSinceToTime(value, now)
+		if err != nil || got != want {
+			t.Errorf("atlasSinceToTime(%q) = %q, %v; want %q", value, got, err, want)
+		}
+	}
+	for _, value := range []string{"banana", "0d", "-1d", "7w", "d", "1.5h"} {
+		if got, err := atlasSinceToTime(value, now); err == nil {
+			t.Errorf("atlasSinceToTime(%q) accepted %q", value, got)
+		}
+	}
+}

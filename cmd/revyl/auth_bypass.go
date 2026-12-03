@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -81,7 +81,7 @@ func (r *authBypassRuntime) LaunchVarKeys() []string {
 
 // FireDeepLink asks the existing worker proxy to resolve and open the auth
 // template with launch variables already attached to the session.
-func (r *authBypassRuntime) FireDeepLink(ctx context.Context, requester workerSessionRequester, session *mcppkg.DeviceSession) error {
+func (r *authBypassRuntime) FireDeepLink(ctx context.Context, requester workerSessionRequester, session *devicesession.DeviceSession) error {
 	if r == nil {
 		return nil
 	}
@@ -105,8 +105,8 @@ func (r *authBypassRuntime) FireDeepLink(ctx context.Context, requester workerSe
 
 // openURLAfterLaunch opens a literal URL or delegates template resolution to
 // the existing backend worker proxy.
-func openURLAfterLaunch(ctx context.Context, requester workerSessionRequester, session *mcppkg.DeviceSession, urlOrTemplate string) error {
-	return mcppkg.OpenURLAfterLaunch(ctx, requester, session, urlOrTemplate)
+func openURLAfterLaunch(ctx context.Context, requester workerSessionRequester, session *devicesession.DeviceSession, urlOrTemplate string) error {
+	return devicesession.OpenURLAfterLaunch(ctx, requester, session, urlOrTemplate)
 }
 
 // authBypassPublicError converts an internal failure into a secret-free message.
@@ -124,7 +124,7 @@ func authBypassPublicError(err error) string {
 		return "auth bypass deep link request timed out"
 	}
 
-	var workerErr *mcppkg.WorkerHTTPError
+	var workerErr *devicesession.WorkerHTTPError
 	if errors.As(err, &workerErr) {
 		return fmt.Sprintf(
 			"auth bypass deep link failed to open (worker status %d)",
@@ -197,7 +197,7 @@ func cloneAuthoredAuthBypass(cfg *config.AuthoredAuthBypass) *config.AuthoredAut
 
 // fireAuthBypassAfterLaunch re-authenticates the app after a (re)launch or
 // session reuse. Warn-only: an auth failure should never kill the dev loop.
-func fireAuthBypassAfterLaunch(ctx context.Context, requester workerSessionRequester, session *mcppkg.DeviceSession) {
+func fireAuthBypassAfterLaunch(ctx context.Context, requester workerSessionRequester, session *devicesession.DeviceSession) {
 	if devAuthBypass == nil {
 		return
 	}
@@ -210,7 +210,7 @@ func fireAuthBypassAfterLaunch(ctx context.Context, requester workerSessionReque
 // options while preserving explicit and inherited launch variables.
 // Session-start callers fire the deep-link template after the app is ready
 // through the worker proxy so secret values never cross into the CLI.
-func applyAuthBypassSessionDefaults(_ context.Context, opts mcppkg.StartSessionOptions) mcppkg.StartSessionOptions {
+func applyAuthBypassSessionDefaults(_ context.Context, opts devicesession.StartSessionOptions) devicesession.StartSessionOptions {
 	if devAuthBypass == nil {
 		return opts
 	}

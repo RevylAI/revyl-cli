@@ -16,6 +16,7 @@ import (
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/buildselection"
 	"github.com/revyl/cli/internal/config"
@@ -1424,7 +1425,7 @@ func runSinglePlatformBuild(cmd *cobra.Command, cfg *config.ProjectConfig, confi
 			if info.OrgID != configOrgID {
 				ui.PrintError("Org mismatch: authenticated as %s (org %s) but config is bound to org %s",
 					info.Email, info.OrgID, configOrgID)
-				if os.Getenv("REVYL_API_KEY") != "" {
+				if auth.EnvironmentAPIKeyValue() != "" {
 					ui.PrintInfo("Run 'revyl auth login' to switch accounts, or unset REVYL_API_KEY.")
 				} else {
 					ui.PrintInfo("Run 'revyl auth login' to switch orgs, or 'revyl init --force' to rebind.")
@@ -1585,7 +1586,7 @@ func runSinglePlatformBuild(cmd *cobra.Command, cfg *config.ProjectConfig, confi
 
 	if err != nil {
 		ui.PrintError("Upload failed: %v", err)
-		if os.Getenv("REVYL_API_KEY") != "" {
+		if auth.EnvironmentAPIKeyValue() != "" {
 			ui.PrintDim("Note: REVYL_API_KEY env var is set and overrides stored credentials.")
 		}
 		return err

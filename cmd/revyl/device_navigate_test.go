@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/revyl/cli/internal/api"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func intPtr(value int) *int { return &value }
@@ -60,8 +60,8 @@ func TestNavigateDeviceCanonicalActionAndSingleRequest(t *testing.T) {
 					fmt.Fprintln(w, body+"}")
 				}))
 				t.Cleanup(backend.Close)
-				manager := mcppkg.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
-				session := &mcppkg.DeviceSession{Index: mcppkg.UnattachedSessionIndex, SessionID: flowSessionID, WorkflowRunID: flowWorkflowRunID, Platform: platform}
+				manager := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
+				session := &devicesession.DeviceSession{Index: devicesession.UnattachedSessionIndex, SessionID: flowSessionID, WorkflowRunID: flowWorkflowRunID, Platform: platform}
 				statusCode, err := navigateDeviceResult(context.Background(), manager, session, url)
 				if calls != 1 {
 					t.Fatalf("navigation submitted %d requests, want one", calls)

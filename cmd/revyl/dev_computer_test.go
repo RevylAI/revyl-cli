@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/revyl/cli/internal/api"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/testutil"
 )
 
@@ -56,7 +56,7 @@ func TestResolveDevComputerTargetPlacesTheDevice(t *testing.T) {
 }
 
 func TestDevComputerStartOptionsHostTheSelectedBuildInsideTheComputer(t *testing.T) {
-	standalone := mcppkg.StartSessionOptions{
+	standalone := devicesession.StartSessionOptions{
 		Platform:       "ios",
 		AppID:          "app-1",
 		BuildVersionID: "build-1",
@@ -69,7 +69,7 @@ func TestDevComputerStartOptionsHostTheSelectedBuildInsideTheComputer(t *testing
 
 	hosted := devComputerTarget{SessionID: devTestComputerID, Local: true}.startOptions(standalone)
 
-	want := mcppkg.StartSessionOptions{
+	want := devicesession.StartSessionOptions{
 		Platform:          "ios",
 		AppID:             "app-1",
 		BuildVersionID:    "build-1",
@@ -79,7 +79,7 @@ func TestDevComputerStartOptionsHostTheSelectedBuildInsideTheComputer(t *testing
 	if fmt.Sprintf("%+v", hosted) != fmt.Sprintf("%+v", want) {
 		t.Fatalf("hosted start = %+v, want %+v", hosted, want)
 	}
-	if err := mcppkg.ValidateComputerSessionStart(hosted, "ios", devTestComputerID); err != nil {
+	if err := devicesession.ValidateComputerSessionStart(hosted, "ios", devTestComputerID); err != nil {
 		t.Fatalf("hosted start refused: %v", err)
 	}
 	if got := (devComputerTarget{}).startOptions(standalone); fmt.Sprintf("%+v", got) != fmt.Sprintf("%+v", standalone) {

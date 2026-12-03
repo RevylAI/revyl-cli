@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/revyl/cli/internal/api"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/spf13/cobra"
 )
 
@@ -83,7 +83,7 @@ func applyDeviceDisplaySetting(cmd *cobra.Command, action string, requestFor fun
 	if err != nil {
 		return err
 	}
-	return mcppkg.EnsureWorkerActionSucceeded(body, action)
+	return devicesession.EnsureWorkerActionSucceeded(body, action)
 }
 
 func init() {

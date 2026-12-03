@@ -66,6 +66,22 @@ func TestRunnerRunContextUsesWorkingDirectoryAndInvocationEnvironment(t *testing
 	}
 }
 
+func TestRunnerRunContextLeavesTheRevylAPIKeyOutOfRepositoryCommands(t *testing.T) {
+	t.Setenv("REVYL_API_KEY", "revyl_sk_parent")
+
+	var lines []string
+	err := NewRunner(t.TempDir()).RunContext(context.Background(), runnerTestHelperCommand(t, "revyl-api-key"), RunOptions{}, func(line string) {
+		lines = append(lines, line)
+	})
+	if err != nil {
+		t.Fatalf("RunContext() error = %v", err)
+	}
+
+	if !slices.Equal(lines, []string{"REVYL_API_KEY present=false"}) {
+		t.Fatalf("output = %q, want the key absent from the command's environment", lines)
+	}
+}
+
 func TestRunnerRunPreservesCompatibility(t *testing.T) {
 	var lines []string
 	if err := NewRunner(t.TempDir()).Run(runnerTestHelperCommand(t, "output"), func(line string) {
@@ -257,6 +273,9 @@ func TestRunnerHelperProcess(t *testing.T) {
 		_, _ = os.Stdout.WriteString(os.Getenv("REVYL_RUNNER_UNCHANGED") + "\n")
 		_, _ = os.Stdout.WriteString(os.Getenv("REVYL_RUNNER_INHERITED") + "\n")
 		_, _ = os.Stdout.WriteString(os.Getenv("REVYL_RUNNER_ADDED") + "\n")
+	case "revyl-api-key":
+		_, present := os.LookupEnv("REVYL_API_KEY")
+		_, _ = fmt.Fprintf(os.Stdout, "REVYL_API_KEY present=%t\n", present)
 	case "output":
 		_, _ = os.Stdout.WriteString("first\nsecond\n")
 	case "long-lines":

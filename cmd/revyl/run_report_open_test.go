@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/agentinfo"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -20,6 +21,7 @@ func TestResolveRunOpen(t *testing.T) {
 		outputJSON    bool
 		githubActions bool
 		browserOK     bool
+		agent         bool
 		want          bool
 	}{
 		{name: "human blocking run opens by default", browserOK: true, want: true},
@@ -31,6 +33,8 @@ func TestResolveRunOpen(t *testing.T) {
 		{name: "json never opens", outputJSON: true, openChanged: true, open: true, browserOK: true},
 		{name: "github actions never opens", githubActions: true, openChanged: true, open: true, browserOK: true},
 		{name: "headless never opens", openChanged: true, open: true},
+		{name: "agent run does not open by default", agent: true, browserOK: true},
+		{name: "agent run opens when it asks", agent: true, openChanged: true, open: true, browserOK: true, want: true},
 	}
 
 	for _, test := range tests {
@@ -53,6 +57,10 @@ func TestResolveRunOpen(t *testing.T) {
 			runOutputJSON = test.outputJSON
 			runGitHubActions = test.githubActions
 			runReportBrowserSupportedFn = func() bool { return test.browserOK }
+			clearDetectedAgent(t)
+			if test.agent {
+				t.Setenv("CLAUDECODE", "1")
+			}
 
 			cmd := &cobra.Command{Use: "run"}
 			cmd.Flags().Bool("open", false, "")
@@ -106,4 +114,22 @@ func TestOpenCompletedRunReport(t *testing.T) {
 	if warning != "" {
 		t.Fatalf("empty report URL warning = %q", warning)
 	}
+}
+
+// clearDetectedAgent makes the test process look like a person at a terminal
+// rather than the coding agent that may be running the tests.
+func clearDetectedAgent(t *testing.T) {
+	t.Helper()
+	for _, name := range agentinfo.EnvironmentVariables {
+		t.Setenv(name, "")
+	}
+}
+
+// allowBrowser makes the test process look like a terminal with a display.
+func allowBrowser(t *testing.T) {
+	t.Helper()
+	original := runReportBrowserSupportedFn
+	t.Cleanup(func() { runReportBrowserSupportedFn = original })
+	runReportBrowserSupportedFn = func() bool { return true }
+	clearDetectedAgent(t)
 }

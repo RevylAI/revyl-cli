@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/revyl/cli/internal/repoprocess"
 	"gopkg.in/yaml.v3"
 )
 
@@ -1189,6 +1190,7 @@ func (s BuildSystem) IsRebuildOnly() bool {
 func ListXcodeSchemes(dir string) ([]string, error) {
 	cmd := exec.Command("xcodebuild", "-list")
 	cmd.Dir = dir
+	cmd.Env = repoprocess.Environment(os.Environ())
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("xcodebuild -list failed: %w", err)

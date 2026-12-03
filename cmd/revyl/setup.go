@@ -22,7 +22,7 @@ import (
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/build"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -84,7 +84,7 @@ func dialSetupCheckAddress(ctx context.Context, network, address string) (net.Co
 	} else if addresses, err = setupLookupHostAddresses(ctx, "ip", host); err != nil {
 		return nil, err
 	}
-	if len(addresses) == 0 || slices.ContainsFunc(addresses, func(address netip.Addr) bool { return mcppkg.IsNonPublicWebAddress(address.Unmap()) }) {
+	if len(addresses) == 0 || slices.ContainsFunc(addresses, func(address netip.Addr) bool { return devicesession.IsNonPublicWebAddress(address.Unmap()) }) {
 		return nil, errSetupNonPublicAddress
 	}
 	return setupDialCheckedAddress(ctx, network, net.JoinHostPort(addresses[0].Unmap().String(), port))
@@ -449,9 +449,9 @@ func setupCheckDisplayURL(output setupCheckURLOutput) string {
 }
 
 func checkSetupURL(ctx context.Context, raw string, client *http.Client) setupCheckURLOutput {
-	normalized, err := mcppkg.NormalizeWebURL(raw)
+	normalized, err := devicesession.NormalizeWebURL(raw)
 	if err != nil {
-		if mcppkg.IsNonPublicWebURL(err) {
+		if devicesession.IsNonPublicWebURL(err) {
 			return setupCheckURLOutput{Outcome: "private_address", Hint: setupPrivateAddressHint}
 		}
 		return setupCheckURLOutput{Outcome: "invalid_url", Hint: err.Error()}

@@ -20,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/agentinfo"
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/billingstatus"
@@ -103,8 +104,9 @@ func warnDeprecatedWholeTestRetries(cmd *cobra.Command) {
 }
 
 // resolveRunOpen determines whether a completed report should auto-open.
-// Reports open by default only for blocking human-terminal runs. Explicit
-// --no-open wins over --open, and machine/headless invocations never open.
+// Reports open by default only for blocking runs a person started at a
+// terminal. Explicit --no-open wins over --open, and machine/headless
+// invocations never open.
 func resolveRunOpen(cmd *cobra.Command, flagValue bool) bool {
 	if runNoWait || runOutputJSON || runGitHubActions || !runReportBrowserSupportedFn() {
 		return false
@@ -115,7 +117,14 @@ func resolveRunOpen(cmd *cobra.Command, flagValue bool) bool {
 	if cmd != nil && cmd.Flags().Changed("open") {
 		return flagValue
 	}
-	return true
+	return browserOpensUnasked()
+}
+
+// browserOpensUnasked reports whether a command may open a browser its caller
+// did not ask for with --open: only for a person at a terminal that can show
+// one, never for a coding agent, CI or a headless machine.
+func browserOpensUnasked() bool {
+	return runReportBrowserSupportedFn() && agentinfo.Detect().Name == ""
 }
 
 func runReportBrowserSupported() bool {

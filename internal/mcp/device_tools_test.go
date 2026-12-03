@@ -16,19 +16,15 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestResolveCoords_Validation(t *testing.T) {
-	mgr := &DeviceSessionManager{
-		sessions:    make(map[int]*DeviceSession),
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-		nextIndex:   1,
-	}
-	mgr.sessions[0] = &DeviceSession{
+	mgr := seededManager(nil, "", 0, make(map[int]*devicesession.DeviceSession))
+	mgr.SeedSessionsForTest(mgr.ActiveIndex(), map[int]*devicesession.DeviceSession{0: {
 		Index: 0, SessionID: "test", Platform: "android",
 		IdleTimeout: 5 * time.Minute, StartedAt: time.Now(), LastActivity: time.Now(),
-	}
+	}})
 	srv := &Server{
 		sessionMgr: mgr,
 	}
@@ -158,19 +154,14 @@ func TestHandleDeviceNavigatePreservesURLAndSurfacesWorkerFailure(t *testing.T) 
 	}))
 	defer server.Close()
 
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-api-key", server.URL),
-		sessions: map[int]*DeviceSession{
-			0: {
-				Index:         0,
-				SessionID:     "session-1",
-				WorkflowRunID: "wf-1",
-				Platform:      "android",
-			},
+	mgr := seededManager(api.NewClientWithBaseURL("test-api-key", server.URL), "", 0, map[int]*devicesession.DeviceSession{
+		0: {
+			Index:         0,
+			SessionID:     "session-1",
+			WorkflowRunID: "wf-1",
+			Platform:      "android",
 		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-	}
+	})
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleDeviceNavigate(
@@ -194,11 +185,7 @@ func TestHandleDeviceNavigatePreservesURLAndSurfacesWorkerFailure(t *testing.T) 
 
 func TestResolveCoords_TargetRequiresSession(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{
-			sessions:    make(map[int]*DeviceSession),
-			idleTimers:  make(map[int]*time.Timer),
-			activeIndex: -1,
-		},
+		sessionMgr: seededManager(nil, "", -1, make(map[int]*devicesession.DeviceSession)),
 	}
 
 	_, err := srv.resolveCoords(context.Background(), "Sign In button", nil, nil, nil, "")
@@ -286,7 +273,7 @@ func TestHandleStopDeviceSession_AllHydratesFromBackend(t *testing.T) {
 	}))
 	defer apiServer.Close()
 
-	mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())
+	mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleStopDeviceSession(context.Background(), nil, StopDeviceSessionInput{All: true})
@@ -308,7 +295,7 @@ func TestHandleListDeviceSessions_SyncsFromBackend(t *testing.T) {
 	apiServer := newSessionSyncTestServer(t)
 	defer apiServer.Close()
 
-	mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())
+	mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleListDeviceSessions(context.Background(), nil, ListDeviceSessionsInput{})
@@ -332,11 +319,20 @@ func TestHandleListDeviceSessions_SyncsFromBackend(t *testing.T) {
 func TestHandleListDeviceSessions_FallsBackToPersistedCache(t *testing.T) {
 	tmpDir := t.TempDir()
 	now := time.Now()
-	state := persistedState{
+	type persistedSessionRef struct {
+		SessionID     string `json:"session_id,omitempty"`
+		WorkflowRunID string `json:"workflow_run_id,omitempty"`
+	}
+	state := struct {
+		Active   int                            `json:"active"`
+		NextIdx  int                            `json:"next_index"`
+		Selected *persistedSessionRef           `json:"selected,omitempty"`
+		Sessions []*devicesession.DeviceSession `json:"sessions"`
+	}{
 		Active:   0,
 		NextIdx:  1,
 		Selected: &persistedSessionRef{SessionID: "persisted-sess-1", WorkflowRunID: "wf-persisted"},
-		Sessions: []*DeviceSession{
+		Sessions: []*devicesession.DeviceSession{
 			{
 				Index:         0,
 				SessionID:     "persisted-sess-1",
@@ -362,7 +358,7 @@ func TestHandleListDeviceSessions_FallsBackToPersistedCache(t *testing.T) {
 		t.Fatalf("write persisted session file: %v", writeErr)
 	}
 
-	mgr := NewDeviceSessionManager(nil, tmpDir)
+	mgr := devicesession.NewDeviceSessionManager(nil, tmpDir)
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, callErr := srv.handleListDeviceSessions(context.Background(), nil, ListDeviceSessionsInput{})
@@ -381,7 +377,7 @@ func TestHandleGetSessionInfo_SyncsBeforeResolve(t *testing.T) {
 	apiServer := newSessionSyncTestServer(t)
 	defer apiServer.Close()
 
-	mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())
+	mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir())
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleGetSessionInfo(context.Background(), nil, GetSessionInfoInput{})
@@ -403,7 +399,7 @@ func TestHandleGetSessionInfo_SyncsBeforeResolve(t *testing.T) {
 }
 
 func TestHandleGetSessionInfo_NoSessionAfterSyncFallback(t *testing.T) {
-	mgr := NewDeviceSessionManager(nil, t.TempDir())
+	mgr := devicesession.NewDeviceSessionManager(nil, t.TempDir())
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleGetSessionInfo(context.Background(), nil, GetSessionInfoInput{})
@@ -427,7 +423,7 @@ func TestHandleDeviceDoctor_IncludesMCPRuntimeChecks(t *testing.T) {
 
 	srv := &Server{
 		apiClient:  api.NewClientWithBaseURL("test-api-key", apiServer.URL),
-		sessionMgr: NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir()),
+		sessionMgr: devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), t.TempDir()),
 		version:    "dev",
 		devMode:    true,
 		workDir:    t.TempDir(),
@@ -462,23 +458,18 @@ func TestDevLoopActionGuard_DoesNotGateActionsWhenActive(t *testing.T) {
 	}))
 	defer apiServer.Close()
 
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-api-key", apiServer.URL),
-		sessions: map[int]*DeviceSession{
-			0: {
-				Index:         0,
-				SessionID:     "sess-1",
-				WorkflowRunID: "wf-1",
-				WorkerBaseURL: "https://worker.example",
-				Platform:      "ios",
-				StartedAt:     now,
-				LastActivity:  now,
-				IdleTimeout:   5 * time.Minute,
-			},
+	mgr := seededManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), "", 0, map[int]*devicesession.DeviceSession{
+		0: {
+			Index:         0,
+			SessionID:     "sess-1",
+			WorkflowRunID: "wf-1",
+			WorkerBaseURL: "https://worker.example",
+			Platform:      "ios",
+			StartedAt:     now,
+			LastActivity:  now,
+			IdleTimeout:   5 * time.Minute,
 		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-	}
+	})
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleDeviceTap(context.Background(), nil, DeviceTapInput{Target: "Continue button"})
@@ -507,23 +498,18 @@ func TestHandleDeviceTap_CoordinatesUseTapEndpoint(t *testing.T) {
 	}))
 	defer apiServer.Close()
 
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-api-key", apiServer.URL),
-		sessions: map[int]*DeviceSession{
-			0: {
-				Index:         0,
-				SessionID:     "sess-coords",
-				WorkflowRunID: "wf-coords",
-				WorkerBaseURL: "https://worker.example",
-				Platform:      "ios",
-				StartedAt:     now,
-				LastActivity:  now,
-				IdleTimeout:   5 * time.Minute,
-			},
+	mgr := seededManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), "", 0, map[int]*devicesession.DeviceSession{
+		0: {
+			Index:         0,
+			SessionID:     "sess-coords",
+			WorkflowRunID: "wf-coords",
+			WorkerBaseURL: "https://worker.example",
+			Platform:      "ios",
+			StartedAt:     now,
+			LastActivity:  now,
+			IdleTimeout:   5 * time.Minute,
 		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-	}
+	})
 	srv := &Server{sessionMgr: mgr}
 	x, y := 120, 240
 
@@ -555,23 +541,18 @@ func TestDevLoopActionGuard_InactiveDevLoopDoesNotGateActions(t *testing.T) {
 	}))
 	defer apiServer.Close()
 
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-api-key", apiServer.URL),
-		sessions: map[int]*DeviceSession{
-			0: {
-				Index:         0,
-				SessionID:     "sess-3",
-				WorkflowRunID: "wf-3",
-				WorkerBaseURL: "https://worker.example",
-				Platform:      "ios",
-				StartedAt:     now,
-				LastActivity:  now,
-				IdleTimeout:   5 * time.Minute,
-			},
+	mgr := seededManager(api.NewClientWithBaseURL("test-api-key", apiServer.URL), "", 0, map[int]*devicesession.DeviceSession{
+		0: {
+			Index:         0,
+			SessionID:     "sess-3",
+			WorkflowRunID: "wf-3",
+			WorkerBaseURL: "https://worker.example",
+			Platform:      "ios",
+			StartedAt:     now,
+			LastActivity:  now,
+			IdleTimeout:   5 * time.Minute,
 		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-	}
+	})
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleDeviceTap(context.Background(), nil, DeviceTapInput{Target: "Continue button"})
@@ -585,7 +566,7 @@ func TestDevLoopActionGuard_InactiveDevLoopDoesNotGateActions(t *testing.T) {
 
 func TestInputValidation_StartDeviceSession(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{},
+		sessionMgr: seededManager(nil, "", 0, nil),
 	}
 
 	tests := []struct {
@@ -660,13 +641,9 @@ func TestStartDeviceSessionBrowserPolicy(t *testing.T) {
 				opened = append(opened, url)
 				return nil
 			}
-			mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", apiServer.URL), t.TempDir())
+			mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", apiServer.URL), t.TempDir())
 			t.Cleanup(func() {
-				mgr.mu.Lock()
-				defer mgr.mu.Unlock()
-				for _, timer := range mgr.idleTimers {
-					timer.Stop()
-				}
+				mgr.StopIdleTimersForTest()
 			})
 			server := &Server{sessionMgr: mgr, experimentalWorkspace: tc.workspace}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -712,13 +689,9 @@ func TestStartDeviceSessionSendsLaunchEnv(t *testing.T) {
 		}
 	}))
 	defer apiServer.Close()
-	mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", apiServer.URL), t.TempDir())
+	mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", apiServer.URL), t.TempDir())
 	t.Cleanup(func() {
-		mgr.mu.Lock()
-		defer mgr.mu.Unlock()
-		for _, timer := range mgr.idleTimers {
-			timer.Stop()
-		}
+		mgr.StopIdleTimersForTest()
 	})
 	server := &Server{sessionMgr: mgr}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -783,13 +756,9 @@ func TestStartDeviceSessionSendsTheRequestedDeviceModelAndOSVersion(t *testing.T
 				}
 			}))
 			defer apiServer.Close()
-			mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", apiServer.URL), t.TempDir())
+			mgr := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", apiServer.URL), t.TempDir())
 			t.Cleanup(func() {
-				mgr.mu.Lock()
-				defer mgr.mu.Unlock()
-				for _, timer := range mgr.idleTimers {
-					timer.Stop()
-				}
+				mgr.StopIdleTimersForTest()
 			})
 			server := &Server{sessionMgr: mgr}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -823,7 +792,7 @@ func TestStartDeviceSessionSendsTheRequestedDeviceModelAndOSVersion(t *testing.T
 
 func TestInputValidation_StartDeviceSession_RejectsConflictingArtifactInputs(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{},
+		sessionMgr: seededManager(nil, "", 0, nil),
 	}
 
 	_, output, err := srv.handleStartDeviceSession(context.Background(), nil, StartDeviceSessionInput{
@@ -844,7 +813,7 @@ func TestInputValidation_StartDeviceSession_RejectsConflictingArtifactInputs(t *
 
 func TestInputValidation_DeviceType_TextRequired(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{},
+		sessionMgr: seededManager(nil, "", 0, nil),
 	}
 
 	_, output, err := srv.handleDeviceType(context.Background(), nil, DeviceTypeInput{
@@ -865,7 +834,7 @@ func TestInputValidation_DeviceType_TextRequired(t *testing.T) {
 
 func TestInputValidation_DeviceSwipe_DirectionRequired(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{},
+		sessionMgr: seededManager(nil, "", 0, nil),
 	}
 
 	_, output, err := srv.handleDeviceSwipe(context.Background(), nil, DeviceSwipeInput{
@@ -886,7 +855,7 @@ func TestInputValidation_DeviceSwipe_DirectionRequired(t *testing.T) {
 
 func TestInputValidation_InstallApp_RequiresInput(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{},
+		sessionMgr: seededManager(nil, "", 0, nil),
 	}
 
 	_, output, err := srv.handleInstallApp(context.Background(), nil, InstallAppInput{
@@ -905,7 +874,7 @@ func TestInputValidation_InstallApp_RequiresInput(t *testing.T) {
 
 func TestInputValidation_InstallApp_RejectsConflictingInputs(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{},
+		sessionMgr: seededManager(nil, "", 0, nil),
 	}
 
 	_, output, err := srv.handleInstallApp(context.Background(), nil, InstallAppInput{
@@ -952,23 +921,18 @@ func TestHandleInstallApp_ResolvesBuildVersionAndTrimsBundleHint(t *testing.T) {
 	}))
 	defer server.Close()
 
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-api-key", server.URL),
-		sessions: map[int]*DeviceSession{
-			0: {
-				Index:         0,
-				SessionID:     "sess-install-1",
-				WorkflowRunID: "wf-install-1",
-				WorkerBaseURL: "https://worker.example",
-				Platform:      "ios",
-				StartedAt:     now,
-				LastActivity:  now,
-				IdleTimeout:   5 * time.Minute,
-			},
+	mgr := seededManager(api.NewClientWithBaseURL("test-api-key", server.URL), "", 0, map[int]*devicesession.DeviceSession{
+		0: {
+			Index:         0,
+			SessionID:     "sess-install-1",
+			WorkflowRunID: "wf-install-1",
+			WorkerBaseURL: "https://worker.example",
+			Platform:      "ios",
+			StartedAt:     now,
+			LastActivity:  now,
+			IdleTimeout:   5 * time.Minute,
 		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-	}
+	})
 	srv := &Server{
 		apiClient:  api.NewClientWithBaseURL("test-api-key", server.URL),
 		sessionMgr: mgr,
@@ -997,7 +961,7 @@ func TestHandleInstallApp_ResolvesBuildVersionAndTrimsBundleHint(t *testing.T) {
 
 func TestInputValidation_DeviceDownloadFile_RequiresTrimmedURL(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{},
+		sessionMgr: seededManager(nil, "", 0, nil),
 	}
 
 	_, output, err := srv.handleDeviceDownloadFile(context.Background(), nil, DeviceDownloadFileInput{
@@ -1016,7 +980,7 @@ func TestInputValidation_DeviceDownloadFile_RequiresTrimmedURL(t *testing.T) {
 
 func TestHandleDeviceDownloadFile_TrimsURLAndFilename(t *testing.T) {
 	now := time.Now()
-	var capturedDownloadReq DeviceDownloadFileRequest
+	var capturedDownloadReq devicesession.DeviceDownloadFileRequest
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -1032,23 +996,18 @@ func TestHandleDeviceDownloadFile_TrimsURLAndFilename(t *testing.T) {
 	}))
 	defer server.Close()
 
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-api-key", server.URL),
-		sessions: map[int]*DeviceSession{
-			0: {
-				Index:         0,
-				SessionID:     "sess-download-1",
-				WorkflowRunID: "wf-download-1",
-				WorkerBaseURL: "https://worker.example",
-				Platform:      "android",
-				StartedAt:     now,
-				LastActivity:  now,
-				IdleTimeout:   5 * time.Minute,
-			},
+	mgr := seededManager(api.NewClientWithBaseURL("test-api-key", server.URL), "", 0, map[int]*devicesession.DeviceSession{
+		0: {
+			Index:         0,
+			SessionID:     "sess-download-1",
+			WorkflowRunID: "wf-download-1",
+			WorkerBaseURL: "https://worker.example",
+			Platform:      "android",
+			StartedAt:     now,
+			LastActivity:  now,
+			IdleTimeout:   5 * time.Minute,
 		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-	}
+	})
 	srv := &Server{sessionMgr: mgr}
 
 	_, output, err := srv.handleDeviceDownloadFile(context.Background(), nil, DeviceDownloadFileInput{
@@ -1077,7 +1036,7 @@ func TestHandleDeviceDownloadFile_TrimsURLAndFilename(t *testing.T) {
 
 func TestInputValidation_LaunchApp_EmptyBundleIDResolvesSession(t *testing.T) {
 	srv := &Server{
-		sessionMgr: &DeviceSessionManager{},
+		sessionMgr: seededManager(nil, "", 0, nil),
 	}
 
 	_, output, err := srv.handleLaunchApp(context.Background(), nil, LaunchAppInput{

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestHandleDeviceNavigateCanonicalActionAndSingleRequest(t *testing.T) {
@@ -51,9 +52,8 @@ func TestHandleDeviceNavigateCanonicalActionAndSingleRequest(t *testing.T) {
 					fmt.Fprintf(w, `{"success":%t,"action":%q,"error":"navigation rejected"}`, tc.success, tc.action)
 				}))
 				t.Cleanup(backend.Close)
-				manager := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
-				manager.sessions[0] = &DeviceSession{Index: 0, SessionID: startIDSessionID, WorkflowRunID: startIDWorkflowRunID, Platform: platform}
-				manager.activeIndex = 0
+				manager := devicesession.NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", backend.URL), "")
+				manager.SeedSessionsForTest(0, map[int]*devicesession.DeviceSession{0: {Index: 0, SessionID: startIDSessionID, WorkflowRunID: startIDWorkflowRunID, Platform: platform}})
 				t.Cleanup(func() { manager.StopIdleTimer(0) })
 				server := &Server{sessionMgr: manager}
 				_, output, err := server.handleDeviceNavigate(context.Background(), nil, DeviceNavigateInput{URL: url})

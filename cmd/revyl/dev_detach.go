@@ -14,7 +14,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/agentinfo"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/devloop"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -109,6 +111,9 @@ type devDetachHandshake struct {
 func shouldAutoOpenViewer(cmd *cobra.Command, cwd string) bool {
 	configPath := filepath.Join(cwd, ".revyl", "config.yaml")
 	if !effectiveDevOpenBrowser(cmd, configPath) {
+		return false
+	}
+	if !cmd.Flags().Changed("open") && agentinfo.Detect().Name != "" {
 		return false
 	}
 	if os.Getenv("CI") != "" || os.Getenv("SSH_CONNECTION") != "" {
@@ -231,7 +236,13 @@ func spawnDetachedDevLoopWithArgs(cmd *cobra.Command, cwd string, childArgs, chi
 	child.Stdout = logFile
 	child.Stderr = logFile
 	configureDetachedDevCommand(child)
-	if err := child.Start(); err != nil {
+	releaseAPIKey, err := auth.PassEnvironmentAPIKey(child)
+	if err != nil {
+		return fmt.Errorf("failed to pass the Revyl API key to the background dev loop: %w", err)
+	}
+	err = child.Start()
+	releaseAPIKey()
+	if err != nil {
 		return fmt.Errorf("failed to start background dev loop: %w", err)
 	}
 	childPID := child.Process.Pid

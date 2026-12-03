@@ -350,7 +350,7 @@ func runCreateTest(cmd *cobra.Command, args []string) error {
 		executeURL := fmt.Sprintf("%s/tests/execute?testUid=%s", config.GetAppURL(devMode), existingTestID)
 
 		ui.Println()
-		if !createTestNoOpen {
+		if !createTestNoOpen && browserOpensUnasked() {
 			ui.PrintInfo("Opening test...")
 			ui.PrintLink("Test", executeURL)
 			if err := ui.OpenBrowser(executeURL); err != nil {
@@ -429,7 +429,7 @@ func runCreateTest(cmd *cobra.Command, args []string) error {
 	executeURL := fmt.Sprintf("%s/tests/execute?testUid=%s", config.GetAppURL(devMode), createResp.ID)
 
 	ui.Println()
-	if !createTestNoOpen {
+	if !createTestNoOpen && browserOpensUnasked() {
 		ui.PrintInfo("Opening test...")
 		ui.PrintLink("Test", executeURL)
 		if err := ui.OpenBrowser(executeURL); err != nil {
@@ -715,7 +715,7 @@ func runCreateWorkflow(cmd *cobra.Command, args []string) error {
 	editorURL := fmt.Sprintf("%s/workflows/%s", config.GetAppURL(devMode), createResp.Data.ID)
 
 	ui.Println()
-	if !createWorkflowNoOpen {
+	if !createWorkflowNoOpen && browserOpensUnasked() {
 		ui.PrintInfo("Opening workflow editor...")
 		ui.PrintLink("Editor", editorURL)
 		if err := ui.OpenBrowser(editorURL); err != nil {

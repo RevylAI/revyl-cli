@@ -14,6 +14,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/repoprocess"
 )
 
 const (
@@ -169,8 +170,9 @@ func recipeProcessEnvironment(overrides map[string]string) []string {
 	}
 	effectiveOverrides["CI"] = "1"
 	effectiveOverrides["EXPO_NO_TELEMETRY"] = "1"
-	result := make([]string, 0, len(os.Environ())+len(effectiveOverrides))
-	for _, entry := range os.Environ() {
+	inherited := repoprocess.Environment(os.Environ())
+	result := make([]string, 0, len(inherited)+len(effectiveOverrides))
+	for _, entry := range inherited {
 		name, _, found := strings.Cut(entry, "=")
 		if found {
 			if _, replaced := effectiveOverrides[name]; replaced {

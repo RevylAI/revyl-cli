@@ -27,7 +27,7 @@ func TestUntargetedDeviceStopRefusesSeveralLiveSessions(t *testing.T) {
 		t.Fatal("device stop error = nil, want a refusal while two sessions are live")
 	}
 	for _, want := range []string{
-		"multiple device sessions are live, so 'revyl device stop' did not pick one",
+		"multiple device sessions are live and none was started or selected in this directory, so 'revyl device stop' did not pick one",
 		"revyl device stop --all",
 		"9f3c1a2b  ios",
 		"revyl device stop -s " + flowSessionID,
@@ -333,5 +333,39 @@ func TestUntargetedDevStopKeepsFailingOnAnUnreadableCurrentContext(t *testing.T)
 	}
 	if flow.CancelCalls.Load() != 0 {
 		t.Fatalf("cancel calls = %d, want the other context's session left running", flow.CancelCalls.Load())
+	}
+}
+
+func TestUntargetedDeviceStopStopsTheSessionThisDirectoryStarted(t *testing.T) {
+	dir := t.TempDir()
+	withWorkingDirectory(t, dir)
+	t.Setenv("REVYL_API_KEY", "test-api-key")
+	t.Setenv(sessionIDEnvVar, "")
+	flow := newInventoryStopAllServer(t)
+	t.Setenv("REVYL_BACKEND_URL", flow.Server.URL)
+	state := `{"active":1,"next_index":2,"org_id":"org-1","user_email":"test@example.com","started_here":[
+		{"session_id":"` + secondFlowSessionID + `"}],"sessions":[
+		{"index":1,"session_id":"` + secondFlowSessionID + `","workflow_run_id":"` + secondFlowWorkflowRunID + `","platform":"android"}]}`
+	if err := os.MkdirAll(filepath.Join(dir, ".revyl"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".revyl", "device-sessions.json"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := newStopTestCommand(t, "--json")
+	stdout, stderr, err, terminal := runStopWithAnalytics(t, cmd, deviceStopCmd.RunE, nil)
+
+	if err != nil {
+		t.Fatalf("device stop error = %v, want the session started here stopped", err)
+	}
+	if flow.CancelCalls.Load() != 1 || <-flow.CancelledRuns != secondFlowWorkflowRunID {
+		t.Fatalf("cancel calls = %d; want exactly the run started in this directory cancelled", flow.CancelCalls.Load())
+	}
+	if !strings.Contains(stdout, `"stopped": true`) || !strings.Contains(stderr, "the one started or selected in this directory") {
+		t.Fatalf("stdout = %s, stderr = %s; want a confirmed stop that names why this session", stdout, stderr)
+	}
+	if terminal["domain_status"] != "started_here" && terminal["domain_status"] != "selected_here" {
+		t.Fatalf("terminal analytics = %+v, want the directory rule", terminal)
 	}
 }

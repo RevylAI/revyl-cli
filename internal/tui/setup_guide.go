@@ -2,8 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -158,9 +156,9 @@ func executeSetupStep(m hubModel, steps []SetupStep, stepIndex int) (hubModel, t
 	switch step.Action {
 	case setupActionLogin:
 		m.returnToDashboardAfterAuth = true
-		return m, tea.ExecProcess(authLoginCmd(false), func(err error) tea.Msg {
+		return m, runRevylChild(func(err error) tea.Msg {
 			return SetupActionMsg{Action: setupActionLogin, Err: err}
-		})
+		}, authLoginArgs(false)...)
 
 	case setupActionRetryAPI:
 		m.healthLoading = true
@@ -199,24 +197,23 @@ func executeSetupStep(m hubModel, steps []SetupStep, stepIndex int) (hubModel, t
 	return m, nil
 }
 
-func authLoginCmd(useAPIKey bool) *exec.Cmd {
-	exe, err := os.Executable()
-	if err != nil {
-		exe = "revyl"
-	}
+func authLoginArgs(useAPIKey bool) []string {
 	if useAPIKey {
-		return exec.Command(exe, "auth", "login", "--api-key")
+		return []string{"auth", "login", "--api-key"}
 	}
-	return exec.Command(exe, "auth", "login")
+	return []string{"auth", "login"}
 }
 
 func initProjectCmd() tea.Cmd {
 	return func() tea.Msg {
-		exe, err := os.Executable()
+		command, err := revylChildCommand("init", "--non-interactive")
 		if err != nil {
-			exe = "revyl"
+			return SetupActionMsg{Action: setupActionInitializeProject, Err: err}
 		}
-		output, err := exec.Command(exe, "init", "--non-interactive").CombinedOutput()
+		output, err := command.CombinedOutput()
+		for _, file := range command.ExtraFiles {
+			_ = file.Close()
+		}
 		if err != nil {
 			detail := strings.TrimSpace(string(output))
 			if detail == "" {

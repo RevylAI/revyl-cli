@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/api"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/testutil"
 )
 
@@ -726,7 +726,7 @@ func TestTryReuseDevContextSession_LooksUpOnlySessionsOfTheRequestedComputer(t *
 			}))
 			defer server.Close()
 			t.Setenv("REVYL_BACKEND_URL", server.URL)
-			mgr := mcppkg.NewDeviceSessionManager(api.NewClientWithDevMode("fixture-key", false), t.TempDir())
+			mgr := devicesession.NewDeviceSessionManager(api.NewClientWithDevMode("fixture-key", false), t.TempDir())
 			saved := &DevContext{Name: "test", Platform: "ios", SessionID: "sess-abc", ComputerSessionID: tc.saved}
 
 			tryReuseDevContextSession(context.Background(), mgr, saved, "ios", tc.requested)

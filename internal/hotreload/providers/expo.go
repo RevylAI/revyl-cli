@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/hotreload"
+	"github.com/revyl/cli/internal/repoprocess"
 )
 
 func init() {
@@ -346,7 +347,7 @@ func (e *ExpoDevServer) expoEnvironment() []string {
 	env := envWithoutKey(os.Environ(), "EXPO_NO_TELEMETRY")
 	env = append(env, "EXPO_NO_TELEMETRY=1")
 	env = envWithoutKey(env, "CI")
-	return env
+	return repoprocess.Environment(env)
 }
 
 // normalizeProxyURL adds an explicit default port (:443/:80) because React Native's

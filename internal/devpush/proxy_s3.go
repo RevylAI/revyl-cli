@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/api"
-	"github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 // ProxyS3Transport delivers artifacts via S3 presigned URLs and sends install
@@ -18,7 +18,7 @@ import (
 // until the relay service is available.
 type ProxyS3Transport struct {
 	apiClient  *api.Client
-	sessionMgr *mcp.DeviceSessionManager
+	sessionMgr *devicesession.DeviceSessionManager
 }
 
 // PushArtifact uploads data to a temporary S3 location via the session
@@ -33,7 +33,7 @@ type ProxyS3Transport struct {
 // Returns:
 //   - ArtifactRef: S3 presigned download URL
 //   - error: upload failure
-func (t *ProxyS3Transport) PushArtifact(ctx context.Context, session *mcp.DeviceSession, data []byte) (ArtifactRef, error) {
+func (t *ProxyS3Transport) PushArtifact(ctx context.Context, session *devicesession.DeviceSession, data []byte) (ArtifactRef, error) {
 	ct := "application/zip"
 	presign, err := t.apiClient.GetSessionArtifactUploadURL(ctx, session.SessionID, &api.SessionArtifactUploadRequest{
 		FileSize:    len(data),
@@ -62,18 +62,18 @@ func (t *ProxyS3Transport) PushArtifact(ctx context.Context, session *mcp.Device
 // Returns:
 //   - InstallResult: worker response
 //   - error: proxy or worker error
-func (t *ProxyS3Transport) SendInstall(ctx context.Context, session *mcp.DeviceSession, ref ArtifactRef, opts InstallOpts) (*InstallResult, error) {
+func (t *ProxyS3Transport) SendInstall(ctx context.Context, session *devicesession.DeviceSession, ref ArtifactRef, opts InstallOpts) (*InstallResult, error) {
 	// Async install: submit to /install_async and poll /install_status so a
 	// large or slow install never exceeds the device-proxy gateway timeout. A
 	// synchronous /install through the worker's Cloudflare tunnel returns a 502
 	// once the install runs longer than the gateway allows (e.g. a big app with
 	// a bundled framework), so hot-reload must not depend on install duration.
-	resp, err := t.sessionMgr.InstallAppForSession(ctx, session.Index, mcp.DeviceInstallRequest{
+	resp, err := t.sessionMgr.InstallAppForSession(ctx, session.Index, devicesession.DeviceInstallRequest{
 		AppURL:       ref.URL,
 		AppPath:      ref.Path,
 		BundleID:     opts.BundleID,
 		Platform:     opts.Platform,
-		InstallMode:  mcp.DeviceInstallMode(opts.Mode),
+		InstallMode:  devicesession.DeviceInstallMode(opts.Mode),
 		DeletedFiles: opts.DeletedFiles,
 	})
 	if err != nil {

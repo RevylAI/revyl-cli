@@ -14,10 +14,12 @@ import (
 
 	"github.com/charmbracelet/log"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"go.opentelemetry.io/otel"
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/tui"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -104,6 +106,7 @@ var rootCmd = &cobra.Command{
 // commands in the wrong order (e.g., "revyl open test" instead of "revyl test open").
 func Execute() {
 	installAnalytics(rootCmd)
+	acceptAppIDForAppFlags(rootCmd)
 	installAgentToolingHelp(rootCmd)
 
 	err := executeWithNotices(rootCmd)
@@ -133,6 +136,24 @@ func Execute() {
 			os.Exit(exitErr.code)
 		}
 		os.Exit(1)
+	}
+}
+
+// acceptAppIDForAppFlags lets each command whose --app names an app also take
+// --app-id, the spelling device start and dev use. The alias is a normalized
+// flag name, so help and revyl schema still list only --app. device open-app is
+// skipped because its --app names a system app or bundle ID.
+func acceptAppIDForAppFlags(cmd *cobra.Command) {
+	if cmd != deviceOpenAppCmd && cmd.Flags().Lookup("app") != nil && cmd.Flags().Lookup("app-id") == nil {
+		cmd.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
+			if name == "app-id" {
+				return "app"
+			}
+			return pflag.NormalizedName(name)
+		})
+	}
+	for _, child := range cmd.Commands() {
+		acceptAppIDForAppFlags(child)
 	}
 }
 
@@ -379,6 +400,11 @@ var docsCmd = &cobra.Command{
 }
 
 func main() {
+	auth.ReadInheritedAPIKey()
+	if err := concealAPIKeyBeforeRepositoryCode(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "Error: "+err.Error())
+		os.Exit(1)
+	}
 	if analytics.IsTelemetryHelper() {
 		analytics.RunTelemetryHelper(os.Stdin)
 		return

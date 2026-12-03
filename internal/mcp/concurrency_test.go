@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestStartDeviceSessionConcurrencyRejectionIncludesUpgradeAction(t *testing.T) {
@@ -37,7 +38,7 @@ func TestStartDeviceSessionConcurrencyRejectionIncludesUpgradeAction(t *testing.
 			}))
 			defer server.Close()
 			client := api.NewClientWithBaseURL("test-key", server.URL)
-			mgr := NewDeviceSessionManager(client, t.TempDir())
+			mgr := devicesession.NewDeviceSessionManager(client, t.TempDir())
 			srv := &Server{sessionMgr: mgr}
 			_, output, err := srv.handleStartDeviceSession(context.Background(), nil, StartDeviceSessionInput{
 				Platform: "ios", NoOpen: true, DisableInheritedLaunchVars: true,

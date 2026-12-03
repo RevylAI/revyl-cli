@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 func TestLoadPushPayloadFile(t *testing.T) {
@@ -134,7 +134,7 @@ type fakePushRequester struct {
 
 func (f *fakePushRequester) WorkerRequestOnSession(
 	ctx context.Context,
-	session *mcppkg.DeviceSession,
+	session *devicesession.DeviceSession,
 	path string,
 	body interface{},
 ) ([]byte, error) {

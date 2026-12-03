@@ -456,14 +456,12 @@ func TestErrorDashboardGatesHiddenActionsAndAllowsMigration(t *testing.T) {
 	}
 }
 
-func TestConfigMigrationExecCmdPreservesDevMode(t *testing.T) {
-	cmd := configMigrationExecCmd(true)
-	if !slices.Equal(cmd.Args[1:], []string{"--dev", "config", "migrate"}) {
-		t.Fatalf("migration args = %#v", cmd.Args)
+func TestConfigMigrationArgsPreserveDevMode(t *testing.T) {
+	if args := configMigrationArgs(true); !slices.Equal(args, []string{"--dev", "config", "migrate"}) {
+		t.Fatalf("migration args = %#v", args)
 	}
-	cmd = configMigrationExecCmd(false)
-	if !slices.Equal(cmd.Args[1:], []string{"config", "migrate"}) {
-		t.Fatalf("migration args = %#v", cmd.Args)
+	if args := configMigrationArgs(false); !slices.Equal(args, []string{"config", "migrate"}) {
+		t.Fatalf("migration args = %#v", args)
 	}
 }
 

@@ -27,9 +27,9 @@ import (
 	"github.com/revyl/cli/internal/buildselection"
 	"github.com/revyl/cli/internal/config"
 	startdevice "github.com/revyl/cli/internal/device"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devicetargets"
 	"github.com/revyl/cli/internal/launcharguments"
-	mcppkg "github.com/revyl/cli/internal/mcp"
 	"github.com/revyl/cli/internal/runinspect"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -46,9 +46,9 @@ import (
 //   - cmd: The running command, used for credentials, dev mode, and target.
 //
 // Returns:
-//   - *mcppkg.DeviceSessionManager: A manager ready to resolve the target.
+//   - *devicesession.DeviceSessionManager: A manager ready to resolve the target.
 //   - error: Authentication or project-context failure.
-func getDeviceSessionMgr(cmd *cobra.Command) (*mcppkg.DeviceSessionManager, error) {
+func getDeviceSessionMgr(cmd *cobra.Command) (*devicesession.DeviceSessionManager, error) {
 	sessionMgr, err := newUnsyncedDeviceSessionMgr(cmd)
 	if err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func getDeviceSessionMgr(cmd *cobra.Command) (*mcppkg.DeviceSessionManager, erro
 // newUnsyncedDeviceSessionMgr creates an authenticated DeviceSessionManager
 // for CLI use without syncing it with the backend; the caller syncs it with
 // syncDeviceSessions before reading or changing session inventory.
-func newUnsyncedDeviceSessionMgr(cmd *cobra.Command) (*mcppkg.DeviceSessionManager, error) {
+func newUnsyncedDeviceSessionMgr(cmd *cobra.Command) (*devicesession.DeviceSessionManager, error) {
 	client, err := newDeviceAPIClient(cmd)
 	if err != nil {
 		return nil, err
@@ -85,20 +85,20 @@ func newUnsyncedDeviceSessionMgr(cmd *cobra.Command) (*mcppkg.DeviceSessionManag
 	}
 
 	devMode, _ := cmd.Flags().GetBool("dev")
-	sessionMgr := mcppkg.NewDeviceSessionManager(client, project.ProjectRoot)
+	sessionMgr := devicesession.NewDeviceSessionManager(client, project.ProjectRoot)
 	sessionMgr.SetDevMode(devMode)
-	sessionMgr.SetErrorSurface(mcppkg.ErrorSurfaceCLI)
+	sessionMgr.SetErrorSurface(devicesession.ErrorSurfaceCLI)
 	return sessionMgr, nil
 }
 
-func syncDeviceSessions(ctx context.Context, sessionMgr *mcppkg.DeviceSessionManager) {
+func syncDeviceSessions(ctx context.Context, sessionMgr *devicesession.DeviceSessionManager) {
 	if syncErr := sessionMgr.SyncSessions(ctx); syncErr != nil {
 		ui.PrintDebug("session sync: %v", syncErr)
 	}
 }
 
 func newDeviceAPIClient(cmd *cobra.Command) (*api.Client, error) {
-	apiKey := os.Getenv("REVYL_API_KEY")
+	apiKey := auth.EnvironmentAPIKeyValue()
 	if apiKey == "" {
 		creds, err := auth.NewManager().GetCredentials()
 		if err != nil || creds == nil || creds.APIKey == "" {
@@ -205,7 +205,7 @@ func sessionConfigForComputer(ctx context.Context, cmd *cobra.Command, client *a
 // deviceStartOutput is the device start --json contract: the session plus the
 // computer it runs inside, or null for a standalone device.
 type deviceStartOutput struct {
-	*mcppkg.DeviceSession
+	*devicesession.DeviceSession
 	ComputerSessionID *string                    `json:"computer_session_id"`
 	UsageNotice       *api.UsageNotice           `json:"billing_notice,omitempty"`
 	QueueNotice       *billingstatus.QueueNotice `json:"queue_notice,omitempty"`
@@ -217,12 +217,15 @@ func deviceStartOpensBrowser(cmd *cobra.Command, computerSessionID string) bool 
 		return false
 	}
 	openBrowser, _ := cmd.Flags().GetBool("open")
-	return openBrowser && (computerSessionID == "" || cmd.Flags().Changed("open"))
+	if cmd.Flags().Changed("open") {
+		return openBrowser
+	}
+	return openBrowser && computerSessionID == "" && browserOpensUnasked()
 }
 
 // resolveTargetOrCoords checks whether --target was provided or --x/--y were
 // explicitly set. Uses cobra's Changed() to distinguish "not provided" from 0.
-func resolveTargetOrCoords(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManager, session *mcppkg.DeviceSession) (int, int, string, error) {
+func resolveTargetOrCoords(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager, session *devicesession.DeviceSession) (int, int, string, error) {
 	target, _ := cmd.Flags().GetString("target")
 	xChanged := cmd.Flags().Changed("x")
 	yChanged := cmd.Flags().Changed("y")
@@ -264,7 +267,7 @@ func resolveTargetOrCoords(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManager,
 // deviceScreenCenter returns the center of the session's screen in device
 // coordinates. The worker's current report wins over the size recorded at
 // session start, which can be stale after a rotation.
-func deviceScreenCenter(ctx context.Context, mgr *mcppkg.DeviceSessionManager, session *mcppkg.DeviceSession) (int, int, error) {
+func deviceScreenCenter(ctx context.Context, mgr *devicesession.DeviceSessionManager, session *devicesession.DeviceSession) (int, int, error) {
 	width, height := session.ScreenWidth, session.ScreenHeight
 	respBytes, err := mgr.WorkerRequestOnSession(ctx, session, "/health", nil)
 	if err != nil && (width <= 0 || height <= 0) {
@@ -303,14 +306,14 @@ func writeTargetNotFoundJSON(w io.Writer, cmd *cobra.Command, err error) {
 	if jsonOutput, _ := cmd.Flags().GetBool("json"); !jsonOutput {
 		return
 	}
-	var notFound *mcppkg.TargetNotFoundError
+	var notFound *devicesession.TargetNotFoundError
 	if !errors.As(err, &notFound) {
 		return
 	}
 	_ = writeIndentedJSON(w, targetNotFoundJSON{
 		Action:    cmd.Name(),
 		Target:    notFound.Target,
-		ErrorCode: mcppkg.TargetNotFoundCode,
+		ErrorCode: devicesession.TargetNotFoundCode,
 		Error:     notFound.Error(),
 		NextStep:  notFound.NextStep,
 	})
@@ -338,7 +341,7 @@ var liveStepImageFields = map[string]struct{}{
 	"tagged_image_base64":      {},
 }
 
-func compactLiveStepResponseForOutput(response *mcppkg.LiveStepResponse) *mcppkg.LiveStepResponse {
+func compactLiveStepResponseForOutput(response *devicesession.LiveStepResponse) *devicesession.LiveStepResponse {
 	if response == nil || len(response.StepOutput) == 0 {
 		return response
 	}
@@ -399,8 +402,8 @@ type deviceStartPostLaunchFailure struct {
 
 func handleDeviceStartPostLaunchFailure(
 	cmd *cobra.Command,
-	mgr *mcppkg.DeviceSessionManager,
-	session *mcppkg.DeviceSession,
+	mgr *devicesession.DeviceSessionManager,
+	session *devicesession.DeviceSession,
 	postLaunchErr error,
 ) error {
 	cleanupCtx, cleanupCancel := context.WithTimeout(
@@ -457,14 +460,14 @@ func handleDeviceStartPostLaunchFailure(
 
 func validateLiveNetworkPlatform(platform string) error {
 	normalized := strings.ToLower(strings.TrimSpace(platform))
-	if normalized == "ios" || normalized == "web" {
+	if normalized == "ios" || normalized == "android" || normalized == "web" {
 		return nil
 	}
 	if normalized == "" {
-		return fmt.Errorf("live network requests are currently supported only for iOS sessions")
+		return fmt.Errorf("live network requests are supported only for iOS, Android, and Web sessions")
 	}
 	return fmt.Errorf(
-		"live network requests are currently supported only for iOS sessions (got %s)",
+		"live network requests are supported only for iOS, Android, and Web sessions (got %s)",
 		platform,
 	)
 }
@@ -593,7 +596,7 @@ type extractedDataSummary struct {
 	Information *string `json:"information,omitempty"`
 }
 
-func formatLiveStepFallback(stepLabel string, request mcppkg.LiveStepRequest, response *mcppkg.LiveStepResponse) string {
+func formatLiveStepFallback(stepLabel string, request devicesession.LiveStepRequest, response *devicesession.LiveStepResponse) string {
 	if response == nil {
 		return fmt.Sprintf("%s step completed", stepLabel)
 	}
@@ -612,7 +615,7 @@ func formatLiveStepFallback(stepLabel string, request mcppkg.LiveStepRequest, re
 		}
 	}
 
-	if mcppkg.EvaluateLiveStepOutcome(response, request.StepType) != nil {
+	if devicesession.EvaluateLiveStepOutcome(response, request.StepType) != nil {
 		status = "failed"
 	}
 	if summary.ValidationResult != nil {
@@ -633,7 +636,7 @@ func formatLiveStepFallback(stepLabel string, request mcppkg.LiveStepRequest, re
 	return fmt.Sprintf("%s step %s", stepLabel, status)
 }
 
-func formatLocalVarFallback(stepLabel string, request mcppkg.LiveStepRequest, summary liveStepOutputSummary, status string) string {
+func formatLocalVarFallback(stepLabel string, request devicesession.LiveStepRequest, summary liveStepOutputSummary, status string) string {
 	operation, _ := request.Metadata["operation"].(string)
 	switch strings.TrimSpace(strings.ToLower(operation)) {
 	case "list":
@@ -666,7 +669,7 @@ func formatLocalVarFallback(stepLabel string, request mcppkg.LiveStepRequest, su
 	return fmt.Sprintf("%s step %s", stepLabel, status)
 }
 
-func formatExtractFallback(stepLabel string, request mcppkg.LiveStepRequest, summary liveStepOutputSummary, status string) string {
+func formatExtractFallback(stepLabel string, request devicesession.LiveStepRequest, summary liveStepOutputSummary, status string) string {
 	if summary.ExtractedData != nil && summary.ExtractedData.Information != nil {
 		value := *summary.ExtractedData.Information
 		if variableName, _ := request.Metadata["variable_name"].(string); strings.TrimSpace(variableName) != "" {
@@ -677,7 +680,7 @@ func formatExtractFallback(stepLabel string, request mcppkg.LiveStepRequest, sum
 	return fmt.Sprintf("%s step %s", stepLabel, status)
 }
 
-func formatCodeExecutionFallback(stepLabel string, request mcppkg.LiveStepRequest, summary liveStepOutputSummary, status string) string {
+func formatCodeExecutionFallback(stepLabel string, request devicesession.LiveStepRequest, summary liveStepOutputSummary, status string) string {
 	stdoutValue, _ := summary.Metadata["stdout"].(string)
 	if strings.TrimSpace(stdoutValue) != "" {
 		if variableName, _ := request.Metadata["variable_name"].(string); strings.TrimSpace(variableName) != "" {
@@ -688,7 +691,7 @@ func formatCodeExecutionFallback(stepLabel string, request mcppkg.LiveStepReques
 	return fmt.Sprintf("%s step %s", stepLabel, status)
 }
 
-func formatDeviceInfoFallback(session *mcppkg.DeviceSession) string {
+func formatDeviceInfoFallback(session *devicesession.DeviceSession) string {
 	if session == nil {
 		return "No active device session."
 	}
@@ -708,7 +711,7 @@ func formatDeviceInfoFallback(session *mcppkg.DeviceSession) string {
 	return strings.Join(lines, "\n")
 }
 
-func executeLiveStepCommand(cmd *cobra.Command, request mcppkg.LiveStepRequest, stepLabel string) error {
+func executeLiveStepCommand(cmd *cobra.Command, request devicesession.LiveStepRequest, stepLabel string) error {
 	mgr, err := getDeviceSessionMgr(cmd)
 	if err != nil {
 		return err
@@ -756,7 +759,7 @@ func executeLiveStepCommand(cmd *cobra.Command, request mcppkg.LiveStepRequest, 
 			DomainStatus: status,
 		})
 	}
-	outcomeErr := mcppkg.EvaluateLiveStepOutcome(response, request.StepType)
+	outcomeErr := devicesession.EvaluateLiveStepOutcome(response, request.StepType)
 	if outcomeErr != nil && response != nil {
 		response.Success = false
 	}
@@ -768,7 +771,7 @@ func executeLiveStepCommand(cmd *cobra.Command, request mcppkg.LiveStepRequest, 
 // --inference local: "local", "hosted" when the computer's model was not asked,
 // or "hosted_after_local_<outcome>" when it was asked and the hosted model
 // answered instead. It is empty for any other session.
-func liveStepEngineStatus(response *mcppkg.LiveStepResponse) string {
+func liveStepEngineStatus(response *devicesession.LiveStepResponse) string {
 	if response == nil {
 		return ""
 	}
@@ -791,8 +794,8 @@ func liveStepEngineStatus(response *mcppkg.LiveStepResponse) string {
 	}
 }
 
-func buildCodeExecutionLiveStepRequest(scriptID, variableName string) mcppkg.LiveStepRequest {
-	request := mcppkg.LiveStepRequest{
+func buildCodeExecutionLiveStepRequest(scriptID, variableName string) devicesession.LiveStepRequest {
+	request := devicesession.LiveStepRequest{
 		StepType:        "code_execution",
 		StepDescription: strings.TrimSpace(scriptID),
 	}
@@ -804,8 +807,8 @@ func buildCodeExecutionLiveStepRequest(scriptID, variableName string) mcppkg.Liv
 	return request
 }
 
-func buildLocalVarLiveStepRequest(operation, variableName, variableValue string) mcppkg.LiveStepRequest {
-	request := mcppkg.LiveStepRequest{
+func buildLocalVarLiveStepRequest(operation, variableName, variableValue string) devicesession.LiveStepRequest {
+	request := devicesession.LiveStepRequest{
 		StepType:        "local_var",
 		StepDescription: fmt.Sprintf("local-var %s", strings.TrimSpace(operation)),
 		Metadata: map[string]any{
@@ -1054,6 +1057,21 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 		if err := api.CheckDeviceAccessibilitySettingsPlatform(platform, initialBoldText != nil, initialReduceMotion != nil, initialDisplaySize); err != nil {
 			return err
 		}
+		if appName, _ := cmd.Flags().GetString("app"); strings.TrimSpace(appName) != "" && !looksLikeUUID(strings.TrimSpace(appName)) {
+			if explicitAppID, _ := cmd.Flags().GetString("app-id"); strings.TrimSpace(explicitAppID) == "" {
+				client, err := newDeviceAPIClient(cmd)
+				if err != nil {
+					return err
+				}
+				appID, _, err := resolveAppNameOrID(cmd, client, strings.TrimSpace(appName))
+				if err != nil {
+					return err
+				}
+				if err := cmd.Flags().Set("app", appID); err != nil {
+					return err
+				}
+			}
+		}
 		if !cmd.Flags().Changed("platform") {
 			inferred, err := inferDeviceStartPlatform(cmd)
 			if err != nil {
@@ -1292,7 +1310,7 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 			return err
 		}
 		initDevSession(project.ProjectRoot, computerSessionConfig)
-		startOpts, prepErr := prepareSessionStartOptions(ctx, mcppkg.StartSessionOptions{
+		startOpts, prepErr := prepareSessionStartOptions(ctx, devicesession.StartSessionOptions{
 			Platform:       platform,
 			AppID:          appID,
 			BuildVersionID: buildVersionID,
@@ -1335,7 +1353,7 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 			ui.PrintInfo("Started session %s; waiting for its device. Run '%s device list' to check on it.", sessionID, cmdPrefix)
 		}
 
-		var session *mcppkg.DeviceSession
+		var session *devicesession.DeviceSession
 		var queueNotice *billingstatus.QueueNotice
 		if jsonOutput {
 			startOpts.OnQueued = func(notice *billingstatus.QueueNotice) {
@@ -1472,29 +1490,39 @@ var deviceStopCmd = &cobra.Command{
 	Short: "Stop a device session (-s <index or session ID> or --all)",
 	Long: `Stop a device session and release its device.
 
-The stop waits up to 30 seconds for the session to settle, asking again every
-2 seconds. If cleanup is still pending after that, it reports stopped: false;
-run the stop again.
+The stop returns once Revyl accepts the request. If cleanup is still pending
+then, it reports stopped: false with stop_requested: true. With --wait it
+instead waits up to 30 seconds for the session to settle and release its
+device, asking again every 2 seconds, and reports stopped: false only if
+cleanup is still pending after that.
 
 Without -s, --session-id, REVYL_SESSION_ID, or --all, it stops your only live
-session. When several sessions are live it stops nothing and lists each one
-with the command that stops it, since another agent may still be using it.
+session. When several sessions are live it stops the one this directory last
+started or selected, which other device commands here act on too. When none
+of them belongs to this directory it stops nothing and lists each one with the
+command that stops it, since another agent may still be using it.
 
 Discovery and --all include only sessions with a verified matching owner, sessions
 started in this directory, and the session explicitly selected with device attach
 or device use. Other sessions stay accessible by --session-id when authorized.`,
 	Example: `  revyl device stop
   revyl device stop --all
-  revyl device stop -s 1`,
+  revyl device stop -s 1 --wait`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		mgr, err := getDeviceSessionMgr(cmd)
 		if err != nil {
 			return err
 		}
 
+		settleTimeout := deviceStopSettleTimeoutFromFlags(cmd)
+		pendingNextStep := "pass --wait to wait for the release"
+		if settleTimeout > 0 {
+			pendingNextStep = "check 'revyl device list --json' or run the stop again"
+		}
+
 		all, _ := cmd.Flags().GetBool("all")
 		if all {
-			result, stopErr := stopAllDeviceSessionsUntilSettled(cmd.Context(), mgr)
+			result, stopErr := stopAllDeviceSessionsUntilSettled(cmd.Context(), mgr, settleTimeout)
 			output := map[string]interface{}{
 				"stopped_all":     result.SessionSettled && result.DeviceReleased,
 				"stop_requested":  result.RequestAccepted,
@@ -1511,7 +1539,7 @@ or device use. Other sessions stay accessible by --session-id when authorized.`,
 				output["error"] = stopErr.Error()
 				message = "Some device stop requests failed; check results and retry the remaining sessions."
 			} else if !result.SessionSettled || !result.DeviceReleased {
-				message = "All device stops requested. Session cleanup is still pending."
+				message = "All device stops requested. Session cleanup is still pending; " + pendingNextStep + "."
 			}
 			if unreachable := mgr.UnreachableSessionIDs(); len(unreachable) > 0 {
 				output["stopped_all"] = false
@@ -1533,26 +1561,29 @@ or device use. Other sessions stay accessible by --session-id when authorized.`,
 		if err != nil {
 			return err
 		}
-		var session *mcppkg.DeviceSession
+		var session *devicesession.DeviceSession
 		if target.SessionID != "" {
-			session = &mcppkg.DeviceSession{SessionID: target.SessionID, Index: mcppkg.UnattachedSessionIndex}
+			session = &devicesession.DeviceSession{SessionID: target.SessionID, Index: devicesession.UnattachedSessionIndex}
 		} else {
 			if target.Index < 0 {
-				if err := requireSingleLiveSessionForUntargetedStop(cmd, mgr); err != nil {
+				session, err = untargetedStopSession(cmd, mgr)
+				if err != nil {
 					return err
 				}
 			}
-			session, err = resolveExactSessionTarget(cmd, mgr)
+			if session == nil {
+				session, err = resolveExactSessionTarget(cmd, mgr)
+			}
 			if err != nil {
-				var lookupErr *mcppkg.SessionLookupError
-				if !errors.As(err, &lookupErr) || lookupErr.Reason == mcppkg.SessionLookupMultipleActive {
+				var lookupErr *devicesession.SessionLookupError
+				if !errors.As(err, &lookupErr) || lookupErr.Reason == devicesession.SessionLookupMultipleActive {
 					return err
 				}
 				if blocker := nothingToStopBlocker(mgr); blocker != nil {
 					return blocker
 				}
 				notice := "No active device session to stop; nothing to do."
-				if lookupErr.Reason == mcppkg.SessionLookupIndexNotFound {
+				if lookupErr.Reason == devicesession.SessionLookupIndexNotFound {
 					notice = fmt.Sprintf("No active device session at index %d to stop; nothing to do.", lookupErr.Index)
 				}
 				reportNothingToStop(cmd, "device_session_stop", notice, map[string]interface{}{"stopped": false})
@@ -1565,7 +1596,7 @@ or device use. Other sessions stay accessible by --session-id when authorized.`,
 		}
 
 		var cancelErr error
-		waitForDeviceStopToSettle(cmd.Context(), func() bool {
+		waitForDeviceStopToSettle(cmd.Context(), settleTimeout, func() bool {
 			cancelErr = mgr.StopResolvedSession(cmd.Context(), session)
 			var pending *api.DeviceSessionStopPendingError
 			return errors.As(cancelErr, &pending)
@@ -1579,7 +1610,7 @@ or device use. Other sessions stay accessible by --session-id when authorized.`,
 					"session_settled": pending.Response.SessionSettled != nil && *pending.Response.SessionSettled,
 					"device_released": pending.Response.DeviceReleased != nil && *pending.Response.DeviceReleased,
 					"session_id":      session.SessionID,
-				}, "Device stop requested. Session cleanup is still pending.")
+				}, "Device stop requested. Session cleanup is still pending; "+pendingNextStep+".")
 				return nil
 			}
 			jsonOrPrint(cmd, map[string]interface{}{"stopped": false, "error": cancelErr.Error(), "session_id": session.SessionID}, "Device stop request failed; the session remains available for retry.")
@@ -1594,6 +1625,16 @@ const (
 	deviceStopSettleTimeout      = 30 * time.Second
 	deviceStopSettlePollInterval = 2 * time.Second
 )
+
+// deviceStopSettleTimeoutFromFlags returns how long a device stop waits for
+// its session to settle: the whole settle timeout with --wait, else none, so
+// the stop returns once Revyl accepts the request.
+func deviceStopSettleTimeoutFromFlags(cmd *cobra.Command) time.Duration {
+	if wait, _ := cmd.Flags().GetBool("wait"); wait {
+		return deviceStopSettleTimeout
+	}
+	return 0
+}
 
 var (
 	deviceStopNow   = time.Now
@@ -1610,10 +1651,11 @@ var (
 )
 
 // waitForDeviceStopToSettle asks a stop again while it reports cleanup still
-// pending, within deviceStopSettleTimeout. A device session settles only once
-// its run has ended, and asking again reuses the recorded stop request.
-func waitForDeviceStopToSettle(ctx context.Context, stopIsPending func() bool) {
-	settleBy := deviceStopNow().Add(deviceStopSettleTimeout)
+// pending, within settleTimeout; a zero settleTimeout asks once. A device
+// session settles only once its run has ended, and asking again reuses the
+// recorded stop request.
+func waitForDeviceStopToSettle(ctx context.Context, settleTimeout time.Duration, stopIsPending func() bool) {
+	settleBy := deviceStopNow().Add(settleTimeout)
 	for stopIsPending() {
 		remaining := settleBy.Sub(deviceStopNow())
 		if remaining <= 0 || deviceStopSleep(ctx, min(deviceStopSettlePollInterval, remaining)) != nil {
@@ -1624,12 +1666,12 @@ func waitForDeviceStopToSettle(ctx context.Context, stopIsPending func() bool) {
 
 // stopAllDeviceSessionsUntilSettled re-stops the sessions StopAllSessions
 // retained as pending and reports each session's latest outcome.
-func stopAllDeviceSessionsUntilSettled(ctx context.Context, mgr *mcppkg.DeviceSessionManager) (mcppkg.DeviceSessionStopBatchResult, error) {
-	outcomes := []mcppkg.DeviceSessionStopResult{}
+func stopAllDeviceSessionsUntilSettled(ctx context.Context, mgr *devicesession.DeviceSessionManager, settleTimeout time.Duration) (devicesession.DeviceSessionStopBatchResult, error) {
+	outcomes := []devicesession.DeviceSessionStopResult{}
 	positionByIndex := map[int]int{}
 	var stopErr error
-	waitForDeviceStopToSettle(ctx, func() bool {
-		var batch mcppkg.DeviceSessionStopBatchResult
+	waitForDeviceStopToSettle(ctx, settleTimeout, func() bool {
+		var batch devicesession.DeviceSessionStopBatchResult
 		batch, stopErr = mgr.StopAllSessions(ctx)
 		for _, outcome := range batch.Results {
 			if position, seen := positionByIndex[outcome.SessionIndex]; seen {
@@ -1641,7 +1683,7 @@ func stopAllDeviceSessionsUntilSettled(ctx context.Context, mgr *mcppkg.DeviceSe
 		}
 		return stopErr == nil && !(batch.SessionSettled && batch.DeviceReleased)
 	})
-	result := mcppkg.DeviceSessionStopBatchResult{RequestAccepted: true, SessionSettled: true, DeviceReleased: true, Results: outcomes}
+	result := devicesession.DeviceSessionStopBatchResult{RequestAccepted: true, SessionSettled: true, DeviceReleased: true, Results: outcomes}
 	for _, outcome := range outcomes {
 		result.RequestAccepted = result.RequestAccepted && outcome.RequestAccepted
 		result.SessionSettled = result.SessionSettled && outcome.SessionSettled
@@ -1650,19 +1692,33 @@ func stopAllDeviceSessionsUntilSettled(ctx context.Context, mgr *mcppkg.DeviceSe
 	return result, stopErr
 }
 
-// requireSingleLiveSessionForUntargetedStop refuses a stop that names no
-// session while several are live. The active session is only a local pointer,
-// and parallel agents sharing one account each see the others' sessions, so
-// stopping it could end a session another caller is still using.
-func requireSingleLiveSessionForUntargetedStop(cmd *cobra.Command, mgr *mcppkg.DeviceSessionManager) error {
+// untargetedStopSession picks the session a stop that names none ends while
+// several are live: the one this directory last started or selected, or the
+// only live one it started, which other untargeted device commands here act on
+// too. Parallel agents sharing one account each see the others' sessions, so
+// with no such session it stops nothing and lists each one. It returns nil and
+// no error when at most one session is live.
+func untargetedStopSession(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager) (*devicesession.DeviceSession, error) {
 	live := mgr.ListSessions()
 	for _, unreachable := range mgr.UnreachableSessions() {
 		live = append(live, &unreachable)
 	}
 	if len(live) < 2 {
-		return nil
+		return nil, nil
 	}
-	status, lead := "multiple_live_sessions", "multiple device sessions are live"
+	if mgr.InventoryConfirmed() {
+		choice, err := mgr.ResolveUntargetedSession()
+		if err == nil && (choice.Rule == devicesession.UntargetedSelected || (choice.Rule == devicesession.UntargetedStartedHere && choice.StartedHere == 1)) {
+			analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{
+				Domain:       "device_session_stop",
+				DomainStatus: string(choice.Rule),
+			})
+			ui.PrintInfo("%d device sessions are live; stopping session %d, %s %s, the one started or selected in this directory. Pass -s <index or session ID> to stop another.",
+				len(live), choice.Session.Index, choice.Session.Platform, truncatePrefix(choice.Session.SessionID, 8))
+			return choice.Session, nil
+		}
+	}
+	status, lead := "multiple_live_sessions", "multiple device sessions are live and none was started or selected in this directory"
 	if !mgr.InventoryConfirmed() {
 		status = "multiple_cached_sessions"
 		lead = fmt.Sprintf("could not read your live sessions from Revyl and %d sessions are cached here", len(live))
@@ -1680,15 +1736,15 @@ func requireSingleLiveSessionForUntargetedStop(cmd *cobra.Command, mgr *mcppkg.D
 		}
 		age := "age unknown"
 		if !session.StartedAt.IsZero() {
-			age = "started " + mcppkg.FormatAge(time.Since(session.StartedAt)) + " ago"
+			age = "started " + devicesession.FormatAge(time.Since(session.StartedAt)) + " ago"
 		}
-		if session.Index == mcppkg.UnattachedSessionIndex {
+		if session.Index == devicesession.UnattachedSessionIndex {
 			age = "still starting"
 		}
 		fmt.Fprintf(&list, "\n  %-8s  %-7s  %-16s  revyl device stop -s %s",
 			truncatePrefix(session.SessionID, 8), session.Platform, age, selector)
 	}
-	return fmt.Errorf(
+	return nil, fmt.Errorf(
 		"%s, so 'revyl device stop' did not pick one. Stop the one you started, or stop them all with 'revyl device stop --all':%s",
 		lead, list.String(),
 	)
@@ -1703,7 +1759,7 @@ func requireSingleLiveSessionForUntargetedStop(cmd *cobra.Command, mgr *mcppkg.D
 //
 // Returns:
 //   - error: nil when the empty session list is authoritative.
-func nothingToStopBlocker(mgr *mcppkg.DeviceSessionManager) error {
+func nothingToStopBlocker(mgr *devicesession.DeviceSessionManager) error {
 	if !mgr.InventoryConfirmed() {
 		return fmt.Errorf("could not read your device sessions from Revyl, so nothing was stopped; retry 'revyl device stop', or stop a session by ID with 'revyl device stop -s <session-id>'")
 	}
@@ -1984,7 +2040,7 @@ var deviceTypeCmd = &cobra.Command{
 		if cmd.Flags().Changed("text-env") && textEnv == "" {
 			return fmt.Errorf("--text-env requires an environment variable name")
 		}
-		text, err := mcppkg.ResolveDeviceTypeText(text, textEnv)
+		text, err := devicesession.ResolveDeviceTypeText(text, textEnv)
 		if err != nil {
 			return err
 		}
@@ -2303,7 +2359,7 @@ var deviceKeyCmd = &cobra.Command{
 		result := buildActionResult("key", 0, 0, "", respBody)
 		message := "Pressed key"
 		if session.Platform != "web" {
-			key, _ := mcppkg.ParseDeviceKey(rawKey, session.Platform)
+			key, _ := devicesession.ParseDeviceKey(rawKey, session.Platform)
 			message = fmt.Sprintf("Sent key %s", strings.Join(append(key.Modifiers, key.Key), "+"))
 		}
 		jsonOrPrint(cmd, result, message)
@@ -2420,7 +2476,7 @@ worker predates uninstall, or when the bundle ID is only known after install,
 			return extractInstallBundleID(respBody), ensureWorkerActionSucceeded(respBody, "install")
 		}
 		clean, _ := cmd.Flags().GetBool("clean")
-		var cleanOutcome *mcppkg.CleanInstallOutcome
+		var cleanOutcome *devicesession.CleanInstallOutcome
 		if clean {
 			cleanOutcome, err = mgr.CleanInstallOnSession(cmd.Context(), session, bundleID, runInstall)
 		} else {
@@ -2498,7 +2554,7 @@ To reinstall with fresh data in one step, use 'revyl device install --clean'.`,
 			bundleID = args[0]
 		}
 		result, err := mgr.UninstallAppOnSession(cmd.Context(), session, bundleID)
-		if errors.Is(err, mcppkg.ErrUninstallUnsupported) {
+		if errors.Is(err, devicesession.ErrUninstallUnsupported) {
 			analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "device_uninstall", DomainStatus: "unsupported_worker"})
 		}
 		if err != nil {
@@ -2591,7 +2647,7 @@ launch without them restarts the app with the session's own values.`,
 //
 // Returns:
 //   - error: The failure, with the hint appended when one applies.
-func reportDeviceAppActionFailure(cmd *cobra.Command, session *mcppkg.DeviceSession, action string, err error) error {
+func reportDeviceAppActionFailure(cmd *cobra.Command, session *devicesession.DeviceSession, action string, err error) error {
 	payload := map[string]string{"status": "failed", "error": err.Error(), "session_id": session.SessionID}
 	if isGatewayTimeoutError(err) {
 		hint := fmt.Sprintf("the %s may still be running; check 'revyl device info --session-id %s' or 'revyl device report --session-id %s' before retrying", action, session.SessionID, session.SessionID)
@@ -2606,7 +2662,7 @@ func reportDeviceAppActionFailure(cmd *cobra.Command, session *mcppkg.DeviceSess
 
 func isGatewayTimeoutError(err error) bool {
 	statusCode := 0
-	var workerErr *mcppkg.WorkerHTTPError
+	var workerErr *devicesession.WorkerHTTPError
 	var apiErr *api.APIError
 	switch {
 	case errors.As(err, &workerErr):
@@ -2683,7 +2739,7 @@ var deviceOpenAppCmd = &cobra.Command{
 		if appName == "" {
 			return fmt.Errorf("app name is required: revyl device open-app <name> (e.g. 'settings', 'safari', or a raw bundle ID)")
 		}
-		bundleID := mcppkg.ResolveSystemApp(session.Platform, appName)
+		bundleID := devicesession.ResolveSystemApp(session.Platform, appName)
 		body := map[string]string{"bundle_id": bundleID}
 		_, err = mgr.WorkerRequestOnSession(cmd.Context(), session, "/launch", body)
 		if err != nil {
@@ -2735,12 +2791,12 @@ var deviceNavigateCmd = &cobra.Command{
 	},
 }
 
-func navigateDevice(ctx context.Context, requester workerSessionRequester, session *mcppkg.DeviceSession, url string) error {
+func navigateDevice(ctx context.Context, requester workerSessionRequester, session *devicesession.DeviceSession, url string) error {
 	_, err := navigateDeviceResult(ctx, requester, session, url)
 	return err
 }
 
-func navigateDeviceResult(ctx context.Context, requester workerSessionRequester, session *mcppkg.DeviceSession, url string) (*int, error) {
+func navigateDeviceResult(ctx context.Context, requester workerSessionRequester, session *devicesession.DeviceSession, url string) (*int, error) {
 	respBody, err := requester.WorkerRequestOnSession(
 		ctx,
 		session,
@@ -2750,10 +2806,10 @@ func navigateDeviceResult(ctx context.Context, requester workerSessionRequester,
 	if err != nil {
 		return nil, err
 	}
-	if err := mcppkg.EnsureWorkerNavigationSucceeded(respBody, session.Platform); err != nil {
+	if err := devicesession.EnsureWorkerNavigationSucceeded(respBody, session.Platform); err != nil {
 		return nil, err
 	}
-	return mcppkg.WorkerNavigationStatusCode(respBody, session.Platform), nil
+	return devicesession.WorkerNavigationStatusCode(respBody, session.Platform), nil
 }
 
 var deviceSetLocationCmd = &cobra.Command{
@@ -2816,7 +2872,7 @@ var deviceDownloadFileCmd = &cobra.Command{
 		response, err := mgr.DownloadFileOnSession(
 			cmd.Context(),
 			session,
-			mcppkg.DeviceDownloadFileRequest{
+			devicesession.DeviceDownloadFileRequest{
 				URL:      url,
 				Filename: filename,
 			},
@@ -2899,7 +2955,7 @@ it leaves out only the steps and their actions.
 			targetSessionID = session.SessionID
 		}
 
-		apiKey := os.Getenv("REVYL_API_KEY")
+		apiKey := auth.EnvironmentAPIKeyValue()
 		if apiKey == "" {
 			creds, credErr := auth.NewManager().GetCredentials()
 			if credErr != nil || creds == nil || creds.APIKey == "" {
@@ -3223,7 +3279,7 @@ var deviceInstructionCmd = &cobra.Command{
 		}
 		return executeLiveStepCommand(
 			cmd,
-			mcppkg.LiveStepRequest{
+			devicesession.LiveStepRequest{
 				StepType:        "instruction",
 				StepDescription: description,
 			},
@@ -3243,7 +3299,7 @@ var deviceValidationCmd = &cobra.Command{
 		}
 		return executeLiveStepCommand(
 			cmd,
-			mcppkg.LiveStepRequest{
+			devicesession.LiveStepRequest{
 				StepType:        "validation",
 				StepDescription: description,
 			},
@@ -3262,7 +3318,7 @@ var deviceExtractCmd = &cobra.Command{
 			return fmt.Errorf("extract description is required")
 		}
 
-		request := mcppkg.LiveStepRequest{
+		request := devicesession.LiveStepRequest{
 			StepType:        "extract",
 			StepDescription: description,
 		}
@@ -3460,18 +3516,18 @@ var deviceDoctorCmd = &cobra.Command{
 	Use:   "doctor",
 	Short: "Run diagnostics on auth, session, worker, and device health",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		var checks []mcppkg.DiagnosticCheck
+		var checks []devicesession.DiagnosticCheck
 		allPassed := true
 
 		mgr, err := getDeviceSessionMgr(cmd)
 		if err != nil {
-			checks = append(checks, mcppkg.DiagnosticCheck{Name: "auth", Status: "fail", Detail: err.Error(), Fix: "Set REVYL_API_KEY or run 'revyl auth login'"})
+			checks = append(checks, devicesession.DiagnosticCheck{Name: "auth", Status: "fail", Detail: err.Error(), Fix: "Set REVYL_API_KEY or run 'revyl auth login'"})
 			allPassed = false
-			output := mcppkg.DeviceDoctorOutput{Checks: checks, AllPassed: false}
+			output := devicesession.DeviceDoctorOutput{Checks: checks, AllPassed: false}
 			jsonOrPrint(cmd, output, "Auth check: FAIL ("+err.Error()+")")
 			return nil
 		}
-		checks = append(checks, mcppkg.DiagnosticCheck{Name: "auth", Status: "pass"})
+		checks = append(checks, devicesession.DiagnosticCheck{Name: "auth", Status: "pass"})
 
 		session, resolveErr := resolveSessionTarget(cmd, mgr)
 		if resolveErr != nil || session == nil {
@@ -3485,20 +3541,20 @@ var deviceDoctorCmd = &cobra.Command{
 					detail = fmt.Sprintf("could not resolve (%s). %d session(s) exist", resolveErr.Error(), total)
 				}
 			}
-			checks = append(checks, mcppkg.DiagnosticCheck{Name: "session", Status: status, Detail: detail, Fix: "Start a session with 'revyl device start'"})
+			checks = append(checks, devicesession.DiagnosticCheck{Name: "session", Status: status, Detail: detail, Fix: "Start a session with 'revyl device start'"})
 			allPassed = false
 		} else {
 			sessionDetail := fmt.Sprintf("platform=%s, uptime=%.0fs", session.Platform, time.Since(session.StartedAt).Seconds())
-			checks = append(checks, mcppkg.DiagnosticCheck{Name: "session", Status: "pass", Detail: sessionDetail})
+			checks = append(checks, devicesession.DiagnosticCheck{Name: "session", Status: "pass", Detail: sessionDetail})
 
 			respBytes, werr := mgr.WorkerRequestOnSession(cmd.Context(), session, "/health", nil)
 			if werr != nil {
-				checks = append(checks, mcppkg.DiagnosticCheck{Name: "worker", Status: "fail", Detail: werr.Error(), Fix: "Stop and start a new session"})
+				checks = append(checks, devicesession.DiagnosticCheck{Name: "worker", Status: "fail", Detail: werr.Error(), Fix: "Stop and start a new session"})
 				allPassed = false
 			} else {
-				checks = append(checks, mcppkg.DiagnosticCheck{Name: "worker", Status: "pass"})
-				status, detail := mcppkg.DoctorDeviceHealth(session.Platform, respBytes)
-				deviceCheck := mcppkg.DiagnosticCheck{Name: "device", Status: status, Detail: detail}
+				checks = append(checks, devicesession.DiagnosticCheck{Name: "worker", Status: "pass"})
+				status, detail := devicesession.DoctorDeviceHealth(session.Platform, respBytes)
+				deviceCheck := devicesession.DiagnosticCheck{Name: "device", Status: status, Detail: detail}
 				switch status {
 				case "fail":
 					deviceCheck.Fix = "Wait a few seconds or stop and start a new session"
@@ -3510,7 +3566,7 @@ var deviceDoctorCmd = &cobra.Command{
 			}
 		}
 
-		output := mcppkg.DeviceDoctorOutput{Checks: checks, AllPassed: allPassed}
+		output := devicesession.DeviceDoctorOutput{Checks: checks, AllPassed: allPassed}
 
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		if jsonOutput {
@@ -3574,7 +3630,7 @@ var deviceListCmd = &cobra.Command{
 			marker := " "
 			index := strconv.Itoa(s.Index)
 			switch {
-			case s.Index == mcppkg.UnattachedSessionIndex:
+			case s.Index == devicesession.UnattachedSessionIndex:
 				index = "-"
 				if notReady == nil {
 					notReady = &entries[i]
@@ -3584,7 +3640,7 @@ var deviceListCmd = &cobra.Command{
 			}
 			idShort := truncatePrefix(s.SessionID, 8)
 			uptime := time.Since(s.StartedAt).Round(time.Second)
-			label := mcppkg.SessionDisplayLabel(s.DeviceSession)
+			label := devicesession.SessionDisplayLabel(s.DeviceSession)
 			status := s.Status
 			if status == "" {
 				status = "running"
@@ -3602,11 +3658,11 @@ var deviceListCmd = &cobra.Command{
 // Sessions whose device is not ready yet carry no local index (-1) and the
 // backend's status, such as "queued" or "starting".
 type deviceListEntry struct {
-	*mcppkg.DeviceSession
+	*devicesession.DeviceSession
 	Status string `json:"status,omitempty"`
 }
 
-func deviceListEntries(attached []*mcppkg.DeviceSession, notReady []mcppkg.DeviceSession) []deviceListEntry {
+func deviceListEntries(attached []*devicesession.DeviceSession, notReady []devicesession.DeviceSession) []deviceListEntry {
 	entries := make([]deviceListEntry, 0, len(attached)+len(notReady))
 	for _, session := range attached {
 		entries = append(entries, deviceListEntry{DeviceSession: session})
@@ -3797,12 +3853,14 @@ Use --no-follow for a single snapshot. Columns adapt to the platform:
 
 var deviceRequestsCmd = &cobra.Command{
 	Use:   "requests",
-	Short: "Poll live network requests from an active session (iOS only)",
-	Long: `Stream live network requests from a device session (iOS only). Android
-and Web sessions return an error.
+	Short: "Poll live network requests from an active session (iOS, Android, and Web)",
+	Long: `Stream live network requests from a device session (iOS, Android, and Web).
 
-By default, polls continuously (--follow) printing one compact row per request.
-Use --no-follow for a single snapshot.`,
+By default, polls continuously (--follow) printing one compact row per request:
+method, status, timing and URL on iOS and Android; status, outcome, origin and
+route pattern on Web, redacted, without the method or query. Android captures
+a debuggable app launched with the session. Use --no-follow for a single
+snapshot.`,
 	Example: `  revyl device requests
   revyl device requests --no-follow
   revyl device requests --interval 5s --json
@@ -3859,25 +3917,28 @@ Use --no-follow for a single snapshot.`,
 				return fmt.Errorf("failed to poll network requests: %w", pollErr)
 			}
 			cursor = resp.NextCursor
-			if resp.RuntimeSummary != nil {
+			switch {
+			case resp.RuntimeSummary != nil && jsonOutput:
 				data, err := json.Marshal(resp.RuntimeSummary)
 				if err != nil {
 					return err
 				}
 				fmt.Println(string(data))
-			}
-
-			if len(resp.Items) > 0 {
-				if jsonOutput {
-					data, _ := json.Marshal(resp)
-					fmt.Println(string(data))
-				} else {
-					if !headerPrinted {
-						printRequestsHeader()
-						headerPrinted = true
-					}
-					printRequestItems(resp)
+			case resp.RuntimeSummary != nil && len(resp.RuntimeSummary.Entries) > 0:
+				if !headerPrinted {
+					fmt.Printf("%-6s  %-10s  %s\n", "STATUS", "OUTCOME", "URL")
+					headerPrinted = true
 				}
+				printWebRequestEntries(resp.RuntimeSummary.Entries)
+			case len(resp.Items) > 0 && jsonOutput:
+				data, _ := json.Marshal(resp)
+				fmt.Println(string(data))
+			case len(resp.Items) > 0:
+				if !headerPrinted {
+					printRequestsHeader()
+					headerPrinted = true
+				}
+				printRequestItems(resp)
 			}
 
 			if !follow {
@@ -3905,7 +3966,9 @@ var deviceLogsCmd = &cobra.Command{
 	Long: `Stream live device logs from a device session.
 
 By default, polls continuously (--follow) printing one captured log line per entry
-(logcat on Android, OSLog/NSLog on iOS; debug level and above on both).
+(logcat on Android, OSLog/NSLog on iOS; debug level and above on both). On Web,
+each line is the page's console, exception or failed-request line, redacted, as
+the session's Logs panel shows it.
 Use --no-follow to print everything captured so far, then exit.`,
 	Example: `  revyl device logs
   revyl device logs --no-follow
@@ -3952,6 +4015,7 @@ Use --no-follow to print everything captured so far, then exit.`,
 
 		const maxNoFollowPages = 500
 		linesPrinted := 0
+		var pageLinesDropped int64
 		for page := 1; ; page++ {
 			limit := 200
 			if platform == "web" {
@@ -3967,12 +4031,9 @@ Use --no-follow to print everything captured so far, then exit.`,
 			cursor = resp.NextCursor
 			linesPrinted += len(resp.Items)
 
-			if resp.RuntimeSummary != nil {
-				data, err := json.Marshal(resp.RuntimeSummary)
-				if err != nil {
-					return err
-				}
-				fmt.Println(string(data))
+			if resp.PageLogs != nil && resp.PageLogs.DroppedLines > pageLinesDropped {
+				ui.PrintWarning("The page logged faster than the session keeps; %d lines were dropped", resp.PageLogs.DroppedLines-pageLinesDropped)
+				pageLinesDropped = resp.PageLogs.DroppedLines
 			}
 			if len(resp.Items) > 0 {
 				if jsonOutput {
@@ -3980,13 +4041,17 @@ Use --no-follow to print everything captured so far, then exit.`,
 					fmt.Println(string(data))
 				} else {
 					for _, line := range resp.Items {
-						fmt.Println(line)
+						fields := strings.Split(line, "\t")
+						for i := range fields {
+							fields[i] = escapeControlCharacters(fields[i])
+						}
+						fmt.Println(strings.Join(fields, "\t"))
 					}
 				}
 			}
 
 			if !follow {
-				if platform == "web" || len(resp.Items) == 0 {
+				if len(resp.Items) == 0 {
 					return nil
 				}
 				if page >= maxNoFollowPages {
@@ -3996,7 +4061,7 @@ Use --no-follow to print everything captured so far, then exit.`,
 				continue
 			}
 
-			if resp.RuntimeSummary == nil && !resp.CaptureRunning && len(resp.Items) == 0 {
+			if !resp.CaptureRunning && len(resp.Items) == 0 {
 				if !jsonOutput {
 					ui.PrintDim("  Capture not running, waiting...")
 				}
@@ -4013,11 +4078,11 @@ Use --no-follow to print everything captured so far, then exit.`,
 
 func pollPerfWithRetry(
 	ctx context.Context,
-	mgr *mcppkg.DeviceSessionManager,
-	session *mcppkg.DeviceSession,
+	mgr *devicesession.DeviceSessionManager,
+	session *devicesession.DeviceSession,
 	cursor string,
 	limit int,
-) (*mcppkg.PerfPollResponse, error) {
+) (*devicesession.PerfPollResponse, error) {
 	backoffs := []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second}
 	var lastErr error
 	for attempt := 0; attempt <= len(backoffs); attempt++ {
@@ -4043,12 +4108,12 @@ func pollPerfWithRetry(
 
 func pollRequestsWithRetry(
 	ctx context.Context,
-	mgr *mcppkg.DeviceSessionManager,
-	session *mcppkg.DeviceSession,
+	mgr *devicesession.DeviceSessionManager,
+	session *devicesession.DeviceSession,
 	cursor string,
 	limit int,
 	maxBytes int,
-) (*mcppkg.NetworkPollResponse, error) {
+) (*devicesession.NetworkPollResponse, error) {
 	backoffs := []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second}
 	var lastErr error
 	for attempt := 0; attempt <= len(backoffs); attempt++ {
@@ -4074,11 +4139,11 @@ func pollRequestsWithRetry(
 
 func pollLogsWithRetry(
 	ctx context.Context,
-	mgr *mcppkg.DeviceSessionManager,
-	session *mcppkg.DeviceSession,
+	mgr *devicesession.DeviceSessionManager,
+	session *devicesession.DeviceSession,
 	cursor string,
 	limit int,
-) (*mcppkg.DeviceLogsPollResponse, error) {
+) (*devicesession.DeviceLogsPollResponse, error) {
 	backoffs := []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second}
 	var lastErr error
 	for attempt := 0; attempt <= len(backoffs); attempt++ {
@@ -4113,7 +4178,7 @@ func printPerfHeader(platform string) {
 	}
 }
 
-func printPerfSamples(resp *mcppkg.PerfPollResponse, platform string) {
+func printPerfSamples(resp *devicesession.PerfPollResponse, platform string) {
 	if resp.Summary == nil || len(resp.Items) == 0 {
 		return
 	}
@@ -4172,7 +4237,24 @@ func printRequestsHeader() {
 	fmt.Printf("%-8s  %-6s  %-6s  %-8s  %-8s  %-7s  %s\n", "START", "METHOD", "STATUS", "DUR", "SIZE", "TYPE", "URL")
 }
 
-func printRequestItems(resp *mcppkg.NetworkPollResponse) {
+func printWebRequestEntries(entries []api.RuntimeLiveSummary) {
+	for _, entry := range entries {
+		status := "-"
+		if entry.StatusCode != nil {
+			status = strconv.Itoa(*entry.StatusCode)
+		}
+		url := ""
+		if entry.URLOrigin != nil {
+			url = *entry.URLOrigin
+		}
+		if entry.RoutePattern != nil {
+			url += *entry.RoutePattern
+		}
+		fmt.Printf("%-6s  %-10s  %s\n", status, entry.Outcome, truncateLiveRequestURL(url, 96))
+	}
+}
+
+func printRequestItems(resp *devicesession.NetworkPollResponse) {
 	for _, item := range resp.Items {
 		status := liveRequestStatus(item)
 		dur := fmt.Sprintf("%.0fms", item.DurationMs)
@@ -4192,7 +4274,7 @@ func printRequestItems(resp *mcppkg.NetworkPollResponse) {
 	}
 }
 
-func formatLiveRequestStart(item mcppkg.LiveNetworkRequestItem) string {
+func formatLiveRequestStart(item devicesession.LiveNetworkRequestItem) string {
 	offset := item.StartTimeS
 	if item.VideoRelativeS != nil {
 		offset = *item.VideoRelativeS
@@ -4200,7 +4282,7 @@ func formatLiveRequestStart(item mcppkg.LiveNetworkRequestItem) string {
 	return fmt.Sprintf("+%.1fs", offset)
 }
 
-func liveRequestStatus(item mcppkg.LiveNetworkRequestItem) string {
+func liveRequestStatus(item devicesession.LiveNetworkRequestItem) string {
 	if item.Error != nil && strings.TrimSpace(*item.Error) != "" {
 		return "ERR"
 	}
@@ -4223,7 +4305,7 @@ func formatLiveRequestBytes(bytes int) string {
 	return fmt.Sprintf("%.1fMB", float64(bytes)/(1024*1024))
 }
 
-func classifyLiveRequestType(item mcppkg.LiveNetworkRequestItem) string {
+func classifyLiveRequestType(item devicesession.LiveNetworkRequestItem) string {
 	if item.IsAuth {
 		return "auth"
 	}
@@ -4273,7 +4355,7 @@ func init() {
 
 	// Start
 	deviceStartCmd.Flags().String("platform", "", "Platform: ios, android, or web (inferred from --app-id or --build-version-id when omitted)")
-	deviceStartCmd.Flags().String("app", "", "App UUID (alias for --app-id); required for Web")
+	deviceStartCmd.Flags().String("app", "", "App name or ID (alias for --app-id); required for Web")
 	deviceStartCmd.Flags().String("url", "", "Create or reuse a URL build for this website on --app before starting Web, such as example.com")
 	deviceStartCmd.Flags().String("commit", "", "Commit SHA identity for --url on platform web")
 	deviceStartCmd.Flags().String("viewport", "1280x800", "Web viewport WIDTHxHEIGHT (width 320–3840, height 240–2160)")
@@ -4314,6 +4396,7 @@ func init() {
 	// Stop
 	deviceStopCmd.Flags().Bool("json", false, "Output as JSON")
 	deviceStopCmd.Flags().Bool("all", false, "Stop all sessions owned by or explicitly attached to this CLI")
+	deviceStopCmd.Flags().Bool("wait", false, "Wait up to 30 seconds for each stopped session to settle and release its device")
 	sessionFlag(deviceStopCmd)
 
 	// Screenshot
@@ -4470,6 +4553,12 @@ func init() {
 	sessionFlag(deviceValidationCmd)
 
 	deviceExtractCmd.Flags().String("variable-name", "", "Optional variable name to store extracted data under")
+	deviceExtractCmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		if strings.HasPrefix(err.Error(), "unknown flag: ") {
+			return fmt.Errorf("%w; say what to extract as the argument, for example: revyl device extract \"the order total\"", err)
+		}
+		return err
+	})
 	deviceExtractCmd.Flags().Bool("json", false, "Output as JSON")
 	sessionFlag(deviceExtractCmd)
 
@@ -4624,7 +4713,7 @@ func resolveDeviceOSVersion(cmd *cobra.Command, catalog *devicetargets.Catalog, 
 	return runtime, nil
 }
 
-func reportDeviceReadiness(cmd *cobra.Command, session *mcppkg.DeviceSession, readyMessage string) {
+func reportDeviceReadiness(cmd *cobra.Command, session *devicesession.DeviceSession, readyMessage string) {
 	if session.DeviceConnectionConfirmed() {
 		ui.PrintSuccess("%s", readyMessage)
 		return

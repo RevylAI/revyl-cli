@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/spf13/cobra"
 )
 
@@ -85,8 +85,8 @@ func cliSurfaceLookupError(t *testing.T, sessionCount, index int) error {
 		t.Fatal(err)
 	}
 
-	mgr := mcppkg.NewDeviceSessionManager(nil, dir)
-	mgr.SetErrorSurface(mcppkg.ErrorSurfaceCLI)
+	mgr := devicesession.NewDeviceSessionManager(nil, dir)
+	mgr.SetErrorSurface(devicesession.ErrorSurfaceCLI)
 	mgr.LoadPersistedSession()
 	_, lookupErr := mgr.ResolveSession(index)
 	if lookupErr == nil {
@@ -331,7 +331,7 @@ func TestBuildCodeExecutionLiveStepRequest(t *testing.T) {
 	t.Parallel()
 
 	got := buildCodeExecutionLiveStepRequest("  script-123  ", "")
-	want := mcppkg.LiveStepRequest{
+	want := devicesession.LiveStepRequest{
 		StepType:        "code_execution",
 		StepDescription: "script-123",
 	}
@@ -424,7 +424,7 @@ func TestDeviceLocalVarFlagsRegistered(t *testing.T) {
 func TestFormatLiveStepFallback_ValidationFalseIsFailure(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:    true,
 		StepType:   "validation",
 		StepOutput: json.RawMessage(`{"status":"success","validation_result":false}`),
@@ -432,7 +432,7 @@ func TestFormatLiveStepFallback_ValidationFalseIsFailure(t *testing.T) {
 
 	got := formatLiveStepFallback(
 		"Validation",
-		mcppkg.LiveStepRequest{StepType: "validation"},
+		devicesession.LiveStepRequest{StepType: "validation"},
 		response,
 	)
 
@@ -444,7 +444,7 @@ func TestFormatLiveStepFallback_ValidationFalseIsFailure(t *testing.T) {
 func TestCompactLiveStepResponseForOutputRemovesNestedImages(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:  true,
 		StepType: "instruction",
 		StepOutput: json.RawMessage(
@@ -467,7 +467,7 @@ func TestCompactLiveStepResponseForOutputRemovesNestedImages(t *testing.T) {
 func TestFormatLiveStepFallback_LocalVarList(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:  true,
 		StepType: "local_var",
 		StepID:   "step-1",
@@ -478,7 +478,7 @@ func TestFormatLiveStepFallback_LocalVarList(t *testing.T) {
 
 	got := formatLiveStepFallback(
 		"Local var",
-		mcppkg.LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType: "local_var",
 			Metadata: map[string]any{"operation": "list"},
 		},
@@ -494,7 +494,7 @@ func TestFormatLiveStepFallback_LocalVarList(t *testing.T) {
 func TestFormatLiveStepFallback_LocalVarGet(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:  true,
 		StepType: "local_var",
 		StepID:   "step-1",
@@ -505,7 +505,7 @@ func TestFormatLiveStepFallback_LocalVarGet(t *testing.T) {
 
 	got := formatLiveStepFallback(
 		"Local var",
-		mcppkg.LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType: "local_var",
 			Metadata: map[string]any{"operation": "get"},
 		},
@@ -520,7 +520,7 @@ func TestFormatLiveStepFallback_LocalVarGet(t *testing.T) {
 func TestFormatLiveStepFallback_LocalVarDelete(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:  true,
 		StepType: "local_var",
 		StepID:   "step-1",
@@ -531,7 +531,7 @@ func TestFormatLiveStepFallback_LocalVarDelete(t *testing.T) {
 
 	got := formatLiveStepFallback(
 		"Local var",
-		mcppkg.LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType: "local_var",
 			Metadata: map[string]any{"operation": "delete"},
 		},
@@ -546,7 +546,7 @@ func TestFormatLiveStepFallback_LocalVarDelete(t *testing.T) {
 func TestFormatLiveStepFallback_ExtractWithoutVariableName(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:  true,
 		StepType: "extract",
 		StepID:   "step-1",
@@ -557,7 +557,7 @@ func TestFormatLiveStepFallback_ExtractWithoutVariableName(t *testing.T) {
 
 	got := formatLiveStepFallback(
 		"Extract",
-		mcppkg.LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType: "extract",
 		},
 		response,
@@ -571,7 +571,7 @@ func TestFormatLiveStepFallback_ExtractWithoutVariableName(t *testing.T) {
 func TestFormatLiveStepFallback_ExtractWithVariableName(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:  true,
 		StepType: "extract",
 		StepID:   "step-1",
@@ -582,7 +582,7 @@ func TestFormatLiveStepFallback_ExtractWithVariableName(t *testing.T) {
 
 	got := formatLiveStepFallback(
 		"Extract",
-		mcppkg.LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType: "extract",
 			Metadata: map[string]any{"variable_name": "account_label"},
 		},
@@ -597,7 +597,7 @@ func TestFormatLiveStepFallback_ExtractWithVariableName(t *testing.T) {
 func TestFormatLiveStepFallback_CodeExecutionWithoutVariableName(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:  true,
 		StepType: "code_execution",
 		StepID:   "step-1",
@@ -608,7 +608,7 @@ func TestFormatLiveStepFallback_CodeExecutionWithoutVariableName(t *testing.T) {
 
 	got := formatLiveStepFallback(
 		"Code execution",
-		mcppkg.LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType: "code_execution",
 		},
 		response,
@@ -622,7 +622,7 @@ func TestFormatLiveStepFallback_CodeExecutionWithoutVariableName(t *testing.T) {
 func TestFormatLiveStepFallback_CodeExecutionWithVariableName(t *testing.T) {
 	t.Parallel()
 
-	response := &mcppkg.LiveStepResponse{
+	response := &devicesession.LiveStepResponse{
 		Success:  true,
 		StepType: "code_execution",
 		StepID:   "step-1",
@@ -633,7 +633,7 @@ func TestFormatLiveStepFallback_CodeExecutionWithVariableName(t *testing.T) {
 
 	got := formatLiveStepFallback(
 		"Code execution",
-		mcppkg.LiveStepRequest{
+		devicesession.LiveStepRequest{
 			StepType: "code_execution",
 			Metadata: map[string]any{"variable_name": "account_label"},
 		},

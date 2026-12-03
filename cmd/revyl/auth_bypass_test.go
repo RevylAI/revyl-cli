@@ -11,7 +11,7 @@ import (
 
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 )
 
 type fakeWorkerRequester struct {
@@ -21,7 +21,7 @@ type fakeWorkerRequester struct {
 	err    error
 }
 
-func (f *fakeWorkerRequester) WorkerRequestOnSession(ctx context.Context, session *mcppkg.DeviceSession, path string, body interface{}) ([]byte, error) {
+func (f *fakeWorkerRequester) WorkerRequestOnSession(ctx context.Context, session *devicesession.DeviceSession, path string, body interface{}) ([]byte, error) {
 	f.paths = append(f.paths, path)
 	f.bodies = append(f.bodies, body)
 	if f.err != nil {
@@ -34,8 +34,8 @@ func (f *fakeWorkerRequester) WorkerRequestOnSession(ctx context.Context, sessio
 }
 
 // testSession returns an attached session reference for worker-request fakes.
-func testSession(index int) *mcppkg.DeviceSession {
-	return &mcppkg.DeviceSession{Index: index, SessionID: "11111111-2222-4333-8444-555555555555"}
+func testSession(index int) *devicesession.DeviceSession {
+	return &devicesession.DeviceSession{Index: index, SessionID: "11111111-2222-4333-8444-555555555555"}
 }
 
 func withTestAuthBypass(t *testing.T, cfg *config.AuthoredAuthBypass) *authBypassRuntime {
@@ -89,7 +89,7 @@ func TestAuthBypassFailureRedactsWorkerResponseFromErrorAndStatus(t *testing.T) 
 	const secret = "resolved-bypass-token"
 	rt := withTestAuthBypass(t, testAuthoredAuthBypass(nil, "myapp://revyl-auth?token=${REVYL_AUTH_BYPASS_TOKEN}"))
 	requester := &fakeWorkerRequester{
-		err: &mcppkg.WorkerHTTPError{
+		err: &devicesession.WorkerHTTPError{
 			StatusCode: 500,
 			Path:       "/open_url_template",
 			Body:       `{"error":"failed to open myapp://revyl-auth?token=` + secret + `"}`,
@@ -198,7 +198,7 @@ func TestApplyAuthBypassSessionDefaults(t *testing.T) {
 	))
 
 	// Defaults apply when the caller provided nothing.
-	opts := applyAuthBypassSessionDefaults(context.Background(), mcppkg.StartSessionOptions{})
+	opts := applyAuthBypassSessionDefaults(context.Background(), devicesession.StartSessionOptions{})
 	if len(opts.LaunchVars) != 2 {
 		t.Fatalf("LaunchVars = %v, want 2 config vars", opts.LaunchVars)
 	}
@@ -207,7 +207,7 @@ func TestApplyAuthBypassSessionDefaults(t *testing.T) {
 	}
 
 	// Explicit values remain additive with config.
-	opts = applyAuthBypassSessionDefaults(context.Background(), mcppkg.StartSessionOptions{
+	opts = applyAuthBypassSessionDefaults(context.Background(), devicesession.StartSessionOptions{
 		LaunchVars: []string{"EXPLICIT_VAR"},
 		AppLink:    "exp+app://dev-client",
 	})
@@ -229,7 +229,7 @@ func TestApplyAuthBypassSessionDefaultsNoConfig(t *testing.T) {
 	t.Cleanup(func() { devAuthBypass = prev })
 	devAuthBypass = nil
 
-	opts := applyAuthBypassSessionDefaults(context.Background(), mcppkg.StartSessionOptions{Platform: "ios"})
+	opts := applyAuthBypassSessionDefaults(context.Background(), devicesession.StartSessionOptions{Platform: "ios"})
 	if len(opts.LaunchVars) != 0 || opts.AppLink != "" {
 		t.Fatalf("expected no-op without auth bypass config, got %+v", opts)
 	}

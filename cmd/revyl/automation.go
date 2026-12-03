@@ -268,13 +268,11 @@ no terminal is attached.`,
 // its analytics domain, reads included; a write adds its outcome as it ends.
 func recordAnalyticsDomainBeforeEachRun(group *cobra.Command, domain string) {
 	for _, command := range group.Commands() {
-		runE := command.RunE
-		if command.HasSubCommands() || runE == nil {
+		if command.HasSubCommands() || command.RunE == nil {
 			continue
 		}
-		command.RunE = func(cmd *cobra.Command, args []string) error {
+		command.PreRun = func(cmd *cobra.Command, args []string) {
 			analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: domain})
-			return runE(cmd, args)
 		}
 	}
 }

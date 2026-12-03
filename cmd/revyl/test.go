@@ -68,7 +68,15 @@ build, upload, and run the resulting artifact.
   revyl test run login-flow --build
   revyl test run login-flow --from-checkout
   revyl test run login-flow --json --no-wait`,
-	Args: cobra.ExactArgs(1),
+	Args: func(cmd *cobra.Command, args []string) error {
+		switch {
+		case len(args) == 0:
+			return fmt.Errorf("name the test to run, for example 'revyl test run login-flow'; 'revyl test list' shows your tests")
+		case len(args) > 1:
+			return fmt.Errorf("revyl test run takes one test, got %d; run each with its own 'revyl test run', or add them to a workflow and run 'revyl workflow run <workflow>'", len(args))
+		}
+		return nil
+	},
 	RunE: runTestExec,
 }
 

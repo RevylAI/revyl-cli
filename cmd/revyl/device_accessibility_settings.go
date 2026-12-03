@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/revyl/cli/internal/api"
-	mcppkg "github.com/revyl/cli/internal/mcp"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/spf13/cobra"
 )
 
@@ -148,7 +148,7 @@ func runDeviceA11ySet(cmd *cobra.Command, _ []string) error {
 	apply := func(label, action string, request any) {
 		body, err := mgr.WorkerRequestOnSession(cmd.Context(), session, "/"+action, request)
 		if err == nil {
-			err = mcppkg.EnsureWorkerActionSucceeded(body, action)
+			err = devicesession.EnsureWorkerActionSucceeded(body, action)
 		}
 		if err != nil {
 			failures = append(failures, fmt.Sprintf("setting %s failed: %v", label, explainDeviceA11yWorkerError(err)))
@@ -265,7 +265,7 @@ func runDeviceA11yReset(cmd *cobra.Command, _ []string) error {
 	const action = "reset_accessibility_settings"
 	body, err := mgr.WorkerRequestOnSession(cmd.Context(), session, "/"+action, struct{}{})
 	if err == nil {
-		err = mcppkg.EnsureWorkerActionSucceeded(body, action)
+		err = devicesession.EnsureWorkerActionSucceeded(body, action)
 	}
 	if err != nil {
 		return fmt.Errorf("resetting the accessibility settings failed: %w", explainDeviceA11yWorkerError(err))
@@ -276,7 +276,7 @@ func runDeviceA11yReset(cmd *cobra.Command, _ []string) error {
 	return nil
 }
 
-func resolveDeviceA11ySession(cmd *cobra.Command) (*mcppkg.DeviceSessionManager, *mcppkg.DeviceSession, error) {
+func resolveDeviceA11ySession(cmd *cobra.Command) (*devicesession.DeviceSessionManager, *devicesession.DeviceSession, error) {
 	mgr, err := getDeviceSessionMgr(cmd)
 	if err != nil {
 		return nil, nil, err
@@ -292,7 +292,7 @@ func resolveDeviceA11ySession(cmd *cobra.Command) (*mcppkg.DeviceSessionManager,
 }
 
 func explainDeviceA11yWorkerError(err error) error {
-	var workerErr *mcppkg.WorkerHTTPError
+	var workerErr *devicesession.WorkerHTTPError
 	if !errors.As(err, &workerErr) {
 		return err
 	}
