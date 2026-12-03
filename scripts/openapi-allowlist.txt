@@ -159,6 +159,8 @@ POST /api/v1/automations/{automation_id}/runs
 POST /api/v1/automations/{automation_id}/triggers
 POST /api/v1/entity/users/cli-device-authorizations
 POST /api/v1/entity/users/cli-device-authorizations/credentials
+POST /api/v1/entity/users/email-signups
+POST /api/v1/entity/users/email-signups/verification
 POST /api/v1/entity/users/revoke_cli_api_key
 POST /api/v1/execution/api/execute_test_id_async
 POST /api/v1/workflow-executions

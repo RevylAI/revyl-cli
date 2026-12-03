@@ -78,6 +78,7 @@ var authCmd = &cobra.Command{
 	Long: `Manage authentication with Revyl.
 
 COMMANDS:
+  signup             - Create an account with an emailed code (no browser)
   login              - Authenticate with Revyl (browser approval by default)
   logout             - Remove stored credentials
   status             - Show current authentication status
@@ -382,6 +383,7 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 	// elsewhere, so a failure here is not a failure of the login.
 	_ = ui.OpenBrowser(approvalURL)
 
+	ui.PrintInfo("No account? Run 'revyl auth signup --email <address>' to create one without a browser.")
 	ui.PrintInfo("Waiting for approval (press Ctrl+C to cancel)...")
 
 	result, err := deviceAuth.WaitForApproval(ctx, authorization)
@@ -651,7 +653,7 @@ var authStatusCmd = &cobra.Command{
 				return nil
 			}
 			ui.PrintWarning("Not authenticated")
-			ui.PrintInfo("Run 'revyl auth login' to authenticate")
+			ui.PrintInfo("Run 'revyl auth login' to sign in, or 'revyl auth signup' to create an account")
 			return nil
 		}
 

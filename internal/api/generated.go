@@ -15060,6 +15060,42 @@ type StartDeviceResponse struct {
 	WorkflowRunId   *openapi_types.UUID `json:"workflow_run_id,omitempty"`
 }
 
+// StartEmailSignupRequest Ask Revyl to email a signup code to an address.
+type StartEmailSignupRequest struct {
+	// AcceptTerms The caller accepts Revyl's Terms of Service and Privacy Policy for the address's owner; entering the code confirms it.
+	AcceptTerms bool `json:"accept_terms"`
+
+	// CliVersion Release of the CLI that started the signup.
+	CliVersion *string `json:"cli_version,omitempty"`
+
+	// ClientInstanceId The CLI's stable per-install identifier.
+	ClientInstanceId *string `json:"client_instance_id,omitempty"`
+
+	// ClientSource Bounded launcher that started a CLI device-authorization login.
+	ClientSource *CLIClientSource `json:"client_source,omitempty"`
+
+	// DeviceLabel Human-readable label for the machine, stored on its CLI key.
+	DeviceLabel *string `json:"device_label,omitempty"`
+
+	// Email The address that receives the code.
+	Email openapi_types.Email `json:"email"`
+
+	// JoinReason Why the person is trying Revyl. Omit it when nobody was asked, send null when they declined, or send their answer.
+	JoinReason *string `json:"join_reason,omitempty"`
+
+	// OrgName Organization name. Characters other than letters, digits, _ and spaces become spaces. Defaults to the address's work domain, else its name, capitalized.
+	OrgName *string `json:"org_name,omitempty"`
+}
+
+// StartEmailSignupResponse A signup waiting for its code. The same answer is given for every address.
+type StartEmailSignupResponse struct {
+	// ExpiresIn Seconds until the code expires.
+	ExpiresIn int `json:"expires_in"`
+
+	// SignupId Secret that, with the emailed code, completes the signup. Never logged.
+	SignupId string `json:"signup_id"`
+}
+
 // StepType User-facing step types for YAML test definitions.
 //
 // These are the high-level step types that users write in their tests.
@@ -16038,6 +16074,31 @@ type VariablesResponse struct {
 
 	// Result List of variable records
 	Result []VariableRow `json:"result"`
+}
+
+// VerifyEmailSignupRequest Present the emailed code to create the account.
+type VerifyEmailSignupRequest struct {
+	// Code The six-digit code from the email.
+	Code string `json:"code"`
+
+	// SignupId The id the first call returned.
+	SignupId string `json:"signup_id"`
+}
+
+// VerifyEmailSignupResponse The new account and the CLI key minted for it.
+type VerifyEmailSignupResponse struct {
+	// ApiKey CLI API key for the new user.
+	ApiKey string `json:"api_key"`
+
+	// ApiKeyId PropelAuth id of that key.
+	ApiKeyId string `json:"api_key_id"`
+	Email    string `json:"email"`
+	OrgId    string `json:"org_id"`
+
+	// OrgName Organization name, without its hidden suffix.
+	OrgName string `json:"org_name"`
+	Plan    string `json:"plan"`
+	UserId  string `json:"user_id"`
 }
 
 // VideoMetadataInfo defines model for VideoMetadataInfo.
@@ -17134,6 +17195,11 @@ type ListOrganizationMembersApiV1EntityOrgsMembersGetParams struct {
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// StartEmailSignupEndpointApiV1EntityUsersEmailSignupsPostParams defines parameters for StartEmailSignupEndpointApiV1EntityUsersEmailSignupsPost.
+type StartEmailSignupEndpointApiV1EntityUsersEmailSignupsPostParams struct {
+	XRevylClient *string `json:"x-revyl-client,omitempty"`
+}
+
 // ExecuteTestIdAsyncApiV1ExecutionApiExecuteTestIdAsyncPostParams defines parameters for ExecuteTestIdAsyncApiV1ExecutionApiExecuteTestIdAsyncPost.
 type ExecuteTestIdAsyncApiV1ExecutionApiExecuteTestIdAsyncPostParams struct {
 	XRevylClient                           *string `json:"X-Revyl-Client,omitempty"`
@@ -17693,6 +17759,12 @@ type CreateCliDeviceAuthorizationEndpointApiV1EntityUsersCliDeviceAuthorizations
 
 // RedeemCliDeviceCredentialEndpointApiV1EntityUsersCliDeviceAuthorizationsCredentialsPostJSONRequestBody defines body for RedeemCliDeviceCredentialEndpointApiV1EntityUsersCliDeviceAuthorizationsCredentialsPost for application/json ContentType.
 type RedeemCliDeviceCredentialEndpointApiV1EntityUsersCliDeviceAuthorizationsCredentialsPostJSONRequestBody = RedeemCLIDeviceCredentialRequest
+
+// StartEmailSignupEndpointApiV1EntityUsersEmailSignupsPostJSONRequestBody defines body for StartEmailSignupEndpointApiV1EntityUsersEmailSignupsPost for application/json ContentType.
+type StartEmailSignupEndpointApiV1EntityUsersEmailSignupsPostJSONRequestBody = StartEmailSignupRequest
+
+// VerifyEmailSignupEndpointApiV1EntityUsersEmailSignupsVerificationPostJSONRequestBody defines body for VerifyEmailSignupEndpointApiV1EntityUsersEmailSignupsVerificationPost for application/json ContentType.
+type VerifyEmailSignupEndpointApiV1EntityUsersEmailSignupsVerificationPostJSONRequestBody = VerifyEmailSignupRequest
 
 // RevokeCliApiKeyEndpointApiV1EntityUsersRevokeCliApiKeyPostJSONRequestBody defines body for RevokeCliApiKeyEndpointApiV1EntityUsersRevokeCliApiKeyPost for application/json ContentType.
 type RevokeCliApiKeyEndpointApiV1EntityUsersRevokeCliApiKeyPostJSONRequestBody = RevokeCLIApiKeyRequest
