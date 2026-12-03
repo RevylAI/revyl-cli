@@ -39,9 +39,9 @@ type PersistentComputerParams struct {
 
 type PersistentComputerOutput struct {
 	Computer  *api.PersistentComputerStatus  `json:"computer,omitempty"`
-	Computers []api.PersistentComputerStatus `json:"computers,omitempty"`
+	Computers []api.PersistentComputerStatus `json:"computers,omitzero"`
 	Snapshot  *api.ComputerSnapshot          `json:"snapshot,omitempty"`
-	Snapshots []api.ComputerSnapshot         `json:"snapshots,omitempty"`
+	Snapshots []api.ComputerSnapshot         `json:"snapshots,omitzero"`
 	Total     *int                           `json:"total,omitempty"`
 	Deleted   bool                           `json:"deleted,omitempty"`
 	Message   string                         `json:"message,omitempty"`

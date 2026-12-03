@@ -992,7 +992,7 @@ type RunWorkflowOutput struct {
 	CompletedTests                      int                            `json:"completed_tests,omitempty"`
 	CurrentTest                         string                         `json:"current_test,omitempty"`
 	ErrorMessage                        string                         `json:"error_message,omitempty"`
-	Tests                               []execution.WorkflowTestResult `json:"tests,omitempty"`
+	Tests                               []execution.WorkflowTestResult `json:"tests,omitzero"`
 	TestCountByDefinitionSource         map[string]int                 `json:"test_count_by_definition_source,omitempty"`
 	TestCountByDefinitionFallbackReason map[string]int                 `json:"test_count_by_definition_fallback_reason,omitempty"`
 	TestDefinitionGitBranchName         string                         `json:"test_definition_git_branch_name,omitempty"`
@@ -2506,7 +2506,7 @@ type GetTestTagsOutput struct {
 	Success  bool      `json:"success"`
 	TestID   string    `json:"test_id,omitempty"`
 	TestName string    `json:"test_name,omitempty"`
-	Tags     []TagInfo `json:"tags,omitempty"`
+	Tags     []TagInfo `json:"tags,omitzero"`
 	Error    string    `json:"error,omitempty"`
 }
 
@@ -2579,7 +2579,7 @@ type SetTestTagsInput struct {
 type SetTestTagsOutput struct {
 	Success bool      `json:"success"`
 	TestID  string    `json:"test_id,omitempty"`
-	Tags    []TagInfo `json:"tags,omitempty"`
+	Tags    []TagInfo `json:"tags,omitzero"`
 	Error   string    `json:"error,omitempty"`
 }
 
@@ -3129,7 +3129,7 @@ type VariableInfo struct {
 type ListVariablesOutput struct {
 	Success   bool           `json:"success"`
 	TestID    string         `json:"test_id,omitempty"`
-	Variables []VariableInfo `json:"variables,omitempty"`
+	Variables []VariableInfo `json:"variables,omitzero"`
 	Error     string         `json:"error,omitempty"`
 }
 

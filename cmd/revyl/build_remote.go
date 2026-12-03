@@ -703,7 +703,7 @@ func runBuildStatus(cmd *cobra.Command, args []string) error {
 
 type remoteBuildStatusJSON struct {
 	*api.RemoteBuildStatusResponse
-	ErrorExcerpt []string `json:"error_excerpt,omitempty"`
+	ErrorExcerpt []string `json:"error_excerpt,omitzero"`
 }
 
 func printRemoteBuildStatusSummary(ctx context.Context, client *api.Client, jobID string, status *api.RemoteBuildStatusResponse) {
@@ -961,10 +961,10 @@ type remoteBuildJSONResult struct {
 	ArtifactType       string                       `json:"artifact_type,omitempty"`
 	PackageID          string                       `json:"package_id,omitempty"`
 	AppID              string                       `json:"app_id,omitempty"`
-	LogEvents          []api.RemoteBuildLogEvent    `json:"log_events,omitempty"`
-	ErrorExcerpt       []string                     `json:"error_excerpt,omitempty"`
+	LogEvents          []api.RemoteBuildLogEvent    `json:"log_events,omitzero"`
+	ErrorExcerpt       []string                     `json:"error_excerpt,omitzero"`
 	Phase              string                       `json:"phase,omitempty"`
-	PhaseTimings       []api.RemoteBuildPhaseTiming `json:"phase_timings,omitempty"`
+	PhaseTimings       []api.RemoteBuildPhaseTiming `json:"phase_timings,omitzero"`
 	Error              string                       `json:"error,omitempty"`
 	SuggestedFix       string                       `json:"suggested_fix,omitempty"`
 	CandidateArtifacts []string                     `json:"candidate_artifacts,omitempty"`
@@ -1119,7 +1119,7 @@ func remoteBuildPhaseTimings(status *api.RemoteBuildStatusResponse) []api.Remote
 	if status == nil || status.PhaseTimings == nil {
 		return nil
 	}
-	return append([]api.RemoteBuildPhaseTiming(nil), (*status.PhaseTimings)...)
+	return append([]api.RemoteBuildPhaseTiming{}, (*status.PhaseTimings)...)
 }
 
 func printRemoteBuildJSON(result remoteBuildJSONResult) {

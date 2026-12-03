@@ -84,7 +84,7 @@ func newSessionIDToolServer(t *testing.T) (*Server, *sessionIDToolBackend) {
 			backend.mu.Lock()
 			backend.resolvedByID++
 			backend.mu.Unlock()
-			_, _ = w.Write([]byte(`{"id":"` + targetSessionID + `","org_id":"org-1","platform":"ios","status":"running","workflow_run_id":"` + targetWorkflowRunID + `","started_at":"2026-02-19T00:00:00Z"}`))
+			_, _ = w.Write([]byte(`{"id":"` + targetSessionID + `","org_id":"org-1","platform":"ios","device_model":"iPhone 16","os_version":"iOS 18.5","status":"running","workflow_run_id":"` + targetWorkflowRunID + `","started_at":"2026-02-19T00:00:00Z"}`))
 		case path == "/api/v1/execution/device-sessions/"+activeSessionID || path == "/api/v1/execution/device-sessions/"+endedSessionID:
 			backend.mu.Lock()
 			backend.resolvedByID++
@@ -94,7 +94,7 @@ func newSessionIDToolServer(t *testing.T) (*Server, *sessionIDToolBackend) {
 		case path == "/api/v1/execution/device-sessions/active":
 			_, _ = w.Write([]byte(`{"org_id":"org-1","sessions":[
 				{"id":"` + activeSessionID + `","org_id":"org-1","platform":"ios","status":"running","workflow_run_id":"` + activeWorkflowRunID + `","user_email":"test@example.com","created_at":"2026-02-19T00:00:00Z","started_at":"2026-02-19T00:00:00Z"},
-				{"id":"` + otherSessionID + `","org_id":"org-1","platform":"ios","status":"running","workflow_run_id":"` + otherWorkflowRunID + `","user_email":"test@example.com","created_at":"2026-02-19T00:01:00Z","started_at":"2026-02-19T00:01:00Z"}]}`))
+				{"id":"` + otherSessionID + `","org_id":"org-1","platform":"ios","device_model":"iPhone 15","os_version":"iOS 17.5","status":"running","workflow_run_id":"` + otherWorkflowRunID + `","user_email":"test@example.com","created_at":"2026-02-19T00:01:00Z","started_at":"2026-02-19T00:01:00Z"}]}`))
 		case path == "/api/v1/entity/users/get_user_uuid":
 			_, _ = w.Write([]byte(`{"user_id":"user-1","org_id":"org-1","email":"test@example.com","concurrency_limit":1}`))
 		case strings.HasPrefix(path, "/api/v1/execution/device/status/cancel/"):
@@ -438,6 +438,21 @@ func TestGetSessionInfoReportsTheTargetingOutcome(t *testing.T) {
 		}
 		if strings.Contains(string(encoded), "session_index") {
 			t.Fatalf("get_session_info = %s, want no session_index for a session this server does not track", encoded)
+		}
+	})
+	t.Run("reports the device Revyl runs the session on", func(t *testing.T) {
+		for _, tc := range []struct {
+			sessionID, wantModel, wantOS string
+		}{
+			{sessionID: otherSessionID, wantModel: "iPhone 15", wantOS: "iOS 17.5"},
+			{sessionID: targetSessionID, wantModel: "iPhone 16", wantOS: "iOS 18.5"},
+		} {
+			srv, _ := newSessionIDToolServer(t)
+
+			_, output, err := srv.handleGetSessionInfo(context.Background(), nil, GetSessionInfoInput{SessionID: tc.sessionID})
+			if err != nil || output.DeviceModel != tc.wantModel || output.OsVersion != tc.wantOS {
+				t.Fatalf("get_session_info(%s) = %+v, %v; want %s on %s", tc.sessionID, output, err, tc.wantModel, tc.wantOS)
+			}
 		}
 	})
 	t.Run("tracked session keeps its index", func(t *testing.T) {

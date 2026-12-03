@@ -231,6 +231,7 @@ Untimed occurrences still count without clearing known observation times. Older
 reports and groups with no timed occurrences have missing or null timestamps.
 The web report maps available times to its recording and supports seeking to either
 endpoint. In `reports.inspect`, read `/runtime_checker_findings` as a field.
+A report with no findings returns it as an empty list.
 Absolute source paths in new findings are shortened to the filename, line, and
 column; relative source paths are preserved. This applies to locations, stack
 frames, summaries, and diagnostic excerpts. Existing saved reports are unchanged.

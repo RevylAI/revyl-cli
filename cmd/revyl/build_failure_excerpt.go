@@ -34,7 +34,7 @@ type buildFailureExcerpt struct {
 }
 
 func newBuildFailureExcerpt() *buildFailureExcerpt {
-	return &buildFailureExcerpt{lastAddedIdx: -1}
+	return &buildFailureExcerpt{lines: []string{}, lastAddedIdx: -1}
 }
 
 func (e *buildFailureExcerpt) add(message string) {
@@ -93,15 +93,21 @@ func truncateBuildLogLine(line string) string {
 // fetchRemoteBuildFailureExcerpt reads a build log from the start, a bounded
 // number of pages, and returns its first error lines. When the bounded scan
 // finds none before the log ends, it falls back to the error lines of the
-// latest page. It returns nil when the log has none or cannot be read, since
-// the excerpt is best-effort.
+// latest page. It returns an empty excerpt when the log has no error lines and
+// nil when the log cannot be read, since the excerpt is best-effort.
 func fetchRemoteBuildFailureExcerpt(ctx context.Context, client *api.Client, jobID string) []string {
 	excerpt := newBuildFailureExcerpt()
 	cursor := "0-0"
 	page := 0
 	for ; page < buildFailureExcerptMaxLogPages && !excerpt.complete(); page++ {
 		logs, err := client.GetRemoteBuildLogs(ctx, jobID, cursor)
-		if err != nil || logs == nil || logs.Events == nil || len(*logs.Events) == 0 {
+		if err != nil || logs == nil || logs.Events == nil {
+			if page == 0 {
+				return nil
+			}
+			break
+		}
+		if len(*logs.Events) == 0 {
 			break
 		}
 		for _, event := range *logs.Events {

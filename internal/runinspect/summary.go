@@ -23,10 +23,10 @@ type Summary struct {
 	TotalSteps             int                                   `json:"total_steps,omitempty"`
 	FailedSteps            int                                   `json:"failed_steps,omitempty"`
 	FailedStepIndex        *int                                  `json:"failed_step_index,omitempty"`
-	Steps                  []SummaryStep                         `json:"steps,omitempty"`
+	Steps                  []SummaryStep                         `json:"steps"`
 	Artifacts              Artifacts                             `json:"artifacts"`
-	IdentityHighlights     []IdentityField                       `json:"identity_highlights,omitempty"`
-	RuntimeCheckerFindings []api.IOSRuntimeCheckerFindingSummary `json:"runtime_checker_findings,omitempty"`
+	IdentityHighlights     []IdentityField                       `json:"identity_highlights"`
+	RuntimeCheckerFindings []api.IOSRuntimeCheckerFindingSummary `json:"runtime_checker_findings"`
 }
 
 // SummaryStep is the per-step shape inside Summary.
@@ -65,8 +65,9 @@ func BuildSummary(report *Report, identity []IdentityField) Summary {
 			HardwareMetricsAvailable: report.HardwareMetricsURL != "",
 			PerfettoTraceAvailable:   report.PerfettoTraceURL != "",
 		},
-		IdentityHighlights:     identity,
-		RuntimeCheckerFindings: report.RuntimeCheckerFindings,
+		IdentityHighlights:     append([]IdentityField{}, identity...),
+		Steps:                  make([]SummaryStep, 0, len(report.Steps)),
+		RuntimeCheckerFindings: append([]api.IOSRuntimeCheckerFindingSummary{}, report.RuntimeCheckerFindings...),
 	}
 	for _, s := range report.Steps {
 		out.Steps = append(out.Steps, SummaryStep{

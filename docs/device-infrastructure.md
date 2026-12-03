@@ -181,6 +181,8 @@ meantime.
 
 If the device is not confirmed connected by the end of the start wait, the
 session is still returned. Human output warns; `--json` reports `"device_ready": false`.
+`--json` also reports the session's `device_model` and `os_version`, including
+the default Revyl picked when the start named no device.
 When the start runs a session profile, the command waits up to 3 minutes for
 the worker to report readiness after the profile succeeds. A worker or session
 terminal failure fails immediately. If readiness does not arrive in that time,

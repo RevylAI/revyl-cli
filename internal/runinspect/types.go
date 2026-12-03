@@ -51,8 +51,8 @@ type SentryEnvelopeItem struct {
 type SQLiteTableSnapshot struct {
 	Schema *string         `json:"schema,omitempty"`
 	Count  *int            `json:"count,omitempty"`
-	Cols   []string        `json:"cols,omitempty"`
-	Rows   [][]interface{} `json:"rows,omitempty"`
+	Cols   []string        `json:"cols,omitzero"`
+	Rows   [][]interface{} `json:"rows,omitzero"`
 	Error  *string         `json:"error,omitempty"`
 }
 

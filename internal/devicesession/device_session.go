@@ -131,6 +131,11 @@ type DeviceSession struct {
 
 	Platform string `json:"platform"`
 
+	// DeviceModel and OsVersion are the device Revyl runs the session on,
+	// including the platform default it picked when the start named none.
+	DeviceModel string `json:"device_model,omitempty"`
+	OsVersion   string `json:"os_version,omitempty"`
+
 	// ScreenWidth is the device screen width in device units: points on iOS,
 	// pixels on Android and Web (0 when unknown).
 	ScreenWidth int `json:"screen_width,omitempty"`
@@ -874,9 +879,20 @@ func (m *DeviceSessionManager) StartSession(
 		WorkerBaseURL: workerBaseURL,
 		ViewerURL:     viewerURL,
 		Platform:      platform,
+		DeviceModel:   opts.DeviceModel,
+		OsVersion:     opts.OsVersion,
 		StartedAt:     now,
 		LastActivity:  now,
 		IdleTimeout:   idleTimeout,
+	}
+	if sessionID != "" && (session.DeviceModel == "" || session.OsVersion == "") {
+		detailCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		if detail, err := m.apiClient.GetDeviceSessionByID(detailCtx, sessionID); err == nil {
+			applyBackendDeviceTarget(session, detail.DeviceModel, detail.OsVersion)
+		} else {
+			ui.PrintDebug("could not read session %s's device model and OS version: %v", shortPrefix(sessionID, 8), err)
+		}
+		cancel()
 	}
 
 	session.DeviceReady = boolPointer(deviceReady)
@@ -2706,6 +2722,15 @@ func applyBackendScreenDimensions(session *DeviceSession, width, height *int) {
 	}
 }
 
+func applyBackendDeviceTarget(session *DeviceSession, deviceModel, osVersion *string) {
+	if model := strings.TrimSpace(stringValue(deviceModel)); model != "" {
+		session.DeviceModel = model
+	}
+	if version := strings.TrimSpace(stringValue(osVersion)); version != "" {
+		session.OsVersion = version
+	}
+}
+
 func applyBackendIdleTimeout(session *DeviceSession, bs api.ActiveDeviceSessionItem) {
 	if bs.IdleTimeoutSeconds != nil && *bs.IdleTimeoutSeconds > 0 {
 		session.IdleTimeout = time.Duration(*bs.IdleTimeoutSeconds) * time.Second
@@ -4191,7 +4216,7 @@ func (m *DeviceSessionManager) PollNetworkRequestsOnSession(ctx context.Context,
 				break
 			}
 		}
-		return &NetworkPollResponse{Success: true, Platform: "web", SessionID: session.SessionID, NextCursor: strconv.FormatInt(requests.NextCursor, 10), RuntimeSummary: requests}, nil
+		return &NetworkPollResponse{Success: true, Platform: "web", SessionID: session.SessionID, NextCursor: strconv.FormatInt(requests.NextCursor, 10), CaptureRunning: true, RuntimeSummary: requests}, nil
 	}
 	path := fmt.Sprintf(
 		"/network_requests?cursor=%s&limit=%d&max_bytes=%d",
@@ -4553,6 +4578,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 				ls.TraceID = strings.TrimSpace(*bs.TraceId)
 			}
 			applyBackendScreenDimensions(ls, bs.ScreenWidth, bs.ScreenHeight)
+			applyBackendDeviceTarget(ls, bs.DeviceModel, bs.OsVersion)
 			applyBackendLastActivity(ls, bs)
 			applyBackendIdleTimeout(ls, bs)
 			continue
@@ -4568,6 +4594,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 				ls.TraceID = strings.TrimSpace(*bs.TraceId)
 			}
 			applyBackendScreenDimensions(ls, bs.ScreenWidth, bs.ScreenHeight)
+			applyBackendDeviceTarget(ls, bs.DeviceModel, bs.OsVersion)
 			applyBackendLastActivity(ls, bs)
 			applyBackendIdleTimeout(ls, bs)
 		}
@@ -4705,6 +4732,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 			IdleTimeout:   5 * time.Minute,
 		}
 		applyBackendScreenDimensions(session, bs.ScreenWidth, bs.ScreenHeight)
+		applyBackendDeviceTarget(session, bs.DeviceModel, bs.OsVersion)
 		applyBackendLastActivity(session, bs)
 		applyBackendIdleTimeout(session, bs)
 
@@ -5075,6 +5103,7 @@ func (m *DeviceSessionManager) unattachedSessionFromDetailLocked(sessionID strin
 		IdleTimeout:   5 * time.Minute,
 	}
 	applyBackendScreenDimensions(session, detail.ScreenWidth, detail.ScreenHeight)
+	applyBackendDeviceTarget(session, detail.DeviceModel, detail.OsVersion)
 	applyBackendRuntimeInfo(session, detail)
 	return session, nil
 }

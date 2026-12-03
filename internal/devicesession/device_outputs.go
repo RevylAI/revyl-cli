@@ -56,7 +56,7 @@ type DeviceStateQueryOutput struct {
 	Error     string          `json:"error,omitempty"`
 	Value     json.RawMessage `json:"value,omitempty"`
 	Found     *bool           `json:"found,omitempty"`
-	Cols      []string        `json:"cols,omitempty"`
-	Rows      [][]interface{} `json:"rows,omitempty"`
+	Cols      []string        `json:"cols,omitzero"`
+	Rows      [][]interface{} `json:"rows,omitzero"`
 	Truncated bool            `json:"truncated,omitempty"`
 }

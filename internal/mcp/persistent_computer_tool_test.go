@@ -227,3 +227,22 @@ func TestPersistentComputerListsPageByLimitAndOffset(t *testing.T) {
 		t.Fatalf("requests = %v", backend.requests)
 	}
 }
+
+func TestPersistentComputerEmptyListsAreEmptyArrays(t *testing.T) {
+	s, _ := newPersistentComputerServer(t, func(_ string, path string, _ map[string]any) (int, any) {
+		if strings.HasSuffix(path, "/snapshots") {
+			return http.StatusOK, map[string]any{"snapshots": []any{}, "total": 0, "limit": 25, "offset": 0}
+		}
+		return http.StatusOK, map[string]any{"computers": []any{}, "total": 0, "limit": 25, "offset": 0}
+	})
+
+	computers := persistentComputerResult(t, callServerTool(t, s, "manage_persistent_computers", map[string]any{"action": "list"}))
+	snapshots := persistentComputerResult(t, callServerTool(t, s, "manage_persistent_computers", map[string]any{"action": "snapshot_list"}))
+
+	if list, ok := computers["computers"].([]any); !ok || len(list) != 0 {
+		t.Fatalf("computers = %#v, want an empty array", computers)
+	}
+	if list, ok := snapshots["snapshots"].([]any); !ok || len(list) != 0 {
+		t.Fatalf("snapshots = %#v, want an empty array", snapshots)
+	}
+}

@@ -955,3 +955,54 @@ func TestDeviceInstallCommand_HumanOutputOmitsArtifactURLUnlessDebug(t *testing.
 		})
 	}
 }
+
+func TestDeviceStartCommand_JSONReportsTheDeviceRevylChose(t *testing.T) {
+	tmpDir := t.TempDir()
+	withWorkingDirectory(t, tmpDir)
+	t.Setenv("REVYL_API_KEY", "test-api-key")
+
+	const workflowRunID = "00000000-0000-0000-0000-000000000011"
+	const sessionID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa11"
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/execution/start_device":
+			_, _ = w.Write([]byte(`{"workflow_run_id":"` + workflowRunID + `","session_id":"` + sessionID + `"}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/execution/streaming/worker-connection/"+workflowRunID:
+			_, _ = w.Write([]byte(`{"status":"ready","workflow_run_id":"` + workflowRunID + `","worker_ws_url":"ws://` + r.Host + `/ws/stream?token=test"}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/execution/device-proxy/"+workflowRunID+"/health":
+			_, _ = w.Write([]byte(`{"status":"ok","device_connected":true}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/execution/device-sessions/"+sessionID:
+			_, _ = w.Write([]byte(`{"id":"` + sessionID + `","org_id":"org-1","platform":"android","status":"running","device_model":"Pixel 7","os_version":"Android 14","workflow_run_id":"` + workflowRunID + `"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	t.Setenv("REVYL_BACKEND_URL", server.URL)
+
+	cmd := newDeviceStartTestCommand(context.Background())
+	for name, value := range map[string]string{"platform": "android", "app-url": "https://artifact.example/app.apk", "json": "true"} {
+		if err := cmd.Flags().Set(name, value); err != nil {
+			t.Fatalf("set %s flag: %v", name, err)
+		}
+	}
+
+	var runErr error
+	output := captureStdout(t, func() { runErr = deviceStartCmd.RunE(cmd, nil) })
+
+	if runErr != nil {
+		t.Fatalf("device start returned error: %v", runErr)
+	}
+	var started struct {
+		DeviceModel string `json:"device_model"`
+		OsVersion   string `json:"os_version"`
+	}
+	if err := json.Unmarshal([]byte(output), &started); err != nil {
+		t.Fatalf("device start stdout %q is not JSON: %v", output, err)
+	}
+	if started.DeviceModel != "Pixel 7" || started.OsVersion != "Android 14" {
+		t.Fatalf("device start reported %q on %q, want Revyl's default Pixel 7 on Android 14", started.DeviceModel, started.OsVersion)
+	}
+}

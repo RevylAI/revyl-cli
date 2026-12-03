@@ -3819,20 +3819,21 @@ Use --no-follow for a single snapshot. Columns adapt to the platform:
 			}
 			cursor = resp.NextCursor
 
-			if len(resp.Items) > 0 {
-				if jsonOutput {
-					data, _ := json.Marshal(resp)
-					fmt.Println(string(data))
-				} else {
-					if !headerPrinted {
-						printPerfHeader(platform)
-						headerPrinted = true
-					}
-					printPerfSamples(resp, platform)
+			if jsonOutput && (len(resp.Items) > 0 || !follow) {
+				data, _ := json.Marshal(resp)
+				fmt.Println(string(data))
+			} else if len(resp.Items) > 0 {
+				if !headerPrinted {
+					printPerfHeader(platform)
+					headerPrinted = true
 				}
+				printPerfSamples(resp, platform)
 			}
 
 			if !follow {
+				if !jsonOutput && len(resp.Items) == 0 {
+					printNothingCapturedNotice("performance samples", resp.CaptureRunning)
+				}
 				return nil
 			}
 
@@ -3930,7 +3931,7 @@ snapshot.`,
 					headerPrinted = true
 				}
 				printWebRequestEntries(resp.RuntimeSummary.Entries)
-			case len(resp.Items) > 0 && jsonOutput:
+			case jsonOutput && (len(resp.Items) > 0 || !follow):
 				data, _ := json.Marshal(resp)
 				fmt.Println(string(data))
 			case len(resp.Items) > 0:
@@ -3942,6 +3943,9 @@ snapshot.`,
 			}
 
 			if !follow {
+				if !jsonOutput && len(resp.Items) == 0 && (resp.RuntimeSummary == nil || len(resp.RuntimeSummary.Entries) == 0) {
+					printNothingCapturedNotice("network requests", resp.CaptureRunning)
+				}
 				return nil
 			}
 
@@ -4035,22 +4039,24 @@ Use --no-follow to print everything captured so far, then exit.`,
 				ui.PrintWarning("The page logged faster than the session keeps; %d lines were dropped", resp.PageLogs.DroppedLines-pageLinesDropped)
 				pageLinesDropped = resp.PageLogs.DroppedLines
 			}
-			if len(resp.Items) > 0 {
-				if jsonOutput {
-					data, _ := json.Marshal(resp)
-					fmt.Println(string(data))
-				} else {
-					for _, line := range resp.Items {
-						fields := strings.Split(line, "\t")
-						for i := range fields {
-							fields[i] = escapeControlCharacters(fields[i])
-						}
-						fmt.Println(strings.Join(fields, "\t"))
+			nothingCaptured := !follow && linesPrinted == 0
+			if jsonOutput && (len(resp.Items) > 0 || nothingCaptured) {
+				data, _ := json.Marshal(resp)
+				fmt.Println(string(data))
+			} else if !jsonOutput {
+				for _, line := range resp.Items {
+					fields := strings.Split(line, "\t")
+					for i := range fields {
+						fields[i] = escapeControlCharacters(fields[i])
 					}
+					fmt.Println(strings.Join(fields, "\t"))
 				}
 			}
 
 			if !follow {
+				if nothingCaptured && !jsonOutput {
+					printNothingCapturedNotice("log lines", resp.CaptureRunning)
+				}
 				if len(resp.Items) == 0 {
 					return nil
 				}
@@ -4135,6 +4141,14 @@ func pollRequestsWithRetry(
 		}
 	}
 	return nil, lastErr
+}
+
+func printNothingCapturedNotice(captureKind string, captureRunning bool) {
+	if captureRunning {
+		ui.PrintInfo("No %s captured yet", captureKind)
+		return
+	}
+	ui.PrintInfo("No %s captured: capture is not running on this session", captureKind)
 }
 
 func pollLogsWithRetry(

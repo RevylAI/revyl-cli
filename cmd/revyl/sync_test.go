@@ -502,3 +502,28 @@ func TestSyncTestsDomainNeverWritesTopLevelCanonicalConfig(t *testing.T) {
 		t.Fatalf("top-level canonical config changed:\n%s", after)
 	}
 }
+
+func TestSyncBootstrapWithNoLocalTestsListsTestsAsAnEmptyArray(t *testing.T) {
+	testsDir := t.TempDir()
+	readEnd, writeEnd, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("Pipe() error = %v", err)
+	}
+	originalStdout := os.Stdout
+	os.Stdout = writeEnd
+	t.Cleanup(func() { os.Stdout = originalStdout })
+
+	runErr := runBootstrapSync(testsDir, true)
+	_ = writeEnd.Close()
+	os.Stdout = originalStdout
+	var stdout bytes.Buffer
+	_, _ = stdout.ReadFrom(readEnd)
+	_ = readEnd.Close()
+
+	if runErr != nil {
+		t.Fatalf("runBootstrapSync() error = %v", runErr)
+	}
+	if !strings.Contains(stdout.String(), `"tests": []`) {
+		t.Fatalf("stdout = %s, want tests as an empty array", stdout.String())
+	}
+}

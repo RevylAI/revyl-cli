@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -56,8 +57,7 @@ type GetRunSummaryInput struct {
 }
 
 type GetRunSummaryOutput struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error,omitempty"`
+	Success bool `json:"success"`
 	*runinspect.Summary
 }
 
@@ -65,11 +65,11 @@ func (s *Server) handleGetRunSummary(
 	ctx context.Context, _ *mcp.CallToolRequest, input GetRunSummaryInput,
 ) (*mcp.CallToolResult, GetRunSummaryOutput, error) {
 	if input.TaskID == "" {
-		return nil, GetRunSummaryOutput{Error: "task_id is required"}, nil
+		return nil, GetRunSummaryOutput{}, errors.New("task_id is required")
 	}
 	report, lines, err := runinspect.LoadArtifacts(ctx, s.apiClient, input.TaskID)
 	if err != nil {
-		return nil, GetRunSummaryOutput{Error: err.Error()}, nil
+		return nil, GetRunSummaryOutput{}, err
 	}
 	identity := runinspect.DetectIdentityHighlights(lines, report)
 	summary := runinspect.BuildSummary(report, identity)

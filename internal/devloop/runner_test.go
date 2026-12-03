@@ -2,6 +2,7 @@ package devloop
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -505,5 +506,23 @@ esac
 	}
 	if result.BranchID != "branch-id" || result.BranchName != "feature/mobile" {
 		t.Fatalf("branch output lost: %+v", result)
+	}
+}
+
+func TestCommandRunnerKeepsAnEmptyBuildErrorsList(t *testing.T) {
+	t.Setenv("REVYL_BINARY", "")
+	binary := writeFakeRevyl(t, `#!/bin/sh
+printf '%s\n' '{"status":"success","build_errors":[],"build":{"state":"success"}}'
+`)
+	runner := &CommandRunner{BinaryPath: binary}
+
+	result, err := runner.Rebuild(context.Background(), t.TempDir(), RebuildRequest{})
+	if err != nil {
+		t.Fatalf("Rebuild() error = %v", err)
+	}
+	data, err := json.Marshal(result)
+
+	if err != nil || !strings.Contains(string(data), `"build_errors":[]`) {
+		t.Fatalf("Rebuild() JSON = %s, %v; want build_errors as an empty array", data, err)
 	}
 }

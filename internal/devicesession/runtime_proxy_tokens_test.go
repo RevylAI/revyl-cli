@@ -519,3 +519,19 @@ func serveWebFixtureBuild(w http.ResponseWriter, r *http.Request) bool {
 	}
 	return true
 }
+
+func TestWebRequestsWithNothingCapturedReportCaptureRunning(t *testing.T) {
+	manager, session := runtimeTokenManager(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"entries":[],"next_cursor":0,"dropped_before_cursor":false}`))
+	})
+	session.Platform = "web"
+
+	requests, err := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", 100, 262144)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !requests.CaptureRunning || requests.RuntimeSummary == nil || len(requests.RuntimeSummary.Entries) != 0 {
+		t.Fatalf("poll = %+v, want capture running with an empty summary", requests)
+	}
+}

@@ -622,6 +622,8 @@ type StartDeviceSessionOutput struct {
 	SessionIndex         int                      `json:"session_index"`
 	DeviceReady          *bool                    `json:"device_ready,omitempty" jsonschema:"True only after the worker reported a connected device; false means the session was accepted but its device is not confirmed connected yet, so actions can fail"`
 	Platform             string                   `json:"platform,omitempty"`
+	DeviceModel          string                   `json:"device_model,omitempty" jsonschema:"The device model the session runs on, including the default Revyl picked when device_model was omitted"`
+	OsVersion            string                   `json:"os_version,omitempty" jsonschema:"The OS version the session runs on"`
 	SessionProfile       string                   `json:"session_profile,omitempty" jsonschema:"The session profile the session started with, which succeeded on Revyl's hosted runner"`
 	Warnings             []string                 `json:"warnings,omitempty" jsonschema:"Things to tell the person, such as a session profile that read the default branch because Git has no branch of this checkout's name"`
 	ViewerURL            string                   `json:"viewer_url,omitempty"`
@@ -795,6 +797,8 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		SessionIndex:       idx,
 		DeviceReady:        boolPointer(session.DeviceConnectionConfirmed()),
 		Platform:           session.Platform,
+		DeviceModel:        session.DeviceModel,
+		OsVersion:          session.OsVersion,
 		SessionProfile:     sessionProfileName,
 		ViewerURL:          session.ViewerURL,
 		WhepURL:            stringValue(session.WhepURL),
@@ -2231,6 +2235,8 @@ type GetSessionInfoOutput struct {
 	// because no local index selects it.
 	SessionIndex  *int    `json:"session_index,omitempty"`
 	Platform      string  `json:"platform,omitempty"`
+	DeviceModel   string  `json:"device_model,omitempty"`
+	OsVersion     string  `json:"os_version,omitempty"`
 	ViewerURL     string  `json:"viewer_url,omitempty"`
 	WhepURL       string  `json:"whep_url,omitempty"`
 	UptimeSeconds float64 `json:"uptime_seconds,omitempty"`
@@ -2265,6 +2271,8 @@ func (s *Server) handleGetSessionInfo(ctx context.Context, req *mcp.CallToolRequ
 		SessionID:          session.SessionID,
 		SessionIndex:       sessionIndex,
 		Platform:           session.Platform,
+		DeviceModel:        session.DeviceModel,
+		OsVersion:          session.OsVersion,
 		ViewerURL:          session.ViewerURL,
 		WhepURL:            stringValue(session.WhepURL),
 		UptimeSeconds:      now.Sub(session.StartedAt).Seconds(),
@@ -2780,7 +2788,7 @@ type GetSessionReportOutput struct {
 	PassedSteps   int                             `json:"passed_steps"`
 	FailedSteps   int                             `json:"failed_steps"`
 	VideoURL      string                          `json:"video_url,omitempty"`
-	Steps         []api.ReportContextStepResponse `json:"steps,omitempty"`
+	Steps         []api.ReportContextStepResponse `json:"steps,omitzero"`
 	Error         string                          `json:"error,omitempty"`
 	NextSteps     []devicesession.NextStep        `json:"next_steps,omitempty"`
 }
@@ -2812,6 +2820,7 @@ func (s *Server) handleGetSessionReport(ctx context.Context, req *mcp.CallToolRe
 	out := GetSessionReportOutput{
 		Success:   true,
 		SessionID: sessionID,
+		Steps:     []api.ReportContextStepResponse{},
 	}
 	if r.ReportUrl != nil {
 		out.ReportURL = *r.ReportUrl
@@ -3021,6 +3030,9 @@ func (s *Server) handleDeviceStateQuery(ctx context.Context, req *mcp.CallToolRe
 		var out devicesession.DeviceStateQueryOutput
 		if err := json.Unmarshal(body, &out); err != nil {
 			return nil, devicesession.DeviceStateQueryOutput{Success: false, Error: fmt.Sprintf("decode: %v", err)}, nil
+		}
+		if !out.Success {
+			out.Cols, out.Rows = nil, nil
 		}
 		return nil, out, nil
 	default:

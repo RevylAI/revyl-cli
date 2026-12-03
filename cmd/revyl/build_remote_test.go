@@ -1174,3 +1174,58 @@ func TestSourceArchiveTooLargeErrorWithoutReadableArchive(t *testing.T) {
 		t.Fatalf("message = %q", message)
 	}
 }
+
+func TestRemoteBuildJSONKeepsEmptyLogsTimingsAndExcerpt(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"events":[],"next_cursor":"0-0"}`))
+	}))
+	defer server.Close()
+	client := api.NewClientWithBaseURL("test-key", server.URL)
+	noTimings := []api.RemoteBuildPhaseTiming{}
+	result := remoteBuildFailureJSON(
+		remoteBuildPlatformConfig{Platform: "ios", AppID: "app-ios"},
+		"job-1",
+		&api.RemoteBuildStatusResponse{Status: "failed", PhaseTimings: &noTimings},
+		errors.New("build failed"),
+	)
+	result.LogEvents = fetchRemoteBuildLogEvents(context.Background(), client, "job-1")
+	result.ErrorExcerpt = fetchRemoteBuildFailureExcerpt(context.Background(), client, "job-1")
+
+	data, err := json.Marshal(result)
+
+	if err != nil {
+		t.Fatalf("marshal result: %v", err)
+	}
+	for _, want := range []string{`"log_events":[]`, `"phase_timings":[]`, `"error_excerpt":[]`} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("result JSON = %s, want %s", data, want)
+		}
+	}
+}
+
+func TestRemoteBuildPendingJSONOmitsListsItHasNotRead(t *testing.T) {
+	data, err := json.Marshal(remoteBuildJSONResult{Status: "pending", BuildJobID: "job-1"})
+
+	if err != nil {
+		t.Fatalf("marshal result: %v", err)
+	}
+	for _, unwanted := range []string{"log_events", "phase_timings", "error_excerpt"} {
+		if strings.Contains(string(data), unwanted) {
+			t.Errorf("pending JSON = %s, want no %s", data, unwanted)
+		}
+	}
+}
+
+func TestFetchRemoteBuildFailureExcerptOmitsAnUnreadableLog(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	excerpt := fetchRemoteBuildFailureExcerpt(context.Background(), api.NewClientWithBaseURL("test-key", server.URL), "job-1")
+
+	if excerpt != nil {
+		t.Fatalf("excerpt = %#v, want nil so error_excerpt is left out", excerpt)
+	}
+}

@@ -90,7 +90,7 @@ type syncItem struct {
 type syncOutput struct {
 	Mode            string         `json:"mode"`
 	DryRun          bool           `json:"dry_run"`
-	Tests           []syncItem     `json:"tests,omitempty"`
+	Tests           []syncItem     `json:"tests"`
 	Workflows       []syncItem     `json:"workflows,omitempty"`
 	AppLinks        []syncItem     `json:"app_links,omitempty"`
 	HotReloadChecks []syncItem     `json:"hotreload_checks,omitempty"`

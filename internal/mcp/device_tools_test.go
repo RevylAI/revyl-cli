@@ -614,6 +614,8 @@ func TestStartDeviceSessionBrowserPolicy(t *testing.T) {
 			_, _ = fmt.Fprintf(w, `{"status":"ready","workflow_run_id":%q,"worker_ws_url":%q}`, workflowID, "ws://"+r.Host+"/ws/stream")
 		case "/api/v1/execution/device-proxy/" + workflowID + "/health":
 			_, _ = w.Write([]byte(`{"status":"ok","device_connected":true}`))
+		case "/api/v1/execution/device-sessions/" + sessionID:
+			_, _ = fmt.Fprintf(w, `{"id":%q,"org_id":"org-1","platform":"android","status":"running","device_model":"Pixel 7","os_version":"Android 14"}`, sessionID)
 		case "/api/v1/telemetry/cli-traces":
 			w.WriteHeader(http.StatusNoContent)
 		default:
@@ -651,8 +653,8 @@ func TestStartDeviceSessionBrowserPolicy(t *testing.T) {
 			_, result, err := server.handleStartDeviceSession(ctx, nil, StartDeviceSessionInput{
 				Platform: "android", NoOpen: tc.noOpen, DisableInheritedLaunchVars: true,
 			})
-			if err != nil || !result.Success || result.SessionID != sessionID {
-				t.Fatalf("start result = %+v, %v", result, err)
+			if err != nil || !result.Success || result.SessionID != sessionID || result.DeviceModel != "Pixel 7" || result.OsVersion != "Android 14" {
+				t.Fatalf("start result = %+v, %v; want session %s on Revyl's default Pixel 7 with Android 14", result, err, sessionID)
 			}
 			if len(opened) != tc.wantOpens {
 				t.Fatalf("opened %d browsers, want %d", len(opened), tc.wantOpens)
@@ -681,6 +683,8 @@ func TestStartDeviceSessionSendsLaunchEnv(t *testing.T) {
 			_, _ = fmt.Fprintf(w, `{"status":"ready","workflow_run_id":%q,"worker_ws_url":%q}`, workflowID, "ws://"+r.Host+"/ws/stream")
 		case "/api/v1/execution/device-proxy/" + workflowID + "/health":
 			_, _ = w.Write([]byte(`{"status":"ok","device_connected":true}`))
+		case "/api/v1/execution/device-sessions/" + sessionID:
+			_, _ = fmt.Fprintf(w, `{"id":%q,"org_id":"org-1","platform":"android","status":"running","device_model":"Pixel 7","os_version":"Android 14"}`, sessionID)
 		case "/api/v1/telemetry/cli-traces":
 			w.WriteHeader(http.StatusNoContent)
 		default:

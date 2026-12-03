@@ -128,8 +128,8 @@ type RebuildStatusSnapshot struct {
 	BuiltVersionID  string            `json:"remote_build_version_id,omitempty"`
 	BuiltVersion    string            `json:"remote_build_version,omitempty"`
 	Error           string            `json:"error,omitempty"`
-	BuildErrors     []BuildError      `json:"build_errors,omitempty"`
-	Logs            []RebuildLogEntry `json:"logs,omitempty"`
+	BuildErrors     []BuildError      `json:"build_errors,omitzero"`
+	Logs            []RebuildLogEntry `json:"logs,omitzero"`
 }
 
 // RebuildProgressEvent describes one ordered update from a running rebuild.
@@ -265,7 +265,7 @@ type RebuildResult struct {
 	RemoteJobID      string       `json:"remote_job_id,omitempty"`
 	BuiltVersionID   string       `json:"remote_build_version_id,omitempty"`
 	BuiltVersion     string       `json:"remote_build_version,omitempty"`
-	BuildErrors      []BuildError `json:"build_errors,omitempty"`
+	BuildErrors      []BuildError `json:"build_errors,omitzero"`
 	Build            BuildStatus  `json:"build"`
 }
 
