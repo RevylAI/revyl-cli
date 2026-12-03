@@ -840,9 +840,10 @@ When no host with a model is up, create fails with `inference_unavailable`
 (HTTP 409) and creates nothing; retry later, or create without `--inference`.
 When every such host is busy, the computer waits for one like any other.
 `revyl computer get` then shows `Inference`, and its `--json` output the
-`inference` field: `ready` when the host's model answers now, `unavailable` when
-it does not, and `unknown` until the computer is active or while its host cannot
-be asked. A computer created without `--inference` has no `inference` field. An
+`inference` field: `ready` when the computer's inference endpoint would serve it
+now, `unavailable` when it would not (the host's model doesn't answer, or the host
+serves the computer no endpoint), and `unknown` until the computer is active or
+while its host cannot be asked. A computer created without `--inference` has no `inference` field. An
 older backend refuses `--inference` with HTTP 422.
 
 What uses the model on a computer created with `--inference`:
@@ -886,7 +887,7 @@ a host that has one, and a save still only on its host can't start
 (`saved_disk_unavailable`). `start --no-inference` starts one run without a
 model, placed like a computer created without `--inference`, so you can reach
 the disk while no host with a model is available; that run's `inference` says
-whether its host's model answers, and later starts ask for the model again. A computer created with
+whether its host would serve it the endpoint, and later starts ask for the model again. A computer created with
 `--from-snapshot` does not take the source computer's flag: pass `--inference`
 with `--from-snapshot` to place the new computer beside a model, which is then
 checked like any create. If your organization is no longer on a paid plan, its

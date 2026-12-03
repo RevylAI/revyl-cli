@@ -2261,7 +2261,7 @@
               "type": "null"
             }
           ],
-          "description": "Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.",
+          "description": "Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.",
           "title": "Inference"
         },
         "kind": {
@@ -2512,7 +2512,7 @@
               "type": "null"
             }
           ],
-          "description": "Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.",
+          "description": "Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.",
           "title": "Inference"
         },
         "kind": {

@@ -41,9 +41,10 @@ refusal.
    revyl computer get "$C1"        # Inference: ready
    ```
 
-   `Inference` (the `inference` field with `--json`) is `ready` when the model
-   answers now, `unavailable` when it doesn't, and `unknown` until the computer
-   is active.
+   `Inference` (the `inference` field with `--json`) is `ready` when the
+   computer's inference endpoint would serve it now, `unavailable` when it
+   wouldn't (the model doesn't answer, or the host serves the computer no
+   endpoint), and `unknown` until the computer is active.
 
 3. **Run steps on the model.**
 

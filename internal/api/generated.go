@@ -11012,7 +11012,7 @@ type ComputerReport struct {
 	// FailureReason Why the run failed, or why a run that went active lost its changes when it stopped. A run that failed before it started: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, host_start_failed when its host couldn't start the computer for another reason, control_plane_failed when Revyl couldn't connect to the computer its host started, and retried when Revyl started the computer again in a new run in its place. A run that failed after it went active: host_unavailable when its host or guest stopped answering, and connection_lost when Revyl lost its connection to the computer. A failed or stopped run that went active: disk_not_saved when its host couldn't save the persistent computer's disk, so the computer is back on its last save without this run's changes. Other values may be added; show an unknown one as it is.
 	FailureReason *string `json:"failure_reason,omitempty"`
 
-	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
+	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
 	Inference  *ComputerReportInference `json:"inference,omitempty"`
 	Kind       *string                  `json:"kind,omitempty"`
 	OrgId      openapi_types.UUID       `json:"org_id"`
@@ -11040,7 +11040,7 @@ type ComputerReportEvidenceCompleteness string
 // ComputerReportEvidenceWriteStatus defines model for ComputerReport.EvidenceWriteStatus.
 type ComputerReportEvidenceWriteStatus string
 
-// ComputerReportInference Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
+// ComputerReportInference Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
 type ComputerReportInference string
 
 // ComputerReportOs defines model for ComputerReport.Os.
@@ -11073,7 +11073,7 @@ type ComputerReportDetail struct {
 	// HostSku The hardware class of the Mac host serving the computer, such as m4-pro-24gb; null until a host is placed, and when its host didn't report one.
 	HostSku *string `json:"host_sku,omitempty"`
 
-	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
+	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
 	Inference *ComputerReportDetailInference `json:"inference,omitempty"`
 	Kind      *string                        `json:"kind,omitempty"`
 	OrgId     openapi_types.UUID             `json:"org_id"`
@@ -11107,7 +11107,7 @@ type ComputerReportDetailEvidenceCompleteness string
 // ComputerReportDetailEvidenceWriteStatus defines model for ComputerReportDetail.EvidenceWriteStatus.
 type ComputerReportDetailEvidenceWriteStatus string
 
-// ComputerReportDetailInference Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
+// ComputerReportDetailInference Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
 type ComputerReportDetailInference string
 
 // ComputerReportDetailOs defines model for ComputerReportDetail.Os.
@@ -11291,7 +11291,7 @@ type ComputerStopReport struct {
 	// FailureReason Why the run failed, or why a run that went active lost its changes when it stopped. A run that failed before it started: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, host_start_failed when its host couldn't start the computer for another reason, control_plane_failed when Revyl couldn't connect to the computer its host started, and retried when Revyl started the computer again in a new run in its place. A run that failed after it went active: host_unavailable when its host or guest stopped answering, and connection_lost when Revyl lost its connection to the computer. A failed or stopped run that went active: disk_not_saved when its host couldn't save the persistent computer's disk, so the computer is back on its last save without this run's changes. Other values may be added; show an unknown one as it is.
 	FailureReason *string `json:"failure_reason,omitempty"`
 
-	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
+	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
 	Inference *ComputerStopReportInference `json:"inference,omitempty"`
 	Kind      *string                      `json:"kind,omitempty"`
 	OrgId     openapi_types.UUID           `json:"org_id"`
@@ -11325,7 +11325,7 @@ type ComputerStopReportEvidenceCompleteness string
 // ComputerStopReportEvidenceWriteStatus defines model for ComputerStopReport.EvidenceWriteStatus.
 type ComputerStopReportEvidenceWriteStatus string
 
-// ComputerStopReportInference Only when the computer was created with inference and this run didn't start without it: ready when its host's own vision model answers now, unavailable when it does not or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
+// ComputerStopReportInference Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
 type ComputerStopReportInference string
 
 // ComputerStopReportOs defines model for ComputerStopReport.Os.
