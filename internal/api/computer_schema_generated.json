@@ -2993,6 +2993,12 @@
           "title": "Outcome",
           "type": "string"
         },
+        "queued": {
+          "default": false,
+          "description": "The timeout passed while the operation waited for the computer, behind its running execs or another operation, so it never started.",
+          "title": "Queued",
+          "type": "boolean"
+        },
         "termination": {
           "enum": [
             "confirmed",

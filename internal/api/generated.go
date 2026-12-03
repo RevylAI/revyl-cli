@@ -11341,10 +11341,13 @@ type ComputerSucceeded_Result struct {
 
 // ComputerTimedOut defines model for ComputerTimedOut.
 type ComputerTimedOut struct {
-	ErrorCode        *string                     `json:"error_code,omitempty"`
-	ObservedExitCode *int                        `json:"observed_exit_code,omitempty"`
-	Outcome          string                      `json:"outcome,omitempty"`
-	Termination      ComputerTimedOutTermination `json:"termination"`
+	ErrorCode        *string `json:"error_code,omitempty"`
+	ObservedExitCode *int    `json:"observed_exit_code,omitempty"`
+	Outcome          string  `json:"outcome,omitempty"`
+
+	// Queued The timeout passed while the operation waited for the computer, behind its running execs or another operation, so it never started.
+	Queued      *bool                       `json:"queued,omitempty"`
+	Termination ComputerTimedOutTermination `json:"termination"`
 }
 
 // ComputerTimedOutTermination defines model for ComputerTimedOut.Termination.

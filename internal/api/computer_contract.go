@@ -493,6 +493,7 @@ type ComputerExecution struct {
 	Stdout    []byte
 	Stderr    []byte
 	Data      []byte
+	Queued    bool
 }
 
 func InspectComputerExecution(response ComputerCommandResponse) (ComputerExecution, error) {
@@ -532,6 +533,10 @@ func InspectComputerExecution(response ComputerCommandResponse) (ComputerExecuti
 	case "timed_out":
 		var result ComputerTimedOut
 		if decodeComputerJSON(response.Execution.union, &result, "outcome", "termination") != nil || computerString(result.ErrorCode, "timed_out") != "timed_out" || result.Termination != "confirmed" && result.Termination != "unknown" {
+			return info, errComputerResponse
+		}
+		info.Queued = result.Queued != nil && *result.Queued
+		if info.Queued && (result.Termination != "confirmed" || result.ObservedExitCode != nil) {
 			return info, errComputerResponse
 		}
 	case "unknown":

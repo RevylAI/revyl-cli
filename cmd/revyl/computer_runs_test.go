@@ -121,6 +121,7 @@ func TestComputerCommandsReportTheGuestOutcomeInPlainWords(t *testing.T) {
 		{"nonzero_unrecorded", `{"outcome":"failed","error_code":"exec_nonzero","result":{"kind":"exec","exit_code":3,"stdout":"","stderr":""}}`, "pending", "Command exited with code 3", 3, nil},
 		{"exec_missing", `{"outcome":"failed","error_code":"not_found"}`, "recorded", "Command failed: not_found: the program, or the --cwd directory, doesn't exist in the computer", 1, nil},
 		{"timed_out", `{"outcome":"timed_out","termination":"confirmed"}`, "recorded", "Command timed out", 124, nil},
+		{"queued", `{"outcome":"timed_out","termination":"confirmed","queued":true}`, "recorded", "Command never started: the computer stayed busy with its running commands for the whole --timeout, so nothing ran; retry with a longer --timeout or once they end", 124, nil},
 		{"unknown", `{"outcome":"unknown","error_code":"lost_ack"}`, "recorded", "computer command did not confirm a successful recorded outcome; inspect the original run or operation", 125, nil},
 		{"unrecorded", `{"outcome":"succeeded","result":{"kind":"exec","exit_code":0,"stdout":"","stderr":""}}`, "pending", "computer command did not confirm a successful recorded outcome; inspect the original run or operation", 74, nil},
 	} {

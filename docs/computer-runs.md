@@ -322,7 +322,12 @@ in `process list` and stop it with `process terminate`. Nothing replays it.
 While it runs, `files read` and `files stat` answer beside it, so you can follow
 a log it writes. Up to 8 execs run at the same time on one computer; a ninth
 waits until one ends, and on a host that predates concurrent execs each exec
-waits for the one before it. A file write waits until no exec is running. Buffered exec output
+waits for the one before it. A file write waits until no exec is running, because the
+computer runs a write only while no exec runs; `upload` and `download` run as an exec, so they
+move files beside a running command. The wait counts toward the command's `--timeout`. A command
+whose timeout passes while it waits never starts: `exec` and `files` exit 124 with "Command never
+started", and the JSON result is `timed_out` with `"termination":"confirmed"` and
+`"queued":true`. Nothing ran, so retrying it is safe. Buffered exec output
 keeps only the first 1 MiB, so send a long build's output to a file and read the
 end of it, for example `-- /bin/zsh -lc 'make test > test.log 2>&1; status=$?; tail -n 200 test.log; exit $status'`,
 or stream it.
