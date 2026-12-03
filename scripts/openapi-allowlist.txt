@@ -154,6 +154,7 @@ POST /api/v1/atlas/v2/sessions/{session_id}/annotation-anchor-preview
 POST /api/v1/atlas/v2/sessions/{session_id}/grounded-annotation-threads
 POST /api/v1/automations/
 POST /api/v1/automations/runs/{automation_run_id}/cancel
+POST /api/v1/automations/runs/{automation_run_id}/close-event-collection
 POST /api/v1/automations/triggers/{automation_trigger_id}/rotate-incoming-webhook-url
 POST /api/v1/automations/{automation_id}/runs
 POST /api/v1/automations/{automation_id}/triggers

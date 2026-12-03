@@ -123,6 +123,10 @@ func (c *Client) CancelAutomationRun(ctx context.Context, runID string) (*Automa
 	return automationRequest[AutomationRunDetailResponse](ctx, c, http.MethodPost, fmt.Sprintf("/api/v1/automations/runs/%s/cancel", url.PathEscape(runID)), nil, nil)
 }
 
+func (c *Client) CloseAutomationRunEventCollection(ctx context.Context, runID string) (*AutomationRunDetailResponse, error) {
+	return automationRequest[AutomationRunDetailResponse](ctx, c, http.MethodPost, fmt.Sprintf("/api/v1/automations/runs/%s/close-event-collection", url.PathEscape(runID)), nil, nil)
+}
+
 func (c *Client) ListAutomationTriggerTypes(ctx context.Context) ([]AutomationTriggerTypeAvailability, error) {
 	result, err := automationRequest[[]AutomationTriggerTypeAvailability](ctx, c, http.MethodGet, "/api/v1/automations/trigger-types", nil, nil)
 	if err != nil {

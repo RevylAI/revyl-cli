@@ -13,16 +13,14 @@ import (
 	"github.com/revyl/cli/internal/api"
 )
 
-// pullRequestFilterFlag ties a GitHub pull request filter type to the flag
-// that sets it, so trigger add, trigger update and their output stay in step.
-type pullRequestFilterFlag struct {
+type automationTriggerFilterFlag struct {
 	flag       string
 	filterType string
 	label      string
 	usage      string
 }
 
-var pullRequestFilterFlags = []pullRequestFilterFlag{
+var pullRequestFilterFlags = []automationTriggerFilterFlag{
 	{flag: "pull-request-repository", filterType: "pull_request_repository_is_any_of", label: "repositories", usage: "Only pull requests in this repository, as owner/repo; repeat for any of several"},
 	{flag: "pull-request-base-branch", filterType: "pull_request_base_branch_is_any_of", label: "base branches", usage: "Only pull requests into this base branch; repeat for any of several"},
 	{flag: "pull-request-author", filterType: "pull_request_author_is_any_of", label: "authors", usage: "Only pull requests by this GitHub login; repeat for any of several"},
@@ -150,7 +148,7 @@ configure it:
 
   schedule                    starts a run each time its cron expression comes
                               due: --cron and --timezone, both required
-  incoming_webhook            starts a run on each POST to its own URL (any body
+  incoming_webhook            receives POSTs at its own URL (any body
                               up to 256 KiB, optional Idempotency-Key header).
                               The URL is printed once, here: it holds a secret
                               token that Revyl keeps only a digest of
@@ -160,11 +158,22 @@ configure it:
                               request has to pass every filter you set; within
                               one filter, any of its values passes
 
+A webhook trigger with body filters runs only when the body contains one of
+the phrases, contains none of the excluded phrases, and matches the RE2
+pattern you set.
+Phrase matching ignores case; the pattern is case-sensitive unless it opens
+with (?i).
+
+Webhook and GitHub triggers can group events into one run. A batch closes at
+the event count, the max wait after its first event, or the quiet period,
+whichever comes first. --group-events-by keeps one batch per value.
+
 'revyl automation trigger-types' lists every type with what it takes.`,
 		Example: `  revyl automation trigger add nightly-smoke --trigger-type schedule --cron "0 9 * * 1-5" --timezone America/Los_Angeles
   revyl automation trigger add nightly-smoke --trigger-type incoming_webhook
   revyl automation trigger add nightly-smoke --trigger-type github_pull_request_merged \
-    --pull-request-repository acme/mobile-app --pull-request-base-branch main`,
+    --pull-request-repository acme/mobile-app --pull-request-base-branch main \
+    --group-events-max-count 10 --group-events-max-wait 5m --group-events-by repository_full_name`,
 		Args: cobra.ExactArgs(1),
 		RunE: runAutomationTriggerAdd,
 	}
@@ -172,6 +181,7 @@ configure it:
 	add.Flags().String("cron", "", "Schedule: five fields (minute, hour, day of month, month, day of week), e.g. \"0 9 * * 1-5\"")
 	add.Flags().String("timezone", "", "Schedule: the IANA timezone the cron is read in, e.g. America/Los_Angeles")
 	addPullRequestFilterFlags(add)
+	addAutomationTriggerOptionFlags(add, false)
 	_ = add.MarkFlagRequired("trigger-type")
 
 	get := &cobra.Command{
@@ -190,19 +200,30 @@ belongs to.`,
 		Long: `Change a trigger in place. It keeps its ID, so its past runs still point at it,
 and its type can't change. Each flag replaces only the value it names.
 
-On a schedule trigger, pass --cron, --timezone or both. On a GitHub pull
-request trigger, each filter flag you pass replaces that filter's whole list,
-and --remove-filter drops a filter altogether. An incoming webhook trigger and
-the manual trigger have nothing to change.`,
+On a schedule trigger, pass --cron, --timezone or both. On a GitHub or webhook
+trigger, each filter flag replaces that filter's whole list or pattern, and
+--remove-filter drops a filter. The manual trigger can't change.
+
+Webhook and GitHub triggers can group events into one run. Turning grouping on
+needs --group-events-max-count and --group-events-max-wait. Each grouping flag
+changes only what it names; --group-events-quiet-period 0s removes the quiet
+period, --group-events-by all puts every event in one batch again, and
+--no-group-events turns grouping off. Any change closes a batch the trigger is
+collecting, which then runs.`,
 		Example: `  revyl automation trigger update <automation-trigger-id> --cron "30 8 * * 1-5"
-  revyl automation trigger update <automation-trigger-id> --pull-request-label ready-for-qa --remove-filter pull_request_author_is_any_of`,
+  revyl automation trigger update <automation-trigger-id> --pull-request-label ready-for-qa --remove-filter pull_request_author_is_any_of
+  revyl automation trigger update <automation-trigger-id> \
+    --request-body-contains production --request-body-excludes dry_run \
+    --group-events-max-count 50 --group-events-max-wait 10m --group-events-quiet-period 30s \
+    --group-events-by header:X-Deploy-Source`,
 		Args: cobra.ExactArgs(1),
 		RunE: runAutomationTriggerUpdate,
 	}
 	update.Flags().String("cron", "", "Schedule: the new cron expression")
 	update.Flags().String("timezone", "", "Schedule: the new IANA timezone")
 	addPullRequestFilterFlags(update)
-	update.Flags().StringArray("remove-filter", nil, "GitHub pull request: drop this filter, e.g. pull_request_has_any_label; repeat for several")
+	addAutomationTriggerOptionFlags(update, true)
+	update.Flags().StringArray("remove-filter", nil, "Drop this filter: pull_request_repository_is_any_of, pull_request_base_branch_is_any_of, pull_request_author_is_any_of, pull_request_has_any_label, request_body_contains_any_of, request_body_contains_none_of or request_body_matches_pattern; repeat for several")
 
 	remove := &cobra.Command{
 		Use:   "remove <automation-trigger-id>",
@@ -237,11 +258,21 @@ func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	bodyFilters, err := changedRequestBodyFilters(cmd)
+	if err != nil {
+		return err
+	}
+	if err := validateEventGroupingFlags(cmd, false); err != nil {
+		return err
+	}
 	scheduleFlagsPassed := flags.Changed("cron") || flags.Changed("timezone")
 
 	var request api.AutomationCreateRequest_Triggers_Item
 	switch {
 	case triggerType == string(api.AutomationTriggerResponseTriggerTypeSchedule):
+		if len(bodyFilters) > 0 || eventGroupingFlagsChanged(cmd) {
+			return usageErrorf("the --request-body-* and --group-events-* flags don't configure a schedule trigger")
+		}
 		if len(filters) > 0 {
 			return usageErrorf("the --pull-request-* flags configure a GitHub pull request trigger, not a schedule")
 		}
@@ -252,14 +283,30 @@ func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 		err = request.FromScheduleTriggerTypeAndConfig(api.ScheduleTriggerTypeAndConfig{TriggerConfig: api.ScheduleTriggerConfig{CronExpression: cron, IanaTimezone: timezone}})
 	case triggerType == string(api.AutomationTriggerResponseTriggerTypeIncomingWebhook):
 		if scheduleFlagsPassed || len(filters) > 0 {
-			return usageErrorf("an incoming webhook trigger takes no other flags: it has nothing to configure")
+			return usageErrorf("--cron, --timezone and --pull-request-* don't configure a webhook trigger")
 		}
-		err = request.FromIncomingWebhookTriggerTypeAndConfig(api.IncomingWebhookTriggerTypeAndConfig{TriggerConfig: api.IncomingWebhookTriggerConfig{}})
+		config := api.IncomingWebhookTriggerConfig{}
+		config, err = mergeRequestBodyFilters(config, bodyFilters, nil)
+		if err != nil {
+			return err
+		}
+		config.EventGrouping, err = applyWebhookEventGrouping(cmd, nil)
+		if err != nil {
+			return err
+		}
+		err = request.FromIncomingWebhookTriggerTypeAndConfig(api.IncomingWebhookTriggerTypeAndConfig{TriggerConfig: config})
 	case isPullRequestTriggerType(triggerType):
+		if len(bodyFilters) > 0 {
+			return usageErrorf("--request-body-* flags configure a webhook trigger, not a GitHub pull request trigger")
+		}
 		if scheduleFlagsPassed {
 			return usageErrorf("--cron and --timezone configure a schedule trigger, not a GitHub pull request trigger")
 		}
 		config := api.GithubPullRequestTriggerConfig{}
+		config.EventGrouping, err = applyGithubEventGrouping(cmd, nil)
+		if err != nil {
+			return err
+		}
 		if len(filters) > 0 {
 			items := make([]api.GithubPullRequestTriggerConfig_Filters_Item, 0, len(filters))
 			for _, filter := range pullRequestFilterFlags {
@@ -313,7 +360,7 @@ func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 	}
 	if webhookURL := stringValue(added.IncomingWebhookUrl); webhookURL != "" {
 		fmt.Fprintf(out, "\nIncoming webhook URL:\n%s\n", webhookURL)
-		fmt.Fprintf(automationProgress(cmd), "\nThis is the only time Revyl shows this URL: it holds a secret token, so keep it like a password. Each POST to it starts a run.\nIf it leaks, replace it with: revyl automation trigger rotate-incoming-webhook-url %s\n", added.Id)
+		fmt.Fprintf(automationProgress(cmd), "\nThis is the only time Revyl shows this URL: it holds a secret token, so keep it like a password. Matching POSTs start a run or join a collecting batch.\nIf it leaks, replace it with: revyl automation trigger rotate-incoming-webhook-url %s\n", added.Id)
 	}
 	return nil
 }
@@ -379,10 +426,21 @@ func runAutomationTriggerUpdate(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	bodyFilters, err := changedRequestBodyFilters(cmd)
+	if err != nil {
+		return err
+	}
+	if err := validateEventGroupingFlags(cmd, true); err != nil {
+		return err
+	}
 	removedFilters, _ := flags.GetStringArray("remove-filter")
+	for index := range removedFilters {
+		removedFilters[index] = strings.TrimSpace(removedFilters[index])
+	}
 	scheduleFlagsPassed := flags.Changed("cron") || flags.Changed("timezone")
-	if !scheduleFlagsPassed && len(filters) == 0 && len(removedFilters) == 0 {
-		return usageErrorf("nothing to change: pass --cron or --timezone for a schedule trigger, or --pull-request-* or --remove-filter for a GitHub pull request trigger")
+	groupingChanged := eventGroupingFlagsChanged(cmd) || flags.Changed("no-group-events")
+	if !scheduleFlagsPassed && len(filters) == 0 && len(bodyFilters) == 0 && len(removedFilters) == 0 && !groupingChanged {
+		return usageErrorf("nothing to change: pass schedule, filter or event grouping flags")
 	}
 
 	client, err := automationClient(cmd)
@@ -397,7 +455,7 @@ func runAutomationTriggerUpdate(cmd *cobra.Command, args []string) error {
 	var config api.AutomationTriggerResponse_TriggerConfig
 	switch {
 	case trigger.TriggerType == api.AutomationTriggerResponseTriggerTypeSchedule:
-		if len(filters) > 0 || len(removedFilters) > 0 {
+		if len(filters) > 0 || len(bodyFilters) > 0 || len(removedFilters) > 0 || groupingChanged {
 			return usageErrorf("trigger %s is a schedule: change it with --cron and --timezone", trigger.Id)
 		}
 		schedule, err := trigger.TriggerConfig.AsScheduleTriggerConfig()
@@ -415,8 +473,8 @@ func runAutomationTriggerUpdate(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("build trigger config: %w", err)
 		}
 	case isPullRequestTriggerType(string(trigger.TriggerType)):
-		if scheduleFlagsPassed {
-			return usageErrorf("trigger %s is a GitHub pull request trigger: change it with the --pull-request-* flags and --remove-filter", trigger.Id)
+		if scheduleFlagsPassed || len(bodyFilters) > 0 {
+			return usageErrorf("trigger %s is a GitHub pull request trigger: use --pull-request-*, --remove-filter or event grouping flags", trigger.Id)
 		}
 		current, err := trigger.TriggerConfig.AsGithubPullRequestTriggerConfig()
 		if err != nil {
@@ -426,11 +484,32 @@ func runAutomationTriggerUpdate(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
+		updated.EventGrouping, err = applyGithubEventGrouping(cmd, current.EventGrouping)
+		if err != nil {
+			return err
+		}
 		if err := config.FromGithubPullRequestTriggerConfig(updated); err != nil {
 			return fmt.Errorf("build trigger config: %w", err)
 		}
 	case trigger.TriggerType == api.AutomationTriggerResponseTriggerTypeIncomingWebhook:
-		return usageErrorf("an incoming webhook trigger has nothing to change; to replace its URL, run 'revyl automation trigger rotate-incoming-webhook-url %s'", trigger.Id)
+		if scheduleFlagsPassed || len(filters) > 0 {
+			return usageErrorf("trigger %s is a webhook trigger: use --request-body-*, --remove-filter or event grouping flags", trigger.Id)
+		}
+		current, err := trigger.TriggerConfig.AsIncomingWebhookTriggerConfig()
+		if err != nil {
+			return fmt.Errorf("read webhook trigger %s: %w", trigger.Id, err)
+		}
+		updated, err := mergeRequestBodyFilters(current, bodyFilters, removedFilters)
+		if err != nil {
+			return err
+		}
+		updated.EventGrouping, err = applyWebhookEventGrouping(cmd, current.EventGrouping)
+		if err != nil {
+			return err
+		}
+		if err := config.FromIncomingWebhookTriggerConfig(updated); err != nil {
+			return fmt.Errorf("build trigger config: %w", err)
+		}
 	case trigger.TriggerType == api.AutomationTriggerResponseTriggerTypeManual:
 		return usageErrorf("the manual trigger has nothing to change")
 	default:
@@ -444,6 +523,9 @@ func runAutomationTriggerUpdate(cmd *cobra.Command, args []string) error {
 	var request api.AutomationTriggerConfigUpdateRequest
 	if err := json.Unmarshal(encodedConfig, &request.TriggerConfig); err != nil {
 		return fmt.Errorf("build trigger config: %w", err)
+	}
+	if disabled, _ := flags.GetBool("no-group-events"); disabled {
+		request.TriggerConfig["event_grouping"] = nil
 	}
 	updated, err := client.UpdateAutomationTrigger(cmd.Context(), trigger.Id.String(), request)
 	if err != nil {
@@ -478,7 +560,7 @@ func mergePullRequestFilters(current api.GithubPullRequestTriggerConfig, replace
 			itemType, _ := item.Discriminator()
 			return itemType == filterType
 		})
-		knownType := slices.ContainsFunc(pullRequestFilterFlags, func(filter pullRequestFilterFlag) bool { return filter.filterType == filterType })
+		knownType := slices.ContainsFunc(pullRequestFilterFlags, func(filter automationTriggerFilterFlag) bool { return filter.filterType == filterType })
 		if !onTrigger && !knownType {
 			return current, usageErrorf("--remove-filter %q isn't a pull request filter type: use pull_request_repository_is_any_of, pull_request_base_branch_is_any_of, pull_request_author_is_any_of or pull_request_has_any_label", filterType)
 		}

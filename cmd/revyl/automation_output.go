@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -359,9 +360,75 @@ func describeJSONSchemaFields(schema map[string]any) string {
 		if variants := jsonSchemaListVariants(properties[name]); len(variants) > 0 {
 			part += ": " + strings.Join(variants, ", ")
 		}
+		if name == "event_grouping" {
+			if grouping := describeJSONSchemaEventGrouping(schema, properties[name]); grouping != "" {
+				part += ": " + grouping
+			}
+		}
 		parts = append(parts, part)
 	}
 	return strings.Join(parts, "; ")
+}
+
+func describeJSONSchemaEventGrouping(schema map[string]any, property any) string {
+	grouping := resolveAutomationJSONSchema(schema, property)
+	properties, _ := grouping["properties"].(map[string]any)
+	if len(properties) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(properties))
+	for name := range properties {
+		if name != "group_by" {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	groupBy, _ := properties["group_by"].(map[string]any)
+	items := resolveAutomationJSONSchema(schema, groupBy["items"])
+	var selectors []string
+	if values, ok := items["enum"].([]any); ok {
+		for _, value := range values {
+			if text, ok := value.(string); ok {
+				selectors = append(selectors, text)
+			}
+		}
+	}
+	if variants, ok := items["anyOf"].([]any); ok {
+		for _, variant := range variants {
+			selector := resolveAutomationJSONSchema(schema, variant)
+			fields, _ := selector["properties"].(map[string]any)
+			for name := range fields {
+				selectors = append(selectors, name)
+			}
+		}
+	}
+	sort.Strings(selectors)
+	names = append(names, "group_by ("+strings.Join(selectors, ", ")+")")
+	return strings.Join(names, ", ")
+}
+
+func resolveAutomationJSONSchema(schema map[string]any, property any) map[string]any {
+	fields, _ := property.(map[string]any)
+	if variants, ok := fields["anyOf"].([]any); ok {
+		nullable := slices.ContainsFunc(variants, func(variant any) bool {
+			candidate, _ := variant.(map[string]any)
+			return candidate["type"] == "null"
+		})
+		if nullable {
+			for _, variant := range variants {
+				candidate, _ := variant.(map[string]any)
+				if candidate["type"] != "null" {
+					fields = candidate
+					break
+				}
+			}
+		}
+	}
+	if reference, ok := fields["$ref"].(string); ok && strings.HasPrefix(reference, "#/$defs/") {
+		definitions, _ := schema["$defs"].(map[string]any)
+		fields, _ = definitions[strings.TrimPrefix(reference, "#/$defs/")].(map[string]any)
+	}
+	return fields
 }
 
 func jsonSchemaListVariants(property any) []string {

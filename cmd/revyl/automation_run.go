@@ -54,8 +54,8 @@ const (
 func newAutomationRunCommand() *cobra.Command {
 	run := &cobra.Command{
 		Use:   "run",
-		Short: "Start runs, follow them, and read, list and cancel them",
-		Long: `Start runs, follow them, and read, list and cancel them.
+		Short: "Start, follow, read, list, close collecting batches and cancel runs",
+		Long: `Start, follow, read, list, close collecting batches and cancel runs.
 
 A run records a trigger's events and the action they start. It may first be
 collecting_events, then goes from queued to running to completed, failed or
@@ -159,6 +159,18 @@ command prints the cursor that reads the next page.`,
 	list.Flags().Int("limit", automationListDefaultLimit, "Page size, 1 to 100")
 	list.Flags().String("cursor", "", "The next_cursor from the previous page")
 
+	closeCollection := &cobra.Command{
+		Use:   "close-event-collection <automation-run-id>",
+		Short: "Close a collecting run's batch now and queue it",
+		Long: `Close a collecting run's batch now and queue it with the events it holds,
+instead of waiting for the batch to close. The run keeps its ID.
+
+With --json, stdout is the run as Revyl returns it, just as with run cancel.`,
+		Example: "  revyl automation run close-event-collection <automation-run-id>",
+		Args:    cobra.ExactArgs(1),
+		RunE:    runAutomationRunCloseEventCollection,
+	}
+
 	cancel := &cobra.Command{
 		Use:   "cancel <automation-run-id>",
 		Short: "Cancel a collecting, queued or running run",
@@ -173,7 +185,7 @@ says so and exits 1, and running it again a moment later cancels the run.`,
 		RunE:    runAutomationRunCancel,
 	}
 
-	run.AddCommand(start, wait, get, list, cancel)
+	run.AddCommand(start, wait, get, list, closeCollection, cancel)
 	recordAnalyticsDomainBeforeEachRun(run, automationRunAnalyticsDomain)
 	return run
 }
@@ -628,6 +640,32 @@ func runAutomationRunCancel(cmd *cobra.Command, args []string) error {
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
 	fmt.Fprintf(cmd.OutOrStdout(), "Cancelled run %s, along with anything it started that was still running.\n\n", run.Id)
+	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
+	return nil
+}
+
+func runAutomationRunCloseEventCollection(cmd *cobra.Command, args []string) error {
+	runID, err := parseAutomationRecordID("run", args[0])
+	if err != nil {
+		return err
+	}
+	client, err := automationClient(cmd)
+	if err != nil {
+		return err
+	}
+	run, err := client.CloseAutomationRunEventCollection(cmd.Context(), runID)
+	if isAutomationResourceNotFound(err) {
+		return automationRunNotFound(runID)
+	}
+	if err != nil {
+		return analytics.WithSafeDiagnostic(fmt.Errorf("close event collection: %w", err), "close event collection failed")
+	}
+	recordAutomationOutcome(cmd, automationRunAnalyticsDomain, string(run.RunStatus), "")
+	if automationJSONOutput(cmd) {
+		return writeAutomationJSON(cmd, run)
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "Closed event collection for run %s and queued its events.\n\n", run.Id)
+	devMode, _ := cmd.Flags().GetBool("dev")
 	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
 	return nil
 }
