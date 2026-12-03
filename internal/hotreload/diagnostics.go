@@ -447,7 +447,7 @@ func checkTunnelWebSocket(_ int, tunnelURL string) DiagnosticCheck {
 
 func checkExpoDevtoolsPluginWebSocket(_ int, tunnelURL string) DiagnosticCheck {
 	host := tunnelHost(tunnelURL)
-	err := probeWebSocketUpgradePath(host, false, "/expo-dev-plugins/broadcast")
+	err := probeWebSocketUpgradePath(host, strings.HasPrefix(tunnelURL, "https://"), "/expo-dev-plugins/broadcast")
 	if err != nil {
 		return DiagnosticCheck{Name: "Expo devtools plugin WebSocket", Passed: false, Detail: err.Error()}
 	}

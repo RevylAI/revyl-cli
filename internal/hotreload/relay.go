@@ -34,6 +34,18 @@ var (
 
 const relayRestartReconnectJitterMax = 250 * time.Millisecond
 
+// A relay pod that is draining sends relayDrainHintKind to agents that list
+// relayDrainHintCapability in relayAgentCapabilitiesHeader; the agent then
+// reattaches through another pod while the old connection finishes its
+// in-flight streams.
+const (
+	relayAgentCapabilitiesHeader = "X-Relay-Agent-Capabilities"
+	relayDrainHintCapability     = "drain-hint"
+	relayDrainHintKind           = "relay.drain"
+)
+
+var errRelayDrainHint = errors.New("relay pod is draining and asked this agent to reattach")
+
 var relayHopByHopHeaders = map[string]bool{
 	"connection":               true,
 	"keep-alive":               true,
@@ -171,6 +183,7 @@ type relayRuntime struct {
 
 	disconnectOnce  sync.Once
 	intentionalStop atomic.Bool
+	drainHinted     atomic.Bool
 	onDisconnect    func(error)
 	onFailure       func(RuntimeFailure)
 }
@@ -308,6 +321,11 @@ func (r *relayRuntime) sendEnvelope(env relayEnvelope) error {
 }
 
 func (r *relayRuntime) handleEnvelope(env relayEnvelope) {
+	if env.Kind == relayDrainHintKind {
+		r.drainHinted.Store(true)
+		r.signalDisconnect(errRelayDrainHint)
+		return
+	}
 	if r.tcpBridge != nil {
 		r.handleTunnelEnvelope(env)
 		return
@@ -1000,6 +1018,7 @@ func (r *RelayTunnelBackend) connectRuntime(ctx context.Context, localPort int) 
 	if authHeader := session.ConnectAuthHeader(); authHeader != "" {
 		headers.Set("Authorization", authHeader)
 	}
+	headers.Set(relayAgentCapabilitiesHeader, relayDrainHintCapability)
 	conn, _, err := dialer.DialContext(ctx, wsURL, headers)
 	if err != nil {
 		return fmt.Errorf("failed to connect relay websocket; check sandbox network permissions, HTTP_PROXY/HTTPS_PROXY, and trusted CA certificates: %w", err)
@@ -1023,7 +1042,12 @@ func (r *RelayTunnelBackend) connectRuntime(ctx context.Context, localPort int) 
 	r.runtime = runtime
 	r.mu.Unlock()
 
-	if oldRuntime != nil {
+	switch {
+	case oldRuntime == nil:
+	case oldRuntime.drainHinted.Load():
+		// The draining relay closes it once its in-flight streams end.
+		context.AfterFunc(oldRuntime.ctx, oldRuntime.stop)
+	default:
 		oldRuntime.stop()
 	}
 	return nil
@@ -1326,7 +1350,7 @@ func (r *RelayTunnelBackend) Stop() error {
 
 func isRelayServiceRestart(err error) bool {
 	var closeErr *websocket.CloseError
-	return errors.As(err, &closeErr) && closeErr.Code == websocket.CloseServiceRestart
+	return errors.Is(err, errRelayDrainHint) || (errors.As(err, &closeErr) && closeErr.Code == websocket.CloseServiceRestart)
 }
 
 func isRelayNotFoundError(err error) bool {
