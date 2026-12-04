@@ -452,8 +452,11 @@ it for another reason (start it again), `control_plane_failed` when Revyl
 couldn't connect to the computer its Mac started (start it again), or
 `retried` when Revyl started the computer again in a new run in its place, so
 the computer itself is fine. A run that went active and then failed reads
-`host_unavailable` when its Mac stopped answering, or `connection_lost` when
-Revyl lost its connection to the computer; start it again. A run that went
+`host_unavailable` when its Mac stopped answering, `vm_exited` when the
+computer's virtual machine stopped on its own, `lazy_source_unavailable`
+when its Mac was still loading the saved disk and couldn't reach storage for
+minutes, or `connection_lost` when Revyl lost its connection to the computer;
+start it again. A run that went
 active, failed or `stopped`, reads `disk_not_saved` when its Mac couldn't
 save the disk at its end, so the computer is back on its last save without
 that run's changes. Any other run that stopped has no `failure_reason`.
