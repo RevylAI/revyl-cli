@@ -331,7 +331,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	start.Flags().Duration("timeout", 0, "Lifetime of the new run from the start (the API's timeout_seconds), whole seconds from 9m up to the server's cap, 72h today (default 2h): it starts saving its disk 3m before it ends")
 	start.Flags().Bool("no-inference", false, "Start this run without a host model even though the computer was created with --inference, when no host with one is up; later starts ask for it again")
 	start.Flags().Bool("wait", false, "Wait until the computer is running; exits non-zero if it is not by --wait-timeout")
-	start.Flags().Duration("wait-timeout", 10*time.Minute, "How long --wait waits (1s-30m)")
+	start.Flags().Duration("wait-timeout", 20*time.Minute, "How long --wait waits (1s-30m); a start that restores its disk on another Mac can take over 15 minutes")
 	addComputerHostFlag(start)
 	start.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {

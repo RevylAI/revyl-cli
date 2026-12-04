@@ -489,7 +489,7 @@ ID stays, the run gets a new `run_session_id`, and the serial number and
 hardware UUID are the ones the computer had before. Memory and running
 processes don't survive a stop, so a start is a cold boot. `start` takes
 `--display` and `--timeout` (9m up to the server's cap, 72h today; default 2h) for the new run, as create
-does, and `--wait` with `--wait-timeout` (default 10m, 1s to 30m); a computer
+does, and `--wait` with `--wait-timeout` (default 20m, 1s to 30m); a computer
 still starting at that timeout exits 124 and keeps starting. A start goes to
 the Mac that holds the save while it is online, and waits like a create when
 that Mac is busy. When that Mac is offline, a save that is off host starts on
