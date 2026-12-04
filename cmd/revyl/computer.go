@@ -1547,6 +1547,22 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		if err := writeComputerStep(cmd, result, jsonOutput); err != nil {
 			return analytics.WithSafeDiagnostic(err, "computer step output failed")
 		}
+	case *api.ComputerWaitResult:
+		completion.DomainStatus = result.Status
+		if result.Status != "passed" {
+			exitCode, exitMessage = 1, "computer wait "+result.Status
+		}
+		if err := writeComputerWait(cmd, result, jsonOutput); err != nil {
+			return analytics.WithSafeDiagnostic(err, "computer wait output failed")
+		}
+	case *api.ComputerAppOpenResult:
+		completion.DomainStatus = result.Status
+		if result.Status != "opened" {
+			exitCode, exitMessage = 1, "computer open "+result.Status
+		}
+		if err := writeComputerAppOpen(cmd, result, jsonOutput); err != nil {
+			return analytics.WithSafeDiagnostic(err, "computer open output failed")
+		}
 	case *api.ComputerCommandResponse:
 		info, inspectErr := api.InspectComputerExecution(*result)
 		if inspectErr != nil {

@@ -50,9 +50,16 @@ refusal.
 
    ```bash
    revyl computer instruction "$C1" "Open the File menu"       # click what it names
+   revyl computer instruction "$C1" "type refund into the Search field"  # click it, then type
    revyl computer validation "$C1" "The cart shows 2 items"    # check a statement
+   revyl computer wait "$C1" "The results list refund articles" # check until it holds
    revyl computer extract "$C1" "the order number"             # read a value
    ```
+
+   An instruction that opens with `double-click` or `right-click` sends that
+   click, and `type TEXT into FIELD` clicks the field and types the text,
+   checked after the typing. `wait` repeats the validation with a growing
+   pause until it passes or its `--timeout` (default 30s) passes.
 
    Each step answers `passed`, `failed` or `uncertain`, and its `engine` says
    who answered, `local` or `hosted`. A point, statement or value the model

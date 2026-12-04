@@ -187,6 +187,8 @@ func (s *Server) registerDeviceNavigateTool() {
 func (s *Server) registerDeviceTools() {
 	if s.experimentalComputer {
 		s.registerComputerTool()
+		s.registerComputerStepTool()
+		s.registerComputerReportTool()
 	}
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "start_device_session",

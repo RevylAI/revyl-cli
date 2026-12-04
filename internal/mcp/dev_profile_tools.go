@@ -89,6 +89,8 @@ func (s *Server) registerDevProfileTools() {
 	s.registerScreenshotTool()
 	if s.experimentalComputer {
 		s.registerComputerTool()
+		s.registerComputerStepTool()
+		s.registerComputerReportTool()
 	}
 	s.registerDeviceNavigateTool()
 	s.registerDevLoopTools()

@@ -775,23 +775,39 @@ base64 in CLI JSON output.
 
 ```bash
 revyl computer instruction C1 "Open the File menu"
+revyl computer instruction C1 "type refund into the Search articles field"
+revyl computer instruction C1 "double-click report.pdf"
+revyl computer instruction C1 "right-click the file"
 revyl computer validation C1 "The cart shows 2 items" --json
 revyl computer extract C1 "the order number"
 revyl computer instruction C1 "Click Save" --engine local
 ```
 
 These take the device verbs' plain-language form on a computer's screen. An
-`instruction` clicks the one thing it names; for typing, keys or several steps,
-use the screen commands above. A `validation` checks a statement against the
-screen, and an `extract` reads a value off it. On a computer created with
-`--inference` whose host runs Revyl's host agent, an `instruction` with `auto`
-or `local` clicks through that agent instead: the host picks the target from
-the app's accessibility list, falls back to its model's vision locate, and
-checks the screen afterwards against the instruction itself, so there is no
-separate expectation to pass. A click it sent passes with `engine` `local`
-when the check or its fallback click confirmed it, and fails otherwise without
-a second, hosted click; under `auto`, one it couldn't place falls back to hosted
-grounding.
+`instruction` clicks the one thing it names. One that opens with
+`double-click` or `right-click` (also `right click`, `control-click`) sends
+that click, and one of the form `type TEXT into FIELD` (or `type TEXT in
+FIELD`, `enter TEXT into FIELD`, with TEXT optionally in quotes) clicks the
+field and types the text. Any other wording clicks as before; for keys or
+several steps, use the screen commands above. A `validation` checks a
+statement against the screen, and an `extract` reads a value off it. On a
+computer created with `--inference` whose host runs Revyl's host agent, an
+`instruction` with `auto` or `local` acts through that agent instead: the
+host picks the target from the app's accessibility list, falls back to its
+model's vision locate, and checks the screen afterwards against the
+instruction itself, so there is no separate expectation to pass. A click it
+sent passes with `engine` `local` when the check or its fallback click
+confirmed it, and fails otherwise without a second, hosted click; under
+`auto`, one it couldn't place falls back to hosted grounding. A typing
+instruction is checked after the typing: when the check says the screen does
+not show it, the step fails with `status_reason` `typed_text_not_shown` and
+nothing is typed again, and a click whose typing the host could not confirm is
+refused as `screen_input_uncertain`. A host that predates double-clicks,
+right-clicks or typing through its agent runs them by its model or hosted
+grounding instead; there a typing instruction is checked the same way after
+the typing, and fails with `typed_text_not_shown` when the screen doesn't show
+it, or answers `uncertain` with `typed_text_unverified` on a computer whose
+model can't check.
 
 `--engine` picks who answers. `local` is a vision model running on the
 computer's own host, which code inside the computer can prompt only through
@@ -822,7 +838,58 @@ step's seconds by phase (`capture_seconds`, `host_round_trip_seconds`,
 unless the status is `passed`. `click --target`
 uses the same engines with `auto`, and its `--json` result names the `engine`
 that found the target. The hosted MCP's `device_instruction` and
-`device_validation` tools run these steps when given a computer session.
+`device_validation` tools run these steps when given a computer session, and
+the hosted MCP's `computer_step` tool and `revyl mcp serve`'s experimental
+`computer_step` tool run them, `wait` and `open` on a computer, with the same
+arguments and result fields: `engine` for the three steps only, and
+`timeout_seconds` for `wait` and `open`, which the hosted tool caps at 45
+because some MCP hosts end a tool call sooner.
+
+### Waiting for the screen
+
+```bash
+revyl computer wait C1 "The search results list refund articles"
+revyl computer wait C1 "The page shows Order confirmed" --timeout 60s --json
+```
+
+`wait` checks a statement against the screen as `validation` does, again and
+again until one check passes or `--timeout` (1s to 120s, default 30s) passes.
+It pauses 0.5s after the first miss and twice as long after each later one, up
+to 4s, so it never sleeps blindly; an `uncertain` check counts as a miss. A
+check in flight at the deadline finishes, and none starts after it. A wait
+longer than 60s goes to the API as consecutive waits of at most 60s each,
+whose `attempts` and `seconds` add up, because the proxy in front of Revyl's
+API ends a response at about 100s. The result
+has `status` (`passed` or `timed_out`), `attempts` (the checks it made),
+`seconds`, and `last`, the last check's full step result. The command exits 1
+unless it passed. It needs the computer's model as `validation` does, so a
+computer without one refuses with `step_engine_unavailable`; an older backend
+answers HTTP 404.
+
+### Opening apps and pages
+
+```bash
+revyl computer open C1 Safari https://example.com
+revyl computer open C1 "System Settings"
+revyl computer open C1 https://example.com
+```
+
+`open` opens an app, a web page, or a page in a named app on a Mac computer,
+and returns once the app is frontmost. The app is an application's name as
+Finder shows it (letters, digits, spaces and `._+&'()-`, up to 128 characters);
+the page is an http or https address, and a page on its own opens in Safari.
+The guest runs `/usr/bin/open -a APP [URL]` with each as its own argument,
+never through a shell, then reads the frontmost app from LaunchServices with
+`lsappinfo`, which needs no Accessibility or Automation permission, pausing
+0.2s and then up to 1s between reads, until it is the app or `--timeout` (1s to
+60s, default 15s) passes. `status` is `opened`, `failed` (`reason`
+`app_not_found` or `open_failed`) or `timed_out` (`open_uncertain`,
+`not_frontmost` or `frontmost_unread`), with `app`, the last
+`frontmost_app` read, `attempts` and `seconds`. `opened` means the app is in
+front, not that a page finished loading: follow it with `wait` on the page's
+content. The command exits 1 unless it opened. Opening runs execs in the
+guest, so it needs the same access as `exec`; a Linux computer refuses with
+`invalid_request`, and an older backend answers HTTP 404.
 
 ### Local inference
 
@@ -924,9 +991,12 @@ meter.
 | `screen_target_not_found` | 422 | `click --target` found nothing that matches. Nothing is clicked. | Describe the target differently, or click by coordinates. |
 | `screen_target_unavailable` | 503 | `click --target` or an instruction couldn't run its hosted lookup. Nothing is clicked. | Retry. |
 
-The unreleased `computer` MCP tool requires `revyl mcp serve
---experimental-computer`. It remains absent from every profile unless that
-flag is enabled.
+The unreleased `computer`, `computer_step` and `computer_report` MCP tools
+require `revyl mcp serve --experimental-computer`. They remain absent from
+every profile unless that flag is enabled. `computer` clicks a described
+`target` as `click --target` does, and `computer_report` reads a report as
+`report --format json`, `atif` or `performance` does, one page without
+`--watch`.
 
 ## App sessions inside a computer
 

@@ -39,6 +39,7 @@ type ComputerToolInput struct {
 	ScrollAmount      *int     `json:"scroll_amount,omitempty" jsonschema:"Scroll ticks, from 1 to 20."`
 	Duration          *float64 `json:"duration,omitempty" jsonschema:"Hold or wait duration in seconds."`
 	Region            []int    `json:"region,omitempty" jsonschema:"Zoom crop [x0,y0,x1,y1] in screenshot pixels."`
+	Target            string   `json:"target,omitempty" jsonschema:"Click actions: describe what to click, such as the Save button, in place of coordinate; Revyl finds it on the screen."`
 }
 
 type ComputerToolOutput struct {
@@ -56,7 +57,7 @@ func (s *Server) registerComputerTool() {
 	tool := &mcp.Tool{
 		Meta:        screenshotAppToolMeta(),
 		Name:        "computer",
-		Description: "Anthropic-style desktop control on an exact computer_session_id, or a persistent computer named by computer_name. Coordinates use screenshot pixels (1280x720 for 1920x1080), unchanged by zoom. Returns PNG and cursor. Click/scroll text accepts Shift/Control/Option/Command; type accepts any Unicode text up to 500 chars/1500 UTF-8 bytes; newline/tab are the only control chars. hold_key clamps to 5s and accepts one chord; waits clamp to 10s. Never retry uncertain input; screenshot first.",
+		Description: "Anthropic-style desktop control on an exact computer_session_id, or a persistent computer named by computer_name. Coordinates use screenshot pixels (1280x720 for 1920x1080), unchanged by zoom; a click may name a target in plain language instead. Returns PNG and cursor. Click/scroll text accepts Shift/Control/Option/Command; type accepts any Unicode text up to 500 chars/1500 UTF-8 bytes; newline/tab are the only control chars. hold_key clamps to 5s and accepts one chord; waits clamp to 10s. Never retry uncertain input; screenshot first.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:           "Control Computer Screen",
 			OpenWorldHint:   boolPtr(true),
@@ -133,6 +134,7 @@ func computerToolInputSchema() map[string]any {
 			"scroll_amount":       map[string]any{"type": "integer", "minimum": 1, "maximum": 20},
 			"duration":            map[string]any{"type": "number", "minimum": 0},
 			"region":              region,
+			"target":              map[string]any{"type": "string", "minLength": 1, "maxLength": 1000},
 		},
 	}
 }
@@ -227,7 +229,14 @@ func validateComputerToolInput(input ComputerToolInput) error {
 	} else if input.Duration != nil {
 		return errors.New("duration is only valid for hold_key or wait")
 	}
-	if input.Coordinate == nil && coordinateRequired(input.Action) {
+	if input.Target != "" {
+		if !isComputerClick(input.Action) {
+			return errors.New("target is only valid for click actions")
+		}
+		if input.Coordinate != nil {
+			return errors.New("give target or coordinate, not both")
+		}
+	} else if input.Coordinate == nil && coordinateRequired(input.Action) {
 		return errors.New("coordinate is required for this action")
 	}
 	if input.StartCoordinate == nil && input.Action == "left_click_drag" {
@@ -277,6 +286,15 @@ func validateComputerToolInput(input ComputerToolInput) error {
 	return nil
 }
 
+func isComputerClick(action string) bool {
+	switch action {
+	case "left_click", "right_click", "middle_click", "double_click", "triple_click":
+		return true
+	default:
+		return false
+	}
+}
+
 func coordinateRequired(action string) bool {
 	switch action {
 	case "left_click", "right_click", "middle_click", "double_click", "triple_click", "mouse_move", "left_click_drag", "scroll":
@@ -308,6 +326,7 @@ func computerScreenAction(input ComputerToolInput) (api.ComputerScreenActionRequ
 			count = 3
 		}
 		action.Count = &count
+		action.Target = input.Target
 		action.Modifiers, err = parseComputerModifiers(input.Text)
 		if err != nil {
 			return api.ComputerScreenActionRequest{}, err
