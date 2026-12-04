@@ -3126,6 +3126,18 @@
           "title": "Run Session Id",
           "type": "string"
         },
+        "save_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "kept_unsynced when its current save is the disk its Mac kept at a stop its guest didn't confirm syncing, so the save may miss the guest's last writes; durable still says whether that save is copied off its Mac. It stays until a later save replaces that one; absent for any other save. Show an unknown value as it is.",
+          "title": "Save Status"
+        },
         "saved_at": {
           "anyOf": [
             {

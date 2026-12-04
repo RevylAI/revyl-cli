@@ -707,8 +707,10 @@ system changes; stop --wait waits until that save is confirmed. Memory and
 running processes do not survive, so a start is a cold boot of a new run from
 that disk, with the serial number and hardware UUID the computer had before.
 A save is on that Mac first and is then copied off it right away at
-a capped rate, usually within a few minutes: list and get show a stopped
-computer as "saved on host" until the copy is done and "saved off host" after.
+a capped rate of about one minute per GB the disk changed since its last
+copy, so a save with several GB of new data takes 10 minutes or more: list
+and get show a stopped computer as "saved on host" until the copy is done and
+"saved off host" after.
 Until then, losing that Mac loses the save, and a start on that Mac boots from
 its local disk while the copy goes on. A start runs on the Mac holding the save
 while it is online, waiting to start like a create when it is busy. When that
@@ -1268,6 +1270,12 @@ func streamComputerExec(cmd *cobra.Command, client *api.Client, request api.Comp
 	return client.SubmitComputerOperation(cmd.Context(), request)
 }
 
+var computerUnknownOutcomes = map[string]string{
+	"stopped":    "the computer was stopped or deleted, or reached the end of its lifetime, while the command ran, so it may have run only in part",
+	"owner_lost": "Revyl lost the worker running this computer while the command ran, so it may have run only in part",
+	"lost_ack":   "the computer stopped answering before it confirmed the command's result, so it may have run only in part",
+}
+
 const computerExecStreamFallbackNotice = "revyl: this computer can't stream exec output yet, so its output prints when the command ends; it also runs one exec at a time, so this one first waits for any exec already running there, such as a revyl computer tunnel"
 
 // computerExecEnv reads --env entries: NAME=VALUE, or NAME to copy that local
@@ -1597,6 +1605,10 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			}
 		case "unknown":
 			exitCode = 125
+			exitMessage = "Command outcome unknown: " + info.ErrorCode
+			if reason, ok := computerUnknownOutcomes[info.ErrorCode]; ok {
+				exitMessage += ": " + reason
+			}
 		}
 		if exitCode == 0 && result.Evidence != "recorded" {
 			exitCode = 74

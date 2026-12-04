@@ -553,6 +553,7 @@ func InspectComputerExecution(response ComputerCommandResponse) (ComputerExecuti
 		default:
 			return info, errComputerResponse
 		}
+		info.ErrorCode = string(result.ErrorCode)
 	default:
 		return info, errComputerResponse
 	}

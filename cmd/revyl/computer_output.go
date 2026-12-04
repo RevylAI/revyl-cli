@@ -277,11 +277,23 @@ func persistentComputerSaveWhere(computer api.PersistentComputerStatus) string {
 	return "saved on host"
 }
 
+// persistentComputerSaveNote says in words what a save's status means, the
+// status itself when this CLI predates it, and nothing for an ordinary save.
+func persistentComputerSaveNote(computer api.PersistentComputerStatus) string {
+	if computer.SaveStatus == nil {
+		return ""
+	}
+	if *computer.SaveStatus == "kept_unsynced" {
+		return ", kept without the guest's final sync, may miss its last writes"
+	}
+	return ", save status " + *computer.SaveStatus
+}
+
 func persistentComputerListState(computer api.PersistentComputerStatus) string {
 	if computer.State != api.PersistentComputerStatusStateStopped {
 		return string(computer.State)
 	}
-	return fmt.Sprintf("%s (%s)", computer.State, persistentComputerSaveWhere(computer))
+	return fmt.Sprintf("%s (%s%s)", computer.State, persistentComputerSaveWhere(computer), persistentComputerSaveNote(computer))
 }
 
 func persistentComputerStateText(computer api.PersistentComputerStatus) string {
@@ -289,9 +301,9 @@ func persistentComputerStateText(computer api.PersistentComputerStatus) string {
 		return string(computer.State)
 	}
 	if computer.State != api.PersistentComputerStatusStateStopped {
-		return fmt.Sprintf("%s (saved %s)", computer.State, computerTime(*computer.SavedAt))
+		return fmt.Sprintf("%s (saved %s%s)", computer.State, computerTime(*computer.SavedAt), persistentComputerSaveNote(computer))
 	}
-	return fmt.Sprintf("%s (%s %s)", computer.State, persistentComputerSaveWhere(computer), computerTime(*computer.SavedAt))
+	return fmt.Sprintf("%s (%s %s%s)", computer.State, persistentComputerSaveWhere(computer), computerTime(*computer.SavedAt), persistentComputerSaveNote(computer))
 }
 
 func computerLabelText(labels map[string]string) string {
@@ -312,6 +324,9 @@ func writePersistentComputerStatus(writer io.Writer, computer *api.PersistentCom
 	}
 	if computer.SavedAt != nil {
 		line += fmt.Sprintf(" saved_at=%s durable=%t", computer.SavedAt.UTC().Format(time.RFC3339), computer.Durable)
+	}
+	if computer.SaveStatus != nil {
+		line += " save_status=" + *computer.SaveStatus
 	}
 	if computer.SavedDiskExpiresAt != nil {
 		line += " saved_disk_expires_at=" + computer.SavedDiskExpiresAt.UTC().Format(time.RFC3339)

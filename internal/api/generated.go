@@ -13649,7 +13649,10 @@ type PersistentComputerStatus struct {
 	// Name Its name, which start, get, stop and delete take in place of computer_id. Null when it has none.
 	Name         *string            `json:"name,omitempty"`
 	RunSessionId openapi_types.UUID `json:"run_session_id"`
-	SavedAt      *time.Time         `json:"saved_at"`
+
+	// SaveStatus kept_unsynced when its current save is the disk its Mac kept at a stop its guest didn't confirm syncing, so the save may miss the guest's last writes; durable still says whether that save is copied off its Mac. It stays until a later save replaces that one; absent for any other save. Show an unknown value as it is.
+	SaveStatus *string    `json:"save_status,omitempty"`
+	SavedAt    *time.Time `json:"saved_at"`
 
 	// SavedDiskExpiresAt When its current save stops being startable: from then on start and snapshot save answer saved_disk_expired. A computer created from a snapshot that hasn't saved yet starts from that snapshot's save, so this is that save's. Null before a first save, or when the save never expires.
 	SavedDiskExpiresAt *time.Time                    `json:"saved_disk_expires_at,omitempty"`

@@ -438,8 +438,8 @@ computer's ID for life. Commands that take a computer ID, such as
 `exec`, `files`, `process`, `operation get`, the screen commands, `report`,
 `sessions` and `extend`, accept it and act on the current run; on a persistent
 computer, `get` adds a `persistent` object with
-its state, `run_session_id`, `saved_at`, `durable` and
-`saved_disk_expires_at`. With `--json` these fields are only under
+its state, `run_session_id`, `saved_at`, `durable`,
+`saved_disk_expires_at` and, only when it applies, `save_status`. With `--json` these fields are only under
 `persistent` (`.persistent.durable`, not `.durable`), and `list --persistent`
 returns the same object for each computer. The top-level `state` and
 `failure_reason` of `get` describe only the current run, the one
@@ -462,6 +462,9 @@ save the disk at its end, so the computer is back on its last save without
 that run's changes. Any other run that stopped has no `failure_reason`.
 
 `stop` ends the current run and saves the disk on the Mac it runs on.
+From the stop on, the run reads `closing` until it ends. A stop while the Mac
+is still loading the computer's saved disk stops the virtual machine, then
+finishes loading the disk so the save is whole before it confirms the save.
 Without `--wait` it returns while the computer is still `stopping`;
 `stop --wait` returns once the save is confirmed and prints
 `computer_id=… state=stopped run_session_id=… saved_at=… durable=false`, with
@@ -478,11 +481,18 @@ save and a slow start, is refused with `invalid_request` naming that minimum. Gi
 each run a lifetime of at least several minutes, or extend it with
 `revyl computer extend`.
 
-A save is on its Mac first, and Revyl then copies it off that Mac, usually
-within a few minutes. `list --persistent` shows a stopped computer as
+A save is on its Mac first, and Revyl then copies it off that Mac at a capped
+rate of about one minute per GB the disk changed since its last copy, so a
+save with several GB of new data takes 10 minutes or more. `list --persistent` shows a stopped computer as
 `stopped (saved on host)` until the copy is done and `stopped (saved off host)`
 after; with `--json`, `durable` is `false` and then `true`. Until then, losing
-that Mac loses the save.
+that Mac loses the save. When the computer's guest didn't confirm syncing its
+disk at a stop, its Mac keeps the disk as it was and `persistent.save_status`
+reads `kept_unsynced`: that save may miss the guest's last writes. It stays
+until a later save replaces that one, and is absent for any other save. `get` and
+`list --persistent` say it in words, such as `stopped (saved on host …, kept
+without the guest's final sync, may miss its last writes)`, and print any value
+this CLI doesn't know as it is.
 
 `start` boots a stopped computer from its saved disk as a new run: the computer
 ID stays, the run gets a new `run_session_id`, and the serial number and
@@ -502,8 +512,9 @@ long-computer limit like a create.
 
 `delete` removes a persistent computer and its saved disk for good. It asks
 for confirmation in a terminal; pass `--yes` otherwise. A running computer is
-stopped first, which saves its disk as any stop does, and that save is deleted
-too. Deleting a computer again prints the same
+stopped first, without saving its disk; a Mac still loading the saved disk
+stops loading it. A Mac running an older runtime saves the disk as any stop
+does, and that save is deleted too. Deleting a computer again prints the same
 `state=deleted`. Snapshots of the computer stay; each keeps the save it names
 until you delete the snapshot.
 
@@ -1291,7 +1302,7 @@ Execution outcome (`succeeded`, `failed`, `timed_out`, `unknown`), evidence heal
 | 124 | Execution timed out (`Command timed out`); JSON retains termination certainty. |
 | 124 | Performance watch reached its timeout; the computer is not stopped. |
 | 130 | Performance watch was canceled; the computer is not stopped. |
-| 125 | Execution is unknown, release is unknown past the computer's lifetime or on a failed or lost-owner computer, or creation returned failed/lost-owner state. |
+| 125 | Execution is unknown (`Command outcome unknown: <code>`; `stopped` means the computer was stopped or deleted, or reached the end of its lifetime, while the command ran, so it may have run only in part), release is unknown past the computer's lifetime or on a failed or lost-owner computer, or creation returned failed/lost-owner state. |
 
 A report read succeeds even when describing a failed historical operation. Stop
 does not delete evidence or treat unknown physical release as confirmation.
