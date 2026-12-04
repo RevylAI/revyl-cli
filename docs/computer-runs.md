@@ -780,7 +780,15 @@ revyl computer instruction C1 "Click Save" --engine local
 These take the device verbs' plain-language form on a computer's screen. An
 `instruction` clicks the one thing it names; for typing, keys or several steps,
 use the screen commands above. A `validation` checks a statement against the
-screen, and an `extract` reads a value off it.
+screen, and an `extract` reads a value off it. On a computer created with
+`--inference` whose host runs Revyl's host agent, an `instruction` with `auto`
+or `local` clicks through that agent instead: the host picks the target from
+the app's accessibility list, falls back to its model's vision locate, and
+checks the screen afterwards against the instruction itself, so there is no
+separate expectation to pass. A click it sent passes with `engine` `local`
+when the check or its fallback click confirmed it, and fails otherwise without
+a second, hosted click; under `auto`, one it couldn't place falls back to hosted
+grounding.
 
 `--engine` picks who answers. `local` is a vision model running on the
 computer's own host, which code inside the computer can prompt only through
