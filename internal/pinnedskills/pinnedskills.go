@@ -35,6 +35,7 @@ var listItemOverrides = map[string][]listItemOverride{
 		listItemOverride{item: "2. Pick an address", replacement: "web-pick-address.md"},
 		listItemOverride{item: "3. Check it with `revyl setup check-url", replacement: "web-check-address.md"},
 		listItemOverride{item: "- **OS permission prompts:**", replacement: "os-permission-prompts.md"},
+		listItemOverride{item: "- **Network request failed / app can't reach a localhost backend:**", replacement: "localhost-backend.md"},
 	),
 	"revyl-cli-auth-bypass/SKILL.md": agentRuleOverrides,
 	"revyl-cli-auth-bypass/references/web.md": {

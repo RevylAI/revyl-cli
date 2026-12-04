@@ -180,6 +180,12 @@ func (t *tunnelRun) wait(ctx context.Context, sessionEnded <-chan error) (string
 }
 
 func (t *tunnelRun) recordCompletion(cmd *cobra.Command, outcome, attachFailure string) {
+	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "tunnel", DomainStatus: outcome, Properties: t.completionProperties(outcome, attachFailure)})
+}
+
+// completionProperties are the tunnel's bounded analytics for the terminal
+// event of the command that ran it.
+func (t *tunnelRun) completionProperties(outcome, attachFailure string) map[string]interface{} {
 	loopback := 0
 	for _, selector := range t.selectorsOrEmpty() {
 		if selector.loopback() {
@@ -204,7 +210,7 @@ func (t *tunnelRun) recordCompletion(cmd *cobra.Command, outcome, attachFailure 
 	if t != nil && !t.attached.IsZero() {
 		properties["tunnel_connected_ms"] = time.Since(t.attached).Milliseconds()
 	}
-	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "tunnel", DomainStatus: outcome, Properties: properties})
+	return properties
 }
 
 func (t *tunnelRun) selectorsOrEmpty() []tunnelSelector {
@@ -265,14 +271,18 @@ func printTunnelActive(cmd *cobra.Command, output tunnelStatusOutput, target str
 		fmt.Fprintln(cmd.OutOrStdout(), string(data))
 	}
 	ui.PrintSuccess("Tunnel active: %s reaches %s on this machine.", target, strings.Join(output.Selectors, ", "))
-	for _, endpoint := range output.Endpoints {
+	printTunnelEndpoints(output.Endpoints)
+	ui.PrintInfo("Connections the app opens from now on use the tunnel; relaunch the app if it connected earlier. Press Ctrl+C to stop.")
+}
+
+func printTunnelEndpoints(endpoints []tunnelEndpoint) {
+	for _, endpoint := range endpoints {
 		address := endpoint.AppAddress
 		if endpoint.AppURL != "" {
 			address = endpoint.AppURL
 		}
 		ui.PrintInfo("In the app, %s reaches %s here.", address, endpoint.Selector)
 	}
-	ui.PrintInfo("Connections the app opens from now on use the tunnel; relaunch the app if it connected earlier. Press Ctrl+C to stop.")
 }
 
 func tunnelAttachFailure(err error) string {
@@ -320,8 +330,9 @@ Traffic through the tunnel keeps the session from idling out. If the session
 loses the tunnel, the CLI attaches it again; if another tunnel replaces it on
 the session, this one stops with an error.
 
-For a Mac computer, and iOS or Web sessions running inside one, use
-revyl computer tunnel.`,
+To start the same tunnel with a dev loop, before the app's first launch,
+pass --tunnel-port to revyl dev. For a Mac computer, and iOS or Web sessions
+running inside one, use revyl computer tunnel.`,
 	Example: `  revyl device tunnel 8081
   revyl device tunnel -s 1 8080 api.staging.internal:443`,
 	Args: cobra.MaximumNArgs(tunnelMaxSelectors),
@@ -349,12 +360,7 @@ func runDeviceTunnel(cmd *cobra.Command, args []string) error {
 
 	run, err := attachSessionTunnel(ctx, mgr, session, selectors)
 	if err != nil {
-		failure := "worker_error"
-		var attachErr *tunnelAttachError
-		if errors.As(err, &attachErr) {
-			failure = attachErr.Failure
-		}
-		(&tunnelRun{sku: session.Platform, selectors: selectors}).recordCompletion(cmd, "attach_failed", failure)
+		(&tunnelRun{sku: session.Platform, selectors: selectors}).recordCompletion(cmd, "attach_failed", tunnelAttachErrorFailure(err))
 		return err
 	}
 	printTunnelActive(cmd, tunnelStatusOutput{Status: "active", SessionID: session.SessionID, Platform: session.Platform, Selectors: tunnelDestinations(selectors), Endpoints: tunnelEndpoints(selectors)}, "session "+session.SessionID)
@@ -378,6 +384,14 @@ type tunnelAttachError struct {
 
 func (e *tunnelAttachError) Error() string { return e.Err.Error() }
 func (e *tunnelAttachError) Unwrap() error { return e.Err }
+
+func tunnelAttachErrorFailure(err error) string {
+	var attachErr *tunnelAttachError
+	if errors.As(err, &attachErr) {
+		return attachErr.Failure
+	}
+	return "worker_error"
+}
 
 // attachSessionTunnel starts a relay and attaches it to a running iOS or
 // Android session, so the session's selectors reach this machine. The caller

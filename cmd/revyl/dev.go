@@ -107,11 +107,19 @@ Run revyl dev for the common path. Dev contexts are worktree-local:
 separate worktrees can each use the default context automatically. Use
 --context only when intentionally targeting a specific named loop.
 
+When the app calls a backend on this machine's localhost, pass
+--tunnel-port for each port: revyl dev --tunnel-port 3000 makes localhost:3000
+in the app reach port 3000 here, from before the app's first launch until the
+loop stops.
+
 After starting, interact with the device using revyl device commands:
   revyl device screenshot
-  revyl device tap --target "Login button"`,
+  revyl device tap --target "Login button"
+
+See also: revyl device tunnel`,
 	Example: `  revyl dev
   revyl dev --platform ios
+  revyl dev --platform ios --tunnel-port 3000
   revyl dev --platform android --no-open
   revyl dev --context ios-main --platform ios
   revyl dev attach active
@@ -210,6 +218,7 @@ func registerDevStartFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolVar(&devStartRemote, "remote", false, "Build native iOS changes on a remote Revyl build runner")
 	cmd.Flags().BoolVar(&devStartSeedLatest, "seed-latest", false, "With --remote, install latest from the selected branch immediately (seed) so the app is interactive within seconds, then hot-swap the fresh build when it lands")
 	cmd.Flags().StringVar(&devStartTunnelURL, "tunnel", "", "Use an external Expo tunnel URL or dev-client deep link instead of the Revyl relay")
+	cmd.Flags().StringArrayVar(&devStartTunnelPorts, "tunnel-port", nil, "Route the app's connections to this localhost port, or HOST:PORT, through this machine for the life of the loop, as revyl device tunnel does (repeatable)")
 	cmd.Flags().StringArrayVar(&devStartLaunchVars, "launch-var", nil, "Org launch variable key or ID to apply when starting the device session (repeatable)")
 	cmd.Flags().StringArrayVar(&devStartLaunchArgSets, "launch-arg-set", nil, "Stored iOS argument-set name or ID to apply when starting the session (repeatable)")
 	cmd.Flags().StringArrayVar(&devStartLaunchArguments, "launch-arg", nil, "Inline non-secret iOS app argument token (repeatable; order preserved)")
@@ -538,6 +547,9 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 	selectionDevMode, _ := cmd.Flags().GetBool("dev")
 	selectionClient := api.NewClientWithDevMode(apiKey, selectionDevMode)
 	computer := resolveDevComputerTarget(cmd)
+	if err := validateDevTunnelPorts(computer.SessionID); err != nil {
+		return err
+	}
 	sessionProfilePick := strings.TrimSpace(devStartSessionProfile)
 	profileSession := invocation.Session
 	if computer.SessionID != "" {
@@ -993,6 +1005,15 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 			}
 		}()
 	}
+
+	devTunnel, err := startDevLoopTunnel(ctx, cmd, deviceMgr, session)
+	if err != nil {
+		if isUserCanceled(err) {
+			return nil
+		}
+		return err
+	}
+	defer devTunnel.stop(cmd)
 
 	// Explicitly install the dev build via worker endpoint so dev loop behavior
 	// is deterministic even if backend start-device flows skip installation.
@@ -2522,6 +2543,15 @@ func runDevRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation, apiK
 			}
 		}()
 	}
+
+	devTunnel, err := startDevLoopTunnel(ctx, cmd, deviceMgr, session)
+	if err != nil {
+		if stopper.IsUserCanceled(err) {
+			return nil
+		}
+		return err
+	}
+	defer devTunnel.stop(cmd)
 
 	// Install + launch. Use install_mode=fast to seed the worker's dev cache
 	// so that subsequent delta pushes have a cached .app to patch.

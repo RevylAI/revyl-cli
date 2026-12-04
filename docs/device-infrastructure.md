@@ -563,6 +563,15 @@ Only the declared destinations are reachable, and a tunnel carries TCP only, up
 to 64 connections at a time. Start it before the app opens its connections, or
 relaunch the app afterwards.
 
+A dev loop starts the same tunnel for you with `--tunnel-port`, once its device
+is up and before the app's first launch, and removes it when the loop stops.
+Use it when the app reports `Network request failed` or otherwise can't reach
+a backend on this machine's `localhost`:
+
+```bash
+revyl dev --platform ios --tunnel-port 3000 --tunnel-port 8080
+```
+
 - On Android, a `localhost` destination needs a port of 1024 or higher. Any
   other destination reaches your machine through the emulator's HTTP proxy, so
   it works for apps and WebViews that use the system proxy; a connection that

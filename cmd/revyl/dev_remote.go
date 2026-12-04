@@ -198,6 +198,15 @@ func runDevRemoteRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation
 		}()
 	}
 
+	devTunnel, err := startDevLoopTunnel(ctx, cmd, deviceMgr, session)
+	if err != nil {
+		if stopper.IsUserCanceled(err) {
+			return nil
+		}
+		return err
+	}
+	defer devTunnel.stop(cmd)
+
 	deviceMgr.StopIdleTimer(session.Index)
 	viewerURL := devSessionViewerURL(session, devMode)
 

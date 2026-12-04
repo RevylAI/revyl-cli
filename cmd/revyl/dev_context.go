@@ -433,6 +433,7 @@ func printIfDevStartContextAlreadyRunning(repoRoot, ctxName string, invocation p
 		return false, err
 	}
 	printDevContextAlreadyRunning(existing)
+	warnDevTunnelPortsNotApplied()
 	return true, nil
 }
 

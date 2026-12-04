@@ -204,6 +204,16 @@ when it says `stopped: true`. Retry once, never more.
   and relay transport must still work. Switch to an Expo tunnel only when the
   device remains on an error screen, reports show no relay fetches, or hot
   reload is not applying changes.
+- **Network request failed / app can't reach a localhost backend:**
+  `localhost` on the cloud device is the device, not this machine, so the app
+  can't reach a backend or database gateway running here. Don't set up a
+  third-party public tunnel; start the loop with `revyl dev --tunnel-port <port>`,
+  one flag per port (for example `--tunnel-port 3000 --tunnel-port 8080`).
+  `localhost:<port>` in the app then reaches this machine from the app's first
+  launch until the loop stops. For a loop that is already running, or a CLI
+  that rejects `--tunnel-port`, run `revyl device tunnel <port>... -s <session-id>`
+  in a persistent terminal and relaunch the app. A tunnel carries TCP only; on
+  Android, a localhost port must be 1024 or higher.
 - **Relay reports unauthorized:** check `revyl auth status` and `revyl ping`.
   If both pass, diagnose the relay with `--debug` on the startup command.
 - **Repeated login:** if no session profile or auth bypass is configured, stop
