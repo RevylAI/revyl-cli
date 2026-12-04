@@ -123,7 +123,7 @@ func TestRun_NonZeroExitIsFatalAndRedacted(t *testing.T) {
 	root := newRepoRoot(t)
 	writeScript(t, root, "scripts/fail.sh", `#!/bin/sh
 echo "SECRET_TOKEN=super-secret"
-echo "backend rejected credential super-secret" >&2
+echo "backend rejected token=super-secret" >&2
 exit 3
 `)
 
@@ -137,8 +137,11 @@ exit 3
 	if !strings.Contains(err.Error(), "session.before_script") || strings.Contains(err.Error(), "before_session") {
 		t.Fatalf("Run() error = %q, want the canonical config field", err)
 	}
+	if !strings.Contains(err.Error(), "backend rejected token=<redacted>") {
+		t.Fatalf("Run() error = %q, want the redacted stderr tail", err)
+	}
 	if strings.Contains(err.Error(), "super-secret") {
-		t.Fatalf("Run() error leaked script output: %q", err)
+		t.Fatalf("Run() error leaked a script credential: %q", err)
 	}
 }
 

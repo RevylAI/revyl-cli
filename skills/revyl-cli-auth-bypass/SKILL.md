@@ -234,16 +234,21 @@ matter when writing the script:
    Everything else the script prints is ignored.
 2. Exit non-zero to abort the session. Unlike a deep-link failure, which is
    only a warning, a setup failure is fatal — an unprepared app produces a
-   confident wrong result.
+   confident wrong result. The error shows the last lines of the script's
+   stderr with credentials redacted; `--debug` prints all of it.
 3. Keep the script inside the repository and executable (`chmod +x`). Paths
    resolving outside the repo are rejected, and the run is bounded by
    `timeout_seconds` (default 120).
 4. Take every deep-link placeholder from the script or none of them. A link
    that mixes script-minted and org-stored values is rejected at session start,
    because the backend can only resolve organization launch variables.
-5. Depend only on credentials already in the environment, such as
-   `REVYL_API_KEY`. A coding agent running `revyl device start` in a fresh
-   checkout has no other repo secrets.
+5. Don't read `REVYL_API_KEY` in the script: the CLI keeps it out of every
+   process that runs repository code, this script included. A `revyl` command
+   the script runs signs in from the saved credentials instead, so when the key
+   only lives in the environment, save it once with
+   `printf '%s\n' "$REVYL_API_KEY" | revyl auth login --api-key`. A coding
+   agent running `revyl device start` in a fresh checkout has no other repo
+   secrets.
 
 Values never appear in CLI output; `revyl dev status` reports the produced key
 names and nothing else.

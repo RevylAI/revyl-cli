@@ -119,15 +119,18 @@ func TestPrepareSessionStartOptions_ScriptFailureIsFatal(t *testing.T) {
 	skipBeforeSessionPOSIXShellFixture(t)
 	resetSessionRuntimes(t)
 
-	root := newBeforeSessionRepo(t, "", "#!/bin/sh\necho \"leaked-token\" >&2\nexit 1\n")
+	root := newBeforeSessionRepo(t, "", "#!/bin/sh\necho \"VALUE=leaked-value\"\necho \"mint failed: token=leaked-token\" >&2\nexit 1\n")
 	initDevBeforeSession(testAuthoredBeforeScript("./setup.sh"), root)
 
 	_, err := prepareSessionStartOptions(context.Background(), devicesession.StartSessionOptions{Platform: "ios"})
 	if err == nil {
 		t.Fatal("prepareSessionStartOptions() error = nil, want a fatal setup failure")
 	}
-	if strings.Contains(err.Error(), "leaked-token") {
-		t.Fatalf("error leaked script output: %q", err)
+	if !strings.Contains(err.Error(), "mint failed: token=<redacted>") {
+		t.Fatalf("error = %q, want the redacted stderr tail", err)
+	}
+	if strings.Contains(err.Error(), "leaked-value") || strings.Contains(err.Error(), "leaked-token") {
+		t.Fatalf("error leaked script stdout or a credential: %q", err)
 	}
 	if status := devBeforeSession.Status(); status.State != "failed" || status.Error == "" {
 		t.Fatalf("Status() = %+v, want a recorded failure", status)

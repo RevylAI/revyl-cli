@@ -30,10 +30,7 @@ func sanitizeString(value string) string {
 		return ""
 	}
 	out = customerNameListPattern.ReplaceAllString(out, "$1: <redacted>")
-	out = bearerPattern.ReplaceAllString(out, "Bearer <redacted>")
-	out = secretKVPattern.ReplaceAllString(out, "$1=<redacted>")
-	out = apiKeyPattern.ReplaceAllString(out, "<redacted-api-key>")
-	out = issuedTokenPattern.ReplaceAllString(out, "<redacted-api-key>$1")
+	out = RedactCredentials(out)
 	out = emailPattern.ReplaceAllString(out, "<email>")
 	out = urlPattern.ReplaceAllString(out, "<url>")
 	out = userPathPattern.ReplaceAllString(out, "<path>")
@@ -42,6 +39,16 @@ func sanitizeString(value string) string {
 		out = string([]rune(out)[:maxSanitizedStringLength]) + "...<truncated>"
 	}
 	return out
+}
+
+// RedactCredentials replaces bearer tokens, secret assignments, and Revyl API
+// keys or issued tokens in value, leaving the rest of the text and its length
+// intact, for output a person reads in full.
+func RedactCredentials(value string) string {
+	value = bearerPattern.ReplaceAllString(value, "Bearer <redacted>")
+	value = secretKVPattern.ReplaceAllString(value, "$1=<redacted>")
+	value = apiKeyPattern.ReplaceAllString(value, "<redacted-api-key>")
+	return issuedTokenPattern.ReplaceAllString(value, "<redacted-api-key>$1")
 }
 
 func SanitizeDiagnostic(value string) string {

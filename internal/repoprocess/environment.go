@@ -58,3 +58,14 @@ func Environment(env []string) []string {
 	}
 	return filtered
 }
+
+// RedactConcealedValues replaces every value passed to ConcealValue that
+// appears in text, such as a credential a repository script printed.
+func RedactConcealedValues(text string) string {
+	concealedValues.Lock()
+	defer concealedValues.Unlock()
+	for value := range concealedValues.values {
+		text = strings.ReplaceAll(text, value, "<redacted>")
+	}
+	return text
+}

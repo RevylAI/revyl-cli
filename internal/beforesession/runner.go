@@ -15,23 +15,47 @@ import (
 	"strings"
 	"time"
 
+	"github.com/revyl/cli/internal/analytics"
+	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/repoprocess"
+	"github.com/revyl/cli/internal/ui"
 )
 
 var maxCapturedOutputBytes = 1 << 20
 var outputDrainGrace = 5 * time.Second
 
+const (
+	maxStderrTailLines = 20
+	maxStderrTailBytes = 2048
+)
+
 var launchEnvKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 
 // Error describes a setup failure for CLI output and persisted status.
-// Run's errors omit script output and values; they may name paths and keys.
+// Run's errors never carry stdout or values; they may name paths and keys and
+// carry the tail of a failed script's stderr with credentials redacted.
 type Error struct {
-	Reason string
+	Reason     string
+	StderrTail string
+	Hint       string
 }
 
 func (e *Error) Error() string {
-	return e.Reason
+	var message strings.Builder
+	message.WriteString(e.Reason)
+	if e.StderrTail != "" {
+		message.WriteString("\nScript stderr (last lines; --debug prints all of it):")
+		for _, line := range strings.Split(e.StderrTail, "\n") {
+			message.WriteString("\n  ")
+			message.WriteString(line)
+		}
+	}
+	if e.Hint != "" {
+		message.WriteString("\n")
+		message.WriteString(e.Hint)
+	}
+	return message.String()
 }
 
 // Result carries launch values for one session, not organization variables.
@@ -56,19 +80,20 @@ func Run(ctx context.Context, repoRoot string, cfg *config.AuthoredBeforeScript)
 	runCtx, cancel := context.WithTimeout(ctx, authoredScriptTimeout(cfg))
 	defer cancel()
 
-	var stdout, stderr bytes.Buffer
+	var stdout bytes.Buffer
+	stderr := &tailWriter{limit: maxCapturedOutputBytes}
 	stdoutWriter := &limitedWriter{buf: &stdout, remaining: maxCapturedOutputBytes}
 	cmd := exec.CommandContext(runCtx, scriptPath)
 	cmd.Dir = repoRoot
 	cmd.Env = repoprocess.Environment(os.Environ())
 	cmd.Stdout = stdoutWriter
-	cmd.Stderr = &limitedWriter{buf: &stderr, remaining: maxCapturedOutputBytes}
+	cmd.Stderr = stderr
 	// A surviving descendant can hold the output pipes open after cancellation.
 	cmd.WaitDelay = outputDrainGrace
 
 	runErr := cmd.Run()
 	if runErr != nil {
-		return Result{}, runFailure(runCtx, ctx, script, runErr)
+		return Result{}, runFailure(runCtx, ctx, script, runErr, stderr)
 	}
 
 	// Truncation can cut mid KEY=VALUE line; accepting the partial capture
@@ -181,22 +206,68 @@ func gitWorktreeRoot(projectRoot string) (string, error) {
 	}
 }
 
-// runFailure deliberately omits the original process error and captured output.
-func runFailure(runCtx, parentCtx context.Context, script string, err error) error {
+// runFailure omits the original process error and stdout. It keeps the tail
+// of stderr, redacted, and prints all of it under --debug.
+func runFailure(runCtx, parentCtx context.Context, script string, err error, stderrCapture *tailWriter) error {
+	stderr := redactScriptOutput(stderrCapture.String())
+	if stderr != "" {
+		scope := "stderr"
+		if stderrCapture.dropped {
+			scope = "stderr, last 1MiB"
+		}
+		ui.PrintDebug("session.before_script %q %s:\n%s", script, scope, stderr)
+	}
+
 	switch {
 	case parentCtx.Err() != nil:
 		return &Error{Reason: fmt.Sprintf("session.before_script %q was cancelled", script)}
 	case errors.Is(runCtx.Err(), context.DeadlineExceeded):
-		return &Error{Reason: fmt.Sprintf("session.before_script %q timed out", script)}
+		return &Error{
+			Reason:     fmt.Sprintf("session.before_script %q timed out", script),
+			StderrTail: stderrTail(stderr),
+		}
 	}
 
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
 		return &Error{
-			Reason: fmt.Sprintf("session.before_script %q failed (exit %d)", script, exitErr.ExitCode()),
+			Reason:     fmt.Sprintf("session.before_script %q failed (exit %d)", script, exitErr.ExitCode()),
+			StderrTail: stderrTail(stderr),
+			Hint:       concealedAPIKeyHint(),
 		}
 	}
 	return &Error{Reason: fmt.Sprintf("session.before_script %q could not be run", script)}
+}
+
+func redactScriptOutput(output string) string {
+	output = repoprocess.RedactConcealedValues(output)
+	output = analytics.RedactCredentials(output)
+	return strings.TrimRight(output, " \t\r\n")
+}
+
+func stderrTail(stderr string) string {
+	lines := strings.Split(stderr, "\n")
+	if len(lines) > maxStderrTailLines {
+		lines = lines[len(lines)-maxStderrTailLines:]
+	}
+	tail := strings.Join(lines, "\n")
+	if len(tail) > maxStderrTailBytes {
+		tail = strings.ToValidUTF8(tail[len(tail)-maxStderrTailBytes:], "")
+	}
+	return strings.TrimLeft(tail, "\n")
+}
+
+// concealedAPIKeyHint explains the failure a nested revyl command meets when
+// the only credential is REVYL_API_KEY, which repository code never receives.
+func concealedAPIKeyHint() string {
+	if _, configured := auth.EnvironmentAPIKey(); !configured {
+		return ""
+	}
+	if saved, err := auth.NewManager().GetFileCredentials(); err == nil && saved != nil && saved.HasValidAuth() {
+		return ""
+	}
+	return "session.before_script runs without REVYL_API_KEY, so a revyl command in it uses the saved sign-in instead. " +
+		"If the script runs revyl, save one first: printf '%s\\n' \"$REVYL_API_KEY\" | revyl auth login --api-key"
 }
 
 // parseValues ignores unrecognized lines; errors for recognized assignments
@@ -239,6 +310,31 @@ func parseValues(stdout, script string) (map[string]string, error) {
 	}
 
 	return values, nil
+}
+
+// tailWriter keeps the last limit bytes written to it, so a failing script's
+// final output survives however much it printed before.
+type tailWriter struct {
+	buf     []byte
+	limit   int
+	dropped bool
+}
+
+func (w *tailWriter) Write(p []byte) (int, error) {
+	w.buf = append(w.buf, p...)
+	if len(w.buf) > 2*w.limit {
+		w.buf = append(w.buf[:0], w.buf[len(w.buf)-w.limit:]...)
+		w.dropped = true
+	}
+	return len(p), nil
+}
+
+func (w *tailWriter) String() string {
+	if len(w.buf) > w.limit {
+		w.buf = w.buf[len(w.buf)-w.limit:]
+		w.dropped = true
+	}
+	return strings.ToValidUTF8(string(w.buf), "")
 }
 
 type limitedWriter struct {
