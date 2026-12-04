@@ -962,6 +962,7 @@ func TestRelayReconnectDelayAfterDisconnect(t *testing.T) {
 			var attempts int32
 			firstConn := make(chan *websocket.Conn, 1)
 			reconnected := make(chan struct{})
+			var reconnectedOnce sync.Once
 			upgrader := websocket.Upgrader{CheckOrigin: func(_ *http.Request) bool { return true }}
 			relayServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				attempt := atomic.AddInt32(&attempts, 1)
@@ -979,7 +980,7 @@ func TestRelayReconnectDelayAfterDisconnect(t *testing.T) {
 					firstConn <- conn
 					return
 				}
-				close(reconnected)
+				reconnectedOnce.Do(func() { close(reconnected) })
 			}))
 			t.Cleanup(relayServer.Close)
 
@@ -993,7 +994,10 @@ func TestRelayReconnectDelayAfterDisconnect(t *testing.T) {
 				disconnects:            make(chan error, 1),
 				restartReconnectJitter: func() time.Duration { return restartJitter },
 				reconnectAfter: func(d time.Duration) <-chan time.Time {
-					waits <- d
+					select {
+					case waits <- d:
+					default:
+					}
 					fired := make(chan time.Time, 1)
 					fired <- time.Time{}
 					return fired
