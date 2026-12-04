@@ -837,8 +837,9 @@ confirmed it, and fails otherwise without a second, hosted click; under
 `auto`, one it couldn't place falls back to hosted grounding. A typing
 instruction is checked after the typing: when the check says the screen does
 not show it, the step fails with `status_reason` `typed_text_not_shown` and
-nothing is typed again, and a click whose typing the host could not confirm is
-refused as `screen_input_uncertain`. A host that predates double-clicks,
+nothing is typed again, when the check can't give an answer the step is
+`uncertain` with `typed_text_unverified`, and a click whose typing the host
+could not confirm is refused as `screen_input_uncertain`. A host that predates double-clicks,
 right-clicks or typing through its agent runs them by its model or hosted
 grounding instead; there a typing instruction is checked the same way after
 the typing, and fails with `typed_text_not_shown` when the screen doesn't show
@@ -918,7 +919,7 @@ The guest runs `/usr/bin/open -a APP [URL]` with each as its own argument,
 never through a shell, then reads the frontmost app from LaunchServices with
 `lsappinfo`, which needs no Accessibility or Automation permission, pausing
 0.2s and then up to 1s between reads, until it is the app or `--timeout` (1s to
-60s, default 15s) passes. `status` is `opened`, `failed` (`reason`
+60s, default 15s) passes; a slow open still gets one read. `status` is `opened`, `failed` (`reason`
 `app_not_found` or `open_failed`) or `timed_out` (`open_uncertain`,
 `not_frontmost` or `frontmost_unread`), with `app`, the last
 `frontmost_app` read, `attempts` and `seconds`. `opened` means the app is in
