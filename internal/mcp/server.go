@@ -165,7 +165,7 @@ func NewServer(version string, devMode bool, opts ...ServerOption) (*Server, err
 			Version: version,
 		},
 		&mcp.ServerOptions{
-			Instructions: instructionsForProfile(s.profile),
+			Instructions: serverInstructions(s.profile, s.experimentalComputer),
 		},
 	)
 	s.mcpServer.AddReceivingMiddleware(toolCallAnalyticsMiddleware)

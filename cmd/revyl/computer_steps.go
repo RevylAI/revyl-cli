@@ -53,7 +53,7 @@ func addComputerStepCommands(parent *cobra.Command) {
 		}
 		parent.AddCommand(command)
 	}
-	parent.AddCommand(newComputerOpenCommand(), newComputerWaitCommand())
+	parent.AddCommand(newComputerOpenCommand(), newComputerWaitCommand(), newComputerAXCommand())
 }
 
 func newComputerOpenCommand() *cobra.Command {

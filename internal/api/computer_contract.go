@@ -226,7 +226,7 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 		if decodeComputerJSON(body, &safe, "detail") == nil {
 			code, _ := safe.Detail.AsComputerAPIErrorDetail0()
 			switch string(code) {
-			case "inaccessible", "invalid_request", "request_conflict", "run_conflict", "owner_unavailable", "run_closed", "operation_limit", "invalid_handle", "operation_not_found", "evidence_conflict", "evidence_unavailable", "start_failed", "runtime_unavailable", "computer_limit", "computer_not_enabled", "persistent_computers_not_enabled", "display_unsupported", "lifetime_unsupported", "unauthenticated", "forbidden", "authentication_unavailable", "screen_control_held", "screen_input_unavailable", "screen_unavailable", "screen_input_uncertain", "screen_text_unsupported", "screen_point_outside", "screen_key_unsupported", "screen_target_not_found", "screen_target_unavailable", "exec_options_unsupported", "exec_stream_unsupported", "extend_unsupported", "computer_long_limit", "computer_not_persistent", "saved_disk_unavailable", "saved_disk_expired", "computer_not_stopped", "saved_disk_not_durable", "snapshot_name_taken", "computer_name_taken", "snapshot_expired", "repository_unavailable", "session_profile_running", "step_engine_unavailable", "step_engine_busy", "inference_unavailable", "inference_not_enabled", "persistent_computer_limit", "snapshot_limit", "transfer_not_found", "host_pin_forbidden", "host_unavailable":
+			case "inaccessible", "invalid_request", "request_conflict", "run_conflict", "owner_unavailable", "run_closed", "operation_limit", "invalid_handle", "operation_not_found", "evidence_conflict", "evidence_unavailable", "start_failed", "runtime_unavailable", "computer_limit", "computer_not_enabled", "persistent_computers_not_enabled", "display_unsupported", "lifetime_unsupported", "unauthenticated", "forbidden", "authentication_unavailable", "screen_control_held", "screen_input_unavailable", "screen_unavailable", "screen_input_uncertain", "screen_text_unsupported", "screen_point_outside", "screen_key_unsupported", "screen_target_not_found", "screen_target_unavailable", "screen_ax_unsupported", "screen_ax_unavailable", "exec_options_unsupported", "exec_stream_unsupported", "extend_unsupported", "computer_long_limit", "computer_not_persistent", "saved_disk_unavailable", "saved_disk_expired", "computer_not_stopped", "saved_disk_not_durable", "snapshot_name_taken", "computer_name_taken", "snapshot_expired", "repository_unavailable", "session_profile_running", "step_engine_unavailable", "step_engine_busy", "inference_unavailable", "inference_not_enabled", "persistent_computer_limit", "snapshot_limit", "transfer_not_found", "host_pin_forbidden", "host_unavailable":
 				refusal.Code, refusal.Message = string(code), "computer request refused: "+string(code)
 				if refusal.Code == "lifetime_unsupported" && safe.MaxTimeoutSeconds != nil && *safe.MaxTimeoutSeconds > 0 {
 					refusal.Message = "no computer host can run that long yet; request a timeout of " + wholeDuration(time.Duration(*safe.MaxTimeoutSeconds)*time.Second) + " or less"
@@ -283,6 +283,14 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 				}
 				if refusal.Code == "screen_target_not_found" || refusal.Code == "screen_target_unavailable" {
 					refusal.Message += "; nothing was clicked"
+				}
+				if refusal.Code == "screen_ax_unsupported" {
+					refusal.Message = "this computer can't list its window's accessibility elements: it needs a Mac computer on a host that reads its accessibility tree"
+					refusal.Hint = "Take a screenshot instead."
+				}
+				if refusal.Code == "screen_ax_unavailable" {
+					refusal.Message = "this computer's accessibility reader didn't answer yet, so there is no list of its window's elements"
+					refusal.Hint = "Retry in a few seconds; the first read on a computer starts its reader."
 				}
 				if refusal.Code == "step_engine_unavailable" {
 					refusal.Message = "this computer's own vision model is not answering, so nothing was clicked: validation, extract and --engine local need it"

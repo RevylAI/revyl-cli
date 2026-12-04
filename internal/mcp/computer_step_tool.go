@@ -54,7 +54,7 @@ func (s *Server) registerComputerStepTool() {
   extract     - read the value description names off the screen
   wait        - check description against the screen until it holds or timeout_seconds pass, with a growing pause and never a blind sleep; status passed or timed_out
   open        - open app, a url, or url in app on a Mac computer and return once the app is frontmost; status opened, failed or timed_out. opened does not mean a page finished loading: follow with wait on its content
-engine (instruction, validation and extract only) picks who answers: auto, local or hosted. The result has the hosted Revyl MCP computer_step's fields. Never repeat an instruction that came back uncertain; take a screenshot first.`,
+Prefer these to computer's coordinates: each checks the screen itself and answers passed, failed or uncertain, except an instruction hosted grounding answered, which is not checked after its click. engine (instruction, validation and extract only) picks who answers: auto, local or hosted. The result has the hosted Revyl MCP computer_step's fields. Never repeat an instruction that came back uncertain; take a screenshot first.`,
 		Annotations: &mcp.ToolAnnotations{
 			Title:           "Computer Step",
 			OpenWorldHint:   boolPtr(true),

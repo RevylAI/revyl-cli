@@ -89,6 +89,7 @@ with no arguments to see your running computers.
 
 Drive it (x and y are screenshot pixels):
   revyl computer screenshot ID --out s.png
+  revyl computer ax ID                      the window's elements and their frames
   revyl computer click ID --target "the Save button" --out s.png   act, then save the screen, in one call
   revyl computer type ID --text hello
   revyl computer key ID --key cmd+space
@@ -1562,6 +1563,11 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		}
 		if err := writeComputerWait(cmd, result, jsonOutput); err != nil {
 			return analytics.WithSafeDiagnostic(err, "computer wait output failed")
+		}
+	case *api.ComputerScreenAX:
+		completion.DomainStatus = "succeeded"
+		if err := writeComputerScreenAX(cmd, result, jsonOutput); err != nil {
+			return analytics.WithSafeDiagnostic(err, "computer "+api.ComputerScreenAXName+" output failed")
 		}
 	case *api.ComputerAppOpenResult:
 		completion.DomainStatus = result.Status

@@ -2289,6 +2289,8 @@ const (
 	ComputerAPIErrorDetail0SavedDiskExpired        ComputerAPIErrorDetail0 = "saved_disk_expired"
 	ComputerAPIErrorDetail0SavedDiskNotDurable     ComputerAPIErrorDetail0 = "saved_disk_not_durable"
 	ComputerAPIErrorDetail0SavedDiskUnavailable    ComputerAPIErrorDetail0 = "saved_disk_unavailable"
+	ComputerAPIErrorDetail0ScreenAxUnavailable     ComputerAPIErrorDetail0 = "screen_ax_unavailable"
+	ComputerAPIErrorDetail0ScreenAxUnsupported     ComputerAPIErrorDetail0 = "screen_ax_unsupported"
 	ComputerAPIErrorDetail0ScreenControlHeld       ComputerAPIErrorDetail0 = "screen_control_held"
 	ComputerAPIErrorDetail0ScreenControlLost       ComputerAPIErrorDetail0 = "screen_control_lost"
 	ComputerAPIErrorDetail0ScreenInputUnavailable  ComputerAPIErrorDetail0 = "screen_input_unavailable"
@@ -2354,6 +2356,10 @@ func (e ComputerAPIErrorDetail0) Valid() bool {
 	case ComputerAPIErrorDetail0SavedDiskNotDurable:
 		return true
 	case ComputerAPIErrorDetail0SavedDiskUnavailable:
+		return true
+	case ComputerAPIErrorDetail0ScreenAxUnavailable:
+		return true
+	case ComputerAPIErrorDetail0ScreenAxUnsupported:
 		return true
 	case ComputerAPIErrorDetail0ScreenControlHeld:
 		return true
@@ -2859,6 +2865,8 @@ const (
 	ComputerExecErrorEventDetailSavedDiskExpired        ComputerExecErrorEventDetail = "saved_disk_expired"
 	ComputerExecErrorEventDetailSavedDiskNotDurable     ComputerExecErrorEventDetail = "saved_disk_not_durable"
 	ComputerExecErrorEventDetailSavedDiskUnavailable    ComputerExecErrorEventDetail = "saved_disk_unavailable"
+	ComputerExecErrorEventDetailScreenAxUnavailable     ComputerExecErrorEventDetail = "screen_ax_unavailable"
+	ComputerExecErrorEventDetailScreenAxUnsupported     ComputerExecErrorEventDetail = "screen_ax_unsupported"
 	ComputerExecErrorEventDetailScreenControlHeld       ComputerExecErrorEventDetail = "screen_control_held"
 	ComputerExecErrorEventDetailScreenControlLost       ComputerExecErrorEventDetail = "screen_control_lost"
 	ComputerExecErrorEventDetailScreenInputUnavailable  ComputerExecErrorEventDetail = "screen_input_unavailable"
@@ -2924,6 +2932,10 @@ func (e ComputerExecErrorEventDetail) Valid() bool {
 	case ComputerExecErrorEventDetailSavedDiskNotDurable:
 		return true
 	case ComputerExecErrorEventDetailSavedDiskUnavailable:
+		return true
+	case ComputerExecErrorEventDetailScreenAxUnavailable:
+		return true
+	case ComputerExecErrorEventDetailScreenAxUnsupported:
 		return true
 	case ComputerExecErrorEventDetailScreenControlHeld:
 		return true

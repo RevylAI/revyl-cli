@@ -782,6 +782,31 @@ and `engine` after a click with `--target`. The cursor
 is an `{ "x": ..., "y": ... }` point or null. PNG data uses padded URL-safe
 base64 in CLI JSON output.
 
+### Accessibility elements
+
+`revyl computer ax C1` lists the frontmost window's elements from a Mac
+computer's accessibility tree, without a screenshot or a model:
+
+```bash
+revyl computer ax C1
+revyl computer ax C1 --json
+```
+
+Each element has a `role` (such as `button`, `textfield` or `link`), its
+`name`, its `value` (a field's text or a control's number; secure text fields
+never report one), its `context` (the group or toolbar holding it) and its
+frame as `x`, `y`, `width` and `height` in screenshot pixels, so
+`click --x --y` can take the frame's center. The result also names the `app`
+and `window`, returns at most 400 elements top to bottom with `truncated` when
+the list was cut, and reports `age_ms`, how long ago the computer last confirmed
+the list. Names and values are cut to 40 and 200 characters.
+
+The first read on a computer starts its accessibility reader, which can take a
+few seconds; `screen_ax_unavailable` means retry. A Linux computer, or one on a
+host that predates the command, refuses with `screen_ax_unsupported`. The list
+shows only what the app exposes to accessibility: a canvas, a game or a web view
+without labels lists little or nothing, so take a screenshot then.
+
 ## Plain-language steps
 
 ```bash
@@ -1001,11 +1026,14 @@ meter.
 | `computer_local_inference_unavailable` | 409 | `device start --inference local` in a computer without a model. | Start without `--inference local`, or use a computer created with `--inference` whose `inference` reads `ready`. |
 | `screen_target_not_found` | 422 | `click --target` found nothing that matches. Nothing is clicked. | Describe the target differently, or click by coordinates. |
 | `screen_target_unavailable` | 503 | `click --target` or an instruction couldn't run its hosted lookup. Nothing is clicked. | Retry. |
+| `screen_ax_unsupported` | 409 | `ax` on a Linux computer, or on a host that predates it. | Take a screenshot instead. |
+| `screen_ax_unavailable` | 503 | `ax` before the computer's accessibility reader answered, such as on the first read while it starts. | Retry in a few seconds. |
 
 The unreleased `computer`, `computer_step` and `computer_report` MCP tools
 require `revyl mcp serve --experimental-computer`. They remain absent from
 every profile unless that flag is enabled. `computer` clicks a described
-`target` as `click --target` does, and `computer_report` reads a report as
+`target` as `click --target` does and lists elements with action `ax` as
+`revyl computer ax` does, and `computer_report` reads a report as
 `report --format json`, `atif` or `performance` does, one page without
 `--watch`.
 

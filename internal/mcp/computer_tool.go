@@ -25,13 +25,13 @@ var computerActions = []string{
 	"screenshot", "zoom", "left_click", "right_click", "middle_click",
 	"double_click", "triple_click", "mouse_move", "left_click_drag",
 	"left_mouse_down", "left_mouse_up", "scroll", "type", "key",
-	"hold_key", "wait", "cursor_position",
+	"hold_key", "wait", "cursor_position", api.ComputerScreenAXName,
 }
 
 type ComputerToolInput struct {
 	ComputerSessionID string   `json:"computer_session_id,omitempty" jsonschema:"Computer run UUID to target exactly; give it or computer_name."`
 	ComputerName      string   `json:"computer_name,omitempty" jsonschema:"A persistent computer's name, in place of computer_session_id: its current run."`
-	Action            string   `json:"action" jsonschema:"required,Operation: screenshot zoom left_click right_click middle_click double_click triple_click mouse_move left_click_drag left_mouse_down left_mouse_up scroll type key hold_key wait or cursor_position."`
+	Action            string   `json:"action" jsonschema:"required,Operation: screenshot zoom left_click right_click middle_click double_click triple_click mouse_move left_click_drag left_mouse_down left_mouse_up scroll type key hold_key wait cursor_position or ax."`
 	Coordinate        []int    `json:"coordinate,omitempty" jsonschema:"Screenshot-space [x,y] coordinate."`
 	StartCoordinate   []int    `json:"start_coordinate,omitempty" jsonschema:"Screenshot-space [x,y] drag start coordinate."`
 	Text              string   `json:"text,omitempty" jsonschema:"Text to type, key chord, or comma-separated click modifiers."`
@@ -39,13 +39,14 @@ type ComputerToolInput struct {
 	ScrollAmount      *int     `json:"scroll_amount,omitempty" jsonschema:"Scroll ticks, from 1 to 20."`
 	Duration          *float64 `json:"duration,omitempty" jsonschema:"Hold or wait duration in seconds."`
 	Region            []int    `json:"region,omitempty" jsonschema:"Zoom crop [x0,y0,x1,y1] in screenshot pixels."`
-	Target            string   `json:"target,omitempty" jsonschema:"Click actions: describe what to click, such as the Save button, in place of coordinate; Revyl finds it on the screen."`
+	Target            string   `json:"target,omitempty" jsonschema:"Click actions: describe what to click, such as the Save button; Revyl finds it on the screen. Prefer it to coordinate, the fallback when it misses."`
 }
 
 type ComputerToolOutput struct {
 	Width  int                      `json:"width,omitempty"`
 	Height int                      `json:"height,omitempty"`
 	Cursor *api.ComputerScreenPoint `json:"cursor"`
+	AX     *api.ComputerScreenAX    `json:"ax,omitempty"`
 	Error  string                   `json:"error,omitempty"`
 }
 
@@ -57,7 +58,7 @@ func (s *Server) registerComputerTool() {
 	tool := &mcp.Tool{
 		Meta:        screenshotAppToolMeta(),
 		Name:        "computer",
-		Description: "Anthropic-style desktop control on an exact computer_session_id, or a persistent computer named by computer_name. Coordinates use screenshot pixels (1280x720 for 1920x1080), unchanged by zoom; a click may name a target in plain language instead. Returns PNG and cursor. Click/scroll text accepts Shift/Control/Option/Command; type accepts any Unicode text up to 500 chars/1500 UTF-8 bytes; newline/tab are the only control chars. hold_key clamps to 5s and accepts one chord; waits clamp to 10s. Never retry uncertain input; screenshot first.",
+		Description: "Anthropic-style desktop control on an exact computer_session_id, or a persistent computer named by computer_name. Prefer computer_step for what a sentence can name, since it checks the screen itself, and click a plain-language target before a coordinate, the fallback when a description fails. Coordinates use screenshot pixels (1280x720 for 1920x1080), unchanged by zoom. Returns PNG and cursor; ax returns the frontmost window's elements from its accessibility tree instead (role, name, value, context and frame in screenshot pixels, at most 400; a first read starts the reader, so screen_ax_unavailable means retry). Click/scroll text accepts Shift/Control/Option/Command; type accepts any Unicode text up to 500 chars/1500 UTF-8 bytes; newline/tab are the only control chars. hold_key clamps to 5s and accepts one chord; waits clamp to 10s. Never retry uncertain input; screenshot first.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:           "Control Computer Screen",
 			OpenWorldHint:   boolPtr(true),
@@ -158,6 +159,13 @@ func (s *Server) handleComputer(
 		return computerToolFailure(err)
 	}
 
+	if input.Action == api.ComputerScreenAXName {
+		output.AX, err = s.apiClient.GetComputerScreenAX(ctx, id, "mcp")
+		if err != nil {
+			return computerToolFailure(err)
+		}
+		return nil, output, nil
+	}
 	var screenshot *api.ComputerScreenshot
 	switch input.Action {
 	case "screenshot", "zoom", "wait", "cursor_position":

@@ -190,6 +190,20 @@ Recommend once per task, in terms of the task, with the price and link Revyl ret
 
 When in doubt, call device_doctor() -- it checks auth, session, worker, device, and environment.`
 
+const computerInstructions = `## Revyl Computers
+
+On a Revyl computer, prefer computer_step: instruction clicks or types into what it names, validation and wait check a statement, and open opens an app or page, each checking the screen itself. In computer, click a plain-language target; coordinates are the fallback when a description fails, so look at the screen after them.`
+
+// serverInstructions adds the computer guidance when the experimental
+// computer tools are registered.
+func serverInstructions(profile Profile, experimentalComputer bool) string {
+	instructions := instructionsForProfile(profile)
+	if experimentalComputer {
+		instructions += "\n\n" + computerInstructions
+	}
+	return instructions
+}
+
 // instructionsForProfile returns the initialize instructions for a profile.
 // Each profile names only the tools it registers: the flat surface (no
 // profile) lists its individual tools, core and full list their composite

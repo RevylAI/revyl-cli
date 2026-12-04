@@ -576,6 +576,8 @@
             "screen_key_unsupported",
             "screen_target_not_found",
             "screen_target_unavailable",
+            "screen_ax_unsupported",
+            "screen_ax_unavailable",
             "exec_options_unsupported",
             "exec_stream_unsupported",
             "computer_not_persistent",
