@@ -137,7 +137,7 @@ exit 3
 	if !strings.Contains(err.Error(), "session.before_script") || strings.Contains(err.Error(), "before_session") {
 		t.Fatalf("Run() error = %q, want the canonical config field", err)
 	}
-	if !strings.Contains(err.Error(), "backend rejected token=<redacted>") {
+	if !strings.Contains(err.Error(), "(a line that repeats a value the script printed is not shown)") {
 		t.Fatalf("Run() error = %q, want the redacted stderr tail", err)
 	}
 	if strings.Contains(err.Error(), "super-secret") {

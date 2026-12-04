@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/auth"
@@ -31,6 +32,16 @@ const (
 )
 
 var launchEnvKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+
+var terminalEscapePattern = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-Z\\-_])`)
+
+const (
+	minHiddenValueLength        = 4
+	hiddenValueStderrLine       = "(a line that repeats a value the script printed is not shown)"
+	hiddenKeyStderrLine         = "(a line that holds a Revyl credential is not shown)"
+	hiddenControlCredentialLine = "(a line with terminal control characters and a credential is not shown)"
+	stderrWithheldForStdout     = "(stderr is not shown: stdout passed 1MiB, so the values it printed are unknown)"
+)
 
 // Error describes a setup failure for CLI output and persisted status.
 // Run's errors never carry stdout or values; they may name paths and keys and
@@ -93,7 +104,7 @@ func Run(ctx context.Context, repoRoot string, cfg *config.AuthoredBeforeScript)
 
 	runErr := cmd.Run()
 	if runErr != nil {
-		return Result{}, runFailure(runCtx, ctx, script, runErr, stderr)
+		return Result{}, runFailure(runCtx, ctx, script, runErr, stderr, printedValues(stdout.String(), stdoutWriter.truncated))
 	}
 
 	// Truncation can cut mid KEY=VALUE line; accepting the partial capture
@@ -208,8 +219,8 @@ func gitWorktreeRoot(projectRoot string) (string, error) {
 
 // runFailure omits the original process error and stdout. It keeps the tail
 // of stderr, redacted, and prints all of it under --debug.
-func runFailure(runCtx, parentCtx context.Context, script string, err error, stderrCapture *tailWriter) error {
-	stderr := redactScriptOutput(stderrCapture.String())
+func runFailure(runCtx, parentCtx context.Context, script string, err error, stderrCapture *tailWriter, printed printedOutput) error {
+	stderr := redactScriptOutput(stderrCapture.String(), stderrCapture.dropped, printed)
 	if stderr != "" {
 		scope := "stderr"
 		if stderrCapture.dropped {
@@ -239,10 +250,119 @@ func runFailure(runCtx, parentCtx context.Context, script string, err error, std
 	return &Error{Reason: fmt.Sprintf("session.before_script %q could not be run", script)}
 }
 
-func redactScriptOutput(output string) string {
-	output = repoprocess.RedactConcealedValues(output)
-	output = analytics.RedactCredentials(output)
-	return strings.TrimRight(output, " \t\r\n")
+// printedOutput holds the launch values the script printed on stdout, in the
+// form stderr is compared in, or unknown when stdout overflowed its capture.
+type printedOutput struct {
+	values  []string
+	unknown bool
+}
+
+func printedValues(stdout string, truncated bool) printedOutput {
+	if truncated {
+		return printedOutput{unknown: true}
+	}
+	var printed printedOutput
+	for _, raw := range strings.Split(stdout, "\n") {
+		key, value, found := strings.Cut(strings.TrimSuffix(raw, "\r"), "=")
+		if !found || !launchEnvKeyPattern.MatchString(key) {
+			continue
+		}
+		if plain := withoutTerminalControls(value, ""); len(plain) >= minHiddenValueLength {
+			printed.values = append(printed.values, plain)
+		}
+	}
+	return printed
+}
+
+// redactScriptOutput hides every whole stderr line that could expose a
+// secret and removes terminal controls from the rest. Hiding a line rather
+// than editing it fails closed, because a terminal control or a credential
+// pattern can split a value so that the rest of it no longer matches.
+//
+// Each line is compared in two forms: with terminal controls removed, which
+// rejoins a value or key split by them, and with them replaced by spaces,
+// which keeps the word boundaries the credential patterns need and is the
+// form shown. Blank lines are dropped so a credential key and its value are
+// at most one line apart, which the adjacent-line check below covers.
+func redactScriptOutput(output string, startsMidLine bool, printed printedOutput) string {
+	if strings.TrimSpace(output) == "" {
+		return ""
+	}
+	if printed.unknown {
+		return stderrWithheldForStdout
+	}
+	raw := strings.Split(output, "\n")
+	if startsMidLine && len(raw) > 1 {
+		raw = raw[1:]
+	}
+
+	var lines []stderrLine
+	for _, line := range raw {
+		spaced := strings.TrimRight(withoutTerminalControls(line, " "), " ")
+		if strings.TrimSpace(spaced) == "" {
+			continue
+		}
+		joined := withoutTerminalControls(line, "")
+		lines = append(lines, stderrLine{
+			joined:   joined,
+			shown:    shownStderrLine(joined, spaced, printed.values),
+			controls: joined != spaced,
+		})
+	}
+	for i := 0; i+1 < len(lines); i++ {
+		if !lines[i].controls && !lines[i+1].controls {
+			continue
+		}
+		pair := lines[i].joined + "\n" + lines[i+1].joined
+		if analytics.RedactCredentials(pair) != pair {
+			lines[i].shown = hiddenControlCredentialLine
+			lines[i+1].shown = hiddenControlCredentialLine
+		}
+	}
+
+	shown := make([]string, len(lines))
+	for i, line := range lines {
+		shown[i] = line.shown
+	}
+	return strings.TrimRight(analytics.RedactCredentials(strings.Join(shown, "\n")), " \t\r\n")
+}
+
+type stderrLine struct {
+	joined   string
+	shown    string
+	controls bool
+}
+
+// shownStderrLine returns the spaced form of a line, or the note that
+// replaces it when either form holds a secret.
+func shownStderrLine(joined, spaced string, printedValues []string) string {
+	for _, form := range []string{joined, spaced} {
+		if repoprocess.RedactConcealedValues(form) != form {
+			return hiddenKeyStderrLine
+		}
+		for _, value := range printedValues {
+			if strings.Contains(form, value) {
+				return hiddenValueStderrLine
+			}
+		}
+	}
+	if joined != spaced && analytics.RedactCredentials(joined) != joined {
+		return hiddenControlCredentialLine
+	}
+	return spaced
+}
+
+func withoutTerminalControls(text, replacement string) string {
+	text = terminalEscapePattern.ReplaceAllString(text, replacement)
+	return strings.Map(func(r rune) rune {
+		if r == '\t' || !unicode.IsControl(r) {
+			return r
+		}
+		if replacement == "" {
+			return -1
+		}
+		return ' '
+	}, text)
 }
 
 func stderrTail(stderr string) string {
