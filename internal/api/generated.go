@@ -4311,6 +4311,24 @@ func (e DashboardMetricsDashboardState) Valid() bool {
 	}
 }
 
+// Defines values for DevLoopHeartbeatPackagerScheme.
+const (
+	DevLoopHeartbeatPackagerSchemeHttp  DevLoopHeartbeatPackagerScheme = "http"
+	DevLoopHeartbeatPackagerSchemeHttps DevLoopHeartbeatPackagerScheme = "https"
+)
+
+// Valid indicates whether the value is a known member of the DevLoopHeartbeatPackagerScheme enum.
+func (e DevLoopHeartbeatPackagerScheme) Valid() bool {
+	switch e {
+	case DevLoopHeartbeatPackagerSchemeHttp:
+		return true
+	case DevLoopHeartbeatPackagerSchemeHttps:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeviceFoldState.
 const (
 	DeviceFoldStateFolded   DeviceFoldState = "folded"
@@ -11621,6 +11639,36 @@ type DeleteWorkflowResponse struct {
 	Message string `json:"message"`
 }
 
+// DevLoopHeartbeat What a running dev loop sends its session every few seconds.
+//
+// Attributes:
+//
+//	deep_link_url: The dev-client link that loads the app from the loop's
+//	    dev server; opening it again reloads the JavaScript.
+//	packager_host: For bare React Native on iOS, the dev server's host
+//	    and port the app launches against.
+//	packager_scheme: The packager host's scheme.
+type DevLoopHeartbeat struct {
+	DeepLinkUrl    *string                         `json:"deep_link_url,omitempty"`
+	PackagerHost   *string                         `json:"packager_host,omitempty"`
+	PackagerScheme *DevLoopHeartbeatPackagerScheme `json:"packager_scheme,omitempty"`
+}
+
+// DevLoopHeartbeatPackagerScheme defines model for DevLoopHeartbeat.PackagerScheme.
+type DevLoopHeartbeatPackagerScheme string
+
+// DevLoopHeartbeatAnswer What a dev loop's heartbeat answers.
+//
+// Attributes:
+//
+//	rebuild_requested: A hosted caller asked for a native rebuild since
+//	    the last heartbeat; the request is consumed.
+//	requested_at: When it was asked.
+type DevLoopHeartbeatAnswer struct {
+	RebuildRequested bool       `json:"rebuild_requested"`
+	RequestedAt      *time.Time `json:"requested_at,omitempty"`
+}
+
 // DeviceCleanupConfig Configuration for AVD cleanup between test runs.
 //
 // Controls what gets reset when resetting device state between tests
@@ -11856,6 +11904,13 @@ type DeviceSessionHistoryResponse struct {
 	Total    int                        `json:"total"`
 }
 
+// DeviceSessionResponse Response model for device session operations.
+type DeviceSessionResponse struct {
+	Id      *string `json:"id,omitempty"`
+	Message string  `json:"message"`
+	Success bool    `json:"success"`
+}
+
 // DeviceSessionStopResponse Separate durable stop acceptance from execution and resource completion.
 type DeviceSessionStopResponse struct {
 	DbUpdated        bool               `json:"db_updated"`
@@ -11877,6 +11932,23 @@ type DeviceSessionStopResponse struct {
 	Status        SessionStatus `json:"status"`
 	Success       bool          `json:"success"`
 	WorkflowRunId *string       `json:"workflow_run_id,omitempty"`
+}
+
+// DeviceSessionUpdate Request model for updating a device session.
+type DeviceSessionUpdate struct {
+	DeviceModel         *string                 `json:"device_model,omitempty"`
+	DeviceScaleFactor   *float32                `json:"device_scale_factor,omitempty"`
+	EndedAt             *time.Time              `json:"ended_at,omitempty"`
+	Error               *string                 `json:"error,omitempty"`
+	OsVersion           *string                 `json:"os_version,omitempty"`
+	ScreenHeight        *int                    `json:"screen_height,omitempty"`
+	ScreenWidth         *int                    `json:"screen_width,omitempty"`
+	SourceMetadataPatch *map[string]interface{} `json:"source_metadata_patch,omitempty"`
+	StartedAt           *time.Time              `json:"started_at,omitempty"`
+	Status              *string                 `json:"status,omitempty"`
+	TraceId             *string                 `json:"trace_id,omitempty"`
+	WhepUrl             *string                 `json:"whep_url,omitempty"`
+	WorkflowRunId       *string                 `json:"workflow_run_id,omitempty"`
 }
 
 // DeviceStartRejection defines model for DeviceStartRejection.
@@ -17741,8 +17813,14 @@ type RevokeCliApiKeyEndpointApiV1EntityUsersRevokeCliApiKeyPostJSONRequestBody =
 // ExecuteTestIdAsyncApiV1ExecutionApiExecuteTestIdAsyncPostJSONRequestBody defines body for ExecuteTestIdAsyncApiV1ExecutionApiExecuteTestIdAsyncPost for application/json ContentType.
 type ExecuteTestIdAsyncApiV1ExecutionApiExecuteTestIdAsyncPostJSONRequestBody = TaskID
 
+// UpdateDeviceSessionByIdApiV1ExecutionDeviceSessionsSessionIdPatchJSONRequestBody defines body for UpdateDeviceSessionByIdApiV1ExecutionDeviceSessionsSessionIdPatch for application/json ContentType.
+type UpdateDeviceSessionByIdApiV1ExecutionDeviceSessionsSessionIdPatchJSONRequestBody = DeviceSessionUpdate
+
 // CreateSessionArtifactUploadUrlApiV1ExecutionDeviceSessionsSessionIdArtifactsUploadUrlPostJSONRequestBody defines body for CreateSessionArtifactUploadUrlApiV1ExecutionDeviceSessionsSessionIdArtifactsUploadUrlPost for application/json ContentType.
 type CreateSessionArtifactUploadUrlApiV1ExecutionDeviceSessionsSessionIdArtifactsUploadUrlPostJSONRequestBody = SessionArtifactUploadRequest
+
+// RecordDevLoopHeartbeatForSessionApiV1ExecutionDeviceSessionsSessionIdDevLoopHeartbeatsPostJSONRequestBody defines body for RecordDevLoopHeartbeatForSessionApiV1ExecutionDeviceSessionsSessionIdDevLoopHeartbeatsPost for application/json ContentType.
+type RecordDevLoopHeartbeatForSessionApiV1ExecutionDeviceSessionsSessionIdDevLoopHeartbeatsPostJSONRequestBody = DevLoopHeartbeat
 
 // GroundElementApiV1ExecutionGroundPostJSONRequestBody defines body for GroundElementApiV1ExecutionGroundPost for application/json ContentType.
 type GroundElementApiV1ExecutionGroundPostJSONRequestBody = GroundRequest

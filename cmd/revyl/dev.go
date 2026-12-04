@@ -1220,6 +1220,14 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 	}()
 
 	hrStatusPath := devCtxStatusPath(cwd, ctxName)
+	defer startDevHostedLoop(client, session.SessionID, devHostedStatic{
+		Framework:          invocation.Recipe.Framework,
+		Platform:           devicePlatform,
+		Loop:               devHostedLoopHotReload,
+		BundleID:           bundleID,
+		PackagerHostLaunch: packagerHostLaunch && devicePlatform == "ios",
+		RebuildAvailable:   !noBuild,
+	}).stop()
 	writeDevStatusIdle(hrStatusPath, session, viewerURL, startResult.TunnelURL, startResult.DeepLinkURL, startResult.Transport, devicePlatform, false)
 	setDevStatusSelection(hrStatusPath, invocation)
 
@@ -1352,6 +1360,10 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 				}))
 				cancel()
 				return nil
+			}
+			if devHosted.rebuildRequested() && !noBuild {
+				ui.PrintInfo("Rebuild requested by a hosted Revyl tool")
+				doRebuild = true
 			}
 		case <-sigusr1:
 			if noBuild {
@@ -2653,6 +2665,12 @@ func runDevRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation, apiK
 	}()
 
 	statusPath := devCtxStatusPath(cwd, ctxName)
+	defer startDevHostedLoop(client, session.SessionID, devHostedStatic{
+		Framework:        invocation.Recipe.Framework,
+		Platform:         devicePlatform,
+		Loop:             devHostedLoopLocalRebuild,
+		RebuildAvailable: !noBuild,
+	}).stop()
 	writeDevStatusIdle(statusPath, session, viewerURL, "", "", "", devicePlatform, false)
 	setDevStatusSelection(statusPath, invocation)
 
@@ -2773,6 +2791,10 @@ func runDevRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation, apiK
 				ui.PrintWarning("Device session ended (%s).", reason)
 				cancel()
 				return nil
+			}
+			if devHosted.rebuildRequested() {
+				ui.PrintInfo("Rebuild requested by a hosted Revyl tool")
+				doRebuild = true
 			}
 		case <-sigusr1:
 			doRebuild = true
@@ -4178,6 +4200,7 @@ func writeDevStatusSnapshotLocked(statusPath privateRuntimePath, ds devStatus) {
 	if err := writeDevStatusFile(statusPath, data); err != nil {
 		ui.PrintDim("  Failed to write dev status: %v", err)
 	}
+	devHosted.publish(ds)
 }
 
 func writeDevStatusFile(statusPath privateRuntimePath, data []byte) error {
@@ -4521,6 +4544,8 @@ func updateDevStatusHotReloadURLs(statusPath privateRuntimePath, result *hotrelo
 	if strings.TrimSpace(statusPath.relativePath) == "" || result == nil {
 		return
 	}
+	devStatusWriteMu.Lock()
+	defer devStatusWriteMu.Unlock()
 	data, err := readDevStatusFile(statusPath)
 	if err != nil {
 		return
@@ -4542,6 +4567,7 @@ func updateDevStatusHotReloadURLs(statusPath privateRuntimePath, result *hotrelo
 	if err := writeDevStatusFile(statusPath, out); err != nil {
 		ui.PrintDim("  Failed to write dev status after relay recovery: %v", err)
 	}
+	devHosted.publish(ds)
 }
 
 // ---------------------------------------------------------------------------

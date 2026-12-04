@@ -6504,6 +6504,34 @@ func (c *Client) GetSessionArtifactUploadURL(ctx context.Context, sessionID stri
 	return &result, nil
 }
 
+// PublishDevLoopSnapshot stores a dev loop's state on its device session, where
+// hosted MCP tools read it. A backend without dev loop support stores it unread.
+func (c *Client) PublishDevLoopSnapshot(ctx context.Context, sessionID string, snapshot any) error {
+	path := fmt.Sprintf("/api/v1/execution/device-sessions/%s", url.PathEscape(sessionID))
+	body := map[string]any{"source_metadata_patch": map[string]any{"dev_loop": snapshot}}
+	resp, err := c.doRequestOnce(ctx, http.MethodPatch, path, body)
+	if err != nil {
+		return err
+	}
+	return parseResponse(resp, nil)
+}
+
+// SendDevLoopHeartbeat tells the session its dev loop still runs and how to
+// reopen the app on its dev server; the answer carries any native rebuild a
+// hosted MCP tool asked for. A backend without dev loop support answers 404.
+func (c *Client) SendDevLoopHeartbeat(ctx context.Context, sessionID string, heartbeat any) (*DevLoopHeartbeatAnswer, error) {
+	path := fmt.Sprintf("/api/v1/execution/device-sessions/%s/dev-loop/heartbeats", url.PathEscape(sessionID))
+	resp, err := c.doRequestOnce(ctx, http.MethodPost, path, heartbeat)
+	if err != nil {
+		return nil, err
+	}
+	var answer DevLoopHeartbeatAnswer
+	if err := parseResponse(resp, &answer); err != nil {
+		return nil, err
+	}
+	return &answer, nil
+}
+
 func (c *Client) GetRemoteBuildUploadURL(ctx context.Context, appID uuid.UUID, filename string, fileSize int64) (*RemoteBuildSourceUploadResponse, error) {
 	size := int(fileSize)
 	req := &RemoteBuildSourceUploadRequest{

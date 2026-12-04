@@ -28,12 +28,14 @@ type CLISchema struct {
 
 // CommandInfo represents a CLI command.
 type CommandInfo struct {
-	Path        string        `json:"path"`
-	Short       string        `json:"short"`
-	Long        string        `json:"long,omitempty"`
-	Usage       string        `json:"usage"`
-	Examples    []string      `json:"examples,omitempty"`
-	Flags       []FlagInfo    `json:"flags,omitempty"`
+	Path     string     `json:"path"`
+	Short    string     `json:"short"`
+	Long     string     `json:"long,omitempty"`
+	Usage    string     `json:"usage"`
+	Examples []string   `json:"examples,omitempty"`
+	Flags    []FlagInfo `json:"flags,omitempty"`
+	// Runnable marks a command with subcommands that also runs by itself.
+	Runnable    bool          `json:"runnable,omitempty"`
 	Subcommands []CommandInfo `json:"subcommands,omitempty"`
 }
 
@@ -100,6 +102,7 @@ func extractCommands(cmd *cobra.Command, parentPath string) []CommandInfo {
 		// Recursively get subcommands
 		if subCmd.HasSubCommands() {
 			info.Subcommands = extractCommands(subCmd, path)
+			info.Runnable = subCmd.Runnable()
 		}
 
 		commands = append(commands, info)

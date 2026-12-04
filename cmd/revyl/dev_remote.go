@@ -258,6 +258,12 @@ func runDevRemoteRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation
 	// `--detach`, and the cockpit see it immediately. The build job id is not
 	// known yet (the trigger runs concurrently), so it is filled in later.
 	statusPath := devCtxStatusPath(cwd, ctxName)
+	defer startDevHostedLoop(client, session.SessionID, devHostedStatic{
+		Framework:        invocation.Recipe.Framework,
+		Platform:         devicePlatform,
+		Loop:             devHostedLoopRemoteRebuild,
+		RebuildAvailable: true,
+	}).stop()
 	writeDevStatusRemoteBuildRunning(statusPath, session, viewerURL, devicePlatform, platformKey, "", buildCaches, "", false)
 	setDevStatusSelection(statusPath, invocation)
 	adoptTriggeredBranch := func(job remoteDevBuildJob) {
@@ -418,6 +424,10 @@ func runDevRemoteRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation
 				ui.PrintWarning("Device session ended (%s).", reason)
 				cancel()
 				return nil
+			}
+			if devHosted.rebuildRequested() {
+				ui.PrintInfo("Rebuild requested by a hosted Revyl tool")
+				doRebuild = true
 			}
 		case <-sigusr1:
 			doRebuild = true
