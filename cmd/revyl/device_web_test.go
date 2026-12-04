@@ -33,7 +33,7 @@ func TestWebStartCLIValidatesBeforeTransport(t *testing.T) {
 		flags map[string]string
 		want  string
 	}{
-		{"no app", map[string]string{"url": "https://example.test/"}, "requires an app"},
+		{"no app or URL", map[string]string{}, "requires an app UUID or a website URL"},
 		{"empty URL", map[string]string{"url": ""}, "requires a website URL"},
 		{"viewport", map[string]string{"viewport": "1x1"}, "WIDTHxHEIGHT"},
 		{"conflicting apps", map[string]string{"app": "one", "app-id": "two"}, "same app"},
@@ -56,7 +56,7 @@ func TestWebStartCLIValidatesBeforeTransport(t *testing.T) {
 }
 
 func TestWebStartCLIURLBuildProducesOneSessionJSON(t *testing.T) {
-	output, startBody := runWebStartFixture(t, "")
+	output, startBody := runWebStartFixture(t, "", true)
 	if web, _ := startBody["web"].(map[string]any); web == nil || web["sign_in"] != nil {
 		t.Fatalf("web start without project config sent sign_in: %#v", startBody["web"])
 	}
@@ -67,7 +67,7 @@ func TestWebStartCLIURLBuildProducesOneSessionJSON(t *testing.T) {
 
 func TestWebStartCLISendsProjectSignInWithoutSecretValue(t *testing.T) {
 	const config = "project:\n  id: 33333333-3333-4333-8333-333333333333\nsession:\n  idle_timeout_seconds: 900\n  auth_bypass:\n    sign_in:\n      path: /__e2e__/login\n      secret: REVYL_SIGN_IN_SECRET\n"
-	_, startBody := runWebStartFixture(t, config)
+	_, startBody := runWebStartFixture(t, config, true)
 	web, _ := startBody["web"].(map[string]any)
 	want := map[string]any{"path": "/__e2e__/login", "secret_name": "REVYL_SIGN_IN_SECRET"}
 	if web == nil || !reflect.DeepEqual(web["sign_in"], want) {
@@ -78,7 +78,14 @@ func TestWebStartCLISendsProjectSignInWithoutSecretValue(t *testing.T) {
 	}
 }
 
-func runWebStartFixture(t *testing.T, projectConfig string) (string, map[string]any) {
+func TestWebStartCLIURLWithoutAppUsesTheHostNamedWebApp(t *testing.T) {
+	_, startBody := runWebStartFixture(t, "", false)
+	if startBody["app_id"] != "11111111-1111-4111-8111-111111111111" {
+		t.Fatalf("start did not use the host-named app: %#v", startBody["app_id"])
+	}
+}
+
+func runWebStartFixture(t *testing.T, projectConfig string, passApp bool) (string, map[string]any) {
 	t.Helper()
 	projectDir := t.TempDir()
 	if projectConfig != "" {
@@ -108,6 +115,16 @@ func runWebStartFixture(t *testing.T, projectConfig string) (string, map[string]
 			_, _ = w.Write([]byte(`{"org_id":"fixture-org","email":"fixture@example.test"}`))
 		case "/api/v1/execution/device-sessions/active":
 			_, _ = w.Write([]byte(`{"org_id":"fixture-org","sessions":[]}`))
+		case "/api/v1/apps/":
+			var body map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || r.Method != http.MethodPost || passApp {
+				t.Errorf("unexpected app create %s %#v", r.Method, body)
+			}
+			if body["name"] != "example.test" || body["platform"] != "web" {
+				t.Errorf("app create = %#v, want the URL's host as a Web app", body)
+			}
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]any{"detail": "An app named \"example.test\" already exists in this organization.", "code": "app_exists", "existing_app_id": appID})
 		case "/api/v1/apps/" + appID:
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": appID, "platform": "Web", "versions_count": 1, "latest_version": "1", "current_version": "1"})
 		case "/api/v1/apps/" + appID + "/builds/external":
@@ -141,7 +158,9 @@ func runWebStartFixture(t *testing.T, projectConfig string) (string, map[string]
 	t.Cleanup(backend.Close)
 	t.Setenv("REVYL_BACKEND_URL", backend.URL)
 	cmd := newWebStartCommand()
-	_ = cmd.Flags().Set("app", appID)
+	if passApp {
+		_ = cmd.Flags().Set("app", appID)
+	}
 	_ = cmd.Flags().Set("url", "https://example.test/private")
 	_ = cmd.Flags().Set("json", "true")
 	var output bytes.Buffer

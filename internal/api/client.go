@@ -197,6 +197,8 @@ type APIError struct {
 	EnterpriseURL string
 	// BillingReported marks that the caller took ownership of reporting this refusal's billing fields in --json output.
 	BillingReported bool
+	// ExistingAppID names the app an app_exists conflict found under the requested name.
+	ExistingAppID string
 }
 
 // ParseRetryAfter parses an HTTP Retry-After header (delay seconds or HTTP date) into a non-negative
@@ -440,13 +442,14 @@ func extractHTMLError(html string) string {
 
 func parseAPIErrorBody(statusCode int, body []byte) *APIError {
 	var errResp struct {
-		Code    string          `json:"code"`
-		Error   string          `json:"error"`
-		Detail  json.RawMessage `json:"detail"`
-		Message string          `json:"message"`
-		Path    string          `json:"path"`
-		Line    int             `json:"line"`
-		Errors  []struct {
+		Code          string          `json:"code"`
+		ExistingAppID string          `json:"existing_app_id"`
+		Error         string          `json:"error"`
+		Detail        json.RawMessage `json:"detail"`
+		Message       string          `json:"message"`
+		Path          string          `json:"path"`
+		Line          int             `json:"line"`
+		Errors        []struct {
 			Field   string `json:"field"`
 			Message string `json:"message"`
 			Type    string `json:"type"`
@@ -567,6 +570,7 @@ func parseAPIErrorBody(statusCode int, body []byte) *APIError {
 		ValidationIssues: validationIssues,
 		DetailObject:     detailObject,
 		Hint:             authHintForStatus(statusCode, serverReason),
+		ExistingAppID:    errResp.ExistingAppID,
 	}
 	if TestDefinitionRunErrorResponseCode(errResp.Code).Valid() {
 		apiError.FilePath = errResp.Path

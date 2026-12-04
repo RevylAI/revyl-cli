@@ -145,9 +145,11 @@ func ValidateWebSessionStartOptions(opts StartSessionOptions) error {
 		}
 		return nil
 	}
-	appID, err := uuid.Parse(strings.TrimSpace(opts.AppID))
-	if err != nil || appID == uuid.Nil {
-		return fmt.Errorf("platform web requires an app UUID; pass --app or set build.profiles.<name>.web.app_id (MCP: app_id)")
+	if strings.TrimSpace(opts.AppID) != "" || opts.WebURL == "" {
+		appID, err := uuid.Parse(strings.TrimSpace(opts.AppID))
+		if err != nil || appID == uuid.Nil {
+			return fmt.Errorf("platform web requires an app UUID or a website URL; pass --app or --url, or set build.profiles.<name>.web.app_id (MCP: app_id or url)")
+		}
 	}
 	if opts.BuildVersionID != "" {
 		buildID, err := uuid.Parse(strings.TrimSpace(opts.BuildVersionID))
@@ -240,6 +242,12 @@ func (m *DeviceSessionManager) PrepareWebStartArtifact(ctx context.Context, opts
 		return *opts.ResolvedWebArtifact, nil
 	}
 	appID := strings.TrimSpace(opts.AppID)
+	if appID == "" && opts.WebURL != "" {
+		var err error
+		if appID, err = m.createOrReuseWebURLApp(ctx, opts.WebURL); err != nil {
+			return startdevice.ResolvedStartArtifact{}, err
+		}
+	}
 	checkApp := func() error {
 		app, err := m.apiClient.GetApp(ctx, appID)
 		if err != nil {
@@ -265,6 +273,30 @@ func (m *DeviceSessionManager) PrepareWebStartArtifact(ctx context.Context, opts
 		return startdevice.ResolvedStartArtifact{}, appErr
 	}
 	return artifact, err
+}
+
+// createOrReuseWebURLApp returns the Web app a URL start without an app registers its
+// URL build on: the organization's app named after the URL's host, created on
+// first use.
+func (m *DeviceSessionManager) createOrReuseWebURLApp(ctx context.Context, rawURL string) (string, error) {
+	webURL, err := NormalizeWebURL(rawURL)
+	if err != nil {
+		return "", err
+	}
+	parsed, err := url.Parse(webURL)
+	if err != nil || parsed.Host == "" {
+		return "", errWebURLInvalid
+	}
+	name := parsed.Host
+	created, err := m.apiClient.CreateApp(ctx, &api.CreateAppRequest{Name: name, Platform: "web"})
+	if err == nil {
+		return created.ID, nil
+	}
+	var apiErr *api.APIError
+	if errors.As(err, &apiErr) && apiErr.Code == "app_exists" && apiErr.ExistingAppID != "" {
+		return apiErr.ExistingAppID, nil
+	}
+	return "", fmt.Errorf("could not create the Web app %q for this URL: %w; pass --app with an existing Web app (MCP: app_id)", name, err)
 }
 
 func (m *DeviceSessionManager) resolveWebStartBuild(ctx context.Context, appID string, opts StartSessionOptions) (startdevice.ResolvedStartArtifact, error) {

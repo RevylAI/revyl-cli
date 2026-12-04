@@ -237,10 +237,12 @@ that session. `--session-profile none` starts without one.
 
 ### Web sessions
 
-Web sessions require a Web app and a URL or managed bundle build. Start the app's latest build,
-or create or reuse one from an HTTPS URL before starting:
+Web sessions open a URL or managed bundle build of a Web app. Start a website
+directly with `--url`, start the app's latest build, or create or reuse a URL
+build on a chosen app before starting:
 
 ```bash
+revyl device start --platform web --url https://example.com/ --json
 revyl app create --name "My Web App" --platform web --json
 revyl device start --platform web --app YOUR_WEB_APP_ID --json
 revyl device start --platform web --app YOUR_WEB_APP_ID --url https://example.com/ --json
@@ -248,7 +250,9 @@ revyl device start --platform web --app YOUR_WEB_APP_ID --build-version-id YOUR_
 ```
 
 `--app-id` remains an alias for the app selection. Without either, the app comes
-from `build.profiles.<name>.web.app_id` in `.revyl/config.yaml`. To register a
+from `build.profiles.<name>.web.app_id` in `.revyl/config.yaml`; when neither
+names one, `--url` registers its build on your organization's Web app named
+after the URL's host, such as `example.com`, creating that app on first use. To register a
 URL build from CI without starting a session, use
 `revyl build upload --platform web --url <https-url>` (see
 [Web builds](web-builds.md)). `--commit` optionally identifies the URL build

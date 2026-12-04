@@ -1177,7 +1177,7 @@ on the computer, start a hosted Web session on any public page, then navigate
 its browser, which runs on the computer:
 
 ```sh
-revyl device start --platform web --app "$WEB_APP" --url https://example.com --json
+revyl device start --platform web --url https://example.com --json
 revyl device navigate http://localhost:3000
 ```
 

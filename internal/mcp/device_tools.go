@@ -193,7 +193,7 @@ func (s *Server) registerDeviceTools() {
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "start_device_session",
 		Meta:        s.workspaceToolMeta(),
-		Description: "Provision a cloud-hosted Android, iOS, or Web session. Web requires app_id and uses its latest URL build by default; url creates or reuses a URL build on that app. device_model and os_version pick an Android or iOS device, as revyl device start --device-model does. Returns session_id and viewer_url. Pass session_id to later device tools whenever several sessions may be live. When every device is busy the start waits for one and returns queue_notice. This tool always starts a standalone device, billed on its own; on a Revyl computer, run `revyl device start` there to start one inside it.",
+		Description: "Provision a cloud-hosted Android, iOS, or Web session. Web takes app_id, url, or both: app_id alone uses its latest URL build; url creates or reuses a URL build on app_id, or without app_id on the organization's Web app named after the URL's host. device_model and os_version pick an Android or iOS device, as revyl device start --device-model does. Returns session_id and viewer_url. Pass session_id to later device tools whenever several sessions may be live. When every device is busy the start waits for one and returns queue_notice. This tool always starts a standalone device, billed on its own; on a Revyl computer, run `revyl device start` there to start one inside it.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:           "Start Device Session",
 			DestructiveHint: boolPtr(false),
@@ -593,7 +593,7 @@ type StartDeviceSessionInput struct {
 	BranchName                 string                 `json:"branch_name,omitempty" jsonschema:"Exact Revyl branch name; overrides the project's Git branch and the app default branch"`
 	BuildSelection             string                 `json:"build_selection,omitempty" jsonschema:"Build choice: inherit (Automatic: the branch's default build), latest, latest_all_branches (the newest build across all of the app's branches; no branch_name; ignores the project's Git branch), or pinned with build_version_id."`
 	Platform                   string                 `json:"platform" jsonschema:"Target platform: ios, android, or web (REQUIRED)"`
-	URL                        string                 `json:"url,omitempty" jsonschema:"Website URL build to create or reuse on app_id before starting Web, such as example.com; https is added and localhost or private addresses are rejected. Mutually exclusive with build_version_id."`
+	URL                        string                 `json:"url,omitempty" jsonschema:"Website URL build to create or reuse before starting Web, such as example.com, on app_id or, without it, on the Web app named after the URL's host; https is added and localhost or private addresses are rejected. Mutually exclusive with build_version_id."`
 	Commit                     string                 `json:"commit,omitempty" jsonschema:"Optional commit SHA identifying the URL build."`
 	Viewport                   *api.DeviceWebViewport `json:"viewport,omitempty" jsonschema:"Web viewport width 320–3840, height 240–2160, device_scale_factor 1–3."`
 	AppID                      string                 `json:"app_id,omitempty" jsonschema:"App ID to pre-install"`
