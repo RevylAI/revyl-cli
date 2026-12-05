@@ -180,15 +180,15 @@ func (c *Catalog) ValidateDevicePair(platform, model, runtime string) error {
 	}
 
 	if !contains(cfg.AvailableModels, model) {
-		return fmt.Errorf("unsupported %s device model %q; available: %v", platform, model, cfg.AvailableModels)
+		return fmt.Errorf("unsupported %s device model %q; available: %q", platform, model, cfg.AvailableModels)
 	}
 	if !contains(cfg.AvailableRuntimes, runtime) {
-		return fmt.Errorf("unsupported %s runtime %q; available: %v", platform, runtime, cfg.AvailableRuntimes)
+		return fmt.Errorf("unsupported %s runtime %q; available: %q", platform, runtime, cfg.AvailableRuntimes)
 	}
 
 	compatible := cfg.runtimesFor(model)
 	if !contains(compatible, runtime) {
-		return fmt.Errorf("incompatible %s target %q / %q; compatible runtimes for %s: %v",
+		return fmt.Errorf("incompatible %s target %q / %q; compatible runtimes for %s: %q",
 			platform, model, runtime, model, compatible)
 	}
 	return nil
@@ -203,7 +203,7 @@ func (c *Catalog) NewestRuntime(platform, model string) (string, error) {
 		return "", err
 	}
 	if !contains(cfg.AvailableModels, model) {
-		return "", fmt.Errorf("unsupported %s device model %q; available: %v", platform, model, cfg.AvailableModels)
+		return "", fmt.Errorf("unsupported %s device model %q; available: %q", platform, model, cfg.AvailableModels)
 	}
 	newest := ""
 	for _, runtime := range cfg.runtimesFor(model) {

@@ -344,7 +344,7 @@ func (s *Server) registerDeviceTools() {
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "device_tab",
-		Description: "List, open, switch or close a Web session's tabs (at most 5; all share the session's cookies and storage). A tab the page opens becomes active after the action that opened it. Not supported on phones.",
+		Description: "List, open, switch or close a Web session's tabs (at most 5; all share the session's cookies and storage). A tab the page opens becomes active as soon as it appears, so the action that opened it usually ends on the new tab. Not supported on phones.",
 		InputSchema: deviceTabInputSchema(),
 		Annotations: &mcp.ToolAnnotations{Title: "Web Tabs", DestructiveHint: boolPtr(true), OpenWorldHint: boolPtr(true)},
 	}, s.handleDeviceTab)

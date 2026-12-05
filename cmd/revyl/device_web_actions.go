@@ -174,9 +174,11 @@ var deviceTabCmd = &cobra.Command{
 	Long: `List, open, switch and close the tabs of a Web session.
 
 Every tab shares the session's cookies and storage. A tab the page opens
-itself (window.open, a target="_blank" link) becomes the active tab once the
-command that opened it finishes; when the page closes the active tab, the
-previous tab becomes active again. A session holds at most 5 tabs.`,
+itself (window.open, a target="_blank" link) becomes the active tab as soon as
+it appears, so the command that opened it usually ends on the new tab. When the
+active tab closes, the tab the page opened it from becomes active if it is
+still open, otherwise the most recently opened remaining tab. A session holds
+at most 5 tabs.`,
 	Example: `  revyl device tab list
   revyl device tab open https://example.com/settings
   revyl device tab switch 3F2A

@@ -111,6 +111,7 @@ func Execute() {
 
 	err := executeWithNotices(rootCmd)
 	if err != nil {
+		recordToolCallAPIError(err)
 		// Check if this is an unknown command error and provide suggestions
 		errStr := err.Error()
 		if strings.Contains(errStr, "unknown command") {
@@ -177,6 +178,18 @@ func (v singleAppValue) Set(value string) error {
 		return fmt.Errorf("--app and --app-id must name the same app; got %q and %q", current, value)
 	}
 	return v.Value.Set(value)
+}
+
+// recordToolCallAPIError writes the API error a command failed with to the file
+// `revyl tools call` named, so the tool can return the API's own refusal.
+func recordToolCallAPIError(err error) {
+	path := os.Getenv(toolCallAPIErrorPathEnvVarName)
+	var apiErr *api.APIError
+	if path == "" || !errors.As(err, &apiErr) {
+		return
+	}
+	record, _ := json.Marshal(map[string]any{"status_code": apiErr.StatusCode, "message": strings.ReplaceAll(apiErr.Error(), "\n", " ")})
+	_ = os.WriteFile(path, record, 0o600)
 }
 
 // commandExitError ends the CLI with code instead of 1, for an outcome a command

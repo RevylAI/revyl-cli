@@ -9,7 +9,8 @@ import (
 )
 
 // toolInputRefusal matches the refusals the CLI and the Atlas API give for a
-// caller's own arguments. Each names a position or a limit, never a value, so
+// caller's own arguments. Each names a position, a limit, or the caller's own
+// test or device target beside the supported ones, never a launch value, so
 // the matched text alone is safe to return to the caller.
 var toolInputRefusal = regexp.MustCompile(
 	`provide a test name or ID, or use --branch or --git-commit-sha|` +
@@ -17,7 +18,11 @@ var toolInputRefusal = regexp.MustCompile(
 		`at most \d+ launch filters are allowed|a scope may combine at most \d+ launch filters|` +
 		`launch filter \d+ (?:must be KEY=VALUE or KEY with a key of at most 256 characters and no colon|has an invalid value)|` +
 		`atlas edge --runs does not apply launch-variable filters; drop --launch to read it unfiltered, or use a graph read such as atlas screen or atlas graph|` +
-		`Launch filter term \d+ names a secret variable; secret launch variables can be filtered only by whether they were set, so send the key alone`,
+		`Launch filter term \d+ names a secret variable; secret launch variables can be filtered only by whether they were set, so send the key alone|` +
+		`(?:unsupported \S+ (?:device model|runtime) "[^"]*"; available|incompatible \S+ target "[^"]*" / "[^"]*"; compatible runtimes for [^:]*): \[[^\]]*\]|` +
+		`no \S+ runtimes are available for device model "[^"]*"|` +
+		`--device-model and --os-version must both be provided|` +
+		`test \S+ is a Web test, which runs in a desktop browser: drop --device-model, --os-version, and --device`,
 )
 
 // serverFilterRefusals map the CLI's refusals of a filter the Revyl server
@@ -36,6 +41,10 @@ var serverFilterRefusals = []struct{ refusal, recovery string }{
 var atlasArgumentConflict = regexp.MustCompile(
 	`--([a-z-]+) cannot be combined with --([a-z-]+)`,
 )
+
+// webPlatformArgumentRefusal matches the CLI's refusal of a flag that Web
+// doesn't take. It names the flag only, never a value.
+var webPlatformArgumentRefusal = regexp.MustCompile(`--([a-z-]+) is not available on platform web`)
 
 func toolArgumentName(flag string) string {
 	return strings.ReplaceAll(flag, "-", "_")
@@ -101,6 +110,9 @@ func classifyInvestigationFailure(stderr string) (string, string) {
 	}
 	if conflict := atlasArgumentConflict.FindStringSubmatch(stderr); conflict != nil {
 		return "invalid_arguments", fmt.Sprintf("%s cannot be combined with %s; pass only one of them", toolArgumentName(conflict[1]), toolArgumentName(conflict[2]))
+	}
+	if refusal := webPlatformArgumentRefusal.FindStringSubmatch(stderr); refusal != nil {
+		return "invalid_arguments", toolArgumentName(refusal[1]) + " is not available on platform web"
 	}
 	hint := investigationFailureHint(stderr)
 	switch {

@@ -177,6 +177,7 @@ type exploreExplorerSession struct {
 	DeviceSessionID string `json:"device_session_id"`
 	SessionStatus   string `json:"session_status"`
 	ReportURL       string `json:"report_url"`
+	ErrorMessage    string `json:"error_message,omitempty"`
 }
 
 type exploreProgress struct {
@@ -743,6 +744,14 @@ func exploreOutputFromRun(
 			autoGitBranchEnabled = &value
 		}
 	}
+	errorMessagesByDeviceSessionID := map[string]string{}
+	if report != nil && report.Children != nil {
+		for _, child := range *report.Children {
+			if errorMessage := stringValue(child.ErrorMessage); errorMessage != "" {
+				errorMessagesByDeviceSessionID[stringValue(child.SessionId)] = errorMessage
+			}
+		}
+	}
 	var explorerSessions []exploreExplorerSession
 	for _, session := range pointerSessions(run.Sessions) {
 		deviceSessionID := stringValue(session.SessionId)
@@ -753,6 +762,7 @@ func exploreOutputFromRun(
 			DeviceSessionID: deviceSessionID,
 			SessionStatus:   stringValue(session.SessionStatus),
 			ReportURL:       organizationSessionLink(devMode, deviceSessionID),
+			ErrorMessage:    errorMessagesByDeviceSessionID[deviceSessionID],
 		})
 	}
 	outcome, success := exploreOutcome(run)
@@ -923,7 +933,11 @@ func writeExploreOutput(cmd *cobra.Command, output exploreOutput, jsonOutput boo
 		fmt.Fprintf(cmd.OutOrStdout(), "Explorers: %d/%d complete\n", output.CompletedExplorers, output.TotalExplorers)
 	}
 	for _, session := range output.ExplorerSessions {
-		fmt.Fprintf(cmd.OutOrStdout(), "Explorer session: %s (%s)\n", session.ReportURL, session.SessionStatus)
+		sessionStatus := session.SessionStatus
+		if session.ErrorMessage != "" {
+			sessionStatus += ": " + session.ErrorMessage
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "Explorer session: %s (%s)\n", session.ReportURL, sessionStatus)
 	}
 	if output.FindingsCount > 0 {
 		fmt.Fprintf(cmd.OutOrStdout(), "Findings: %d\n", output.FindingsCount)

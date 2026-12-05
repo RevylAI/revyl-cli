@@ -34,7 +34,14 @@ carries the agent runs API's own code, such as `agent_conversation_busy`, or
 `write_refused` when the refusal has none, and nothing was started or stopped.
 A refused `agents.get`, `agents.list`, `agents.wait` or `agents.resources` call
 carries the CLI's or API's own code and next step, such as
-`agent_run_not_found`. Raw child stderr is not forwarded.
+`agent_run_not_found`. When the API or the CLI rejects an argument, such as an
+unsupported `device_model` or `os_version` on `explorations.launch` or
+`tests.run`, the error is `invalid_arguments` with their own message, which
+lists the supported values; `retry_unchanged` is false and nothing was
+started. A read whose command exits nonzero after printing its JSON result,
+such as `explorations.status` for a failed exploration, returns that result
+and exits 0.
+Raw child stderr is not forwarded.
 
 `tools search` and `tools describe` need no login. Calls use normal CLI auth
 and routing. Specify the intended environment through the existing CLI
@@ -83,7 +90,11 @@ run started, which works in parallel with it and whose `parent_agent_run_id`
 names that run. Inside an agent run, wait for the explorations, tests and
 subagents it launched with `agents.wait` and `children: true` rather than
 polling, then read the outcomes with `explorations.status`, test history and
-reports; outside an agent run, check those directly. Dispatch
+reports; outside an agent run, check those directly. `explorations.status`
+returns its JSON whether the exploration succeeded or failed; `.outcome` and
+`.success` say which, and each `.explorer_sessions` entry carries
+`.error_message` with the reason when that explorer's session failed or was
+blocked. Dispatch
 requests are sent once: a `write_outcome_unknown` error may still have launched
 work, so inspect existing runs before trying again. To retry `agents.run`, pass the same
 `idempotency_key`, which returns the run Revyl already accepted instead of

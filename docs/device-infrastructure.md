@@ -491,10 +491,13 @@ and the `tabs` that remain, each with its ID, whether it is active, its title,
 and its redacted URL.
 
 When the page opens a tab itself, through `window.open` or a `target="_blank"`
-link, the command that triggered it still finishes on the page it acted on, and
-the new tab becomes active for the next command. When the active tab closes,
-whether the page closes it or `tab close` does, the tab that opened it becomes
-active if it is still open, otherwise the most recently opened remaining tab.
+link, the new tab becomes active as soon as it appears, even one Chrome would
+open in the background. During a command, that happens before its after
+screenshot, so the command that opened the tab usually ends with a screenshot of
+the new tab. When the active tab closes, whether the page closes it or `tab close`
+does, the tab the page opened it from becomes active if it is still open,
+otherwise the most recently opened remaining tab. A tab from `tab open` has no
+opener, so closing it activates the most recently opened remaining tab.
 The hosted MCP's `device_action` `tab_switch` and `tab_close` take the same
 unique prefix of at least four characters. A page-opened tab
 past the five-tab limit is closed and appears in `device requests` as a

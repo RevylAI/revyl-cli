@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	toolOutputLimitBytes  = 120000
-	toolSearchSchemaLimit = 6
+	toolOutputLimitBytes           = 120000
+	toolSearchSchemaLimit          = 6
+	toolCallAPIErrorPathEnvVarName = "REVYL_TOOL_CALL_API_ERROR_PATH"
 )
 
 func newToolsCommand() *cobra.Command {
@@ -237,7 +238,13 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 		child.Stdin = strings.NewReader(lines)
 	}
 	child.WaitDelay = 2 * time.Second
-	child.Env = append(os.Environ(), "REVYL_TELEMETRY_DISABLED=1")
+	apiErrorFile, err := os.CreateTemp("", "revyl-tool-call-api-error-*.json")
+	if err != nil {
+		return err
+	}
+	apiErrorFile.Close()
+	defer os.Remove(apiErrorFile.Name())
+	child.Env = append(os.Environ(), "REVYL_TELEMETRY_DISABLED=1", toolCallAPIErrorPathEnvVarName+"="+apiErrorFile.Name())
 	stdout := &boundedToolOutput{limit: outputLimit, cancel: cancel}
 	stderr := &boundedToolOutput{limit: 16000, cancel: cancel}
 	child.Stdout, child.Stderr = stdout, stderr
@@ -254,9 +261,9 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 	defer releaseAPIKey()
 	err = child.Run()
 	var exitErr *exec.ExitError
-	if tool.Name == "agents.wait" && errors.As(err, &exitErr) {
-		switch exitErr.ExitCode() {
-		case agentRunExitStopped, agentRunExitFailed, agentRunExitWaitTimedOut:
+	if tool.ReadOnly && errors.As(err, &exitErr) && ctx.Err() == nil {
+		var result map[string]json.RawMessage
+		if json.Unmarshal(stdout.Bytes(), &result) == nil && result["error"] == nil {
 			err = nil
 		}
 	}
@@ -288,7 +295,17 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 			}
 			return toolFailure(tool, input, code, strings.Join(sentences, ". ")+".")
 		}
+		var apiError struct {
+			StatusCode int    `json:"status_code"`
+			Message    string `json:"message"`
+		}
+		if recorded, readErr := os.ReadFile(apiErrorFile.Name()); readErr == nil && json.Unmarshal(recorded, &apiError) == nil && (apiError.StatusCode == http.StatusBadRequest || apiError.StatusCode == http.StatusUnprocessableEntity) {
+			return toolFailure(tool, input, "invalid_arguments", apiError.Message)
+		}
 		if !tool.ReadOnly {
+			if code, message := classifyInvestigationFailure(stderr.String()); code == "invalid_arguments" {
+				return toolFailure(tool, input, code, message)
+			}
 			return toolFailure(tool, input, "write_outcome_unknown", "The write did not return a confirmed result and may have completed. Inspect existing results before retrying; preserve client_request_id when supported.")
 		}
 		if stdout.exceeded || stderr.exceeded {

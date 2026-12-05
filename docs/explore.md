@@ -30,6 +30,10 @@ revyl explore run "My App" --branch staging \
 Strategies are `balanced`, `surface-sweep`, `journey-focus`, and `hard-edges`.
 Explorers beyond available device concurrency wait in the queue. Use
 `--device-model`, `--os-version` and `--idle-timeout` for runtime targeting.
+A device model, OS version or model and OS pair the platform doesn't support is
+refused before the run starts, with an error such as
+`Unsupported ios device model '<model>'. Available: [...]` that lists the
+supported values; pass one of them.
 `--max-duration` defaults to 30 minutes and cannot exceed `90m`. Queue time can
 require a longer local wait than the exploration duration.
 
@@ -236,6 +240,8 @@ With `--json`, progress stays on stderr and stdout contains one result object.
 Explore results include `.run_id`, `.build_id`, `.report_url`, `.outcome` and
 `.success`. Once explorers start, `.explorer_sessions` lists each explorer's device
 session as `.device_session_id`, `.session_status` and the session's
-`.report_url`. A usable partial map or setup blocker can still succeed. Failed,
-cancelled, locally timed-out and no-map outcomes exit nonzero. Inspect the report:
+`.report_url`, plus `.error_message` with the reason when the session failed or
+was blocked, such as when its device couldn't start. A usable partial map or
+setup blocker can still succeed. Failed, cancelled, locally timed-out and no-map
+outcomes exit nonzero after printing the result. Inspect the report:
 Explore proves execution and map generation; tests prove behavioral assertions.
