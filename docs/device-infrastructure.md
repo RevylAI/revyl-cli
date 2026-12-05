@@ -445,6 +445,33 @@ Custom dropdowns need normal taps or keys. Scroll and select are Web-only and
 fail before dispatch on phones. All three commands accept `-s`/`--session-id`
 and `--json`; successful output does not echo the key, option label, or target.
 
+#### Tabs
+
+A Web session holds up to five tabs, and every tab shares the session's cookies
+and storage:
+
+```bash
+revyl device tab list --session-id YOUR_SESSION_ID --json
+revyl device tab open https://example.com/settings --session-id YOUR_SESSION_ID
+revyl device tab open /settings --session-id YOUR_SESSION_ID
+revyl device tab switch 3F2A --session-id YOUR_SESSION_ID
+revyl device tab close 3F2A --session-id YOUR_SESSION_ID --json
+```
+
+`tab open` opens a blank tab, or one at a URL (a path resolves against the
+session's app URL), and makes it active. `switch` and `close` take a tab ID from
+`tab list` or a unique prefix of at least four characters; the session's last
+tab cannot be closed. Their `--json` output reports `tab_id`, `active_tab_id`,
+and the `tabs` that remain, each with its ID, whether it is active, its title,
+and its redacted URL.
+
+When the page opens a tab itself, through `window.open` or a `target="_blank"`
+link, the command that triggered it still finishes on the page it acted on, and
+the new tab becomes active for the next command. When the page closes the active
+tab, the most recently opened remaining tab becomes active. A page-opened tab
+past the five-tab limit is closed and appears in `device requests` as a
+`blocked` tab entry; an accepted one appears as `adopted`.
+
 ### Phone sessions
 
 Replace the placeholder with your session ID:

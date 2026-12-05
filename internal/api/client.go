@@ -5440,6 +5440,16 @@ type RuntimeLiveSummary struct {
 	StatusCode   *int    `json:"status_code,omitempty"`
 }
 
+// RuntimeTab is one browser tab of a Web session, as GET tabs lists it.
+type RuntimeTab struct {
+	TabID        string  `json:"tab_id"`
+	Active       bool    `json:"active"`
+	URLOrigin    string  `json:"url_origin"`
+	RoutePattern string  `json:"route_pattern"`
+	Title        string  `json:"title,omitempty"`
+	URLPath      *string `json:"url_path,omitempty"`
+}
+
 type RuntimeSummaryPage struct {
 	Entries             []RuntimeLiveSummary `json:"entries"`
 	NextCursor          int64                `json:"next_cursor"`
@@ -5485,6 +5495,10 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 		body = nil
 	}
 
+	var headers map[string]string
+	if action == "tabs" {
+		headers = map[string]string{"X-Revyl-Tab-Titles": "true", "X-Revyl-Tab-Paths": "true"}
+	}
 	var resp *http.Response
 	var err error
 	if proxyLongRunningActions[action] {
@@ -5494,7 +5508,7 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 		actionClient.Timeout = timeout
 		resp, err = c.doRequestOnceWithClient(ctx, method, path, body, &actionClient)
 	} else if noRetry || proxyNoRetryActions[action] {
-		resp, err = c.doRequestOnce(ctx, method, path, body)
+		resp, err = c.doRequestOnce(ctx, method, path, body, headers)
 	} else {
 		resp, err = c.doRequest(ctx, method, path, body)
 	}

@@ -196,3 +196,92 @@ func (m *DeviceSessionManager) performWebAction(ctx context.Context, session *De
 	}
 	return response, nil
 }
+
+// WebTabLimit is the most tabs a Web session holds; the browser closes a
+// page-opened tab past it.
+const WebTabLimit = 5
+
+// TabsOnSession lists a Web session's tabs, the active one marked.
+func (m *DeviceSessionManager) TabsOnSession(ctx context.Context, session *DeviceSession) ([]api.RuntimeTab, error) {
+	if session == nil {
+		return nil, fmt.Errorf("no session resolved for tab list")
+	}
+	if err := CheckDeviceActionPlatform(session, "tabs"); err != nil {
+		return nil, err
+	}
+	response, err := m.WorkerRequestOnSession(ctx, session, "/tabs", nil)
+	if err != nil {
+		return nil, err
+	}
+	tabs := []api.RuntimeTab{}
+	if err := json.Unmarshal(response, &tabs); err != nil || tabs == nil {
+		return nil, &WorkerHTTPError{Path: "/tabs", Code: "protocol_error"}
+	}
+	return tabs, nil
+}
+
+// ResolveTabID returns the one tab whose ID is ref or starts with it.
+func ResolveTabID(tabs []api.RuntimeTab, ref string) (string, error) {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return "", fmt.Errorf("tab ID is required; list tabs with: revyl device tab list")
+	}
+	match := ""
+	for _, tab := range tabs {
+		if strings.EqualFold(tab.TabID, ref) {
+			return tab.TabID, nil
+		}
+		if len(ref) >= 4 && strings.HasPrefix(strings.ToUpper(tab.TabID), strings.ToUpper(ref)) {
+			if match != "" {
+				return "", fmt.Errorf("tab ID %q matches more than one tab; give more of it (revyl device tab list)", ref)
+			}
+			match = tab.TabID
+		}
+	}
+	if match == "" {
+		return "", fmt.Errorf("no tab %q in this session; list tabs with: revyl device tab list", ref)
+	}
+	return match, nil
+}
+
+// OpenTabOnSession opens a tab in the session's browser context, so it shares
+// the session's cookies and storage, makes it active and loads url when given.
+func (m *DeviceSessionManager) OpenTabOnSession(ctx context.Context, session *DeviceSession, url string) ([]byte, error) {
+	if session == nil {
+		return nil, fmt.Errorf("no session resolved for tab open")
+	}
+	if err := CheckDeviceActionPlatform(session, "tab_open"); err != nil {
+		return nil, err
+	}
+	url = strings.TrimSpace(url)
+	if url == "" {
+		url = "about:blank"
+	}
+	if len(url) > 8192 {
+		return nil, fmt.Errorf("tab URL must be at most 8192 characters")
+	}
+	return m.performWebAction(ctx, session, "tab_open", map[string]string{"url": url})
+}
+
+// SwitchTabOnSession makes tabID the session's active tab.
+func (m *DeviceSessionManager) SwitchTabOnSession(ctx context.Context, session *DeviceSession, tabID string) ([]byte, error) {
+	return m.tabAction(ctx, session, "tab_switch", tabID)
+}
+
+// CloseTabOnSession closes tabID; closing the active tab activates another.
+func (m *DeviceSessionManager) CloseTabOnSession(ctx context.Context, session *DeviceSession, tabID string) ([]byte, error) {
+	return m.tabAction(ctx, session, "tab_close", tabID)
+}
+
+func (m *DeviceSessionManager) tabAction(ctx context.Context, session *DeviceSession, action string, tabID string) ([]byte, error) {
+	if session == nil {
+		return nil, fmt.Errorf("no session resolved for %s", action)
+	}
+	if err := CheckDeviceActionPlatform(session, action); err != nil {
+		return nil, err
+	}
+	if tabID == "" || len(tabID) > 256 {
+		return nil, fmt.Errorf("tab ID is required; list tabs with: revyl device tab list")
+	}
+	return m.performWebAction(ctx, session, action, map[string]string{"tab_id": tabID})
+}

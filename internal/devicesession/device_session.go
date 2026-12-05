@@ -3825,7 +3825,7 @@ func (m *DeviceSessionManager) proxyWorkerRequestForSession(
 
 func runtimeInputAction(action string) bool {
 	switch action {
-	case "tap", "tap_target", "double_tap", "longpress", "drag", "swipe", "input", "clear_text", "key", "open_url", "navigate", "back", "hover", "scroll", "select", "reload", "forward", "hotkey", "tab_switch", "tab_close", "viewport", "clear_state":
+	case "tap", "tap_target", "double_tap", "longpress", "drag", "swipe", "input", "clear_text", "key", "open_url", "navigate", "back", "hover", "scroll", "select", "reload", "forward", "hotkey", "tab_open", "tab_switch", "tab_close", "viewport", "clear_state":
 		return true
 	}
 	return false
@@ -3924,7 +3924,7 @@ var nonIdempotentPaths = map[string]bool{
 
 func CheckDeviceActionPlatform(session *DeviceSession, action string) error {
 	action = strings.TrimPrefix(strings.SplitN(action, "?", 2)[0], "/")
-	if session != nil && session.Platform != "web" && (action == "scroll" || action == "select") {
+	if session != nil && session.Platform != "web" && (action == "scroll" || action == "select" || action == "tabs" || strings.HasPrefix(action, "tab_")) {
 		return &api.APIError{StatusCode: http.StatusNotImplemented, Code: "not_available_on_platform", Message: fmt.Sprintf("%s is not supported on this platform; use a Web session", action)}
 	}
 	if session == nil || session.Platform != "web" {

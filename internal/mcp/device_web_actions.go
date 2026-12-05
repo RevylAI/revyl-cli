@@ -2,9 +2,11 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/devicesession"
 )
 
@@ -98,4 +100,94 @@ func deviceActionInputSchema(action string) map[string]any {
 	}
 	schema["oneOf"] = locations
 	return schema
+}
+
+type DeviceTabInput struct {
+	Action       string `json:"action" jsonschema:"list, open, switch or close."`
+	URL          string `json:"url,omitempty" jsonschema:"For open: the URL or app path to load; omit for a blank tab."`
+	TabID        string `json:"tab_id,omitempty" jsonschema:"For switch and close: the tab's ID from list, or a unique prefix of at least 4 characters."`
+	SessionIndex *int   `json:"session_index,omitempty" jsonschema:"Session index to target. Omit for active session."`
+	SessionID    string `json:"session_id,omitempty" jsonschema:"Server-issued session ID. Wins over session_index and never falls back to the active session."`
+}
+
+type DeviceTabOutput struct {
+	Success     bool                     `json:"success"`
+	TabID       string                   `json:"tab_id,omitempty"`
+	ActiveTabID string                   `json:"active_tab_id,omitempty"`
+	Tabs        []api.RuntimeTab         `json:"tabs,omitzero"`
+	Error       string                   `json:"error,omitempty"`
+	NextSteps   []devicesession.NextStep `json:"next_steps,omitempty"`
+}
+
+func (s *Server) handleDeviceTab(ctx context.Context, req *mcp.CallToolRequest, input DeviceTabInput) (*mcp.CallToolResult, DeviceTabOutput, error) {
+	output, err := s.deviceTab(ctx, input)
+	if err != nil {
+		output = DeviceTabOutput{Error: err.Error(), NextSteps: errorNextSteps(err)}
+	}
+	return nil, output, nil
+}
+
+func (s *Server) deviceTab(ctx context.Context, input DeviceTabInput) (DeviceTabOutput, error) {
+	session, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID, "tabs")
+	if err != nil {
+		return DeviceTabOutput{}, err
+	}
+	tabs, err := s.sessionMgr.TabsOnSession(ctx, session)
+	if err != nil {
+		return DeviceTabOutput{}, err
+	}
+	tabID := ""
+	switch input.Action {
+	case "list":
+	case "open":
+		if len(tabs) >= devicesession.WebTabLimit {
+			return DeviceTabOutput{}, fmt.Errorf("this session already has %d tabs, the most it holds; close one first", len(tabs))
+		}
+		_, err = s.sessionMgr.OpenTabOnSession(ctx, session, input.URL)
+	case "switch", "close":
+		tabID, err = devicesession.ResolveTabID(tabs, input.TabID)
+		if err != nil {
+			return DeviceTabOutput{}, err
+		}
+		if input.Action == "close" {
+			_, err = s.sessionMgr.CloseTabOnSession(ctx, session, tabID)
+		} else {
+			_, err = s.sessionMgr.SwitchTabOnSession(ctx, session, tabID)
+		}
+	default:
+		return DeviceTabOutput{}, fmt.Errorf("action must be list, open, switch or close")
+	}
+	if err != nil {
+		return DeviceTabOutput{}, err
+	}
+	if input.Action != "list" {
+		if tabs, err = s.sessionMgr.TabsOnSession(ctx, session); err != nil {
+			return DeviceTabOutput{}, fmt.Errorf("tab %s succeeded, but listing the tabs afterwards failed: %w", input.Action, err)
+		}
+	}
+	output := DeviceTabOutput{Success: true, TabID: tabID, Tabs: tabs}
+	for _, tab := range tabs {
+		if tab.Active {
+			output.ActiveTabID = tab.TabID
+		}
+	}
+	if input.Action == "open" {
+		output.TabID = output.ActiveTabID
+	}
+	return output, nil
+}
+
+func deviceTabInputSchema() map[string]any {
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"action":        map[string]any{"type": "string", "enum": []string{"list", "open", "switch", "close"}},
+			"url":           map[string]any{"type": "string", "minLength": 1, "maxLength": 8192, "description": "For open: URL or app path; omit for a blank tab."},
+			"tab_id":        map[string]any{"type": "string", "minLength": 4, "maxLength": 256, "description": "For switch and close: tab ID from list, or a unique prefix."},
+			"session_index": map[string]any{"type": "integer", "minimum": 0, "description": "Session index; omit for the active session."},
+			"session_id":    map[string]any{"type": "string", "minLength": 1, "maxLength": 256, "description": "Server-issued session ID; never falls back to the active session."},
+		},
+		"required":             []string{"action"},
+		"additionalProperties": false,
+	}
 }

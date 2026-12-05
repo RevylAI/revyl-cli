@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/devicesession"
 	"github.com/spf13/cobra"
 )
 
@@ -88,6 +90,213 @@ func webActionTarget(cmd *cobra.Command) (string, *int, *int) {
 		y = &value
 	}
 	return target, x, y
+}
+
+type webTabsResult struct {
+	ActiveTabID string           `json:"active_tab_id,omitempty"`
+	Tabs        []api.RuntimeTab `json:"tabs"`
+}
+
+type webTabActionResult struct {
+	Action      string           `json:"action"`
+	Success     bool             `json:"success"`
+	LatencyMs   json.Number      `json:"latency_ms,omitempty"`
+	TabID       string           `json:"tab_id,omitempty"`
+	ActiveTabID string           `json:"active_tab_id,omitempty"`
+	Tabs        []api.RuntimeTab `json:"tabs"`
+}
+
+var deviceTabCmd = &cobra.Command{
+	Use:   "tab",
+	Short: "List, open, switch and close the tabs of a Web session",
+	Long: `List, open, switch and close the tabs of a Web session.
+
+Every tab shares the session's cookies and storage. A tab the page opens
+itself (window.open, a target="_blank" link) becomes the active tab once the
+command that opened it finishes; when the page closes the active tab, the
+previous tab becomes active again. A session holds at most 5 tabs.`,
+	Example: `  revyl device tab list
+  revyl device tab open https://example.com/settings
+  revyl device tab switch 3F2A
+  revyl device tab close 3F2A --json`,
+}
+
+var deviceTabListCmd = &cobra.Command{
+	Use:   "list",
+	Short: "List the session's tabs; the active one is marked",
+	Args:  cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		mgr, session, err := resolveWebTabSession(cmd)
+		if err != nil {
+			return err
+		}
+		tabs, err := mgr.TabsOnSession(cmd.Context(), session)
+		if err != nil {
+			return err
+		}
+		if jsonOutput, _ := cmd.Flags().GetBool("json"); jsonOutput {
+			jsonOrPrint(cmd, webTabsResult{ActiveTabID: activeTabID(tabs), Tabs: tabs}, "")
+			return nil
+		}
+		printWebTabs(tabs)
+		return nil
+	},
+}
+
+var deviceTabOpenCmd = &cobra.Command{
+	Use:   "open [url]",
+	Short: "Open a tab, blank or at a URL, and make it active",
+	Example: `  revyl device tab open
+  revyl device tab open https://example.com/settings
+  revyl device tab open /settings`,
+	Args: cobra.MaximumNArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		url, _ := cmd.Flags().GetString("url")
+		if len(args) > 0 {
+			if cmd.Flags().Changed("url") {
+				return fmt.Errorf("provide the URL as an argument or --url, not both")
+			}
+			url = args[0]
+		}
+		mgr, session, err := resolveWebTabSession(cmd)
+		if err != nil {
+			return err
+		}
+		before, err := mgr.TabsOnSession(cmd.Context(), session)
+		if err != nil {
+			return err
+		}
+		if len(before) >= devicesession.WebTabLimit {
+			return fmt.Errorf("this session already has %d tabs, the most it holds; close one first: revyl device tab close <tab-id>", len(before))
+		}
+		response, err := mgr.OpenTabOnSession(cmd.Context(), session, url)
+		if err != nil {
+			return err
+		}
+		return printWebTabAction(cmd, mgr, session, "tab_open", "", response)
+	},
+}
+
+var deviceTabSwitchCmd = &cobra.Command{
+	Use:   "switch <tab-id>",
+	Short: "Make a tab active, by its ID or a unique prefix of at least 4 characters",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return runWebTabChange(cmd, "tab_switch", args[0])
+	},
+}
+
+var deviceTabCloseCmd = &cobra.Command{
+	Use:   "close <tab-id>",
+	Short: "Close a tab, by its ID or a unique prefix; the last tab cannot be closed",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return runWebTabChange(cmd, "tab_close", args[0])
+	},
+}
+
+func resolveWebTabSession(cmd *cobra.Command) (*devicesession.DeviceSessionManager, *devicesession.DeviceSession, error) {
+	mgr, err := getDeviceSessionMgr(cmd)
+	if err != nil {
+		return nil, nil, err
+	}
+	session, err := resolveSessionTarget(cmd, mgr)
+	if err != nil {
+		return nil, nil, err
+	}
+	return mgr, session, nil
+}
+
+func runWebTabChange(cmd *cobra.Command, action string, ref string) error {
+	mgr, session, err := resolveWebTabSession(cmd)
+	if err != nil {
+		return err
+	}
+	tabs, err := mgr.TabsOnSession(cmd.Context(), session)
+	if err != nil {
+		return err
+	}
+	tabID, err := devicesession.ResolveTabID(tabs, ref)
+	if err != nil {
+		return err
+	}
+	if action == "tab_close" && len(tabs) == 1 {
+		return fmt.Errorf("tab %s is the session's only tab; open another before closing it, or stop the session", shortTabID(tabID))
+	}
+	var response []byte
+	if action == "tab_close" {
+		response, err = mgr.CloseTabOnSession(cmd.Context(), session, tabID)
+	} else {
+		response, err = mgr.SwitchTabOnSession(cmd.Context(), session, tabID)
+	}
+	if err != nil {
+		return err
+	}
+	return printWebTabAction(cmd, mgr, session, action, tabID, response)
+}
+
+func printWebTabAction(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager, session *devicesession.DeviceSession, action string, tabID string, response []byte) error {
+	result := buildActionResult(action, 0, 0, "", response)
+	tabs, err := mgr.TabsOnSession(cmd.Context(), session)
+	if err != nil {
+		return fmt.Errorf("%s succeeded, but listing the tabs afterwards failed: %w", action, err)
+	}
+	active := activeTabID(tabs)
+	if action == "tab_open" {
+		tabID = active
+	}
+	output := webTabActionResult{Action: action, Success: result.Success, LatencyMs: result.LatencyMs, TabID: tabID, ActiveTabID: active, Tabs: tabs}
+	message := map[string]string{
+		"tab_open":   "Opened tab %s; it is now active",
+		"tab_switch": "Switched to tab %s",
+		"tab_close":  "Closed tab %s",
+	}[action]
+	jsonOrPrint(cmd, output, fmt.Sprintf(message, shortTabID(tabID)))
+	if jsonOutput, _ := cmd.Flags().GetBool("json"); !jsonOutput {
+		printWebTabs(tabs)
+	}
+	return nil
+}
+
+func activeTabID(tabs []api.RuntimeTab) string {
+	for _, tab := range tabs {
+		if tab.Active {
+			return tab.TabID
+		}
+	}
+	return ""
+}
+
+func shortTabID(tabID string) string {
+	if len(tabID) > 8 {
+		return tabID[:8]
+	}
+	return tabID
+}
+
+func printWebTabs(tabs []api.RuntimeTab) {
+	fmt.Printf("%-6s  %-8s  %-32s  %s\n", "ACTIVE", "TAB", "TITLE", "URL")
+	for _, tab := range tabs {
+		active := ""
+		if tab.Active {
+			active = "*"
+		}
+		location := tab.URLOrigin + tab.RoutePattern
+		if tab.URLPath != nil {
+			location = tab.URLOrigin + *tab.URLPath
+		}
+		fmt.Printf("%-6s  %-8s  %-32s  %s\n", active, shortTabID(tab.TabID), truncatePrefix(tab.Title, 32), truncateLiveRequestURL(location, 96))
+	}
+}
+
+func init() {
+	for _, cmd := range []*cobra.Command{deviceTabListCmd, deviceTabOpenCmd, deviceTabSwitchCmd, deviceTabCloseCmd} {
+		cmd.Flags().Bool("json", false, "Output as JSON")
+		registerSessionTargetFlags(cmd)
+		deviceTabCmd.AddCommand(cmd)
+	}
+	deviceTabOpenCmd.Flags().String("url", "", "URL to load in the new tab; a path resolves against the session's app URL")
+	deviceCmd.AddCommand(deviceTabCmd)
 }
 
 func init() {

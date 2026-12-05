@@ -336,6 +336,13 @@ func (s *Server) registerDeviceTools() {
 	}, s.handleDeviceSelect)
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
+		Name:        "device_tab",
+		Description: "List, open, switch or close a Web session's tabs (at most 5; all share the session's cookies and storage). A tab the page opens becomes active after the action that opened it. Not supported on phones.",
+		InputSchema: deviceTabInputSchema(),
+		Annotations: &mcp.ToolAnnotations{Title: "Web Tabs", DestructiveHint: boolPtr(true), OpenWorldHint: boolPtr(true)},
+	}, s.handleDeviceTab)
+
+	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "device_shake",
 		Description: "Trigger a shake gesture on the device.",
 		Annotations: &mcp.ToolAnnotations{
