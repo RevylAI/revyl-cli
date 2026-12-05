@@ -142,6 +142,16 @@ func PrintDebug(format string, args ...interface{}) {
 	fmt.Fprintln(stderrW, DimStyle.Render("[debug] "+msg))
 }
 
+// PrintDebugUnobserved prints like PrintDebug but keeps the message out of
+// the command's analytics output tail, for customer content such as a
+// repository script's output.
+func PrintDebugUnobserved(format string, args ...interface{}) {
+	if !debugMode {
+		return
+	}
+	fmt.Fprintln(stderrW, DimStyle.Render("[debug] "+fmt.Sprintf(format, args...)))
+}
+
 func PrintLink(label, url string) {
 	if quietMode {
 		return

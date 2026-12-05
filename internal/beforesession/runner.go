@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -36,11 +37,12 @@ var launchEnvKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 var terminalEscapePattern = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-Z\\-_])`)
 
 const (
-	minHiddenValueLength        = 4
-	hiddenValueStderrLine       = "(a line that repeats a value the script printed is not shown)"
-	hiddenKeyStderrLine         = "(a line that holds a Revyl credential is not shown)"
-	hiddenControlCredentialLine = "(a line with terminal control characters and a credential is not shown)"
-	stderrWithheldForStdout     = "(stderr is not shown: stdout passed 1MiB, so the values it printed are unknown)"
+	minHiddenValueLength    = 4
+	hiddenValueStderrLine   = "(a line that repeats a value the script printed is not shown)"
+	hiddenKeyStderrLine     = "(a line that holds a Revyl credential is not shown)"
+	hiddenCredentialLine    = "(a line that holds a credential is not shown)"
+	hiddenAfterCutOffLine   = "(a line that may continue a cut-off line is not shown)"
+	stderrWithheldForStdout = "(stderr is not shown: stdout passed 1MiB, so the values it printed are unknown)"
 )
 
 // Error describes a setup failure for CLI output and persisted status.
@@ -218,7 +220,10 @@ func gitWorktreeRoot(projectRoot string) (string, error) {
 }
 
 // runFailure omits the original process error and stdout. It keeps the tail
-// of stderr, redacted, and prints all of it under --debug.
+// of stderr, redacted, for the terminal and persisted status, and prints all
+// of it under --debug. Script stderr is customer content, so analytics gets
+// only the reason: the error carries a safe diagnostic, and the --debug print
+// bypasses the output observer.
 func runFailure(runCtx, parentCtx context.Context, script string, err error, stderrCapture *tailWriter, printed printedOutput) error {
 	stderr := redactScriptOutput(stderrCapture.String(), stderrCapture.dropped, printed)
 	if stderr != "" {
@@ -226,28 +231,32 @@ func runFailure(runCtx, parentCtx context.Context, script string, err error, std
 		if stderrCapture.dropped {
 			scope = "stderr, last 1MiB"
 		}
-		ui.PrintDebug("session.before_script %q %s:\n%s", script, scope, stderr)
+		ui.PrintDebugUnobserved("session.before_script %q %s:\n%s", script, scope, stderr)
 	}
 
 	switch {
 	case parentCtx.Err() != nil:
 		return &Error{Reason: fmt.Sprintf("session.before_script %q was cancelled", script)}
 	case errors.Is(runCtx.Err(), context.DeadlineExceeded):
-		return &Error{
+		return withoutStderrInAnalytics(&Error{
 			Reason:     fmt.Sprintf("session.before_script %q timed out", script),
 			StderrTail: stderrTail(stderr),
-		}
+		})
 	}
 
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		return &Error{
+		return withoutStderrInAnalytics(&Error{
 			Reason:     fmt.Sprintf("session.before_script %q failed (exit %d)", script, exitErr.ExitCode()),
 			StderrTail: stderrTail(stderr),
 			Hint:       concealedAPIKeyHint(),
-		}
+		})
 	}
 	return &Error{Reason: fmt.Sprintf("session.before_script %q could not be run", script)}
+}
+
+func withoutStderrInAnalytics(err *Error) error {
+	return analytics.WithSafeDiagnostic(err, err.Reason)
 }
 
 // printedOutput holds the launch values the script printed on stdout, in the
@@ -262,28 +271,33 @@ func printedValues(stdout string, truncated bool) printedOutput {
 		return printedOutput{unknown: true}
 	}
 	var printed printedOutput
+	seen := map[string]bool{}
 	for _, raw := range strings.Split(stdout, "\n") {
 		key, value, found := strings.Cut(strings.TrimSuffix(raw, "\r"), "=")
 		if !found || !launchEnvKeyPattern.MatchString(key) {
 			continue
 		}
-		if plain := withoutTerminalControls(value, ""); len(plain) >= minHiddenValueLength {
-			printed.values = append(printed.values, plain)
+		for _, form := range []string{value, withoutTerminalControls(value, "")} {
+			if len(form) >= minHiddenValueLength && !seen[form] {
+				seen[form] = true
+				printed.values = append(printed.values, form)
+			}
 		}
 	}
 	return printed
 }
 
-// redactScriptOutput hides every whole stderr line that could expose a
-// secret and removes terminal controls from the rest. Hiding a line rather
-// than editing it fails closed, because a terminal control or a credential
-// pattern can split a value so that the rest of it no longer matches.
+// redactScriptOutput hides every whole stderr line that takes part in a
+// secret and shows the rest with terminal controls replaced by spaces.
 //
-// Each line is compared in two forms: with terminal controls removed, which
-// rejoins a value or key split by them, and with them replaced by spaces,
-// which keeps the word boundaries the credential patterns need and is the
-// form shown. Blank lines are dropped so a credential key and its value are
-// at most one line apart, which the adjacent-line check below covers.
+// Every match is classified before any line changes, over the complete
+// stream in three views: as written, with terminal controls removed (which
+// rejoins a value or key split by them), and with them replaced by spaces
+// (which keeps the word boundaries the credential patterns need). A match can
+// span lines, such as a key and its value on the next line, and every line it
+// touches is hidden. No step runs on text an earlier step changed. When the
+// capture starts mid-line, that partial line is classified but not shown, and
+// the next line is hidden too, because its key may have been cut off.
 func redactScriptOutput(output string, startsMidLine bool, printed printedOutput) string {
 	if strings.TrimSpace(output) == "" {
 		return ""
@@ -291,65 +305,76 @@ func redactScriptOutput(output string, startsMidLine bool, printed printedOutput
 	if printed.unknown {
 		return stderrWithheldForStdout
 	}
-	raw := strings.Split(output, "\n")
-	if startsMidLine && len(raw) > 1 {
-		raw = raw[1:]
-	}
-
-	var lines []stderrLine
-	for _, line := range raw {
+	lines := strings.Split(output, "\n")
+	hidden := hiddenStderrLines(lines, printed.values)
+	cutOff := startsMidLine && len(lines) > 1
+	var shown []string
+	for i, line := range lines {
+		if cutOff && i == 0 {
+			continue
+		}
 		spaced := strings.TrimRight(withoutTerminalControls(line, " "), " ")
 		if strings.TrimSpace(spaced) == "" {
 			continue
 		}
-		joined := withoutTerminalControls(line, "")
-		lines = append(lines, stderrLine{
-			joined:   joined,
-			shown:    shownStderrLine(joined, spaced, printed.values),
-			controls: joined != spaced,
-		})
-	}
-	for i := 0; i+1 < len(lines); i++ {
-		if !lines[i].controls && !lines[i+1].controls {
-			continue
+		switch {
+		case hidden[i] != "":
+			spaced = hidden[i]
+		case cutOff && len(shown) == 0:
+			spaced = hiddenAfterCutOffLine
 		}
-		pair := lines[i].joined + "\n" + lines[i+1].joined
-		if analytics.RedactCredentials(pair) != pair {
-			lines[i].shown = hiddenControlCredentialLine
-			lines[i+1].shown = hiddenControlCredentialLine
-		}
+		shown = append(shown, spaced)
 	}
-
-	shown := make([]string, len(lines))
-	for i, line := range lines {
-		shown[i] = line.shown
-	}
-	return strings.TrimRight(analytics.RedactCredentials(strings.Join(shown, "\n")), " \t\r\n")
+	return strings.Join(shown, "\n")
 }
 
-type stderrLine struct {
-	joined   string
-	shown    string
-	controls bool
-}
-
-// shownStderrLine returns the spaced form of a line, or the note that
-// replaces it when either form holds a secret.
-func shownStderrLine(joined, spaced string, printedValues []string) string {
-	for _, form := range []string{joined, spaced} {
-		if repoprocess.RedactConcealedValues(form) != form {
-			return hiddenKeyStderrLine
-		}
+// hiddenStderrLines returns, for each line, the note that replaces it, or ""
+// when no secret match in any view touches it. A printed value comes from one
+// stdout line, so it never spans stderr lines and is looked for line by line.
+func hiddenStderrLines(lines []string, printedValues []string) []string {
+	hidden := make([]string, len(lines))
+	var printedValue *strings.Replacer
+	if len(printedValues) > 0 {
+		pairs := make([]string, 0, 2*len(printedValues))
 		for _, value := range printedValues {
-			if strings.Contains(form, value) {
-				return hiddenValueStderrLine
+			pairs = append(pairs, value, "")
+		}
+		printedValue = strings.NewReplacer(pairs...)
+	}
+	views := []func(string) string{
+		func(line string) string { return line },
+		func(line string) string { return withoutTerminalControls(line, "") },
+		func(line string) string { return withoutTerminalControls(line, " ") },
+	}
+	for _, view := range views {
+		lineStarts := make([]int, len(lines))
+		var stream strings.Builder
+		for i, line := range lines {
+			viewed := view(line)
+			if printedValue != nil && printedValue.Replace(viewed) != viewed {
+				hidden[i] = hiddenValueStderrLine
+			}
+			if i > 0 {
+				stream.WriteByte('\n')
+			}
+			lineStarts[i] = stream.Len()
+			stream.WriteString(viewed)
+		}
+		hide := func(ranges [][2]int, note string) {
+			for _, r := range ranges {
+				first := sort.SearchInts(lineStarts, r[0]+1) - 1
+				last := sort.SearchInts(lineStarts, max(r[0], r[1]-1)+1) - 1
+				for i := first; i <= last; i++ {
+					if hidden[i] == "" {
+						hidden[i] = note
+					}
+				}
 			}
 		}
+		hide(repoprocess.ConcealedValueRanges(stream.String()), hiddenKeyStderrLine)
+		hide(analytics.CredentialMatchRanges(stream.String()), hiddenCredentialLine)
 	}
-	if joined != spaced && analytics.RedactCredentials(joined) != joined {
-		return hiddenControlCredentialLine
-	}
-	return spaced
+	return hidden
 }
 
 func withoutTerminalControls(text, replacement string) string {

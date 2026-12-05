@@ -51,6 +51,34 @@ func RedactCredentials(value string) string {
 	return issuedTokenPattern.ReplaceAllString(value, "<redacted-api-key>$1")
 }
 
+// credentialOverlapBytes is how far back inside a match the search for the
+// next one resumes. A later match that starts inside an earlier one reaches
+// past it only by leaving through whitespace, so its part inside is a keyword
+// and separator, far shorter than this; any other overlapping match lies
+// within the earlier one.
+const credentialOverlapBytes = 64
+
+// CredentialMatchRanges returns byte ranges, found in value as given, that
+// together contain every match of the credential patterns RedactCredentials
+// replaces, overlapping matches included, so a caller can classify them
+// before changing any text.
+func CredentialMatchRanges(value string) [][2]int {
+	var ranges [][2]int
+	for _, pattern := range []*regexp.Regexp{bearerPattern, secretKVPattern, apiKeyPattern, issuedTokenPattern} {
+		for offset := 0; offset < len(value); {
+			loc := pattern.FindStringIndex(value[offset:])
+			if loc == nil {
+				break
+			}
+			start, end := offset+loc[0], offset+loc[1]
+			ranges = append(ranges, [2]int{start, end})
+			_, size := utf8.DecodeRuneInString(value[start:])
+			offset = max(start+max(size, 1), end-credentialOverlapBytes)
+		}
+	}
+	return ranges
+}
+
 func SanitizeDiagnostic(value string) string {
 	return sanitizeString(value)
 }

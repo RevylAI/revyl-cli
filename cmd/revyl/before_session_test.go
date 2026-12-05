@@ -126,7 +126,7 @@ func TestPrepareSessionStartOptions_ScriptFailureIsFatal(t *testing.T) {
 	if err == nil {
 		t.Fatal("prepareSessionStartOptions() error = nil, want a fatal setup failure")
 	}
-	if !strings.Contains(err.Error(), "mint failed: token=<redacted>") {
+	if !strings.Contains(err.Error(), "(a line that holds a credential is not shown)") {
 		t.Fatalf("error = %q, want the redacted stderr tail", err)
 	}
 	if strings.Contains(err.Error(), "leaked-value") || strings.Contains(err.Error(), "leaked-token") {

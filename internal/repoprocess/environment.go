@@ -59,6 +59,26 @@ func Environment(env []string) []string {
 	return filtered
 }
 
+// ConcealedValueRanges returns the byte range of every occurrence in text of
+// a value passed to ConcealValue.
+func ConcealedValueRanges(text string) [][2]int {
+	concealedValues.Lock()
+	defer concealedValues.Unlock()
+	var ranges [][2]int
+	for value := range concealedValues.values {
+		for offset := 0; ; {
+			index := strings.Index(text[offset:], value)
+			if index < 0 {
+				break
+			}
+			start := offset + index
+			ranges = append(ranges, [2]int{start, start + len(value)})
+			offset = start + 1
+		}
+	}
+	return ranges
+}
+
 // RedactConcealedValues replaces every value passed to ConcealValue that
 // appears in text, such as a credential a repository script printed.
 func RedactConcealedValues(text string) string {
