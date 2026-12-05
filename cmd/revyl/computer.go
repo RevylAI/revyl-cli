@@ -95,7 +95,7 @@ Drive it (x and y are screenshot pixels):
   revyl computer key ID --key cmd+space
   revyl computer exec ID -- uname -a        run a program on it
 
-Also: extend, hosting, inference, sessions, report, export, files, process, and for
+Also: skus, extend, hosting, inference, sessions, report, export, files, process, and for
 persistent computers start, delete, rename and snapshot; each has --help.
 --json prints machine-readable output; a failure prints error and, when Revyl named one, error_code.
 
@@ -119,6 +119,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().Bool("persistent", false, "Keep the whole disk when it stops or reaches its lifetime end, so it can start again under the same ID (macOS only)")
 	create.Flags().String("from-snapshot", "", "Create a persistent macOS computer whose disk starts as this snapshot's (ID or name); it does not take the snapshot's computer's --inference, so pass --inference again for that")
 	create.Flags().Bool("inference", false, "Place the computer on a host with its own vision model loaded, so instruction, validation and extract run on it (macOS only)")
+	create.Flags().String("sku", "", "Place the computer only on a host of this SKU, such as m5-pro-48gb; one ending in -inference runs its own vision model, which leaves the guest less memory. revyl computer skus lists the SKUs hosts serve (macOS only; default: any host, smaller ones first)")
 	create.Flags().String("name", "", "With --persistent or --from-snapshot: a name unique among your organization's live computers, which start, get, stop and delete take in place of the ID")
 	create.Flags().StringArray("label", nil, "With --persistent or --from-snapshot: a KEY=VALUE label, repeatable; list --persistent --label filters on it")
 	addComputerHostFlag(create)
@@ -147,6 +148,15 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			inference, _ := cmd.Flags().GetBool("inference")
 			if inference && osName != "macos" {
 				return nil, errors.New("--inference requires --os macos")
+			}
+			sku, _ := cmd.Flags().GetString("sku")
+			if cmd.Flags().Changed("sku") {
+				if osName != "macos" {
+					return nil, errors.New("--sku requires --os macos")
+				}
+				if !api.ValidComputerSku(sku) {
+					return nil, errors.New("--sku must be " + api.ComputerSkuRule + "; revyl computer skus lists them")
+				}
 			}
 			name, _ := cmd.Flags().GetString("name")
 			labelFlags, _ := cmd.Flags().GetStringArray("label")
@@ -219,6 +229,9 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			if inference {
 				request.Inference = &inference
 			}
+			if sku != "" {
+				request.Sku = &sku
+			}
 			if name != "" {
 				request.Name = &name
 			}
@@ -255,6 +268,9 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			var refusal *api.APIError
 			if request.SessionProfile != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" && refusal.Hint == "" {
 				refusal.Hint = computerSessionProfileUnsupportedHint
+			}
+			if request.Sku != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" && refusal.Hint == "" {
+				refusal.Hint = "This Revyl backend may not accept --sku yet; create the computer without --sku."
 			}
 			if errors.As(err, &refusal) && refusal.RefusalReason == api.ComputerNoHostReason {
 				fmt.Fprintf(cmd.ErrOrStderr(), "computer_session_id=%s was not created; don't look it up\n", id)
@@ -327,6 +343,24 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 		})
 	}
 	command.AddCommand(listComputers)
+	skus := &cobra.Command{Use: "skus", Short: "List the macOS host SKUs computers can be created on now", Long: `List the macOS host SKUs that hosts serve right now, smallest guest memory
+first, with the memory and vCPUs a computer's guest gets on each. Pass one to
+revyl computer create --sku. A SKU ending in -inference is a host that runs its
+own vision model (revyl computer create --inference), which leaves the guest
+less memory. A persistent computer keeps its SKU on every start.`}
+	skus.RunE = func(cmd *cobra.Command, args []string) error {
+		return runComputerCommand(cmd, func(*computerInvocation) (any, error) {
+			if len(args) != 0 {
+				return nil, errors.New("computer skus does not accept positional arguments")
+			}
+			client, err := computerClient(cmd)
+			if err != nil {
+				return nil, err
+			}
+			return client.ListComputerSkus(cmd.Context())
+		})
+	}
+	command.AddCommand(skus)
 	start := &cobra.Command{Use: "start C1", Short: "Boot a stopped persistent computer from its saved disk", Long: "Boot a stopped persistent computer from its saved disk as a new run.\n\n" + computerPersistentHelp}
 	start.Flags().String("display", "", "Display size in pixels as WIDTHxHEIGHT, fixed at boot: even width 800-1920 and even height 600-1080 (default 1280x800)")
 	start.Flags().Duration("timeout", 0, "Lifetime of the new run from the start (the API's timeout_seconds), whole seconds from 9m up to the server's cap, 72h today (default 2h): it starts saving its disk 3m before it ends")
@@ -1509,6 +1543,10 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			refusal.Message = "no computer host with its own vision model is up right now, so this computer created with --inference did not start"
 			refusal.Hint = strings.Replace(refusal.Hint, api.InferenceUnavailableCreateHint, "Retry later, or start this run without its model with revyl computer start "+invocation.ComputerSessionID+" --no-inference.", 1)
 		}
+		if cmd.Name() == "start" && errors.As(err, &refusal) && refusal.Code == "sku_unavailable" {
+			refusal.Message = "no host of this computer's SKU is up right now, so it did not start"
+			refusal.Hint = "Retry later: a persistent computer keeps the SKU it was created with; revyl computer skus lists the SKUs hosts serve now."
+		}
 		invocation.Error = err.Error()
 		if errors.As(err, &refusal) {
 			invocation.ErrorCode = refusal.Code
@@ -1837,6 +1875,15 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 				return err
 			}
 		} else if err := writeComputerSnapshot(cmd.OutOrStdout(), result); err != nil {
+			return err
+		}
+	case *api.ComputerSkuListResponse:
+		completion.DomainStatus = "inspected"
+		if jsonOutput {
+			if err := writeComputerJSON(cmd.OutOrStdout(), result, api.ComputerMaxResponseJSON); err != nil {
+				return err
+			}
+		} else if err := writeComputerSkus(cmd.OutOrStdout(), result); err != nil {
 			return err
 		}
 	case *api.ComputerSnapshotListResponse:

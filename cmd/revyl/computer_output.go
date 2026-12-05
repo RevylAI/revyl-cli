@@ -437,6 +437,25 @@ func writeComputerHosting(writer io.Writer, hosting *api.ComputerHostingCapabili
 	return err
 }
 
+func writeComputerSkus(writer io.Writer, list *api.ComputerSkuListResponse) error {
+	if len(list.Skus) == 0 {
+		_, err := fmt.Fprintln(writer, "No computer host advertises a SKU right now. Create a computer without --sku to place it on any host.")
+		return err
+	}
+	rows := [][]string{{"SKU", "MEMORY", "VCPU"}}
+	for _, offer := range list.Skus {
+		memory, cpus := "-", "-"
+		if offer.MemoryGib != nil {
+			memory = fmt.Sprintf("%d GiB", *offer.MemoryGib)
+		}
+		if offer.CpuCount != nil {
+			cpus = fmt.Sprint(*offer.CpuCount)
+		}
+		rows = append(rows, []string{offer.Sku, memory, cpus})
+	}
+	return writeComputerTable(writer, rows)
+}
+
 func writeComputerSessions(writer io.Writer, list *api.ComputerRelatedSessionListResponse) error {
 	if len(list.Sessions) == 0 {
 		_, err := fmt.Fprintln(writer, "No app sessions in this computer. Start one with: revyl device start --computer ID")
@@ -468,6 +487,9 @@ func writeComputerDetail(writer io.Writer, detail *api.ComputerReportDetail, sta
 	}
 	if hardware := computerHostSkuText(detail.HostSku, detail.ExecutionStartedAt != nil); hardware != "" {
 		rows = append(rows, []string{"Hardware", hardware})
+	}
+	if detail.Sku != nil {
+		rows = append(rows, []string{"SKU", *detail.Sku})
 	}
 	if detail.Persistent != nil {
 		rows = append(rows, []string{"Persistent", persistentComputerStateText(*detail.Persistent)})

@@ -28,6 +28,7 @@ type PersistentComputerParams struct {
 	FromSnapshot     string            `json:"from_snapshot,omitempty"`
 	TimeoutSeconds   *int              `json:"timeout_seconds,omitempty"`
 	WithoutInference bool              `json:"without_inference,omitempty"`
+	Sku              string            `json:"sku,omitempty"`
 	Wait             bool              `json:"wait,omitempty"`
 	Confirm          bool              `json:"confirm,omitempty"`
 	Name             string            `json:"name,omitempty"`
@@ -61,6 +62,8 @@ var persistentComputerRefusals = map[string]string{
 	"snapshot_limit":                   "The organization has as many snapshots as it may keep. Delete one it no longer needs with action snapshot_delete, then save again.",
 	"run_conflict":                     "This computer's last run hasn't finished stopping. The disk is kept; try start again in a few minutes, or check it with action get.",
 	"inference_unavailable":            "No Mac with its own vision model is up, so this computer did not start. Retry later, or start it with without_inference true.",
+	"sku_unsupported":                  "No host serves that sku, so nothing was created. Run revyl computer skus for the SKUs hosts serve, or leave out sku.",
+	"sku_unavailable":                  "No host of this computer's SKU is up right now; a persistent computer keeps its SKU. Try again later.",
 	"inaccessible":                     "No persistent computer or snapshot with that ID or name is in this organization. List computers with action list.",
 }
 
@@ -72,7 +75,7 @@ func (s *Server) registerManagePersistentComputersTool() {
 Name a computer at create, or later with rename, to address it by computer_name instead of computer_id wherever an action takes one; names are unique among the organization's live computers and a delete frees them. Each start is a cold boot from the saved disk: files and installed apps survive, memory and running apps don't. A run lasts timeout_seconds (2 hours by default, at least 540) and starts saving its disk 3 minutes before it ends. Stop the computer when your session ends. Saved disks bill as storage and snapshots are capped per organization, so offer to delete copies the user no longer needs. Delete actions are permanent and need confirm true; call them only when the user agrees.
 
 Actions:
-  create          - Create and boot a new persistent computer. Params: from_snapshot (snapshot ID or name to copy), timeout_seconds, computer_name (its name), labels (up to 16 string KEY: VALUE pairs)
+  create          - Create and boot a new persistent computer. Params: from_snapshot (snapshot ID or name to copy), timeout_seconds, computer_name (its name), labels (up to 16 string KEY: VALUE pairs), sku (host SKU such as m5-pro-48gb, from revyl computer skus; every start keeps it)
   list            - List the organization's persistent computers, newest first. Params: computer_name (only that one), labels (only those carrying every one), limit (1-100, default 25), offset (skip that many to read the next page)
   get             - Show one computer: name, labels, state (starting, running, stopping while it saves, stopped), run_session_id of its current run, and durable once the save is off its Mac. Params: computer_id, computer_name (one of the two, required)
   start           - Start a stopped computer as a new run. Params: computer_id, computer_name (one of the two, required), timeout_seconds, without_inference
@@ -120,6 +123,12 @@ func (s *Server) runPersistentComputerAction(ctx context.Context, action string,
 		request := api.ComputerRunCreate{ComputerSessionId: id, Os: "macos", Persistent: &persistent, TimeoutSeconds: params.TimeoutSeconds}
 		if params.FromSnapshot != "" {
 			request.FromSnapshot = &params.FromSnapshot
+		}
+		if params.Sku != "" {
+			if !api.ValidComputerSku(params.Sku) {
+				return PersistentComputerOutput{}, errors.New("sku must be " + api.ComputerSkuRule)
+			}
+			request.Sku = &params.Sku
 		}
 		if params.ComputerName != "" {
 			if !api.ValidComputerName(params.ComputerName) {

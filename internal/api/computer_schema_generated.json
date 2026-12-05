@@ -592,6 +592,7 @@
             "step_engine_unavailable",
             "step_engine_busy",
             "inference_unavailable",
+            "sku_unavailable",
             "session_profile_running",
             "transfer_not_found"
           ],
@@ -2585,6 +2586,21 @@
           ],
           "description": "Only when the computer was created with a session profile. It runs once the computer is active; use the computer after status is succeeded. When it fails, Revyl stops the computer and failure_reason says why."
         },
+        "sku": {
+          "anyOf": [
+            {
+              "description": "A computer host SKU: its chip family and memory, such as m5-pro-48gb, with -inference for a host that runs its own local vision model and so gives the guest less memory.",
+              "maxLength": 34,
+              "pattern": "^m[1-9][0-9]?(?:-(?:pro|max|ultra))?-[1-9][0-9]{0,3}gb(?:-inference)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The SKU of the host serving the computer, as create's sku names it, such as m5-pro-48gb or m5-pro-48gb-inference; null whenever host_sku is.",
+          "title": "Sku"
+        },
         "source_metadata": {
           "anyOf": [
             {
@@ -2797,6 +2813,20 @@
           ],
           "title": "Released At"
         },
+        "sku": {
+          "anyOf": [
+            {
+              "description": "A computer host SKU: its chip family and memory, such as m5-pro-48gb, with -inference for a host that runs its own local vision model and so gives the guest less memory.",
+              "maxLength": 34,
+              "pattern": "^m[1-9][0-9]?(?:-(?:pro|max|ultra))?-[1-9][0-9]{0,3}gb(?:-inference)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sku"
+        },
         "state": {
           "enum": [
             "starting",
@@ -2892,6 +2922,66 @@
         "status"
       ],
       "title": "ComputerSessionProfile",
+      "type": "object"
+    },
+    "ComputerSkuListResponse": {
+      "description": "The host SKUs that can run this organization's computers now, smallest guest memory first.",
+      "properties": {
+        "skus": {
+          "items": {
+            "$ref": "#/$defs/ComputerSkuOffer"
+          },
+          "maxItems": 64,
+          "title": "Skus",
+          "type": "array"
+        }
+      },
+      "required": [
+        "skus"
+      ],
+      "title": "ComputerSkuListResponse",
+      "type": "object"
+    },
+    "ComputerSkuOffer": {
+      "properties": {
+        "cpu_count": {
+          "anyOf": [
+            {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The guest vCPUs a computer on this SKU gets; null while its hosts predate reporting it.",
+          "title": "Cpu Count"
+        },
+        "memory_gib": {
+          "anyOf": [
+            {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The guest memory in GiB a computer on this SKU gets; null while its hosts predate reporting it.",
+          "title": "Memory Gib"
+        },
+        "sku": {
+          "description": "A computer host SKU: its chip family and memory, such as m5-pro-48gb, with -inference for a host that runs its own local vision model and so gives the guest less memory.",
+          "maxLength": 34,
+          "pattern": "^m[1-9][0-9]?(?:-(?:pro|max|ultra))?-[1-9][0-9]{0,3}gb(?:-inference)?$",
+          "title": "Sku",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sku"
+      ],
+      "title": "ComputerSkuOffer",
       "type": "object"
     },
     "ComputerSourceMetadata": {

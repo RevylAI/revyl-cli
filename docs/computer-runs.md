@@ -80,6 +80,8 @@ revyl computer create --os macos --display 1440x900 --json
 revyl computer create --os macos --timeout 8h --json
 revyl computer create --os macos --session-profile signed-in --json
 revyl computer create --os macos --inference --json
+revyl computer skus
+revyl computer create --os macos --sku m5-pro-48gb --json
 revyl computer extend "$C1" --timeout 4h --json
 revyl computer
 revyl computer list
@@ -119,7 +121,39 @@ Mac host serving the computer as chip and memory (for example `m4-pro-24gb`);
 also runs its own local vision model and so leaves the computer less memory.
 The host records it when it takes the computer, and it stays the same for that
 run. A computer that started on a host that didn't report one shows
-`unknown`; one not placed yet shows nothing.
+`unknown`; one not placed yet shows nothing. `get` also shows **SKU**, the
+serving host's SKU as `create --sku` names it (for example `m5-pro-48gb`, or
+`m5-pro-48gb-inference` for a host running its own vision model); `--json`
+carries it as `sku` on `get` and on each computer `list` returns, null until
+the computer is placed.
+
+### Host SKUs
+
+A SKU names a class of macOS host by chip and memory, such as `m5-pro-48gb`,
+`m5-pro-24gb`, `m4-pro-24gb` or `m6-16gb`. A SKU ending in `-inference`, such
+as `m5-pro-48gb-inference`, is a host that runs its own local vision model
+(see [Local inference](#local-inference)), which leaves the guest less memory.
+`revyl computer skus` lists the SKUs hosts serve right now, smallest guest
+memory first, as a SKU / MEMORY / VCPU table of the memory and vCPUs a computer's
+guest gets on each; a host that predates reporting them shows `-`. `--json`
+prints the API's `{"skus": [{"sku", "memory_gib", "cpu_count"}]}`, leaving
+out `memory_gib` and `cpu_count` when unknown; `skus` is `[]` when no host
+advertises one.
+
+`revyl computer create --sku SKU` (macOS only) places the computer only on a
+host of that SKU, so its guest gets that SKU's memory and vCPUs. The CLI checks
+the SKU's shape before sending anything. Without `--sku`, create places the
+computer on any host, preferring smaller ones. A persistent computer created
+with `--sku` keeps that SKU on every `revyl computer start`, which has no SKU
+flag. The SKU changes placement only: billing is the same as for any other
+computer.
+
+| Refusal | HTTP | When | What to do |
+| --- | --- | --- | --- |
+| `sku_unsupported` | 422 | No host serves that SKU. The refusal lists the SKUs hosts serve now, and the CLI prints them. | Pick one from `revyl computer skus`, or omit `--sku`. |
+| `sku_unavailable` | 409 | Hosts serve that SKU, but none that could run this computer is up right now, on create or on a persistent computer's start. | Retry later, or create with another SKU from `revyl computer skus`. |
+
+Neither refusal creates or starts anything.
 
 Create uses `--os macos`, the default, so a bare `revyl computer create`
 starts a Mac; it takes an optional proposed `--id`; otherwise it
@@ -453,8 +487,9 @@ revyl computer delete "$C1" --yes
 | `stopped` | The disk is saved and nothing runs. |
 
 `create --persistent` works like any create: the same `--wait`, `--timeout`,
-`--display` and `--inference` flags apply, and the ID it prints is the
-computer's ID for life. Commands that take a computer ID, such as
+`--display`, `--inference` and `--sku` flags apply, and the ID it prints is the
+computer's ID for life. A computer created with `--sku` starts on a host of
+that SKU every time (see [Host SKUs](#host-skus)). Commands that take a computer ID, such as
 `exec`, `files`, `process`, `operation get`, the screen commands, `report`,
 `sessions` and `extend`, accept it and act on the current run; on a persistent
 computer, `get` adds a `persistent` object with

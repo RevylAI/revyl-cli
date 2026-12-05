@@ -2302,6 +2302,7 @@ const (
 	ComputerAPIErrorDetail0ScreenTextUnsupported   ComputerAPIErrorDetail0 = "screen_text_unsupported"
 	ComputerAPIErrorDetail0ScreenUnavailable       ComputerAPIErrorDetail0 = "screen_unavailable"
 	ComputerAPIErrorDetail0SessionProfileRunning   ComputerAPIErrorDetail0 = "session_profile_running"
+	ComputerAPIErrorDetail0SkuUnavailable          ComputerAPIErrorDetail0 = "sku_unavailable"
 	ComputerAPIErrorDetail0SnapshotExpired         ComputerAPIErrorDetail0 = "snapshot_expired"
 	ComputerAPIErrorDetail0SnapshotNameTaken       ComputerAPIErrorDetail0 = "snapshot_name_taken"
 	ComputerAPIErrorDetail0StartFailed             ComputerAPIErrorDetail0 = "start_failed"
@@ -2383,6 +2384,8 @@ func (e ComputerAPIErrorDetail0) Valid() bool {
 		return true
 	case ComputerAPIErrorDetail0SessionProfileRunning:
 		return true
+	case ComputerAPIErrorDetail0SkuUnavailable:
+		return true
 	case ComputerAPIErrorDetail0SnapshotExpired:
 		return true
 	case ComputerAPIErrorDetail0SnapshotNameTaken:
@@ -2416,6 +2419,7 @@ const (
 	ComputerAPIErrorDetail1PersistentComputersNotEnabled ComputerAPIErrorDetail1 = "persistent_computers_not_enabled"
 	ComputerAPIErrorDetail1RepositoryUnavailable         ComputerAPIErrorDetail1 = "repository_unavailable"
 	ComputerAPIErrorDetail1RuntimeUnavailable            ComputerAPIErrorDetail1 = "runtime_unavailable"
+	ComputerAPIErrorDetail1SkuUnsupported                ComputerAPIErrorDetail1 = "sku_unsupported"
 	ComputerAPIErrorDetail1SnapshotLimit                 ComputerAPIErrorDetail1 = "snapshot_limit"
 	ComputerAPIErrorDetail1Unauthenticated               ComputerAPIErrorDetail1 = "unauthenticated"
 )
@@ -2450,6 +2454,8 @@ func (e ComputerAPIErrorDetail1) Valid() bool {
 	case ComputerAPIErrorDetail1RepositoryUnavailable:
 		return true
 	case ComputerAPIErrorDetail1RuntimeUnavailable:
+		return true
+	case ComputerAPIErrorDetail1SkuUnsupported:
 		return true
 	case ComputerAPIErrorDetail1SnapshotLimit:
 		return true
@@ -2878,6 +2884,7 @@ const (
 	ComputerExecErrorEventDetailScreenTextUnsupported   ComputerExecErrorEventDetail = "screen_text_unsupported"
 	ComputerExecErrorEventDetailScreenUnavailable       ComputerExecErrorEventDetail = "screen_unavailable"
 	ComputerExecErrorEventDetailSessionProfileRunning   ComputerExecErrorEventDetail = "session_profile_running"
+	ComputerExecErrorEventDetailSkuUnavailable          ComputerExecErrorEventDetail = "sku_unavailable"
 	ComputerExecErrorEventDetailSnapshotExpired         ComputerExecErrorEventDetail = "snapshot_expired"
 	ComputerExecErrorEventDetailSnapshotNameTaken       ComputerExecErrorEventDetail = "snapshot_name_taken"
 	ComputerExecErrorEventDetailStartFailed             ComputerExecErrorEventDetail = "start_failed"
@@ -2958,6 +2965,8 @@ func (e ComputerExecErrorEventDetail) Valid() bool {
 	case ComputerExecErrorEventDetailScreenUnavailable:
 		return true
 	case ComputerExecErrorEventDetailSessionProfileRunning:
+		return true
+	case ComputerExecErrorEventDetailSkuUnavailable:
 		return true
 	case ComputerExecErrorEventDetailSnapshotExpired:
 		return true
@@ -6501,6 +6510,24 @@ func (e ListAutomationRunsParamsTriggerType) Valid() bool {
 	case ListAutomationRunsParamsTriggerTypeManual:
 		return true
 	case ListAutomationRunsParamsTriggerTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListComputerSkusApiV1ComputerRunsSkusGetParamsOs.
+const (
+	ListComputerSkusApiV1ComputerRunsSkusGetParamsOsLinux ListComputerSkusApiV1ComputerRunsSkusGetParamsOs = "linux"
+	ListComputerSkusApiV1ComputerRunsSkusGetParamsOsMacos ListComputerSkusApiV1ComputerRunsSkusGetParamsOs = "macos"
+)
+
+// Valid indicates whether the value is a known member of the ListComputerSkusApiV1ComputerRunsSkusGetParamsOs enum.
+func (e ListComputerSkusApiV1ComputerRunsSkusGetParamsOs) Valid() bool {
+	switch e {
+	case ListComputerSkusApiV1ComputerRunsSkusGetParamsOsLinux:
+		return true
+	case ListComputerSkusApiV1ComputerRunsSkusGetParamsOsMacos:
 		return true
 	default:
 		return false
@@ -10214,6 +10241,9 @@ type ComputerAPIError struct {
 	// Repository With repository_unavailable, the namespace/name of the repository holding the session profile Revyl couldn't read.
 	Repository *string `json:"repository,omitempty"`
 
+	// Skus With sku_unsupported, the SKUs hosts serve now; empty when none advertises one yet.
+	Skus *[]string `json:"skus,omitempty"`
+
 	// UnlocksWithCard With computer_not_enabled for macOS, whether adding a card enrolls the organization in Pro, which unlocks Mac computers. False names support as the next step.
 	UnlocksWithCard *bool `json:"unlocks_with_card,omitempty"`
 }
@@ -11121,6 +11151,9 @@ type ComputerReportDetail struct {
 	// SessionProfile The session profile a computer runs on its Mac once it is active.
 	SessionProfile *ComputerSessionProfile `json:"session_profile,omitempty"`
 
+	// Sku The SKU of the host serving the computer, as create's sku names it, such as m5-pro-48gb or m5-pro-48gb-inference; null whenever host_sku is.
+	Sku *string `json:"sku,omitempty"`
+
 	// SourceMetadata Bounded launch metadata exposed with a computer session report.
 	SourceMetadata *ComputerSourceMetadata    `json:"source_metadata,omitempty"`
 	State          *ComputerReportDetailState `json:"state,omitempty"`
@@ -11177,7 +11210,7 @@ type ComputerRunCreate struct {
 	// Labels Persistent computers only: up to 16 labels, each key and value 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit. The persistent list filters on them.
 	Labels *map[string]interface{} `json:"labels,omitempty"`
 
-	// Name Persistent computers only: a name unique among the organization's live computers, which start, get, stop and delete take in place of the ID. 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit, not a UUID, and not persistent or snapshots. Refused with computer_name_taken when a live computer has it; a delete frees it.
+	// Name Persistent computers only: a name unique among the organization's live computers, which start, get, stop and delete take in place of the ID. 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit, not a UUID, and not persistent, skus or snapshots. Refused with computer_name_taken when a live computer has it; a delete frees it.
 	Name *string             `json:"name,omitempty"`
 	Os   ComputerRunCreateOs `json:"os"`
 
@@ -11209,6 +11242,9 @@ type ComputerRunCreate struct {
 	// configuration came from, or the default branch head for a pushed
 	// configuration.
 	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
+
+	// Sku macOS only: place the computer only on a host of this SKU, one GET /computers/skus lists. Its guest gets that SKU's memory and vCPU. Refused with sku_unsupported, whose skus lists the ones served, when no host serves it, and with sku_unavailable when none that could run this computer is up. A persistent computer keeps its SKU on every later start. Omit to place it on any host, preferring smaller ones.
+	Sku *string `json:"sku,omitempty"`
 
 	// TimeoutSeconds Lifetime in seconds from creation, 60-345600; one past the service's current lifetime ceiling is refused with lifetime_unsupported, whose max_timeout_seconds names the longest it serves. A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 360, so one shorter than 540 is refused with invalid_request, whose min_timeout_seconds names that minimum. Omit for the default 7200.
 	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
@@ -11247,7 +11283,10 @@ type ComputerRunSummary struct {
 	Os         ComputerRunSummaryOs      `json:"os"`
 	Release    ComputerRunSummaryRelease `json:"release"`
 	ReleasedAt *time.Time                `json:"released_at"`
-	State      ComputerRunSummaryState   `json:"state"`
+
+	// Sku A computer host SKU: its chip family and memory, such as m5-pro-48gb, with -inference for a host that runs its own local vision model and so gives the guest less memory.
+	Sku   *string                 `json:"sku,omitempty"`
+	State ComputerRunSummaryState `json:"state"`
 }
 
 // ComputerRunSummaryEvidenceCompleteness defines model for ComputerRunSummary.EvidenceCompleteness.
@@ -11295,6 +11334,23 @@ type ComputerSessionProfileOutcome string
 
 // ComputerSessionProfileStatus defines model for ComputerSessionProfile.Status.
 type ComputerSessionProfileStatus string
+
+// ComputerSkuListResponse The host SKUs that can run this organization's computers now, smallest guest memory first.
+type ComputerSkuListResponse struct {
+	Skus []ComputerSkuOffer `json:"skus"`
+}
+
+// ComputerSkuOffer defines model for ComputerSkuOffer.
+type ComputerSkuOffer struct {
+	// CpuCount The guest vCPUs a computer on this SKU gets; null while its hosts predate reporting it.
+	CpuCount *int `json:"cpu_count,omitempty"`
+
+	// MemoryGib The guest memory in GiB a computer on this SKU gets; null while its hosts predate reporting it.
+	MemoryGib *int `json:"memory_gib,omitempty"`
+
+	// Sku A computer host SKU: its chip family and memory, such as m5-pro-48gb, with -inference for a host that runs its own local vision model and so gives the guest less memory.
+	Sku string `json:"sku"`
+}
 
 // ComputerSourceMetadata Bounded launch metadata exposed with a computer session report.
 type ComputerSourceMetadata struct {
@@ -17229,6 +17285,14 @@ type ListComputerRunsApiV1ComputerRunsGetParams struct {
 	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
+
+// ListComputerSkusApiV1ComputerRunsSkusGetParams defines parameters for ListComputerSkusApiV1ComputerRunsSkusGet.
+type ListComputerSkusApiV1ComputerRunsSkusGetParams struct {
+	Os *ListComputerSkusApiV1ComputerRunsSkusGetParamsOs `form:"os,omitempty" json:"os,omitempty"`
+}
+
+// ListComputerSkusApiV1ComputerRunsSkusGetParamsOs defines parameters for ListComputerSkusApiV1ComputerRunsSkusGet.
+type ListComputerSkusApiV1ComputerRunsSkusGetParamsOs string
 
 // GetComputerHostingApiV1ComputerRunsComputerSessionIdHostingGetParams defines parameters for GetComputerHostingApiV1ComputerRunsComputerSessionIdHostingGet.
 type GetComputerHostingApiV1ComputerRunsComputerSessionIdHostingGetParams struct {

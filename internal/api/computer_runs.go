@@ -184,6 +184,32 @@ func (c *Client) ListComputerRuns(ctx context.Context, limit int) (*ComputerRunL
 	return &list, nil
 }
 
+// ComputerSkuRule is what a computer SKU looks like, such as m5-pro-48gb or m5-pro-48gb-inference.
+const ComputerSkuRule = "a chip and memory such as m5-pro-48gb, with -inference for a host running its own vision model"
+
+var computerSkuPattern = regexp.MustCompile(`^m[1-9][0-9]?(?:-(?:pro|max|ultra))?-[1-9][0-9]{0,3}gb(?:-inference)?$`)
+
+func ValidComputerSku(sku string) bool {
+	return len(sku) <= 34 && computerSkuPattern.MatchString(sku)
+}
+
+// ListComputerSkus returns the macOS host SKUs computers can be created on now, smallest guest memory first.
+func (c *Client) ListComputerSkus(ctx context.Context) (*ComputerSkuListResponse, error) {
+	response, err := c.doComputerRead(ctx, "/api/v1/computer-runs/skus?os=macos")
+	body, err := readComputerBody(response, err)
+	if err != nil {
+		return nil, err
+	}
+	var list ComputerSkuListResponse
+	if response.StatusCode != http.StatusOK || validateComputerResponseSchema(body, "ComputerSkuListResponse") != nil || decodeComputerJSON(body, &list, "skus") != nil {
+		return nil, errComputerResponse
+	}
+	if list.Skus == nil {
+		list.Skus = []ComputerSkuOffer{}
+	}
+	return &list, nil
+}
+
 func (c *Client) GetComputerHosting(ctx context.Context, id uuid.UUID) (*ComputerHostingCapability, error) {
 	response, err := c.doComputerRead(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/hosting?launch_values=true", id))
 	body, err := readComputerBody(response, err)
