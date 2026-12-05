@@ -445,6 +445,30 @@ Custom dropdowns need normal taps or keys. Scroll and select are Web-only and
 fail before dispatch on phones. All three commands accept `-s`/`--session-id`
 and `--json`; successful output does not echo the key, option label, or target.
 
+#### File uploads
+
+`upload-file` picks one local file into a page's file input the way a person
+does: it clicks `--target` (or both `--x` and `--y`), waits for the file
+chooser that click opens, and hands the chooser the file. Target the upload
+button, its label, or a visible file input; a hidden input that a button opens
+is reached through that button. The page's `input` and `change` handlers see
+the file's name, size, type, and contents.
+
+```bash
+revyl device upload-file --file ./avatar.png --target "Upload avatar button" --session-id YOUR_SESSION_ID --json
+revyl device upload-file --file ./config.yaml --x 420 --y 310 --session-id YOUR_SESSION_ID
+```
+
+`--file` must name a regular file of at most 10 MiB; symbolic links, directories,
+and larger files fail before anything is sent. The media type comes from the
+file extension. The file travels only to the session's browser: it is not stored
+in the session report, which records the click as a tap, and the CLI never logs
+or reports its name or contents. If the click opens no file chooser, the command
+fails with `target_not_found`. `upload-file` is Web-only; Safari Web sessions,
+and a Web session or backend that predates it, answer `not_available_on_platform`
+before anything reaches the page.
+JSON output reports `bytes`, the uploaded size.
+
 #### Tabs
 
 A Web session holds up to five tabs, and every tab shares the session's cookies

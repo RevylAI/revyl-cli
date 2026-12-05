@@ -31,7 +31,7 @@ Always call stop_dev_loop or device_session(action="stop") when finished unless 
 
 const deviceToolCategories = `### Device Interaction
 - **Device Session**: start_device_session, stop_device_session, get_session_info, list_device_sessions, switch_device_session
-- **Device Actions** (grounded by default): device_tap, device_double_tap, device_long_press, device_type, device_swipe, device_pinch, device_clear_text, device_scroll (Web), device_select (Web)
+- **Device Actions** (grounded by default): device_tap, device_double_tap, device_long_press, device_type, device_swipe, device_pinch, device_clear_text, device_scroll (Web), device_select (Web), device_upload_file (Web)
 - **Raw Coordinates Only**: device_drag
 - **Manual Controls**: device_wait, device_back, device_key, device_shake, device_go_home, device_kill_app, device_open_app, device_navigate, device_set_location, device_set_orientation, device_set_fold_state, device_download_file, device_tab (Web)
 - **Screen Recording**: device_record_start, device_record_stop (save a span of a running iOS or Android session as an MP4 without ending it)

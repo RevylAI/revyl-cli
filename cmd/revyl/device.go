@@ -3920,10 +3920,12 @@ var deviceRequestsCmd = &cobra.Command{
 	Long: `Stream live network requests from a device session (iOS, Android, and Web).
 
 By default, polls continuously (--follow) printing one compact row per request:
-method, status, timing and URL on iOS and Android; status, outcome, origin and
-route pattern on Web, redacted, without the method or query. Android captures
-a debuggable app launched with the session. Use --no-follow for a single
-snapshot.`,
+method, status, timing and URL on iOS and Android; method, status, outcome,
+origin and route on Web. A Web route keeps the path's literal segments and
+replaces IDs, UUIDs, emails and tokens with :id, :uuid, :email, :token or
+:segment, and never shows the query or fragment; a session on an older worker
+shows its redacted route pattern and no method. Android captures a debuggable
+app launched with the session. Use --no-follow for a single snapshot.`,
 	Example: `  revyl device requests
   revyl device requests --no-follow
   revyl device requests --interval 5s --json
@@ -3989,7 +3991,7 @@ snapshot.`,
 				fmt.Println(string(data))
 			case resp.RuntimeSummary != nil && len(resp.RuntimeSummary.Entries) > 0:
 				if !headerPrinted {
-					fmt.Printf("%-6s  %-10s  %s\n", "STATUS", "OUTCOME", "URL")
+					fmt.Printf("%-7s  %-6s  %-10s  %s\n", "METHOD", "STATUS", "OUTCOME", "URL")
 					headerPrinted = true
 				}
 				printWebRequestEntries(resp.RuntimeSummary.Entries)
@@ -4319,14 +4321,20 @@ func printWebRequestEntries(entries []api.RuntimeLiveSummary) {
 		if entry.StatusCode != nil {
 			status = strconv.Itoa(*entry.StatusCode)
 		}
+		method := "-"
+		if entry.Method != nil {
+			method = *entry.Method
+		}
 		url := ""
 		if entry.URLOrigin != nil {
 			url = *entry.URLOrigin
 		}
-		if entry.RoutePattern != nil {
+		if entry.RouteTemplate != nil {
+			url += *entry.RouteTemplate
+		} else if entry.RoutePattern != nil {
 			url += *entry.RoutePattern
 		}
-		fmt.Printf("%-6s  %-10s  %s\n", status, entry.Outcome, truncateLiveRequestURL(url, 96))
+		fmt.Printf("%-7s  %-6s  %-10s  %s\n", method, status, entry.Outcome, truncateLiveRequestURL(url, 96))
 	}
 }
 

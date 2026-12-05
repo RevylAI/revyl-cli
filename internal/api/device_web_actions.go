@@ -20,3 +20,20 @@ type DeviceSelectRequest struct {
 	OptionLabel string `json:"option_label"`
 	ScreenToken string `json:"screen_token,omitempty"`
 }
+
+// DeviceUploadFileMaxBytes bounds one file handed to a Web page's file input.
+// It matches the backend and worker bound for one upload_file request.
+const DeviceUploadFileMaxBytes = 10 * 1024 * 1024
+
+type DeviceUploadFile struct {
+	Name          string `json:"name"`
+	MediaType     string `json:"media_type"`
+	ContentBase64 string `json:"content_base64"`
+}
+
+type DeviceUploadFileRequest struct {
+	X           *int             `json:"x"`
+	Y           *int             `json:"y"`
+	ScreenToken string           `json:"screen_token,omitempty"`
+	File        DeviceUploadFile `json:"file"`
+}

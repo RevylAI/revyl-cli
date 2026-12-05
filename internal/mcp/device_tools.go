@@ -336,6 +336,13 @@ func (s *Server) registerDeviceTools() {
 	}, s.handleDeviceSelect)
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
+		Name:        "device_upload_file",
+		Description: "Pick a local file (at most 10 MiB) into a Web page's file input: clicks the target or x+y and hands the file chooser it opens that file. Target the upload button, its label, or a visible file input. The file goes only to the session's browser. Not supported on phones.",
+		InputSchema: deviceActionInputSchema("upload_file"),
+		Annotations: &mcp.ToolAnnotations{Title: "Upload File to Web Page", DestructiveHint: boolPtr(true), OpenWorldHint: boolPtr(true)},
+	}, s.handleDeviceUploadFile)
+
+	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "device_tab",
 		Description: "List, open, switch or close a Web session's tabs (at most 5; all share the session's cookies and storage). A tab the page opens becomes active after the action that opened it. Not supported on phones.",
 		InputSchema: deviceTabInputSchema(),
@@ -587,7 +594,7 @@ func (s *Server) registerDeviceTools() {
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "poll_network_requests",
-		Description: "Poll live network requests from an active iOS, Android, or Web device session. Returns incremental request rows since the last cursor; on Android, rows come from a debuggable app launched with the session, and capture_running is false otherwise; on Web, runtime_summary holds only request entries with their status, outcome, origin and route pattern, redacted, without method or query. Use with cursor=\"0\" for the first call, then pass next_cursor from the response for subsequent calls.",
+		Description: "Poll live network requests from an active iOS, Android, or Web device session. Returns incremental request rows since the last cursor; on Android, rows come from a debuggable app launched with the session, and capture_running is false otherwise; on Web, runtime_summary holds only request entries with their method, status, outcome, origin, redacted route_pattern and route_template, the path with IDs, UUIDs, emails and tokens replaced by :id, :uuid, :email, :token or :segment and never the query; a session on an older worker omits method and route_template. Use with cursor=\"0\" for the first call, then pass next_cursor from the response for subsequent calls.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:        "Poll Network Requests",
 			ReadOnlyHint: true,

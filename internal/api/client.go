@@ -5432,13 +5432,19 @@ type RuntimeWorkerFailure struct {
 }
 
 type RuntimeLiveSummary struct {
-	Sequence     int64   `json:"sequence"`
-	Kind         string  `json:"kind"`
-	Outcome      string  `json:"outcome"`
-	URLOrigin    *string `json:"url_origin,omitempty"`
-	RoutePattern *string `json:"route_pattern,omitempty"`
-	StatusCode   *int    `json:"status_code,omitempty"`
+	Sequence      int64   `json:"sequence"`
+	Kind          string  `json:"kind"`
+	Outcome       string  `json:"outcome"`
+	URLOrigin     *string `json:"url_origin,omitempty"`
+	RoutePattern  *string `json:"route_pattern,omitempty"`
+	StatusCode    *int    `json:"status_code,omitempty"`
+	Method        *string `json:"method,omitempty"`
+	RouteTemplate *string `json:"route_template,omitempty"`
 }
+
+// RuntimeRequestDetailsHeader asks a Web session's requests summaries for each
+// request's method and templated route.
+const RuntimeRequestDetailsHeader = "X-Revyl-Request-Details"
 
 // RuntimeTab is one browser tab of a Web session, as GET tabs lists it.
 type RuntimeTab struct {
@@ -5495,9 +5501,13 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 		body = nil
 	}
 
-	var headers map[string]string
-	if action == "tabs" {
-		headers = map[string]string{"X-Revyl-Tab-Titles": "true", "X-Revyl-Tab-Paths": "true"}
+	headers := map[string]string{}
+	switch strings.SplitN(action, "?", 2)[0] {
+	case "requests":
+		headers[RuntimeRequestDetailsHeader] = "true"
+	case "tabs":
+		headers["X-Revyl-Tab-Titles"] = "true"
+		headers["X-Revyl-Tab-Paths"] = "true"
 	}
 	var resp *http.Response
 	var err error

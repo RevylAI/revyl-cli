@@ -2,11 +2,21 @@ package devicesession
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
+	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 )
 
@@ -145,6 +155,109 @@ func (m *DeviceSessionManager) SelectOnSession(ctx context.Context, session *Dev
 		return nil, err
 	}
 	return m.performWebAction(ctx, session, "select", request)
+}
+
+var (
+	// ErrUploadFileTooLarge marks a local file over api.DeviceUploadFileMaxBytes.
+	ErrUploadFileTooLarge = errors.New("upload file is larger than 10 MiB")
+	// ErrUploadFileRejected marks a local path that is not a readable regular file.
+	ErrUploadFileRejected  = errors.New("upload file rejected")
+	uploadMediaTypePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$`)
+)
+
+// ReadWebUploadFile reads one local regular file for a Web page's file input.
+// It refuses symbolic links, non-regular files, a file replaced while it is
+// opened, and anything over api.DeviceUploadFileMaxBytes. Errors never carry
+// the path or name into analytics diagnostics.
+func ReadWebUploadFile(path string) (*api.DeviceUploadFile, int, error) {
+	rejected := func(reason string) error {
+		return analytics.WithSafeDiagnostic(fmt.Errorf("%w: %s %s", ErrUploadFileRejected, path, reason), "upload file rejected: "+reason)
+	}
+	tooLarge := analytics.WithSafeDiagnostic(fmt.Errorf("%w: %s; upload a file of at most 10 MiB", ErrUploadFileTooLarge, path), ErrUploadFileTooLarge.Error())
+	if strings.TrimSpace(path) == "" {
+		return nil, 0, analytics.WithSafeDiagnostic(fmt.Errorf("%w: provide --file with the local file to upload", ErrUploadFileRejected), "upload file rejected: missing path")
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, 0, rejected("cannot be read")
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil, 0, rejected("is a symbolic link; pass the file it points to")
+	}
+	if !info.Mode().IsRegular() {
+		return nil, 0, rejected("is not a regular file")
+	}
+	if info.Size() > api.DeviceUploadFileMaxBytes {
+		return nil, 0, tooLarge
+	}
+	// #nosec G304 -- the caller explicitly selects this local file as the upload source.
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, 0, rejected("cannot be read")
+	}
+	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return nil, 0, rejected("changed while it was being opened")
+	}
+	content, err := io.ReadAll(io.LimitReader(file, api.DeviceUploadFileMaxBytes+1))
+	if err != nil {
+		return nil, 0, rejected("cannot be read")
+	}
+	if len(content) > api.DeviceUploadFileMaxBytes {
+		return nil, 0, tooLarge
+	}
+	name := filepath.Base(path)
+	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > 255 || name == "." || name == ".." || strings.ContainsAny(name, `/\`) || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return nil, 0, rejected("has a name a browser cannot receive; rename it to at most 255 printable characters")
+	}
+	mediaType := "application/octet-stream"
+	if detected, _, parseErr := mime.ParseMediaType(mime.TypeByExtension(filepath.Ext(name))); parseErr == nil && uploadMediaTypePattern.MatchString(strings.ToLower(detected)) && len(detected) <= 127 {
+		mediaType = strings.ToLower(detected)
+	}
+	return &api.DeviceUploadFile{Name: name, MediaType: mediaType, ContentBase64: base64.StdEncoding.EncodeToString(content)}, len(content), nil
+}
+
+// UploadFileOnSession clicks the target on a Web page, waits for the file
+// chooser it opens, and hands that file input one local file. It returns the
+// worker response and the uploaded byte count.
+func (m *DeviceSessionManager) UploadFileOnSession(ctx context.Context, session *DeviceSession, path string, target string, x, y *int, screenToken string) ([]byte, int, error) {
+	if session == nil {
+		return nil, 0, fmt.Errorf("no session resolved for upload_file")
+	}
+	if err := CheckDeviceActionPlatform(session, "upload_file"); err != nil {
+		return nil, 0, err
+	}
+	if target == "" && x == nil && y == nil {
+		return nil, 0, fmt.Errorf("provide target or x+y for the control that opens the file chooser")
+	}
+	file, size, err := ReadWebUploadFile(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	request := &api.DeviceUploadFileRequest{File: *file}
+	request.X, request.Y, request.ScreenToken, err = m.resolveWebActionTarget(ctx, session, target, x, y, screenToken, true)
+	if err != nil {
+		return nil, 0, err
+	}
+	response, err := m.performWebAction(ctx, session, "upload_file", request)
+	var workerErr *WorkerHTTPError
+	if errors.As(err, &workerErr) {
+		switch {
+		case workerErr.StatusCode == http.StatusNotFound && workerErr.notFoundDetail == "Unsupported Web action":
+			return nil, 0, &api.APIError{StatusCode: http.StatusNotFound, Code: "not_available_on_platform", Message: "this Revyl backend does not offer Web file upload yet, so nothing reached the page; retry after the backend update"}
+		case workerErr.StatusCode == http.StatusNotFound && strings.HasPrefix(workerErr.notFoundDetail, "Session not found"):
+			return nil, 0, &api.APIError{StatusCode: http.StatusNotFound, Message: "this Web session was not found or is no longer accessible, so nothing reached the page; start a new Web session with 'revyl device start --platform web' or pick an active one from 'revyl device list'"}
+		case workerErr.Code == "target_not_found":
+			return nil, 0, fmt.Errorf("%w. Clicking that point opened no file chooser; target the page's upload button, its label, or the file input itself", err)
+		case workerErr.Code == "not_available_on_platform":
+			return nil, 0, fmt.Errorf("%w. This Web session's browser or worker does not support file upload: Safari sessions never do, and a Chrome session started before this release may not; start a new Chrome Web session and retry", err)
+		}
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	return response, size, nil
 }
 
 func (m *DeviceSessionManager) resolveWebActionTarget(ctx context.Context, session *DeviceSession, target string, x, y *int, screenToken string, required bool) (*int, *int, string, error) {

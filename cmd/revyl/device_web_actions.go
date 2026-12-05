@@ -2,11 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
+	"github.com/spf13/cobra"
+
+	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/devicesession"
-	"github.com/spf13/cobra"
 )
 
 type webActionResult struct {
@@ -15,7 +18,10 @@ type webActionResult struct {
 	LatencyMs json.Number `json:"latency_ms,omitempty"`
 	Direction string      `json:"direction,omitempty"`
 	Amount    int         `json:"amount,omitempty"`
+	Bytes     *int        `json:"bytes,omitempty"`
 }
+
+const webFileUploadAnalyticsDomain = "web_file_upload"
 
 var deviceScrollCmd = &cobra.Command{
 	Use:   "scroll [direction]",
@@ -76,6 +82,62 @@ var deviceSelectCmd = &cobra.Command{
 		jsonOrPrint(cmd, webActionResult{Action: "select", Success: result.Success, LatencyMs: result.LatencyMs}, "Selected Web option")
 		return nil
 	},
+}
+
+var deviceUploadFileCmd = &cobra.Command{
+	Use:   "upload-file",
+	Short: "Pick a local file into a Web page's file input",
+	Long: `Click the control that opens a Web page's file chooser and hand the chooser one
+local file, the way a person picks a file. Target the upload button, its label,
+or a visible file input; a hidden input opened by a button is reached through
+that button. The file must be a regular file (not a symbolic link) of at most
+10 MiB. It travels only to the session's browser and is not stored in the
+session report.`,
+	Example: `  revyl device upload-file --file ./avatar.png --target "Upload avatar button"
+  revyl device upload-file --file ./config.yaml --x 420 --y 310 --json`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		path, _ := cmd.Flags().GetString("file")
+		mgr, err := getDeviceSessionMgr(cmd)
+		if err != nil {
+			return err
+		}
+		session, err := resolveSessionTarget(cmd, mgr)
+		if err != nil {
+			return err
+		}
+		target, x, y := webActionTarget(cmd)
+		response, size, err := mgr.UploadFileOnSession(cmd.Context(), session, path, target, x, y, "")
+		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: webFileUploadAnalyticsDomain, DomainStatus: webFileUploadOutcome(err)})
+		if err != nil {
+			return err
+		}
+		result := buildActionResult("upload_file", 0, 0, "", response)
+		jsonOrPrint(cmd, webActionResult{Action: "upload_file", Success: result.Success, LatencyMs: result.LatencyMs, Bytes: &size}, "Uploaded file to the Web page")
+		return nil
+	},
+}
+
+func webFileUploadOutcome(err error) string {
+	if err == nil {
+		return "uploaded"
+	}
+	if errors.Is(err, devicesession.ErrUploadFileTooLarge) {
+		return "file_too_large"
+	}
+	if errors.Is(err, devicesession.ErrUploadFileRejected) {
+		return "local_file_rejected"
+	}
+	var workerErr *devicesession.WorkerHTTPError
+	var apiErr *api.APIError
+	switch {
+	case errors.As(err, &workerErr) && workerErr.Code == "target_not_found":
+		return "no_file_chooser"
+	case errors.As(err, &workerErr) && workerErr.Code == "not_available_on_platform",
+		errors.As(err, &apiErr) && apiErr.Code == "not_available_on_platform":
+		return "not_available"
+	}
+	return "failed"
 }
 
 func webActionTarget(cmd *cobra.Command) (string, *int, *int) {
@@ -300,7 +362,7 @@ func init() {
 }
 
 func init() {
-	for _, cmd := range []*cobra.Command{deviceScrollCmd, deviceSelectCmd} {
+	for _, cmd := range []*cobra.Command{deviceScrollCmd, deviceSelectCmd, deviceUploadFileCmd} {
 		cmd.Flags().String("target", "", "Element description (grounded); mutually exclusive with --x/--y")
 		cmd.Flags().Int("x", 0, "X coordinate in pixels (requires --y)")
 		cmd.Flags().Int("y", 0, "Y coordinate in pixels (requires --x)")
@@ -310,4 +372,6 @@ func init() {
 	}
 	deviceScrollCmd.Flags().String("direction", "", "Scroll direction: up, down, left, right")
 	deviceScrollCmd.Flags().Int("amount", 600, "Scroll distance in pixels (1–16384)")
+	deviceUploadFileCmd.Flags().String("file", "", "Local regular file to upload, at most 10 MiB")
+	_ = deviceUploadFileCmd.MarkFlagRequired("file")
 }

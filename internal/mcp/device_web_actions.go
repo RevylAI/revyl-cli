@@ -31,9 +31,20 @@ type DeviceSelectInput struct {
 	SessionID    string `json:"session_id,omitempty" jsonschema:"Server-issued session ID. Wins over session_index and never falls back to the active session."`
 }
 
+type DeviceUploadFileInput struct {
+	FilePath     string `json:"file_path" jsonschema:"Local regular file to upload, at most 10 MiB; symbolic links are refused."`
+	Target       string `json:"target,omitempty" jsonschema:"Upload button, label, or visible file input description; mutually exclusive with x+y."`
+	X            *int   `json:"x,omitempty" jsonschema:"Raw X pixel coordinate; requires y."`
+	Y            *int   `json:"y,omitempty" jsonschema:"Raw Y pixel coordinate; requires x."`
+	ScreenToken  string `json:"screen_token,omitempty" jsonschema:"Local screenshot anchor for this session."`
+	SessionIndex *int   `json:"session_index,omitempty" jsonschema:"Session index to target. Omit for active session."`
+	SessionID    string `json:"session_id,omitempty" jsonschema:"Server-issued session ID. Wins over session_index and never falls back to the active session."`
+}
+
 type DeviceWebActionOutput struct {
 	Success   bool                     `json:"success"`
 	LatencyMs float64                  `json:"latency_ms"`
+	Bytes     *int                     `json:"bytes,omitempty"`
 	Error     string                   `json:"error,omitempty"`
 	NextSteps []devicesession.NextStep `json:"next_steps,omitempty"`
 }
@@ -68,6 +79,22 @@ func (s *Server) handleDeviceSelect(ctx context.Context, req *mcp.CallToolReques
 	return nil, output, nil
 }
 
+func (s *Server) handleDeviceUploadFile(ctx context.Context, req *mcp.CallToolRequest, input DeviceUploadFileInput) (*mcp.CallToolResult, DeviceWebActionOutput, error) {
+	start := time.Now()
+	size := 0
+	session, err := s.resolveToolSession(ctx, input.SessionIndex, input.SessionID, "upload_file")
+	if err == nil {
+		_, size, err = s.sessionMgr.UploadFileOnSession(ctx, session, input.FilePath, input.Target, input.X, input.Y, input.ScreenToken)
+	}
+	output := DeviceWebActionOutput{Success: err == nil, LatencyMs: float64(time.Since(start).Milliseconds())}
+	if err != nil {
+		output.Error, output.NextSteps = err.Error(), errorNextSteps(err)
+	} else {
+		output.Bytes = &size
+	}
+	return nil, output, nil
+}
+
 func deviceActionInputSchema(action string) map[string]any {
 	properties := map[string]any{
 		"session_index": map[string]any{"type": "integer", "minimum": 0, "description": "Session index; omit for the active session."},
@@ -94,6 +121,10 @@ func deviceActionInputSchema(action string) map[string]any {
 		properties["amount"] = map[string]any{"type": "integer", "minimum": 1, "maximum": 16384, "default": 600}
 		schema["required"] = []string{"direction"}
 		locations = append(locations, map[string]any{"allOf": []any{noTarget, noCoordinates}})
+	} else if action == "upload_file" {
+		properties["target"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 1000, "description": "Upload button, label, or visible file input; mutually exclusive with x+y."}
+		properties["file_path"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 4096, "description": "Local regular file, at most 10 MiB; symlinks refused."}
+		schema["required"] = []string{"file_path"}
 	} else {
 		properties["option_label"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 256, "description": "Exact visible option label, not its value attribute."}
 		schema["required"] = []string{"option_label"}

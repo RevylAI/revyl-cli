@@ -2811,6 +2811,7 @@ type WorkerHTTPError struct {
 	failureStage       string
 	proxyCode          string
 	proxyDetail        string
+	notFoundDetail     string
 }
 
 const maxProxyFailureDetailRunes = 200
@@ -3785,6 +3786,14 @@ func (m *DeviceSessionManager) proxyWorkerRequestForSession(
 			RetryAfter:         proxied.RetryAfter,
 		}
 		if session.Platform == "web" {
+			if statusCode == http.StatusNotFound {
+				var notFound struct {
+					Detail string `json:"detail"`
+				}
+				if json.Unmarshal(proxied.Body, &notFound) == nil {
+					workerErr.notFoundDetail = notFound.Detail
+				}
+			}
 			workerErr.cause = &api.APIError{StatusCode: statusCode}
 			if code == "step_output_not_available" {
 				workerErr.cause = analytics.WithFailureClass(
@@ -3825,7 +3834,7 @@ func (m *DeviceSessionManager) proxyWorkerRequestForSession(
 
 func runtimeInputAction(action string) bool {
 	switch action {
-	case "tap", "tap_target", "double_tap", "longpress", "drag", "swipe", "input", "clear_text", "key", "open_url", "navigate", "back", "hover", "scroll", "select", "reload", "forward", "hotkey", "tab_open", "tab_switch", "tab_close", "viewport", "clear_state":
+	case "tap", "tap_target", "double_tap", "longpress", "drag", "swipe", "input", "clear_text", "key", "open_url", "navigate", "back", "hover", "scroll", "select", "upload_file", "reload", "forward", "hotkey", "tab_open", "tab_switch", "tab_close", "viewport", "clear_state":
 		return true
 	}
 	return false
@@ -3924,7 +3933,7 @@ var nonIdempotentPaths = map[string]bool{
 
 func CheckDeviceActionPlatform(session *DeviceSession, action string) error {
 	action = strings.TrimPrefix(strings.SplitN(action, "?", 2)[0], "/")
-	if session != nil && session.Platform != "web" && (action == "scroll" || action == "select" || action == "tabs" || strings.HasPrefix(action, "tab_")) {
+	if session != nil && session.Platform != "web" && (action == "scroll" || action == "select" || action == "upload_file" || action == "tabs" || strings.HasPrefix(action, "tab_")) {
 		return &api.APIError{StatusCode: http.StatusNotImplemented, Code: "not_available_on_platform", Message: fmt.Sprintf("%s is not supported on this platform; use a Web session", action)}
 	}
 	if session == nil || session.Platform != "web" {
