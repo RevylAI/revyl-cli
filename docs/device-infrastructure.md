@@ -463,8 +463,9 @@ revyl device upload-file --file ./config.yaml --x 420 --y 310 --session-id YOUR_
 and larger files fail before anything is sent. The media type comes from the
 file extension. The file travels only to the session's browser: it is not stored
 in the session report, which records the click as a tap, and the CLI never logs
-or reports its name or contents. If the click opens no file chooser, the command
-fails with `target_not_found`. `upload-file` is Web-only; Safari Web sessions,
+or reports its name or contents. The file input may be on the page or in any of
+its frames, including a cross-origin iframe. If the click opens no file chooser,
+the command fails with `target_not_found`. `upload-file` is Web-only; Safari Web sessions,
 and a Web session or backend that predates it, answer `not_available_on_platform`
 before anything reaches the page.
 JSON output reports `bytes`, the uploaded size.
