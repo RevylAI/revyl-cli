@@ -195,7 +195,7 @@ func ValidComputerSku(sku string) bool {
 
 // ListComputerSkus returns the macOS host SKUs computers can be created on now, smallest guest memory first.
 func (c *Client) ListComputerSkus(ctx context.Context) (*ComputerSkuListResponse, error) {
-	response, err := c.doComputerRead(ctx, "/api/v1/computer-runs/skus?os=macos")
+	response, err := c.doComputerRead(ctx, "/api/v1/computer-skus?os=macos")
 	body, err := readComputerBody(response, err)
 	if err != nil {
 		return nil, err

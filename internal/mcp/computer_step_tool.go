@@ -43,7 +43,7 @@ type ComputerStepToolOutput struct {
 	Error            string                  `json:"error,omitempty"`
 }
 
-const computerStepUncertainMessage = "Revyl could not confirm this step, so it is not a pass and nothing was clicked; take a screenshot before acting again."
+const computerStepUncertainMessage = "Revyl could not confirm this step, so it is not a pass; input may already have been sent. Take a screenshot before acting again."
 
 func (s *Server) registerComputerStepTool() {
 	mcp.AddTool(s.mcpServer, &mcp.Tool{

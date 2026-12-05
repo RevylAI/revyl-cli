@@ -64,7 +64,7 @@ refusal.
    Each step answers `passed`, `failed` or `uncertain`, and its `engine` says
    who answered, `local` or `hosted`. A point, statement or value the model
    can't confirm is `uncertain`, never a pass, and an uncertain instruction
-   clicks nothing. The command exits 1 unless the status is `passed`.
+   may already have clicked or typed. The command exits 1 unless the status is `passed`.
 
    `--engine` picks who answers: `auto` (the default) tries the computer's
    model first and falls back to hosted grounding where there is one, `local`

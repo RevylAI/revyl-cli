@@ -1071,7 +1071,8 @@ grounding.
 
 The local model clicks only a point it has checked. A point it cannot confirm, a
 statement it cannot settle and a value it cannot read are `uncertain`, never a
-pass. An uncertain instruction clicks nothing.
+pass. An uncertain instruction may already have clicked or typed, so take a
+screenshot before acting again.
 
 A computer created with `--inference` bills its agent session time like any
 other computer; local inference is included in the session, with no separate

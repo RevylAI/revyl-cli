@@ -6516,18 +6516,18 @@ func (e ListAutomationRunsParamsTriggerType) Valid() bool {
 	}
 }
 
-// Defines values for ListComputerSkusApiV1ComputerRunsSkusGetParamsOs.
+// Defines values for ListComputerSkusApiV1ComputerSkusGetParamsOs.
 const (
-	ListComputerSkusApiV1ComputerRunsSkusGetParamsOsLinux ListComputerSkusApiV1ComputerRunsSkusGetParamsOs = "linux"
-	ListComputerSkusApiV1ComputerRunsSkusGetParamsOsMacos ListComputerSkusApiV1ComputerRunsSkusGetParamsOs = "macos"
+	ListComputerSkusApiV1ComputerSkusGetParamsOsLinux ListComputerSkusApiV1ComputerSkusGetParamsOs = "linux"
+	ListComputerSkusApiV1ComputerSkusGetParamsOsMacos ListComputerSkusApiV1ComputerSkusGetParamsOs = "macos"
 )
 
-// Valid indicates whether the value is a known member of the ListComputerSkusApiV1ComputerRunsSkusGetParamsOs enum.
-func (e ListComputerSkusApiV1ComputerRunsSkusGetParamsOs) Valid() bool {
+// Valid indicates whether the value is a known member of the ListComputerSkusApiV1ComputerSkusGetParamsOs enum.
+func (e ListComputerSkusApiV1ComputerSkusGetParamsOs) Valid() bool {
 	switch e {
-	case ListComputerSkusApiV1ComputerRunsSkusGetParamsOsLinux:
+	case ListComputerSkusApiV1ComputerSkusGetParamsOsLinux:
 		return true
-	case ListComputerSkusApiV1ComputerRunsSkusGetParamsOsMacos:
+	case ListComputerSkusApiV1ComputerSkusGetParamsOsMacos:
 		return true
 	default:
 		return false
@@ -11210,7 +11210,7 @@ type ComputerRunCreate struct {
 	// Labels Persistent computers only: up to 16 labels, each key and value 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit. The persistent list filters on them.
 	Labels *map[string]interface{} `json:"labels,omitempty"`
 
-	// Name Persistent computers only: a name unique among the organization's live computers, which start, get, stop and delete take in place of the ID. 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit, not a UUID, and not persistent, skus or snapshots. Refused with computer_name_taken when a live computer has it; a delete frees it.
+	// Name Persistent computers only: a name unique among the organization's live computers, which start, get, stop and delete take in place of the ID. 1-64 letters, digits, '.', '_' or '-', starting with a letter or digit, not a UUID, and not persistent or snapshots. Refused with computer_name_taken when a live computer has it; a delete frees it.
 	Name *string             `json:"name,omitempty"`
 	Os   ComputerRunCreateOs `json:"os"`
 
@@ -11243,7 +11243,7 @@ type ComputerRunCreate struct {
 	// configuration.
 	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
 
-	// Sku macOS only: place the computer only on a host of this SKU, one GET /computers/skus lists. Its guest gets that SKU's memory and vCPU. Refused with sku_unsupported, whose skus lists the ones served, when no host serves it, and with sku_unavailable when none that could run this computer is up. A persistent computer keeps its SKU on every later start. Omit to place it on any host, preferring smaller ones.
+	// Sku macOS only: place the computer only on a host of this SKU, one GET /api/v1/computer-skus lists. Its guest gets that SKU's memory and vCPU. Refused with sku_unsupported, whose skus lists the ones served, when no host serves it, and with sku_unavailable when none that could run this computer is up. A persistent computer keeps its SKU on every later start. Omit to place it on any host, preferring smaller ones.
 	Sku *string `json:"sku,omitempty"`
 
 	// TimeoutSeconds Lifetime in seconds from creation, 60-345600; one past the service's current lifetime ceiling is refused with lifetime_unsupported, whose max_timeout_seconds names the longest it serves. A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 360, so one shorter than 540 is refused with invalid_request, whose min_timeout_seconds names that minimum. Omit for the default 7200.
@@ -17286,14 +17286,6 @@ type ListComputerRunsApiV1ComputerRunsGetParams struct {
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
-// ListComputerSkusApiV1ComputerRunsSkusGetParams defines parameters for ListComputerSkusApiV1ComputerRunsSkusGet.
-type ListComputerSkusApiV1ComputerRunsSkusGetParams struct {
-	Os *ListComputerSkusApiV1ComputerRunsSkusGetParamsOs `form:"os,omitempty" json:"os,omitempty"`
-}
-
-// ListComputerSkusApiV1ComputerRunsSkusGetParamsOs defines parameters for ListComputerSkusApiV1ComputerRunsSkusGet.
-type ListComputerSkusApiV1ComputerRunsSkusGetParamsOs string
-
 // GetComputerHostingApiV1ComputerRunsComputerSessionIdHostingGetParams defines parameters for GetComputerHostingApiV1ComputerRunsComputerSessionIdHostingGet.
 type GetComputerHostingApiV1ComputerRunsComputerSessionIdHostingGetParams struct {
 	LaunchValues   *bool `form:"launch_values,omitempty" json:"launch_values,omitempty"`
@@ -17316,6 +17308,14 @@ type GetComputerRelatedSessionsApiV1ComputerRunsComputerSessionIdSessionsGetPara
 	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
+
+// ListComputerSkusApiV1ComputerSkusGetParams defines parameters for ListComputerSkusApiV1ComputerSkusGet.
+type ListComputerSkusApiV1ComputerSkusGetParams struct {
+	Os *ListComputerSkusApiV1ComputerSkusGetParamsOs `form:"os,omitempty" json:"os,omitempty"`
+}
+
+// ListComputerSkusApiV1ComputerSkusGetParamsOs defines parameters for ListComputerSkusApiV1ComputerSkusGet.
+type ListComputerSkusApiV1ComputerSkusGetParamsOs string
 
 // ListOrganizationMembersApiV1EntityOrgsMembersGetParams defines parameters for ListOrganizationMembersApiV1EntityOrgsMembersGet.
 type ListOrganizationMembersApiV1EntityOrgsMembersGetParams struct {
