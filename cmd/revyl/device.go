@@ -3924,8 +3924,10 @@ method, status, timing and URL on iOS and Android; method, status, outcome,
 origin and route on Web. A Web route keeps the path's literal segments and
 replaces IDs, UUIDs, emails and tokens with :id, :uuid, :email, :token or
 :segment, and never shows the query or fragment; a session on an older worker
-shows its redacted route pattern and no method. Android captures a debuggable
-app launched with the session. Use --no-follow for a single snapshot.`,
+shows its redacted route pattern and no method. A Web request that fails or is
+blocked before a response gets a row with outcome failed or blocked. Android
+captures a debuggable app launched with the session. Use --no-follow for a
+single snapshot; on Web it shows the newest 100 requests, oldest first.`,
 	Example: `  revyl device requests
   revyl device requests --no-follow
   revyl device requests --interval 5s --json
@@ -3974,7 +3976,12 @@ app launched with the session. Use --no-follow for a single snapshot.`,
 		}
 
 		for {
-			resp, pollErr := pollRequestsWithRetry(ctx, mgr, session, cursor, 100, 262144)
+			resp, pollErr := pollRequestsWithRetry(ctx, func() (*devicesession.NetworkPollResponse, error) {
+				if !follow && platform == "web" {
+					return mgr.ReadNewestWebRequestsOnSession(ctx, session, 100)
+				}
+				return mgr.PollNetworkRequestsOnSession(ctx, session, cursor, 100, 262144)
+			})
 			if pollErr != nil {
 				if ctx.Err() != nil {
 					return nil
@@ -4178,11 +4185,7 @@ func pollPerfWithRetry(
 
 func pollRequestsWithRetry(
 	ctx context.Context,
-	mgr *devicesession.DeviceSessionManager,
-	session *devicesession.DeviceSession,
-	cursor string,
-	limit int,
-	maxBytes int,
+	poll func() (*devicesession.NetworkPollResponse, error),
 ) (*devicesession.NetworkPollResponse, error) {
 	backoffs := []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second}
 	var lastErr error
@@ -4190,7 +4193,7 @@ func pollRequestsWithRetry(
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		resp, err := mgr.PollNetworkRequestsOnSession(ctx, session, cursor, limit, maxBytes)
+		resp, err := poll()
 		if err == nil {
 			return resp, nil
 		}

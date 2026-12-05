@@ -4242,28 +4242,7 @@ func (m *DeviceSessionManager) PollNetworkRequestsOnSession(ctx context.Context,
 		if err != nil || startCursor < 0 || limit < 1 || limit > runtimeSummaryPageMaxEntries {
 			return nil, fmt.Errorf("web requests polls require a nonnegative cursor and a limit from 1 to %d", runtimeSummaryPageMaxEntries)
 		}
-		requests := &api.RuntimeSummaryPage{Entries: []api.RuntimeLiveSummary{}, NextCursor: startCursor}
-		for range webRequestPollMaxPages {
-			page, err := m.pollRuntimeSummaries(ctx, session, "requests", strconv.FormatInt(requests.NextCursor, 10), runtimeSummaryPageMaxEntries)
-			if err != nil {
-				return nil, err
-			}
-			requests.DroppedBeforeCursor = requests.DroppedBeforeCursor || page.DroppedBeforeCursor
-			requests.NextCursor = page.NextCursor
-			for _, entry := range page.Entries {
-				if len(requests.Entries) == limit {
-					break
-				}
-				requests.NextCursor = entry.Sequence
-				if entry.Kind == "request" {
-					requests.Entries = append(requests.Entries, entry)
-				}
-			}
-			if len(requests.Entries) == limit || len(page.Entries) < runtimeSummaryPageMaxEntries {
-				break
-			}
-		}
-		return &NetworkPollResponse{Success: true, Platform: "web", SessionID: session.SessionID, NextCursor: strconv.FormatInt(requests.NextCursor, 10), CaptureRunning: true, RuntimeSummary: requests}, nil
+		return m.readWebRequests(ctx, session, startCursor, limit, false)
 	}
 	path := fmt.Sprintf(
 		"/network_requests?cursor=%s&limit=%d&max_bytes=%d",
@@ -4282,12 +4261,60 @@ func (m *DeviceSessionManager) PollNetworkRequestsOnSession(ctx context.Context,
 	return &result, nil
 }
 
+// ReadNewestWebRequestsOnSession reads a Web session's whole retained request
+// feed once and returns its newest limit request entries, oldest first.
+// DroppedBeforeCursor is true when older entries were left out.
+func (m *DeviceSessionManager) ReadNewestWebRequestsOnSession(ctx context.Context, session *DeviceSession, limit int) (*NetworkPollResponse, error) {
+	if session.Platform != "web" || limit < 1 || limit > runtimeSummaryPageMaxEntries {
+		return nil, fmt.Errorf("newest web requests reads require a Web session and a limit from 1 to %d", runtimeSummaryPageMaxEntries)
+	}
+	return m.readWebRequests(ctx, session, 0, limit, true)
+}
+
+func (m *DeviceSessionManager) readWebRequests(ctx context.Context, session *DeviceSession, startCursor int64, limit int, newest bool) (*NetworkPollResponse, error) {
+	requests := &api.RuntimeSummaryPage{Entries: []api.RuntimeLiveSummary{}, NextCursor: startCursor}
+	full := func() bool { return !newest && len(requests.Entries) == limit }
+	maxPages := webRequestPollMaxPages
+	if newest {
+		maxPages = webRequestNewestReadMaxPages
+	}
+	for range maxPages {
+		page, err := m.pollRuntimeSummaries(ctx, session, "requests", strconv.FormatInt(requests.NextCursor, 10), runtimeSummaryPageMaxEntries)
+		if err != nil {
+			return nil, err
+		}
+		requests.DroppedBeforeCursor = requests.DroppedBeforeCursor || page.DroppedBeforeCursor
+		requests.NextCursor = page.NextCursor
+		for _, entry := range page.Entries {
+			if full() {
+				break
+			}
+			requests.NextCursor = entry.Sequence
+			if entry.Kind == "request" {
+				requests.Entries = append(requests.Entries, entry)
+			}
+		}
+		if full() || len(page.Entries) < runtimeSummaryPageMaxEntries {
+			break
+		}
+	}
+	if excess := len(requests.Entries) - limit; excess > 0 {
+		requests.Entries = append([]api.RuntimeLiveSummary{}, requests.Entries[excess:]...)
+		requests.DroppedBeforeCursor = true
+	}
+	return &NetworkPollResponse{Success: true, Platform: "web", SessionID: session.SessionID, NextCursor: strconv.FormatInt(requests.NextCursor, 10), CaptureRunning: true, RuntimeSummary: requests}, nil
+}
+
 const runtimeSummaryPageMaxEntries = 100
 
 // webRequestPollMaxPages bounds one Web request poll to three pages of
 // summaries, more than the 256 the Web worker keeps, so a poll reads the whole
 // feed captured when it started.
 const webRequestPollMaxPages = 3
+
+// webRequestNewestReadMaxPages bounds a newest-first read, which keeps reading
+// until a short page so summaries the page adds during the read still count.
+const webRequestNewestReadMaxPages = 10
 
 func (m *DeviceSessionManager) pollRuntimeSummaries(ctx context.Context, session *DeviceSession, action, cursor string, limit int) (*api.RuntimeSummaryPage, error) {
 	var page api.RuntimeSummaryPage

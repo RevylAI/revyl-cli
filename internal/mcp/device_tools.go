@@ -594,7 +594,7 @@ func (s *Server) registerDeviceTools() {
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "poll_network_requests",
-		Description: "Poll live network requests from an active iOS, Android, or Web device session. Returns incremental request rows since the last cursor; on Android, rows come from a debuggable app launched with the session, and capture_running is false otherwise; on Web, runtime_summary holds only request entries with their method, status, outcome, origin, redacted route_pattern and route_template, the path with IDs, UUIDs, emails and tokens replaced by :id, :uuid, :email, :token or :segment and never the query; a session on an older worker omits method and route_template. Use with cursor=\"0\" for the first call, then pass next_cursor from the response for subsequent calls.",
+		Description: "Poll live network requests from an active iOS, Android, or Web device session. Returns incremental request rows since the last cursor; on Android, rows come from a debuggable app launched with the session, and capture_running is false otherwise; on Web, runtime_summary holds only request entries with their method, status, outcome, origin, redacted route_pattern and route_template, the path with IDs, UUIDs, emails and tokens replaced by :id, :uuid, :email, :token or :segment and never the query; a request that never gets a response ends with a failed or blocked entry; a session on an older worker omits method and route_template. Use with cursor=\"0\" for the first call, then pass next_cursor from the response for subsequent calls.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:        "Poll Network Requests",
 			ReadOnlyHint: true,
