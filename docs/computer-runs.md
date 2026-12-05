@@ -254,6 +254,26 @@ once with "a password is required".
 `/opt/homebrew/sbin`, and `computer` owns `/opt/homebrew`, so
 `revyl computer exec "$C1" -- brew install hello` works without `sudo`.
 
+Git saves no credentials by default. Xcode's and Homebrew's git normally keep
+HTTPS credentials in the login keychain through the `osxkeychain` helper. Once
+that keychain is locked, the helper waits on a password dialog that an `exec`
+command has no one to answer, so `git fetch` or `swift package resolve` stops.
+A computer from a current image sets an empty `credential.helper` in
+`/etc/gitconfig` and `/opt/homebrew/etc/gitconfig`, so git asks no helper and a
+fetch that needs a credential fails at once. Pass the token with each command,
+or pick a helper that shows no dialog:
+
+```bash
+revyl computer exec "$C1" -- git config --global credential.helper store
+```
+
+`store` keeps the token in plain text in `.git-credentials` under `HOME`, so it
+stays on a persistent computer's disk and in its snapshots. A persistent
+computer whose disk was saved before this default keeps the keychain helper;
+`git config --global credential.helper ''` turns it off there. Other commands
+that read a locked login keychain, such as `security find-generic-password` or
+`codesign` with a keychain identity, show the same dialog and wait.
+
 A Terminal opened on the desktop uses the same account but its login home is
 `/Users/computer`. It does not inherit an `exec` process's environment or working
 directory. To use the same files from that Terminal, run
