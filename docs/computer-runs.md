@@ -506,7 +506,8 @@ saved disk (start it again), `host_start_failed` when its Mac couldn't start
 it for another reason (start it again), `control_plane_failed` when Revyl
 couldn't connect to the computer its Mac started (start it again), or
 `retried` when Revyl started the computer again in a new run in its place, so
-the computer itself is fine. A run that went active and then failed reads
+the computer itself is fine; `list` and the Sessions page leave such a run out
+and show only the run that replaced it. A run that went active and then failed reads
 `host_unavailable` when its Mac stopped answering, `vm_exited` when the
 computer's virtual machine stopped on its own, `lazy_source_unavailable`
 when its Mac was still loading the saved disk and couldn't reach storage for
@@ -556,10 +557,11 @@ processes don't survive a stop, so a start is a cold boot. `start` takes
 `--display` and `--timeout` (9m up to the server's cap, 72h today; default 2h) for the new run, as create
 does, and `--wait` with `--wait-timeout` (default 20m, 1s to 30m); a computer
 still starting at that timeout exits 124 and keeps starting. A start goes to
-the Mac that holds the save while it is online, and waits like a create when
-that Mac is busy. When that Mac is offline, a save that is off host starts on
-another Mac, which takes longer because the disk is restored first; a save still
-only on its host can't start (`saved_disk_unavailable`). If a start never
+the Mac that holds the save while it is online. When that Mac is offline or
+already runs another computer, a save that is off host starts on another Mac at
+once, which takes longer because the disk is restored first; a save still only
+on its host waits like a create for that Mac, and can't start while it is
+offline (`saved_disk_unavailable`). If a start never
 becomes active, the computer is stopped again with its disk unchanged and
 `start --wait` exits 1. Starting a computer that is already starting or running
 returns its current state. A start counts against your device slots and
@@ -675,7 +677,9 @@ again by name answers `inaccessible`.
 `create --from-snapshot S1` (an ID or name) creates a new persistent Revyl
 computer whose disk starts as the snapshot's. It implies `--persistent` and
 gets its own ID. Create as many
-computers from one snapshot as you need; each is independent. When the new
+computers from one snapshot as you need; each is independent. A new computer
+prefers the Mac that saved the snapshot, except while the snapshot's source
+computer is starting or running there, which keeps that Mac. When the new
 computer lands on another Mac than the one that saved the snapshot, its disk is
 restored first and becoming active can take several minutes, longer than
 create's default 2m `--wait-timeout`; a create still starting at its timeout
