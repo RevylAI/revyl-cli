@@ -438,6 +438,10 @@ commands exactly.
 Non-JSON `list` output is one tab-separated row per thread: thread id,
 severity, status, `created_at`, first body line. Normal CLI listing is scoped
 to the selected session; proof-runtime credentials are confined to their SCM
-review and include earlier pushes of the same pull request. `get
+review and include earlier pushes of the same pull request. Without
+`--session-id`, when `get`, `reply`, `resolve`, `dismiss`, `reopen`, or
+`severity` names a thread that a session other than the active one captured,
+the command says so on stderr and acts in the thread's own scope instead of
+failing with `Thread not found`. An explicit `--session-id` stays strict. `get
 --screenshot-out` downloads the thread's pinned observation screenshot for
 then-vs-now comparison on re-runs.

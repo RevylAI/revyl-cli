@@ -214,7 +214,8 @@ func resolveReportAnnotationScopeSessionID(cmd *cobra.Command, appInput string) 
 }
 
 // resolveReportAnnotationApp resolves the app the Atlas annotation endpoints
-// require. --app wins; otherwise the session's report supplies the app name.
+// require. --app wins; otherwise the session's report supplies the app id, or
+// its name from a backend that does not return the id.
 func resolveReportAnnotationApp(cmd *cobra.Command, client *api.Client, appInput, sessionID string) (*api.App, error) {
 	if strings.TrimSpace(appInput) != "" {
 		return resolveAtlasApp(cmd, client, strings.TrimSpace(appInput))
@@ -223,10 +224,32 @@ func resolveReportAnnotationApp(cmd *cobra.Command, client *api.Client, appInput
 	if err != nil {
 		return nil, fmt.Errorf("resolve app for session %s (pass --app to provide it directly): %w", sessionID, err)
 	}
+	if envelope.Report != nil && strings.TrimSpace(stringValue(envelope.Report.AppId)) != "" {
+		return &api.App{ID: strings.TrimSpace(*envelope.Report.AppId), Name: stringValue(envelope.Report.AppName)}, nil
+	}
 	if envelope.Report == nil || strings.TrimSpace(stringValue(envelope.Report.AppName)) == "" {
 		return nil, fmt.Errorf("session %s has no app context yet; pass --app <name-or-id>", sessionID)
 	}
 	return resolveAtlasApp(cmd, client, strings.TrimSpace(*envelope.Report.AppName))
+}
+
+// readReportAnnotationThread reads a thread in the session's scope. When the
+// session is the implicitly chosen active one and the thread belongs to
+// another session, it falls back to the thread's own scope; an explicit
+// --session-id stays strict. It returns the session scope that later calls on
+// the thread must use.
+func readReportAnnotationThread(cmd *cobra.Command, client *api.Client, appID, threadID, sessionID string) (*api.AtlasAnnotationThreadResponse, string, error) {
+	result, err := client.GetAtlasAnnotationThreadForSession(cmd.Context(), appID, threadID, sessionID)
+	explicitSessionID, _ := cmd.Flags().GetString("session-id")
+	if err == nil || sessionID == "" || strings.TrimSpace(explicitSessionID) != "" || !isNotFoundResponse(err) {
+		return result, sessionID, err
+	}
+	result, unscopedErr := client.GetAtlasAnnotationThreadForSession(cmd.Context(), appID, threadID, "")
+	if unscopedErr != nil {
+		return nil, "", err
+	}
+	cmd.PrintErrf("Thread %s is not from the active session %s; using the thread's own session scope\n", threadID, sessionID)
+	return result, "", nil
 }
 
 func resolveReportAnnotationRole(role string) (*api.AtlasSessionGroundedAnnotationThreadCreateRequestScreenshotRole, error) {
@@ -553,7 +576,7 @@ func newReportAnnotationsGetCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			result, err := client.GetAtlasAnnotationThreadForSession(cmd.Context(), app.ID, args[0], sessionID)
+			result, sessionID, err := readReportAnnotationThread(cmd, client, app.ID, args[0], sessionID)
 			if err != nil {
 				return err
 			}
@@ -625,6 +648,9 @@ func newReportAnnotationsReplyCommand() *cobra.Command {
 			if err != nil {
 				return reportAnnotationMutationError(cmd, requestID, err)
 			}
+			if _, sessionID, err = readReportAnnotationThread(cmd, client, app.ID, args[0], sessionID); err != nil {
+				return reportAnnotationMutationError(cmd, requestID, err)
+			}
 			attachmentIDs, attachmentIDStrings, err := uploadAnnotationAttachments(cmd.Context(), client, app.ID, requestID, attachments)
 			if err != nil {
 				return annotationMutationErrorWithAttachments(cmd, requestID, attachmentIDStrings, err)
@@ -671,13 +697,13 @@ func newReportAnnotationsStatusCommand(action string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			version := expectedVersion
-			if !cmd.Flags().Changed("expected-version") {
-				current, err := client.GetAtlasAnnotationThreadForSession(cmd.Context(), app.ID, args[0], sessionID)
-				if err != nil {
-					return err
-				}
-				version = current.Thread.Version
+			current, sessionID, err := readReportAnnotationThread(cmd, client, app.ID, args[0], sessionID)
+			if err != nil {
+				return err
+			}
+			version := current.Thread.Version
+			if cmd.Flags().Changed("expected-version") {
+				version = expectedVersion
 			}
 			result, err := client.ChangeAtlasAnnotationStatusForSession(cmd.Context(), app.ID, args[0], sessionID, action, &api.AtlasAnnotationStatusChangeRequest{ExpectedVersion: version})
 			if err != nil {
@@ -719,13 +745,13 @@ func newReportAnnotationsSeverityCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			version := expectedVersion
-			if !cmd.Flags().Changed("expected-version") {
-				current, err := client.GetAtlasAnnotationThreadForSession(cmd.Context(), app.ID, args[0], sessionID)
-				if err != nil {
-					return err
-				}
-				version = current.Thread.Version
+			current, sessionID, err := readReportAnnotationThread(cmd, client, app.ID, args[0], sessionID)
+			if err != nil {
+				return err
+			}
+			version := current.Thread.Version
+			if cmd.Flags().Changed("expected-version") {
+				version = expectedVersion
 			}
 			result, err := client.SetAtlasAnnotationSeverityForSession(cmd.Context(), app.ID, args[0], sessionID, &api.AtlasAnnotationSeverityChangeRequest{
 				ExpectedVersion: version,

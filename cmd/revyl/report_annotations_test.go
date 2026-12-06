@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -411,5 +412,143 @@ func TestWriteReportAnnotationPreviewUsesThreadEvidenceBeforeProjection(t *testi
 	}
 	if info, err := os.Stat(outputPath); err != nil || info.Size() == 0 {
 		t.Fatalf("preview file = %#v, err = %v", info, err)
+	}
+}
+
+const reportAnnotationActiveSessionID = "a1a1a1a1-1111-4111-8111-111111111111"
+
+type reportAnnotationScopeBackend struct {
+	threadSessionID string
+	mutationScopes  []string
+}
+
+func (backend *reportAnnotationScopeBackend) serve(t *testing.T) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		requestedSessionID := request.URL.Query().Get("session_id")
+		response.Header().Set("Content-Type", "application/json")
+		switch {
+		case request.URL.Path == "/api/v1/entity/users/get_user_uuid":
+			_, _ = response.Write([]byte(`{"user_id":"user-1","org_id":"org-1","email":"test@example.com"}`))
+		case request.URL.Path == "/api/v1/execution/device-sessions/active":
+			_, _ = response.Write([]byte(`{"org_id":"org-1","sessions":[{"id":"` + reportAnnotationActiveSessionID + `","org_id":"org-1","platform":"ios","source":"cli","status":"running","workflow_run_id":"run-1","user_email":"test@example.com","created_at":"2026-12-06T00:00:00Z","started_at":"2026-12-06T00:00:00Z"}]}`))
+		case strings.HasPrefix(request.URL.Path, "/api/v1/reports-v3/reports/by-session/") && strings.HasSuffix(request.URL.Path, "/context"):
+			_, _ = response.Write([]byte(`{"app_id":"app-1","app_name":"Shared App Name"}`))
+		case request.URL.Path == "/api/v1/atlas/v2/apps/app-1/annotation-threads/thread-1":
+			if requestedSessionID != "" && requestedSessionID != backend.threadSessionID {
+				response.WriteHeader(http.StatusNotFound)
+				_, _ = response.Write([]byte(`{"detail":"Thread not found"}`))
+				return
+			}
+			_, _ = response.Write([]byte(`{"thread":{"id":"thread-1","app_id":"app-1","version":3}}`))
+		case request.Method == http.MethodPost && request.URL.Path == "/api/v1/atlas/v2/apps/app-1/annotation-threads/thread-1/resolve":
+			backend.mutationScopes = append(backend.mutationScopes, requestedSessionID)
+			_, _ = response.Write([]byte(`{"thread":{"id":"thread-1","app_id":"app-1","version":4,"status":"resolved"}}`))
+		case request.Method == http.MethodPost && request.URL.Path == "/api/v1/atlas/v2/apps/app-1/annotation-threads/thread-1/replies":
+			backend.mutationScopes = append(backend.mutationScopes, requestedSessionID)
+			response.WriteHeader(http.StatusCreated)
+			_, _ = response.Write([]byte(`{"comment":{"id":"comment-1","body":"Fixed"},"thread_last_activity_at":"2026-12-05T00:00:00Z","idempotent_replay":false}`))
+		default:
+			t.Errorf("unexpected request %s %s", request.Method, request.URL.String())
+			http.NotFound(response, request)
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("REVYL_API_KEY", "test-key")
+	t.Setenv("REVYL_BACKEND_URL", server.URL)
+	t.Setenv(sessionIDEnvVar, "")
+	dir := t.TempDir()
+	withWorkingDirectory(t, dir)
+	cache := `{"active":0,"next_index":1,"org_id":"org-1","user_email":"test@example.com","sessions":[{"index":0,"session_id":"` + reportAnnotationActiveSessionID + `","workflow_run_id":"run-1","platform":"ios","started_at":"2026-12-06T00:00:00Z"}]}`
+	if err := os.MkdirAll(filepath.Join(dir, ".revyl"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".revyl", "device-sessions.json"), []byte(cache), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runReportAnnotationsCommand(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	command := newReportAnnotationsCommand()
+	command.SetContext(context.Background())
+	command.SetArgs(args)
+	var stdout, stderr bytes.Buffer
+	command.SetOut(&stdout)
+	command.SetErr(&stderr)
+	err := command.Execute()
+	return stdout.String() + stderr.String(), err
+}
+
+func TestReportAnnotationsResolveFromActiveSessionFallsBackToThreadScope(t *testing.T) {
+	backend := &reportAnnotationScopeBackend{threadSessionID: "earlier-session"}
+	backend.serve(t)
+
+	output, err := runReportAnnotationsCommand(t, "resolve", "thread-1", "--json")
+
+	if err != nil {
+		t.Fatalf("resolve failed: %v\n%s", err, output)
+	}
+	if len(backend.mutationScopes) != 1 || backend.mutationScopes[0] != "" {
+		t.Fatalf("resolve session scopes = %q, want one unscoped resolve", backend.mutationScopes)
+	}
+	if !strings.Contains(output, "using the thread's own session scope") {
+		t.Fatalf("output does not explain the scope fallback:\n%s", output)
+	}
+}
+
+func TestReportAnnotationsReplyFromActiveSessionWritesOnceAndSucceeds(t *testing.T) {
+	backend := &reportAnnotationScopeBackend{threadSessionID: "earlier-session"}
+	backend.serve(t)
+
+	output, err := runReportAnnotationsCommand(t, "reply", "thread-1", "--body", "Fixed", "--json")
+
+	if err != nil {
+		t.Fatalf("reply failed: %v\n%s", err, output)
+	}
+	if len(backend.mutationScopes) != 1 || backend.mutationScopes[0] != "" {
+		t.Fatalf("reply session scopes = %q, want one unscoped reply", backend.mutationScopes)
+	}
+	if !strings.Contains(output, `"comment-1"`) || !strings.Contains(output, `"thread-1"`) {
+		t.Fatalf("reply output lacks the comment and thread:\n%s", output)
+	}
+}
+
+func TestReportAnnotationsWithExplicitSessionStayStrictForAnotherSessionsThread(t *testing.T) {
+	for _, args := range [][]string{
+		{"resolve", "thread-1", "--session-id", "session-1", "--json"},
+		{"reply", "thread-1", "--session-id", "session-1", "--body", "Fixed", "--json"},
+	} {
+		t.Run(args[0], func(t *testing.T) {
+			backend := &reportAnnotationScopeBackend{threadSessionID: "earlier-session"}
+			backend.serve(t)
+
+			output, err := runReportAnnotationsCommand(t, args...)
+
+			if err == nil || !strings.Contains(err.Error(), "Thread not found") {
+				t.Fatalf("%s error = %v, want Thread not found\n%s", args[0], err, output)
+			}
+			if len(backend.mutationScopes) != 0 {
+				t.Fatalf("%s wrote %d times, want none", args[0], len(backend.mutationScopes))
+			}
+		})
+	}
+}
+
+func TestReportAnnotationsResolveKeepsSessionScopeForThreadInSession(t *testing.T) {
+	backend := &reportAnnotationScopeBackend{threadSessionID: "session-1"}
+	backend.serve(t)
+
+	output, err := runReportAnnotationsCommand(t, "resolve", "thread-1", "--session-id", "session-1", "--json")
+
+	if err != nil {
+		t.Fatalf("resolve failed: %v\n%s", err, output)
+	}
+	if len(backend.mutationScopes) != 1 || backend.mutationScopes[0] != "session-1" {
+		t.Fatalf("resolve session scopes = %q, want session-1", backend.mutationScopes)
+	}
+	if strings.Contains(output, "own session scope") {
+		t.Fatalf("in-session resolve should not fall back:\n%s", output)
 	}
 }
