@@ -184,26 +184,37 @@ command agent
 command agent proof --all-branches --branch= --build-id= --build-selection= --no-wait --platform= --prompt= --prompt-file= --timeout=
 command agent status
 command agent cancel
+command agent run --conversation-id= --idempotency-key= --input= --inputs-file= --max-duration= --no-wait --prompt= --prompt-file= --repository-branch= --repository-commit-sha= --repository-url= --template= --wait-timeout=
+command agent wait --children --wait-timeout=
+command agent get
+command agent list --agent-run-status= --conversation-id= --cursor= --limit= --parent-agent-run-id= --root-agent-run-id= --template=
+command agent stop
+command agent resources --conversation-id= --cursor= --limit= --only-active --only-this-run --resource-type=
+command agent evidence
+command agent templates
 command automation
-command automation create --action-type= --description= --name= --no-enable --test=
+command automation create --action-type= --description= --name= --no-enable --prompt= --prompt-file= --repository-branch= --repository-url= --run-as= --tag= --test=
 command automation get
-command automation list --cursor= --limit= --only-disabled --only-enabled --search= --trigger-type=
-command automation update --action-type= --description= --name= --test=
+command automation list --cursor= --limit= --only-disabled --only-enabled --only-pinned --search= --tag= --trigger-type=
+command automation update --action-type= --add-tag= --description= --name= --no-repository --prompt= --prompt-file= --remove-tag= --repository-branch= --repository-url= --run-as= --test=
 command automation enable
 command automation disable
+command automation pin
+command automation unpin
 command automation delete --yes
 command automation apply
 command automation trigger
-command automation trigger add --cron= --pull-request-author= --pull-request-base-branch= --pull-request-label= --pull-request-repository= --timezone= --trigger-type=
+command automation trigger add --cron= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --pull-request-author= --pull-request-base-branch= --pull-request-label= --pull-request-repository= --request-body-contains= --request-body-excludes= --request-body-matches= --timezone= --trigger-type=
 command automation trigger get
-command automation trigger update --cron= --pull-request-author= --pull-request-base-branch= --pull-request-label= --pull-request-repository= --remove-filter= --timezone=
+command automation trigger update --cron= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --no-group-events --pull-request-author= --pull-request-base-branch= --pull-request-label= --pull-request-repository= --remove-filter= --request-body-contains= --request-body-excludes= --request-body-matches= --timezone=
 command automation trigger remove
 command automation trigger rotate-incoming-webhook-url
 command automation run
 command automation run start --idempotency-key= --no-wait --wait-timeout=
 command automation run wait --wait-timeout=
 command automation run get
-command automation run list --automation= --automation-trigger-id= --cursor= --limit= --produced-test-execution-id= --run-status= --trigger-type=
+command automation run list --automation= --automation-trigger-id= --cursor= --limit= --produced-agent-run-id= --produced-test-execution-id= --run-status= --trigger-type=
+command automation run close-event-collection
 command automation run cancel
 command automation trigger-types
 command automation action-types
@@ -227,13 +238,14 @@ command global
 command global launch-var
 command global launch-var list --show-values
 command global launch-var get --reveal
-command global launch-var create --description= --readable-by-automated-runs --secret
-command global launch-var update --description= --key= --readable-by-automated-runs --secret --value=
+command global launch-var usage
+command global launch-var create --description= --readable-by-automated-runs --secret --stdin
+command global launch-var update --description= --key= --readable-by-automated-runs --secret --stdin --value=
 command global launch-var delete --force
 command global var
 command global var list
 command global var get --reveal
-command global var set --no-secret --readable-by-automated-runs --secret
+command global var set --no-secret --readable-by-automated-runs --secret --stdin
 command global var delete
 command sync --apps --bootstrap --dry-run --interactive --non-interactive --prune --skip-hotreload-check --skip-import --tests --workflow=
 command module
@@ -292,8 +304,8 @@ command setup check-url --json --timeout=
 command setup report --json --outcome= --platform= --reason=
 command upgrade --check --force --json --prerelease
 command device
-command device start --all-branches --app= --app-id= --app-link= --app-url= --appearance= --branch= --browser= --build-selection= --build-version-id= --commit= --computer= --cookies-file= --device --device-model= --device-name= --font-size= --inference= --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --locale= --no-inherited-launch-vars --no-open --open --orientation= --os-version= --platform= --session-profile= --timeout= --url= --viewport=
-command device stop --all --json --s= --session-id=
+command device start --all-branches --app= --app-id= --app-link= --app-url= --appearance= --bold-text --branch= --browser= --build-selection= --build-version-id= --commit= --computer= --cookies-file= --device --device-model= --device-name= --display-size= --fold-state= --font-size= --increase-contrast --inference= --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --locale= --no-inherited-launch-vars --no-open --open --orientation= --os-version= --platform= --reduce-motion --session-profile= --timeout= --url= --viewport=
+command device stop --all --json --s= --session-id= --wait
 command device screenshot --json --out= --s= --session-id=
 command device hierarchy --json --out= --s= --session-id=
 command device tap --json --s= --session-id= --target= --x= --y=
@@ -339,8 +351,13 @@ command device requests --follow --interval= --json --no-follow --s= --session-i
 command device logs --follow --interval= --json --no-follow --s= --session-id=
 command device push --badge= --body= --bundle-id= --json --s= --session-id= --title=
 command device push apns --s= --session-id=
+command device a11y
+command device a11y set --appearance= --bold-text --display-size= --font-size= --increase-contrast --json --reduce-motion --s= --session-id=
+command device a11y get --json --s= --session-id=
+command device a11y reset --json --s= --session-id=
 command device set-font-size --json --s= --session-id=
 command device set-appearance --json --s= --session-id=
+command device set-orientation --json --s= --session-id=
 command device set-fold-state --json --s= --session-id=
 command device permissions
 command device permissions set --bundle-id= --json --s= --session-id=
@@ -399,10 +416,10 @@ command computer instruction --engine=
 command computer validation --engine=
 command computer extract --engine=
 command computer inference --env
-command dev --app-id= --branch= --build --build-profile= --build-selection= --build-version-id= --computer= --context= --detach --device-runner= --force-hot-reload --json --launch-arg= --launch-arg-set= --launch-var= --no-build --no-inherited-launch-vars --no-open --open --platform= --port= --prewarm-timeout= --ready-timeout= --remote --seed-latest --session-profile= --timeout= --tunnel=
+command dev --app-id= --branch= --build --build-profile= --build-selection= --build-version-id= --computer= --context= --detach --device-runner= --force-hot-reload --json --launch-arg= --launch-arg-set= --launch-var= --no-build --no-inherited-launch-vars --no-open --open --platform= --port= --prewarm-timeout= --ready-timeout= --remote --seed-latest --session-profile= --timeout= --tunnel= --tunnel-port=
 command dev auth
 command dev auth refresh --json --s= --session-id=
-command dev start --app-id= --branch= --build --build-profile= --build-selection= --build-version-id= --computer= --detach --device-runner= --force-hot-reload --json --launch-arg= --launch-arg-set= --launch-var= --no-build --no-inherited-launch-vars --no-open --open --platform= --port= --prewarm-timeout= --ready-timeout= --remote --seed-latest --session-profile= --timeout= --tunnel=
+command dev start --app-id= --branch= --build --build-profile= --build-selection= --build-version-id= --computer= --detach --device-runner= --force-hot-reload --json --launch-arg= --launch-arg-set= --launch-var= --no-build --no-inherited-launch-vars --no-open --open --platform= --port= --prewarm-timeout= --ready-timeout= --remote --seed-latest --session-profile= --timeout= --tunnel= --tunnel-port=
 command dev rebuild --clean --json --timeout= --wait
 command dev status --timeout= --wait-ready
 command dev attach
@@ -420,9 +437,9 @@ command run trace --output=
 command run inspect --action-id= --field= --field-version= --grep= --limit= --offset= --section= --status= --step-id=
 command skill
 command skill list --all --installed --json
-command skill show --name=
+command skill show --name= --reference=
 command skill export --name= --output=
-command skill install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --name= --opencode --skill= --yes
+command skill install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --name= --no-agents-md --opencode --skill= --yes
 command skill revyl-cli
 command skill revyl-cli install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill revyl-cli-create
@@ -453,4 +470,4 @@ command skill revyl-mcp-analyze
 command skill revyl-mcp-analyze install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill revyl-mcp-dev-loop
 command skill revyl-mcp-dev-loop install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
-command skill update --global --json
+command skill update --consolidate --global --json --no-agents-md
