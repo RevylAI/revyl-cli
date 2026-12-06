@@ -92,6 +92,9 @@ var (
 	deviceSessionStateCheckDelay = 5 * time.Second
 	// A web stop takes about 7 seconds to confirm.
 	failedStartCleanupTimeout = 15 * time.Second
+	// The Web proxy answers 502 when its own retries run out against a runtime
+	// that is still coming up, so readiness retries 502 for this long.
+	webReadinessBadGatewayTolerance = 10 * time.Second
 )
 
 func boolPointer(value bool) *bool { return &value }
@@ -770,7 +773,7 @@ func (m *DeviceSessionManager) StartSession(
 		if profile.Runs() {
 			readyTimeout = time.Until(profileReadyDeadline)
 		}
-		frame, screenToken, err := m.waitForRuntimeReadyLocked(ctx, session, readyTimeout, opts.OnPhase)
+		frame, screenToken, err := m.waitForRuntimeReadyLocked(ctx, session, readyTimeout, opts.OnPhase, warn)
 		if err != nil {
 			if profile.Runs() {
 				if reason, ended := m.checkSessionStatusOnFailure(session); ended {
@@ -1181,13 +1184,15 @@ func readinessPollInterval(elapsed time.Duration) time.Duration {
 	return 2 * time.Second
 }
 
-func (m *DeviceSessionManager) waitForRuntimeReadyLocked(ctx context.Context, session *DeviceSession, timeout time.Duration, onPhase func(string)) ([]byte, string, error) {
+func (m *DeviceSessionManager) waitForRuntimeReadyLocked(ctx context.Context, session *DeviceSession, timeout time.Duration, onPhase func(string), warn func(string)) ([]byte, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if onPhase != nil {
 		onPhase("initializing")
 	}
 	pollStarted := time.Now()
+	var badGatewaySince time.Time
+	badGatewayNoticed := false
 	for {
 		frame, screenToken, err := m.readRuntimeReadyLocked(ctx, session)
 		if err == nil {
@@ -1197,7 +1202,23 @@ func (m *DeviceSessionManager) waitForRuntimeReadyLocked(ctx context.Context, se
 			return frame, screenToken, nil
 		}
 		var workerErr *WorkerHTTPError
-		if !errors.As(err, &workerErr) || workerErr.StatusCode != 503 {
+		if !errors.As(err, &workerErr) {
+			return nil, "", err
+		}
+		switch workerErr.StatusCode {
+		case http.StatusServiceUnavailable:
+			badGatewaySince = time.Time{}
+		case http.StatusBadGateway:
+			if badGatewaySince.IsZero() {
+				badGatewaySince = time.Now()
+				if !badGatewayNoticed {
+					badGatewayNoticed = true
+					warn(fmt.Sprintf("Web runtime answered HTTP 502; retrying for up to %v", webReadinessBadGatewayTolerance))
+				}
+			} else if failingFor := time.Since(badGatewaySince); failingFor >= webReadinessBadGatewayTolerance {
+				return nil, "", fmt.Errorf("web runtime kept answering HTTP 502 for %v: %w", failingFor.Round(time.Second), err)
+			}
+		default:
 			return nil, "", err
 		}
 		select {
