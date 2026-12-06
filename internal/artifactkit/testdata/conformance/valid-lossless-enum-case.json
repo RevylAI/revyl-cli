@@ -1,0 +1,64 @@
+{
+  "name": "valid-lossless-enum-case",
+  "expect": {
+    "status": "repaired",
+    "codes": [
+      "enum_value"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "valid-lossless-enum-case",
+        "title": "valid-lossless-enum-case",
+        "html": "<h1>Checkout keeps the keypad over Continue</h1>\n<rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" size=\"L\"></rv-screen>\n<rv-action do=\"file_issue\" ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\">File it</rv-action>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "repaired",
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 1
+    },
+    "frames": [
+      {
+        "id": "valid-lossless-enum-case",
+        "status": "repaired",
+        "html": "<h1>Checkout keeps the keypad over Continue</h1>\n<rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" size=\"l\"></rv-screen>\n<rv-action do=\"file_issue\" ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\">File it</rv-action>",
+        "diagnostics": [
+          {
+            "code": "enum_value",
+            "severity": "info",
+            "element": "rv-screen",
+            "attribute": "size",
+            "path": "rv-screen",
+            "line": 2,
+            "expected": [
+              "s",
+              "m",
+              "l",
+              "fill"
+            ],
+            "fix": {
+              "fidelity": "lossless",
+              "applied": true,
+              "replacement": "l"
+            },
+            "message": "rv-screen size=\"L\" rewritten to l"
+          }
+        ],
+        "evidence_used": [
+          "8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11"
+        ],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "No problems to fix."
+  }
+}

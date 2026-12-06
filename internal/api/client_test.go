@@ -538,6 +538,10 @@ func TestParseAPIErrorBodyRetainsStableTopLevelCode(t *testing.T) {
 }
 
 func TestParseAPIErrorBodyPreservesCLIUpgradeRequiredResponse(t *testing.T) {
+	previous := defaultVersion
+	defaultVersion = "0.2.128"
+	t.Cleanup(func() { defaultVersion = previous })
+
 	err := parseAPIErrorBody(http.StatusUpgradeRequired, []byte(`{
 		"code":"cli_upgrade_required",
 		"message":"This Revyl CLI version is no longer compatible. Run 'revyl upgrade' and retry."
@@ -1983,5 +1987,34 @@ func TestParseAPIErrorBodyLogsBodyForDebug(t *testing.T) {
 
 	if len(logged) != 1 || !strings.Contains(logged[0], "HTTP 422") || !strings.Contains(logged[0], `"field_path":"blocks[1].step_type"`) {
 		t.Fatalf("debug log = %q, want the status and the error body", logged)
+	}
+}
+
+func TestADevelopmentBuildRejectedForItsVersionIsToldWhyAndNotToUpgrade(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUpgradeRequired)
+		_, _ = w.Write([]byte(`{"code": "cli_upgrade_required", "message": "This Revyl CLI version is no longer supported; version 0.1.94 or later is required. Run 'revyl upgrade', or raise the Revyl CLI version pinned in CI, then retry."}`))
+	}))
+	defer server.Close()
+	for _, tc := range []struct {
+		version  string
+		devBuild bool
+	}{{"dev", true}, {"0.2.128", false}} {
+		t.Run(tc.version, func(t *testing.T) {
+			previous := defaultVersion
+			SetDefaultVersion(tc.version)
+			t.Cleanup(func() { SetDefaultVersion(previous) })
+
+			_, err := NewClientWithBaseURL("test-key", server.URL).GetArtifact(context.Background(), "11111111-1111-4111-8111-111111111111")
+
+			message := fmt.Sprint(err)
+			if tc.devBuild != strings.Contains(message, "development build") || tc.devBuild == strings.Contains(message, "Run 'revyl upgrade'") {
+				t.Fatalf("error for version %q = %q", tc.version, message)
+			}
+			if tc.devBuild && !strings.Contains(message, "make build") {
+				t.Fatalf("a development build is not told how to set its version: %q", message)
+			}
+		})
 	}
 }

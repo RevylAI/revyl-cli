@@ -239,6 +239,21 @@ func TestApplyAtlasRangeMatchesMapTimePicker(t *testing.T) {
 	if err := applyAtlasRange(cmd, &api.AtlasQuery{}, now); err == nil {
 		t.Fatal("combined --range with --since")
 	}
+	for _, test := range []struct {
+		value      string
+		wantRecent int
+		refused    bool
+	}{{"recent", 5, false}, {"7d", 0, true}} {
+		cmd := newAtlasGraphFamilyCommand("graph", runAtlasGraph)
+		if err := cmd.ParseFlags([]string{"--range", test.value, "--recent-build-limit", "5"}); err != nil {
+			t.Fatal(err)
+		}
+		query := api.AtlasQuery{RecentBuildLimit: 5}
+		err := applyAtlasRange(cmd, &query, now)
+		if (err != nil) != test.refused || (!test.refused && query.RecentBuildLimit != test.wantRecent) {
+			t.Fatalf("--range %s --recent-build-limit 5: query = %+v, err = %v", test.value, query, err)
+		}
+	}
 }
 
 func TestAtlasEdgeRunsRefusesLaunchFiltersBeforeCallingTheBackend(t *testing.T) {

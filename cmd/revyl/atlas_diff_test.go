@@ -14,7 +14,10 @@ import (
 	"github.com/revyl/cli/internal/api"
 )
 
-const atlasDiffTestApp = "11111111-1111-4111-8111-111111111111"
+const (
+	atlasDiffTestApp     = "11111111-1111-4111-8111-111111111111"
+	atlasDiffLatestBuild = "22222222-2222-4222-8222-222222222222"
+)
 
 func atlasDiffNode(id string, observations int) map[string]interface{} {
 	return map[string]interface{}{"id": id, "semantic_name": id, "product_area": "Area", "observation_count": float64(observations)}
@@ -51,6 +54,10 @@ func (b *atlasDiffBackend) serve(t *testing.T) *httptest.Server {
 			_ = json.NewEncoder(w).Encode(api.App{ID: atlasDiffTestApp, Name: "Fixture"})
 		case "/api/v1/apps/" + atlasDiffTestApp + "/builds":
 			_, _ = w.Write([]byte(`{"items":[],"total":0}`))
+		case "/api/v1/apps/resolve":
+			_ = json.NewEncoder(w).Encode(map[string]string{"build_var_id": atlasDiffTestApp, "version_id": atlasDiffLatestBuild, "resolution_status": "resolved"})
+		case "/api/v1/apps/builds/" + atlasDiffLatestBuild:
+			_ = json.NewEncoder(w).Encode(map[string]string{"id": atlasDiffLatestBuild, "version": "2.0.0"})
 		case "/api/v1/atlas/v2/apps/" + atlasDiffTestApp + "/graph":
 			b.mu.Lock()
 			b.graphs = append(b.graphs, r)
@@ -164,6 +171,31 @@ func TestAtlasScopeDiffSplitsScreensAndRelationshipsWithSideLaunchTermsOffArgv(t
 	}
 	if atlasBool(result["partial"]) || atlasString(result, "counts") != "observations" {
 		t.Fatalf("diff metadata = %v", result)
+	}
+}
+
+func TestAtlasScopeDiffListsScreensWithNoCaptureFromTheLatestBuild(t *testing.T) {
+	backend := &atlasDiffBackend{graph: func(r *http.Request) map[string]interface{} {
+		settings := atlasDiffNode("settings", 2)
+		settings["representative_observation_id"] = "33333333-3333-4333-8333-333333333333"
+		if r.URL.Query().Get("build_id") == atlasDiffLatestBuild {
+			return atlasDiffGraph(false, []map[string]interface{}{atlasDiffNode("home", 4)}, nil)
+		}
+		return atlasDiffGraph(false, []map[string]interface{}{atlasDiffNode("home", 9), settings}, nil)
+	}}
+	backend.serve(t)
+
+	result, err := runAtlasDiffCommand(t, "", "--b", "build=latest")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	onlyA := atlasMaps(atlasMap(atlasMap(result["screens"])["only_a"])["items"])
+	if len(onlyA) != 1 || atlasString(onlyA[0], "name") != "settings" || atlasString(onlyA[0], "observation_id") != "33333333-3333-4333-8333-333333333333" {
+		t.Fatalf("only_a = %v", onlyA)
+	}
+	if build := atlasString(atlasMap(atlasMap(result["b"])["terms"]), "build"); build != atlasDiffLatestBuild {
+		t.Fatalf("side b build = %q", build)
 	}
 }
 

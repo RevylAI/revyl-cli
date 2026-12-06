@@ -1,0 +1,58 @@
+{
+  "name": "invalid-literal-number",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "literal_number",
+      "narration"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-literal-number",
+        "title": "invalid-literal-number",
+        "html": "<p>We found 3 bugs in checkout</p>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "rejected",
+    "counts": {
+      "error": 1,
+      "warning": 1,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-literal-number",
+        "status": "rejected",
+        "html": "<p>We found 3 bugs in checkout</p>",
+        "diagnostics": [
+          {
+            "code": "literal_number",
+            "severity": "error",
+            "element": "p",
+            "path": "p",
+            "line": 1,
+            "suggestion": "bind it with <rv-value query=... field=...> or add inline-reason to the element",
+            "message": "literal 3 in \"We found 3 bugs in checkout\""
+          },
+          {
+            "code": "narration",
+            "severity": "warning",
+            "suggestion": "lead with the answer; let the evidence carry the rest",
+            "message": "narrates instead of answering: \"We found\""
+          }
+        ],
+        "evidence_used": [],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "2 problems to fix (1 error, 1 warning). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] literal_number (line 1 p): literal 3 in \"We found 3 bugs in checkout\" Suggestion: bind it with <rv-value query=... field=...> or add inline-reason to the element.\n2. [warning] narration: narrates instead of answering: \"We found\" Suggestion: lead with the answer; let the evidence carry the rest."
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "name": "taste-warnings",
+  "expect": {
+    "status": "pass",
+    "codes": [
+      "literal_color",
+      "gradient",
+      "type_sizes",
+      "small_text",
+      "all_caps",
+      "emoji",
+      "chart_count"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "taste-warnings",
+        "title": "taste-warnings",
+        "html": "<h1>Checkout passes on iOS 🎉</h1>\n<style>h1{color:#ff0000;background:linear-gradient(red,blue);text-transform:uppercase;font-size:10px}p{font-size:11px}h2{font-size:13px}h3{font-size:14px}li{font-size:15px}</style>\n<rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"hbar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart>",
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "pass",
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 7
+    },
+    "frames": [
+      {
+        "id": "taste-warnings",
+        "status": "pass",
+        "html": "<h1>Checkout passes on iOS 🎉</h1>\n<style>h1{color:#ff0000;background:linear-gradient(red,blue);text-transform:uppercase;font-size:10px}p{font-size:11px}h2{font-size:13px}h3{font-size:14px}li{font-size:15px}</style>\n<rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"hbar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart>",
+        "diagnostics": [
+          {
+            "code": "literal_color",
+            "severity": "info",
+            "message": "1 literal colour(s); use --rv-* tokens"
+          },
+          {
+            "code": "gradient",
+            "severity": "info",
+            "message": "gradient used"
+          },
+          {
+            "code": "type_sizes",
+            "severity": "info",
+            "message": "5 distinct font sizes (limit 4)"
+          },
+          {
+            "code": "small_text",
+            "severity": "info",
+            "message": "2 font-size declaration(s) under 12px"
+          },
+          {
+            "code": "all_caps",
+            "severity": "info",
+            "message": "uppercase text-transform (all-caps eyebrow tell)"
+          },
+          {
+            "code": "emoji",
+            "severity": "info",
+            "message": "emoji in page text"
+          },
+          {
+            "code": "chart_count",
+            "severity": "info",
+            "message": "3 charts (limit 2)"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "name": "Checkout",
+              "status": "failed",
+              "duration": 42
+            },
+            {
+              "name": "Login",
+              "status": "failed",
+              "duration": 17
+            },
+            {
+              "name": "Search",
+              "status": "passed",
+              "duration": 9
+            }
+          ]
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "No problems to fix."
+  }
+}

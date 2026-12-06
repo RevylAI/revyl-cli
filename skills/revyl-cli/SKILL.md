@@ -33,6 +33,7 @@ Revyl runs has asked.
 | ask what the app contains, where a feature lives, how screens connect, what a screen looks like, or coverage, from Revyl Atlas | `references/atlas.md` | |
 | compare Figma designs with the real app | `references/figma-review.md` | `references/atlas.md` |
 | compare the iOS and Android versions of the same screens | `references/cross-platform-review.md` | `references/atlas.md` |
+| make, edit, check, preview or publish a Revyl artifact: a page or board of the app's real screens, flows, comparisons or findings | `references/artifacts.md` | `references/atlas.md` for the captures it cites |
 | explicitly asked: set up test-only auth bypass so Revyl runs skip login | the `revyl-cli-auth-bypass` skill (`../revyl-cli-auth-bypass/SKILL.md`) | |
 | explicitly asked: add, edit, reply to, move or delete Atlas feedback or annotations | the `revyl-cli-atlas-review` skill (`../revyl-cli-atlas-review/SKILL.md`) | `references/atlas.md` |
 
@@ -77,7 +78,7 @@ REVYL_CALLER=skill:revyl-cli/dev-loop@0.2.70 revyl dev --detach --json
 
 Use the guide name (`dev-loop`, `create`, `analyze`, `import-tests`,
 `optimize-tests`, `atlas`, `figma-review`, `cross-platform-review`,
-`auth-bypass`, `atlas-review`), or `router` when no guide applies. The version is
+`artifacts`, `auth-bypass`, `atlas-review`), or `router` when no guide applies. The version is
 this skill's `metadata.version`. Once per conversation, run `revyl --help` and
 follow its `Agent tooling:` line if it names an update.
 

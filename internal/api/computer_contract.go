@@ -213,12 +213,14 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 				Code string `json:"code"`
 			}
 			if json.Unmarshal(body, &upgrade) == nil && upgrade.Code == "cli_upgrade_required" {
-				return nil, &APIError{
+				upgradeErr := &APIError{
 					StatusCode: response.StatusCode,
 					Code:       upgrade.Code,
 					Message:    "this Revyl CLI version is no longer supported",
 					Hint:       "Run 'revyl upgrade', then retry.",
 				}
+				explainDevBuildUpgradeRequired(upgradeErr)
+				return nil, upgradeErr
 			}
 		}
 		refusal := &APIError{StatusCode: response.StatusCode, Message: "computer request was refused"}

@@ -26,6 +26,7 @@ const (
 	RevylMCPCreateName              = "revyl-mcp-create"
 	RevylMCPAnalyzeName             = "revyl-mcp-analyze"
 	RevylMCPDevLoopName             = "revyl-mcp-dev-loop"
+	RevylArtifactsName              = "revyl-artifacts"
 )
 
 type File struct {
@@ -34,7 +35,7 @@ type File struct {
 	Mode    fs.FileMode
 }
 
-//go:embed all:revyl-cli all:revyl-cli-* all:revyl-mcp all:revyl-mcp-*
+//go:embed all:revyl-cli all:revyl-cli-* all:revyl-mcp all:revyl-mcp-* all:revyl-artifacts
 var packages embed.FS
 
 func Files(name string) ([]File, error) {
@@ -42,7 +43,7 @@ func Files(name string) ([]File, error) {
 	case RevylCLIName, RevylCLICreateName, RevylCLIAnalyzeName, RevylCLIOptimizeName, RevylCLIImportTestsName,
 		RevylCLIDevLoopName, RevylCLIAtlasName, RevylCLIAtlasReviewName, RevylCLIAuthBypassName,
 		RevylCLIFigmaReviewName, RevylCLICrossPlatformReviewName,
-		RevylMCPName, RevylMCPCreateName, RevylMCPAnalyzeName, RevylMCPDevLoopName:
+		RevylMCPName, RevylMCPCreateName, RevylMCPAnalyzeName, RevylMCPDevLoopName, RevylArtifactsName:
 	default:
 		return nil, fmt.Errorf("unknown skill package %q", name)
 	}
@@ -121,3 +122,6 @@ var RevylMCPAnalyzeContent string
 
 //go:embed revyl-mcp-dev-loop/SKILL.md
 var RevylMCPDevLoopContent string
+
+//go:embed revyl-artifacts/SKILL.md
+var RevylArtifactsContent string

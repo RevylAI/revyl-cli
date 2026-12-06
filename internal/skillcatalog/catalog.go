@@ -77,6 +77,11 @@ var catalog = []Skill{
 		Content:     skills.RevylCLIAuthBypassContent,
 	},
 	{
+		Name:        skills.RevylArtifactsName,
+		Description: "Author Revyl artifacts (pages and boards) with the Revyl kit, then check, preview and push them with the CLI.",
+		Content:     skills.RevylArtifactsContent,
+	},
+	{
 		Name:        skills.RevylMCPName,
 		Description: "Base MCP skill for Revyl tool orchestration. Routes to MCP create/analyze/dev-loop skills.",
 		Content:     skills.RevylMCPContent,

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/revyl/cli/internal/timing"
 	"io"
 	"mime"
 	"net/http"
@@ -163,6 +164,7 @@ var (
 	atlasAppsOffset          int
 	atlasAppsLimit           int
 	atlasEdgeRuns            bool
+	atlasReportSummary       bool
 	atlasScreenshots         bool
 	atlasScreenshotDir       string
 )
@@ -207,6 +209,7 @@ func init() {
 		cmd.Flags().BoolVar(&atlasWithFilters, "with-filters", false, "Also return the common build, branch, device and OS values with run counts, and the launch keys, read concurrently with the graph")
 	}
 	atlasScreenCmd.Flags().BoolVar(&atlasScreenDetails, "details", false, "Include the screen's full detail payload: state stacks and observation evidence")
+	atlasScreenCmd.Flags().BoolVar(&atlasScreenDetailsSummary, "details-summary", false, "With --details, omit screen-identity classifier internals: creation evidence, identity decisions and observation hashes, fingerprints and scores")
 	addAtlasBranchFlags(atlasFiltersCmd)
 	atlasFiltersCmd.Flags().StringVar(&atlasApp, "app", "", "App name or app id")
 	atlasFiltersCmd.Flags().StringVar(&atlasBuild, "build", "", "Build id, build version, latest, or all; defaults to all builds in the branch scope")
@@ -221,6 +224,7 @@ func init() {
 	atlasFiltersCmd.Flags().BoolVar(&atlasJSON, "json", false, "Output stable JSON")
 	addAtlasScopeFlags(atlasReportCmd, true)
 	atlasReportCmd.Flags().BoolVar(&atlasJSON, "json", false, "Output stable JSON")
+	atlasReportCmd.Flags().BoolVar(&atlasReportSummary, "summary", false, "Omit the report's steps and actions; page them with revyl run inspect")
 	for _, cmd := range []*cobra.Command{
 		atlasObservationsCmd,
 		atlasObservationCmd,
@@ -326,16 +330,29 @@ func atlasClient(cmd *cobra.Command) (*api.Client, error) {
 	return api.NewClientWithDevMode(apiKey, devMode), nil
 }
 
+type atlasAppLookup struct {
+	done chan struct{}
+	app  *api.App
+	err  error
+}
+
+// An exact app id needs no lookup to scope Atlas reads, and the backend authorizes
+// every app-scoped read, so the app's name and platform load beside the read.
+var atlasAppLookups sync.Map
+
 func resolveAtlasApp(cmd *cobra.Command, client *api.Client, app string) (*api.App, error) {
 	if app == "" {
 		return nil, fmt.Errorf("--app is required")
 	}
 	if parsed, err := uuid.Parse(app); err == nil && strings.EqualFold(app, parsed.String()) {
-		resolved, getErr := client.GetApp(cmd.Context(), parsed.String())
-		if getErr != nil {
-			return nil, getErr
-		}
-		return resolved, nil
+		id := parsed.String()
+		lookup := &atlasAppLookup{done: make(chan struct{})}
+		atlasAppLookups.Store(id, lookup)
+		go func() {
+			defer close(lookup.done)
+			lookup.app, lookup.err = client.GetApp(cmd.Context(), id)
+		}()
+		return &api.App{ID: id}, nil
 	}
 	result, err := client.SearchApps(cmd.Context(), app, "", 10)
 	if err != nil {
@@ -424,29 +441,40 @@ func resolveAtlasScope(cmd *cobra.Command, client *api.Client, app *api.App) (st
 	if !explicitBuild {
 		return id, "", nil
 	}
-	if atlasBuild == "latest" || atlasBuild == "" {
-		build, err := client.ResolveBuildSelection(cmd.Context(), app.ID, api.BuildSelection{BranchID: id, Mode: api.BuildSelectionModeLatest})
+	buildID, err := resolveAtlasBuildReference(cmd.Context(), client, app.ID, id, atlasBuild)
+	if err != nil {
+		return "", "", err
+	}
+	return id, buildID, nil
+}
+
+// resolveAtlasBuildReference turns latest (or empty), an exact build ID or a
+// build version into a build ID. Atlas reads need only the build's identity,
+// so latest resolves without requiring a downloadable artifact.
+func resolveAtlasBuildReference(ctx context.Context, client *api.Client, appID, branchID, value string) (string, error) {
+	if value == "latest" || value == "" {
+		build, err := client.ResolveBuildSelectionMetadata(ctx, appID, api.BuildSelection{BranchID: branchID, Mode: api.BuildSelectionModeLatest})
 		if err != nil {
-			return "", "", err
+			return "", err
 		}
-		return id, build.ID, nil
+		return build.ID, nil
 	}
-	if _, err := uuid.Parse(atlasBuild); err == nil {
-		return id, atlasBuild, nil
+	if _, err := uuid.Parse(value); err == nil {
+		return value, nil
 	}
-	result, err := client.ListBuildVersionsWithOptions(cmd.Context(), app.ID, api.BuildListOptions{
-		BranchID:     id,
-		ExactVersion: atlasBuild,
+	result, err := client.ListBuildVersionsWithOptions(ctx, appID, api.BuildListOptions{
+		BranchID:     branchID,
+		ExactVersion: value,
 		Page:         1,
 		PageSize:     1,
 	})
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	if len(result.Items) > 0 && result.Items[0].Version == atlasBuild {
-		return id, result.Items[0].ID, nil
+	if len(result.Items) > 0 && result.Items[0].Version == value {
+		return result.Items[0].ID, nil
 	}
-	return "", "", fmt.Errorf("build version not found in the selected scope; pass an exact build ID")
+	return "", fmt.Errorf("build version not found in the selected scope; pass latest, all or an exact build ID")
 }
 
 func atlasQueryFor(cmd *cobra.Command, client *api.Client) (api.AtlasQuery, *api.App, error) {
@@ -645,7 +673,7 @@ func downloadAtlasScreenshot(rawURL string, seen map[string]string) (string, err
 		seen[rawURL] = path
 		return path, nil
 	}
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Timeout: 30 * time.Second, Transport: timing.Transport(nil)}
 	resp, err := client.Get(rawURL)
 	if err != nil {
 		return "", err
@@ -1157,6 +1185,9 @@ func runAtlasScreen(cmd *cobra.Command, args []string) error {
 		}
 		for _, detailNode := range atlasMaps(details["nodes"]) {
 			if atlasString(detailNode, "id") == nodeID {
+				if atlasScreenDetailsSummary {
+					withoutAtlasIdentityInternals(detailNode)
+				}
 				result["details"] = detailNode
 			}
 		}
@@ -1165,6 +1196,20 @@ func runAtlasScreen(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	return printAtlasContract(cmd, result, printAtlasScreenContract)
+}
+
+func withoutAtlasIdentityInternals(detailNode map[string]interface{}) {
+	for _, stack := range []string{"dsu_stack", "entity_stack"} {
+		for _, entry := range atlasMaps(detailNode[stack]) {
+			delete(entry, "creation_evidence")
+			delete(entry, "identity_decisions")
+			for _, observation := range atlasMaps(entry["observations"]) {
+				for _, key := range []string{"ui_fingerprint", "scores", "exact_hash", "perceptual_hash", "embedding_model", "evidence"} {
+					delete(observation, key)
+				}
+			}
+		}
+	}
 }
 
 func runAtlasObservations(cmd *cobra.Command, args []string) error {
@@ -1247,10 +1292,10 @@ func runAtlasReport(cmd *cobra.Command, args []string) error {
 	var envelope *api.CLIReportContextEnvelope
 	var reportErr error
 	if executionID != "" {
-		envelope, reportErr = client.GetReportContextByExecution(cmd.Context(), executionID, true, true, false)
+		envelope, reportErr = client.GetReportContextByExecution(cmd.Context(), executionID, !atlasReportSummary, !atlasReportSummary, false)
 	}
 	if envelope == nil && sessionID != "" {
-		envelope, reportErr = client.GetReportBySession(cmd.Context(), sessionID, true, true, false)
+		envelope, reportErr = client.GetReportBySession(cmd.Context(), sessionID, !atlasReportSummary, !atlasReportSummary, false)
 	}
 	if envelope == nil {
 		if reportErr != nil {
@@ -2547,6 +2592,14 @@ func atlasAppSummary(app *api.App, overview api.AtlasResponse) map[string]interf
 		result["id"] = app.ID
 		result["name"] = app.Name
 		result["platform"] = app.Platform
+		if value, pending := atlasAppLookups.Load(app.ID); pending && app.Name == "" {
+			lookup := value.(*atlasAppLookup)
+			<-lookup.done
+			if lookup.err == nil {
+				result["name"] = lookup.app.Name
+				result["platform"] = lookup.app.Platform
+			}
+		}
 	}
 	if result["id"] == nil {
 		result["id"] = overview["app_id"]

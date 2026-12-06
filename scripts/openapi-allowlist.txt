@@ -38,6 +38,11 @@ GET /api/v1/apps/remote/{build_job_id}/logs
 GET /api/v1/apps/remote/{build_job_id}/status
 GET /api/v1/apps/{app_id}
 GET /api/v1/apps/{app_id}/builds
+GET /api/v1/artifacts
+GET /api/v1/artifacts/{artifact_id}
+GET /api/v1/artifacts/{artifact_id}/revisions
+GET /api/v1/artifacts/{artifact_id}/revisions/{revision_id}/blobs/{sha256}
+GET /api/v1/artifacts/{artifact_id}/revisions/{revision_id}/evidence
 GET /api/v1/atlas/v2/apps/{app_id}/edge-runs
 GET /api/v1/atlas/v2/apps/{app_id}/entities/{entity_id}/observations
 GET /api/v1/atlas/v2/apps/{app_id}/graph
@@ -144,6 +149,11 @@ POST /api/v1/apps/{app_id}/builds/multipart-upload/resume
 POST /api/v1/apps/{app_id}/builds/multipart-upload/start
 POST /api/v1/apps/{app_id}/builds/upload-session
 POST /api/v1/apps/{app_id}/builds/upload-url
+POST /api/v1/artifacts
+POST /api/v1/artifacts/uploads
+POST /api/v1/artifacts/validate
+POST /api/v1/artifacts/uploads/{upload_id}/complete
+POST /api/v1/artifacts/{artifact_id}/revisions
 POST /api/v1/atlas/v2/apps/{app_id}/annotation-threads/{thread_id}/dismiss
 POST /api/v1/atlas/v2/apps/{app_id}/annotation-threads/{thread_id}/reopen
 POST /api/v1/atlas/v2/apps/{app_id}/annotation-threads/{thread_id}/replies
@@ -262,3 +272,4 @@ POST /api/v1/apps/{app_id}/branches
 PATCH /api/v1/apps/{app_id}/branches/{branch_id}
 POST /api/v1/apps/resolve
 POST /api/v1/shiptok/videos
+GET /api/v1/chat/artifacts/{artifact_id}/pdf

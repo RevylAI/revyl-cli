@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/revyl/cli/internal/timing"
 	"io"
 	"net/http"
 	"os"
@@ -259,7 +260,9 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 		return err
 	}
 	defer releaseAPIKey()
+	childStarted := time.Now()
 	err = child.Run()
+	timing.RecordChild(childStarted)
 	var exitErr *exec.ExitError
 	if tool.ReadOnly && errors.As(err, &exitErr) && ctx.Err() == nil {
 		var result map[string]json.RawMessage

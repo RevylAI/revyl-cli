@@ -1,0 +1,74 @@
+{
+  "name": "invalid-unknown-element-hint",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "unknown_element"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-unknown-element-hint",
+        "title": "invalid-unknown-element-hint",
+        "html": "<h1>Checkout</h1>\n<rv-screne ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\"></rv-screne>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "rejected",
+    "counts": {
+      "error": 1,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-unknown-element-hint",
+        "status": "rejected",
+        "html": "<h1>Checkout</h1>\n<rv-screne ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\"></rv-screne>",
+        "diagnostics": [
+          {
+            "code": "unknown_element",
+            "severity": "error",
+            "element": "rv-screne",
+            "path": "rv-screne",
+            "line": 2,
+            "expected": [
+              "rv-screen",
+              "rv-region",
+              "rv-zoom",
+              "rv-flow",
+              "rv-step",
+              "rv-compare",
+              "rv-finding",
+              "rv-issue",
+              "rv-stat",
+              "rv-value",
+              "rv-chart",
+              "rv-diagram",
+              "rv-table",
+              "rv-image",
+              "rv-mock",
+              "rv-action"
+            ],
+            "suggestion": "did you mean <rv-screen>",
+            "fix": {
+              "fidelity": "lossy",
+              "applied": false,
+              "replacement": "rv-screen"
+            },
+            "message": "<rv-screne> is not in the kit"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "1 problem to fix (1 error, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] unknown_element (line 2 rv-screne): <rv-screne> is not in the kit Suggestion: did you mean <rv-screen>. Expected: rv-screen, rv-region, rv-zoom, rv-flow, rv-step, rv-compare, rv-finding, rv-issue, rv-stat, rv-value, rv-chart, rv-diagram."
+  }
+}

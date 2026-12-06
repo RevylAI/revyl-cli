@@ -1,0 +1,75 @@
+{
+  "name": "valid-bound-page",
+  "expect": {
+    "status": "pass",
+    "codes": []
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "valid-bound-page",
+        "title": "valid-bound-page",
+        "html": "<h1><rv-value query=\"runs\" agg=\"count\" where=\"status=failed\"></rv-value> failed runs this week</h1>\n<rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" caption=\"Checkout keypad covers Continue\"></rv-screen>\n<rv-table query=\"runs\" columns=\"name,status,duration:duration\" labels=\"Test,Status,Duration\"></rv-table>\n<rv-action do=\"file_issue\" ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\">File the keypad bug</rv-action>",
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "pass",
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "valid-bound-page",
+        "status": "pass",
+        "html": "<h1><rv-value query=\"runs\" agg=\"count\" where=\"status=failed\"></rv-value> failed runs this week</h1>\n<rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" caption=\"Checkout keypad covers Continue\"></rv-screen>\n<rv-table query=\"runs\" columns=\"name,status,duration:duration\" labels=\"Test,Status,Duration\"></rv-table>\n<rv-action do=\"file_issue\" ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\">File the keypad bug</rv-action>",
+        "diagnostics": [],
+        "evidence_used": [
+          "8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11"
+        ],
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "name": "Checkout",
+              "status": "failed",
+              "duration": 42
+            },
+            {
+              "name": "Login",
+              "status": "failed",
+              "duration": 17
+            },
+            {
+              "name": "Search",
+              "status": "passed",
+              "duration": 9
+            }
+          ]
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "No problems to fix."
+  }
+}

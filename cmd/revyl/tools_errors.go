@@ -17,6 +17,9 @@ var toolInputRefusal = regexp.MustCompile(
 		`--since must be a whole number of hours or days above zero, such as 24h or 7d|` +
 		`at most \d+ launch filters are allowed|a scope may combine at most \d+ launch filters|` +
 		`launch filter \d+ (?:must be KEY=VALUE or KEY with a key of at most 256 characters and no colon|has an invalid value)|` +
+		`(?:build|branch_id) takes an exact lowercase UUID, such as a value listed by the graph's filters|` +
+		`build version not found in the selected scope; pass latest, all or an exact build ID|` +
+		`scope key [a-z_]+ appears twice in one side|` +
 		`atlas edge --runs does not apply launch-variable filters; drop --launch to read it unfiltered, or use a graph read such as atlas screen or atlas graph|` +
 		`Launch filter term \d+ names a secret variable; secret launch variables can be filtered only by whether they were set, so send the key alone|` +
 		`(?:unsupported \S+ (?:device model|runtime) "[^"]*"; available|incompatible \S+ target "[^"]*" / "[^"]*"; compatible runtimes for [^:]*): \[[^\]]*\]|` +

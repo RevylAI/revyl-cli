@@ -110,6 +110,8 @@ func Build(root *cobra.Command, specs []Spec) ([]Definition, error) {
 			switch name {
 			case "platform":
 				parameter.Enum = []string{"ios", "android", "web"}
+			case "kind":
+				parameter.Enum = []string{"html", "file"}
 			case "direction":
 				parameter.Enum = []string{"both", "in", "out"}
 			case "surface-scope":
@@ -124,7 +126,7 @@ func Build(root *cobra.Command, specs []Spec) ([]Definition, error) {
 			case "partition-values":
 				parameter.MaxItems = 8
 			}
-			if name == "step-id" || name == "action-id" || name == "session-id" || name == "app" || name == "branch-id" || name == "observation" || name == "report-id" || name == "test-id" || name == "client-request-id" || name == "base-build" || name == "head-build" {
+			if name == "step-id" || name == "action-id" || name == "session-id" || name == "app" || name == "branch-id" || name == "observation" || name == "report-id" || name == "test-id" || name == "client-request-id" || name == "base-build" || name == "head-build" || name == "conversation" {
 				parameter.Format = "uuid"
 			}
 			if name == "reports" {

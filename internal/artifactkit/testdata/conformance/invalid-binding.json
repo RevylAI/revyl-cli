@@ -1,0 +1,158 @@
+{
+  "name": "invalid-binding",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "unknown_field",
+      "undeclared_query",
+      "unknown_column",
+      "not_rows"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-binding",
+        "title": "invalid-binding",
+        "html": "<h1><rv-value query=\"runs\" field=\"totl\"></rv-value> runs</h1>\n<rv-stat label=\"Runs\" query=\"missing\"></rv-stat>\n<rv-chart type=\"bar\" query=\"runs\" x=\"nme\" y=\"duration\"></rv-chart>\n<rv-table query=\"summary\" columns=\"name\"></rv-table>",
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          },
+          "summary": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            }
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "rejected",
+    "counts": {
+      "error": 1,
+      "warning": 3,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-binding",
+        "status": "rejected",
+        "html": "<h1><rv-value data-rv-degraded=\"unknown field totl\" query=\"runs\" field=\"totl\"></rv-value> runs</h1>\n<rv-stat label=\"Runs\" query=\"missing\"></rv-stat>\n<rv-chart data-rv-degraded=\"unknown column nme\" type=\"bar\" query=\"runs\" x=\"nme\" y=\"duration\"></rv-chart>\n<rv-table data-rv-degraded=\"query is not rows\" query=\"summary\" columns=\"name\"></rv-table>",
+        "diagnostics": [
+          {
+            "code": "unknown_field",
+            "severity": "warning",
+            "element": "rv-value",
+            "attribute": "field",
+            "line": 1,
+            "expected": [
+              "name",
+              "status",
+              "duration"
+            ],
+            "message": "field 'totl' is not in query 'runs'"
+          },
+          {
+            "code": "undeclared_query",
+            "severity": "error",
+            "element": "rv-stat",
+            "attribute": "query",
+            "line": 2,
+            "expected": [
+              "runs",
+              "summary"
+            ],
+            "suggestion": "declare it in the queries map as {tool, arguments, pick}",
+            "message": "query 'missing' is not declared in queries"
+          },
+          {
+            "code": "unknown_column",
+            "severity": "warning",
+            "element": "rv-chart",
+            "attribute": "x",
+            "line": 3,
+            "expected": [
+              "name",
+              "status",
+              "duration"
+            ],
+            "message": "unknown column 'nme' in query 'runs'"
+          },
+          {
+            "code": "not_rows",
+            "severity": "warning",
+            "element": "rv-table",
+            "attribute": "query",
+            "line": 4,
+            "suggestion": "point it at the array inside the result with rows=\"items\"",
+            "message": "query 'summary' is not an array"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          },
+          "summary": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            }
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "name": "Checkout",
+              "status": "failed",
+              "duration": 42
+            },
+            {
+              "name": "Login",
+              "status": "failed",
+              "duration": 17
+            },
+            {
+              "name": "Search",
+              "status": "passed",
+              "duration": 9
+            }
+          ],
+          "summary": {
+            "items": [
+              {
+                "name": "Checkout",
+                "status": "failed",
+                "duration": 42
+              },
+              {
+                "name": "Login",
+                "status": "failed",
+                "duration": 17
+              },
+              {
+                "name": "Search",
+                "status": "passed",
+                "duration": 9
+              }
+            ]
+          }
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "4 problems to fix (1 error, 3 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] undeclared_query (line 2 rv-stat [query]): query 'missing' is not declared in queries Suggestion: declare it in the queries map as {tool, arguments, pick}. Expected: runs, summary.\n2. [warning] unknown_field (line 1 rv-value [field]): field 'totl' is not in query 'runs' Expected: name, status, duration.\n3. [warning] unknown_column (line 3 rv-chart [x]): unknown column 'nme' in query 'runs' Expected: name, status, duration.\n4. [warning] not_rows (line 4 rv-table [query]): query 'summary' is not an array Suggestion: point it at the array inside the result with rows=\"items\"."
+  }
+}

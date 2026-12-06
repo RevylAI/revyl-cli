@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/revyl/cli/internal/timing"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,6 +111,7 @@ func Execute() {
 	installAgentToolingHelp(rootCmd)
 
 	err := executeWithNotices(rootCmd)
+	timing.RecordProcess()
 	if err != nil {
 		recordToolCallAPIError(err)
 		// Check if this is an unknown command error and provide suggestions
@@ -246,6 +248,7 @@ func init() {
 	rootCmd.AddCommand(appCmd)
 	rootCmd.AddCommand(exploreCmd)
 	rootCmd.AddCommand(atlasCmd)
+	rootCmd.AddCommand(newArtifactCommand())
 	atlasCmd.AddCommand(newAtlasReportsCommand(), newAtlasCompareCommand(), newAtlasDiffCommand())
 	rootCmd.AddCommand(buildCmd)
 	buildCmd.AddCommand(newBuildRunsCommand())

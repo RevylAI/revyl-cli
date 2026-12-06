@@ -22,14 +22,15 @@ const (
 )
 
 var (
-	atlasLaunch        []string
-	atlasLaunchStdin   bool
-	atlasRange         string
-	atlasFilterGroup   string
-	atlasFilterKey     string
-	atlasFilterPrefix  string
-	atlasFlows         bool
-	atlasScreenDetails bool
+	atlasLaunch               []string
+	atlasLaunchStdin          bool
+	atlasRange                string
+	atlasFilterGroup          string
+	atlasFilterKey            string
+	atlasFilterPrefix         string
+	atlasFlows                bool
+	atlasScreenDetails        bool
+	atlasScreenDetailsSummary bool
 )
 
 var atlasFiltersCmd = &cobra.Command{
@@ -112,15 +113,20 @@ func applyAtlasRange(cmd *cobra.Command, query *api.AtlasQuery, now time.Time) e
 	if atlasRange == "" {
 		return nil
 	}
-	for _, name := range []string{"from", "since", "recent-build-limit"} {
+	value := strings.ToLower(atlasRange)
+	conflicts := []string{"from", "since"}
+	if value != "recent" {
+		conflicts = append(conflicts, "recent-build-limit")
+	}
+	for _, name := range conflicts {
 		if flag := cmd.Flags().Lookup(name); flag != nil && flag.Changed {
 			return fmt.Errorf("--range cannot be combined with --%s", name)
 		}
 	}
 	days := map[string]int{"1d": 1, "7d": 7, "30d": 30}
-	switch value := strings.ToLower(atlasRange); value {
+	switch value {
 	case "recent":
-		if query.BuildID == "" {
+		if query.BuildID == "" && query.RecentBuildLimit == 0 {
 			query.RecentBuildLimit = atlasRecentBuilds
 		}
 	case "1d", "7d", "30d":

@@ -1,0 +1,47 @@
+{
+  "name": "host-root-class",
+  "expect": {
+    "status": "degraded",
+    "codes": [
+      "host_root_class"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "host-root-class",
+        "title": "host-root-class",
+        "html": "<style>\n  html.card body {\n    padding: 0;\n  }\n  html.rv-card h1 {\n    font-size: var(--rv-text-lg);\n  }\n  .card {\n    width: 100px;\n  }\n</style>\n<h1>Checkout passes on iOS</h1>\n<p class=\"card\">Every checkout run passed on the latest build.</p>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "degraded",
+    "counts": {
+      "error": 0,
+      "warning": 1,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "host-root-class",
+        "status": "degraded",
+        "html": "<style>\n  html.card body {\n    padding: 0;\n  }\n  html.rv-card h1 {\n    font-size: var(--rv-text-lg);\n  }\n  .card {\n    width: 100px;\n  }\n</style>\n<h1>Checkout passes on iOS</h1>\n<p class=\"card\">Every checkout run passed on the latest build.</p>",
+        "diagnostics": [
+          {
+            "code": "host_root_class",
+            "severity": "warning",
+            "message": "html.card: the host owns the classes on <html> and <body> (rv-card for the narrow card layout, rv-dark for dark theme); style a wrapper of your own instead"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "1 problem to fix (0 errors, 1 warning). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [warning] host_root_class: html.card: the host owns the classes on <html> and <body> (rv-card for the narrow card layout, rv-dark for dark theme); style a wrapper of your own instead"
+  }
+}

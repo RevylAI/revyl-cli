@@ -1,0 +1,116 @@
+{
+  "name": "invalid-security",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "forbidden_tag",
+      "author_script",
+      "event_handler",
+      "external_url",
+      "external_css"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-security",
+        "title": "invalid-security",
+        "html": "<h1>Checkout</h1>\n<img src=\"https://example.com/a.png\">\n<script>alert(1)</script>\n<div onclick=\"x()\" style=\"background:url(https://example.com/b.png)\"><a href=\"https://example.com\">out</a></div>\n<style>@import url(https://example.com/c.css);</style>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "rejected",
+    "counts": {
+      "error": 8,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-security",
+        "status": "rejected",
+        "html": "<h1>Checkout</h1>\n<img src=\"https://example.com/a.png\">\n<script>alert(1)</script>\n<div onclick=\"x()\" style=\"background:url(https://example.com/b.png)\"><a href=\"https://example.com\">out</a></div>\n<style>@import url(https://example.com/c.css);</style>",
+        "diagnostics": [
+          {
+            "code": "forbidden_tag",
+            "severity": "error",
+            "element": "img",
+            "path": "img",
+            "line": 2,
+            "suggestion": "show captures with rv-screen, rv-compare or rv-flow",
+            "message": "<img> is not allowed in a page"
+          },
+          {
+            "code": "external_url",
+            "severity": "error",
+            "element": "img",
+            "path": "img",
+            "line": 2,
+            "attribute": "src",
+            "message": "src=\"https://example.com/a.png\" must be a #fragment or data:image"
+          },
+          {
+            "code": "author_script",
+            "severity": "error",
+            "element": "script",
+            "path": "script",
+            "line": 3,
+            "message": "<script> is not allowed; kit elements carry interaction"
+          },
+          {
+            "code": "event_handler",
+            "severity": "error",
+            "element": "div",
+            "path": "div",
+            "line": 4,
+            "attribute": "onclick",
+            "suggestion": "use rv-action or data-rv-action for interaction",
+            "message": "onclick handlers are not allowed"
+          },
+          {
+            "code": "external_css",
+            "severity": "error",
+            "element": "div",
+            "path": "div",
+            "line": 4,
+            "attribute": "style",
+            "message": "url(https://example.com/b.png) reaches outside the frame"
+          },
+          {
+            "code": "external_url",
+            "severity": "error",
+            "element": "a",
+            "path": "div > a",
+            "line": 4,
+            "attribute": "href",
+            "message": "href=\"https://example.com\" must be a #fragment"
+          },
+          {
+            "code": "external_css",
+            "severity": "error",
+            "element": "style",
+            "path": "style",
+            "line": 5,
+            "message": "@import reaches outside the frame"
+          },
+          {
+            "code": "external_css",
+            "severity": "error",
+            "element": "style",
+            "path": "style",
+            "line": 5,
+            "message": "url(https://example.com/c.css) reaches outside the frame"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "8 problems to fix (8 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] forbidden_tag (line 2 img): <img> is not allowed in a page Suggestion: show captures with rv-screen, rv-compare or rv-flow.\n2. [error] external_url (line 2 img [src]): src=\"https://example.com/a.png\" must be a #fragment or data:image\n3. [error] author_script (line 3 script): <script> is not allowed; kit elements carry interaction\n4. [error] event_handler (line 4 div [onclick]): onclick handlers are not allowed Suggestion: use rv-action or data-rv-action for interaction.\n5. [error] external_css (line 4 div [style]): url(https://example.com/b.png) reaches outside the frame\n6. [error] external_url (line 4 div > a [href]): href=\"https://example.com\" must be a #fragment\n7. [error] external_css (line 5 style): @import reaches outside the frame\n8. [error] external_css (line 5 style): url(https://example.com/c.css) reaches outside the frame"
+  }
+}

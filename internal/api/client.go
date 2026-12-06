@@ -10,6 +10,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"github.com/revyl/cli/internal/timing"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -94,7 +95,8 @@ func NewClient(apiKey string) *Client {
 		apiKey:  apiKey,
 		version: defaultVersion,
 		httpClient: &http.Client{
-			Timeout: DefaultTimeout,
+			Timeout:   DefaultTimeout,
+			Transport: timing.Transport(nil),
 		},
 		uploadClient: &http.Client{
 			Timeout: UploadTimeout,
@@ -113,7 +115,8 @@ func NewClientWithDevMode(apiKey string, devMode bool) *Client {
 		apiKey:  apiKey,
 		version: defaultVersion,
 		httpClient: &http.Client{
-			Timeout: DefaultTimeout,
+			Timeout:   DefaultTimeout,
+			Transport: timing.Transport(nil),
 		},
 		uploadClient: &http.Client{
 			Timeout: UploadTimeout,
@@ -130,7 +133,8 @@ func NewClientWithBaseURL(apiKey, baseURL string) *Client {
 		apiKey:  apiKey,
 		version: defaultVersion,
 		httpClient: &http.Client{
-			Timeout: DefaultTimeout,
+			Timeout:   DefaultTimeout,
+			Transport: timing.Transport(nil),
 		},
 		uploadClient: &http.Client{
 			Timeout: UploadTimeout,
@@ -589,12 +593,27 @@ func parseAPIErrorBody(statusCode int, body []byte) *APIError {
 			apiError.Hint = BillingNextStep(apiError.BillingAction, apiError.BillingURL)
 		}
 	}
+	explainDevBuildUpgradeRequired(apiError)
 	if (statusCode == http.StatusTooManyRequests || statusCode == http.StatusConflict) &&
 		(isConcurrencyLimitMessage(message+" "+detail) || isConcurrencyLimitCode(apiError.Code) ||
 			isConcurrencyLimitCode(apiError.DetailString("code")) || isConcurrencyLimitCode(apiError.DetailString("error_type"))) {
 		apiError.Hint = concurrencyUpgradeHint(apiError.BillingURL)
 	}
 	return apiError
+}
+
+var releasedCLIVersion = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
+
+// explainDevBuildUpgradeRequired replaces the backend's upgrade advice when
+// this CLI was built without a release version: the backend rejects it for
+// that, and revyl upgrade would replace the build being tested.
+func explainDevBuildUpgradeRequired(apiError *APIError) {
+	if apiError.StatusCode != http.StatusUpgradeRequired || releasedCLIVersion.MatchString(defaultVersion) {
+		return
+	}
+	apiError.Message = "this Revyl CLI is a development build (version " + strconv.Quote(defaultVersion) + "), and the backend accepts only CLIs built with a release version"
+	apiError.Detail = ""
+	apiError.Hint = "Rebuild with make build, which sets the version from the VERSION file, or with go build -ldflags \"-X main.version=<x.y.z>\". Don't run revyl upgrade: it replaces this build with the latest release."
 }
 
 func stripHTMLTags(s string) string {
@@ -2798,10 +2817,13 @@ func (c *Client) listOrgTestPages(ctx context.Context, pageSize, startOffset, to
 }
 
 type TestWithTags struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Platform string    `json:"platform"`
-	Tags     []TestTag `json:"tags"`
+	ID                string    `json:"id"`
+	Name              string    `json:"name"`
+	Platform          string    `json:"platform"`
+	Tags              []TestTag `json:"tags"`
+	LastStatus        *string   `json:"last_status,omitempty"`
+	LastExecutionTime *string   `json:"last_execution_time,omitempty"`
+	LastExecutionID   *string   `json:"last_execution_id,omitempty"`
 }
 
 type TestTag struct {
@@ -2811,9 +2833,10 @@ type TestTag struct {
 }
 
 type CLITestListWithTagsResponse struct {
-	Tests      []TestWithTags `json:"tests"`
-	Count      int            `json:"count"`
-	TotalCount *int           `json:"total_count,omitempty"`
+	Tests        []TestWithTags    `json:"tests"`
+	Count        int               `json:"count"`
+	TotalCount   *int              `json:"total_count,omitempty"`
+	StatusCounts *TestStatusCounts `json:"status_counts,omitempty"`
 }
 
 // ListOrgTestsWithTags fetches one limit/offset page of organization tests with tags.
@@ -3018,7 +3041,11 @@ func (c *Client) getAtlas(ctx context.Context, path string, query AtlasQuery) (A
 }
 
 func (c *Client) GetAtlasGraph(ctx context.Context, query AtlasQuery) (AtlasResponse, error) {
-	return c.getAtlas(ctx, fmt.Sprintf("/api/v1/atlas/v2/apps/%s/graph", url.PathEscape(query.AppID)), query)
+	path := fmt.Sprintf("/api/v1/atlas/v2/apps/%s/graph", url.PathEscape(query.AppID))
+	if dir := strings.TrimSpace(os.Getenv(AtlasGraphSnapshotDirEnv)); dir != "" {
+		return c.getAtlasGraphSnapshot(ctx, dir, path, query)
+	}
+	return c.getAtlas(ctx, path, query)
 }
 
 func (c *Client) GetAtlasIndex(ctx context.Context, search string, limit, offset int, contentOnly, olapReady bool) (AtlasResponse, error) {

@@ -1,0 +1,130 @@
+{
+  "name": "invalid-vocabulary",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "unknown_attribute",
+      "enum_value",
+      "missing_attribute",
+      "unknown_action"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-vocabulary",
+        "title": "invalid-vocabulary",
+        "html": "<h1>Checkout</h1>\n<rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" sise=\"l\" frame=\"tablet\"></rv-screen>\n<rv-finding title=\"Keypad covers Continue\"></rv-finding>\n<rv-action do=\"file_isue\">File</rv-action>\n<button data-rv-action=\"explode\">Go</button>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "rejected",
+    "counts": {
+      "error": 1,
+      "warning": 4,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-vocabulary",
+        "status": "rejected",
+        "html": "<h1>Checkout</h1>\n<rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" sise=\"l\" frame=\"tablet\"></rv-screen>\n<rv-finding title=\"Keypad covers Continue\"></rv-finding>\n<rv-action do=\"file_isue\">File</rv-action>\n<button data-rv-action=\"explode\">Go</button>",
+        "diagnostics": [
+          {
+            "code": "unknown_attribute",
+            "severity": "warning",
+            "element": "rv-screen",
+            "attribute": "sise",
+            "path": "rv-screen",
+            "line": 2,
+            "expected": [
+              "ev",
+              "size",
+              "frame",
+              "caption"
+            ],
+            "suggestion": "did you mean size",
+            "fix": {
+              "fidelity": "lossy",
+              "applied": false,
+              "replacement": "size"
+            },
+            "message": "rv-screen has no sise attribute; the kit ignores it"
+          },
+          {
+            "code": "enum_value",
+            "severity": "warning",
+            "element": "rv-screen",
+            "attribute": "frame",
+            "path": "rv-screen",
+            "line": 2,
+            "expected": [
+              "none",
+              "phone"
+            ],
+            "message": "rv-screen frame=\"tablet\" is not an allowed value"
+          },
+          {
+            "code": "missing_attribute",
+            "severity": "error",
+            "element": "rv-finding",
+            "attribute": "confidence",
+            "path": "rv-finding",
+            "line": 3,
+            "expected": [
+              "observed",
+              "possible",
+              "insufficient_evidence"
+            ],
+            "message": "rv-finding needs confidence"
+          },
+          {
+            "code": "unknown_action",
+            "severity": "warning",
+            "element": "rv-action",
+            "attribute": "do",
+            "path": "rv-action",
+            "line": 4,
+            "expected": [
+              "ask_follow_up",
+              "explore_to_capture",
+              "file_issue",
+              "open_in_atlas",
+              "run_tests_on_flow"
+            ],
+            "suggestion": "did you mean file_issue",
+            "fix": {
+              "fidelity": "lossy",
+              "applied": false,
+              "replacement": "file_issue"
+            },
+            "message": "rv-action do=\"file_isue\" is not an allowed value"
+          },
+          {
+            "code": "unknown_action",
+            "severity": "warning",
+            "element": "data-rv-action",
+            "expected": [
+              "ask_follow_up",
+              "explore_to_capture",
+              "file_issue",
+              "open_in_atlas",
+              "run_tests_on_flow"
+            ],
+            "message": "'explode' is not an action"
+          }
+        ],
+        "evidence_used": [
+          "8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11"
+        ],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "5 problems to fix (1 error, 4 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] missing_attribute (line 3 rv-finding [confidence]): rv-finding needs confidence Expected: observed, possible, insufficient_evidence.\n2. [warning] unknown_action (data-rv-action): 'explode' is not an action Expected: ask_follow_up, explore_to_capture, file_issue, open_in_atlas, run_tests_on_flow.\n3. [warning] unknown_attribute (line 2 rv-screen [sise]): rv-screen has no sise attribute; the kit ignores it Suggestion: did you mean size. Expected: ev, size, frame, caption.\n4. [warning] enum_value (line 2 rv-screen [frame]): rv-screen frame=\"tablet\" is not an allowed value Expected: none, phone.\n5. [warning] unknown_action (line 4 rv-action [do]): rv-action do=\"file_isue\" is not an allowed value Suggestion: did you mean file_issue. Expected: ask_follow_up, explore_to_capture, file_issue, open_in_atlas, run_tests_on_flow."
+  }
+}

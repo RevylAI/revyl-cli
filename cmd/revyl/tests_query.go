@@ -59,21 +59,29 @@ func newTestsQueryCommand() *cobra.Command {
 			filterScope = "server_except_tag_name"
 		}
 		result := struct {
-			Tests        []api.TestWithTags `json:"tests"`
-			ScannedCount int                `json:"scanned_count"`
-			Offset       int                `json:"offset"`
-			NextOffset   int                `json:"next_offset"`
-			HasMore      bool               `json:"has_more"`
-			Total        *int               `json:"total"`
-			FilterScope  string             `json:"filter_scope"`
-		}{items, len(page.Tests), offset, nextOffset, hasMore, page.TotalCount, filterScope}
+			Tests        []api.TestWithTags    `json:"tests"`
+			ScannedCount int                   `json:"scanned_count"`
+			Offset       int                   `json:"offset"`
+			NextOffset   int                   `json:"next_offset"`
+			HasMore      bool                  `json:"has_more"`
+			Total        *int                  `json:"total"`
+			FilterScope  string                `json:"filter_scope"`
+			StatusCounts *api.TestStatusCounts `json:"status_counts"`
+		}{items, len(page.Tests), offset, nextOffset, hasMore, page.TotalCount, filterScope, page.StatusCounts}
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		if jsonOutput {
 			return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
 		}
+		if counts := page.StatusCounts; counts != nil {
+			fmt.Fprintf(cmd.OutOrStdout(), "Tests page: %d total, %d passing, %d failing, %d not run\n", counts.Total, counts.Passing, counts.Failing, counts.NotRun)
+		}
 		fmt.Fprintf(cmd.OutOrStdout(), "%d matching tests in %d scanned rows\n", len(items), len(page.Tests))
 		for _, item := range items {
-			fmt.Fprintf(cmd.OutOrStdout(), "%s  %s (%s)\n", item.ID, item.Name, item.Platform)
+			status := "never run"
+			if item.LastStatus != nil {
+				status = *item.LastStatus
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "%s  %s (%s)  %s\n", item.ID, item.Name, item.Platform, status)
 		}
 		if hasMore {
 			fmt.Fprintf(cmd.OutOrStdout(), "More rows: repeat with --offset %d and the same filters\n", nextOffset)

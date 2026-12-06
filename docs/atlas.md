@@ -92,7 +92,9 @@ revyl atlas area "Creation" --app "My App" --json
 Search finds candidate nodes; `screen` grounds one node; `neighbors` continues
 traversal; and `area` returns an induced product-area subgraph while preserving
 inbound and outbound boundary edges. Keep screen IDs and edge keys in working
-notes so cycles and shared nodes do not cause repeated work.
+notes so cycles and shared nodes do not cause repeated work. `report --summary`
+leaves out the report's steps and actions, which a long run makes large; page
+them with `revyl run inspect`.
 
 `report <screen-or-observation-id>` bridges Atlas evidence into the report that
 produced it, including the test goal, steps, actions, and workflow execution
@@ -194,8 +196,11 @@ printf 'a:FEATURE=on\nb:FEATURE=off\n' | revyl atlas diff --app "My App" --launc
 Both sides share the base filters. `--a` and `--b` add `KEY=VALUE` terms
 (`build`, `branch_id`, `device_model`, `runtime`, `test_id`, `report_id`,
 `workflow_execution_id`, `from`, `to`, `include_variants`); a side's term
-replaces the base value for that key, and `build` and `branch_id` take exact
-UUIDs. `--a-launch` and `--b-launch` add launch terms; on `--launch-stdin`,
+replaces the base value for that key. `build` takes `latest`, `all`, a build
+version or an exact build ID, so `--b build=latest` lists under only-in-A the
+screens observed in other builds but not in the latest one; `branch_id` takes an
+exact UUID. Each listed screen carries an `observation_id`, a capture of it in
+that scope. `--a-launch` and `--b-launch` add launch terms; on `--launch-stdin`,
 lines prefixed `a:` or `b:` apply to one side. The result lists screens and
 relationships only in A, only in B and in both, sorted by observation count and
 capped at `--limit` with totals.
@@ -211,10 +216,11 @@ absence is unproven. `atlas compare` remains available for two builds, and it
 refuses a build that isn't a build of `--app`.
 
 `--range` matches the map's time picker: `recent` is the latest 20 builds,
-`1d`, `7d` and `30d` start at UTC midnight that many days ago, and `all`
-removes the window. `--since` takes a positive count of hours or days, such as
-`12h` or `7d`, or an ISO timestamp, and refuses anything else. `--range` can't
-be combined with `--from`, `--since` or
+or the latest N with `--recent-build-limit N`, `1d`, `7d` and `30d` start at
+UTC midnight that many days ago, and `all` removes the window. `--since` takes
+a positive count of hours or days, such as `12h` or `7d`, or an ISO timestamp,
+and refuses anything else. `--range` can't be combined with `--from` or
+`--since`, and only `recent` takes
 `--recent-build-limit`. `--os` and `--device` are aliases for `--runtime`
 and `--device-model`. `--build all` with `--branch` or `--branch-id` reads
 every build on that branch; without a branch it still means All branches.
@@ -261,7 +267,8 @@ filters, so add them again when you follow one.
 `graph --flows` adds the map's largest observed flows, up to `--limit`, to the
 graph contract with `flow_count` for the total and `flows_truncated` when some
 were left out, and `screen --details` adds the screen's state stacks and observation evidence
-under `details`.
+under `details`. `--details-summary` leaves out the screen-identity classifier's
+internals there, which make a busy screen's details large.
 
 `revyl atlas open` accepts the same filters, plus `--test-id`, `--report-id`
 and `--workflow-execution-id`, and opens the map with them applied. A bare

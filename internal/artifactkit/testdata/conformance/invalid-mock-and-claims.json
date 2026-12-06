@@ -1,0 +1,110 @@
+{
+  "name": "invalid-mock-and-claims",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "unbacked_quantifier",
+      "unit_mismatch",
+      "mock_invented_value"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-mock-and-claims",
+        "title": "invalid-mock-and-claims",
+        "html": "<h1>Most screens have issues</h1>\n<p><rv-value query=\"runs\" agg=\"count\"></rv-value> screens failed</p>\n<rv-stat label=\"Screens\" query=\"runs\" agg=\"count\"></rv-stat>\n<rv-mock label=\"One-page checkout\"><p>Total $42.10</p></rv-mock>",
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "runs"
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "rejected",
+    "counts": {
+      "error": 4,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-mock-and-claims",
+        "status": "rejected",
+        "html": "<h1>Most screens have issues</h1>\n<p><rv-value query=\"runs\" agg=\"count\"></rv-value> screens failed</p>\n<rv-stat label=\"Screens\" query=\"runs\" agg=\"count\"></rv-stat>\n<rv-mock label=\"One-page checkout\"><p>Total $42.10</p></rv-mock>",
+        "diagnostics": [
+          {
+            "code": "mock_invented_value",
+            "severity": "error",
+            "element": "rv-mock",
+            "line": 4,
+            "suggestion": "bind real values with rv-value or mark the mock hypothetical=\"reason\"",
+            "message": "mock value(s) $42.10 are typed"
+          },
+          {
+            "code": "unbacked_quantifier",
+            "severity": "error",
+            "element": "h1",
+            "line": 1,
+            "suggestion": "bind the share with rv-value fields that count screens (for example a part and a total), or drop the quantifier",
+            "message": "\"Most screens\" claims a share of screens, but nothing in that sentence counts screens"
+          },
+          {
+            "code": "unit_mismatch",
+            "severity": "error",
+            "element": "rv-value",
+            "line": 2,
+            "expected": [
+              "runs"
+            ],
+            "suggestion": "bind a field that counts screens or say runs",
+            "message": "the value bound to runs (count) counts runs, but the text calls it screens"
+          },
+          {
+            "code": "unit_mismatch",
+            "severity": "error",
+            "element": "rv-stat",
+            "attribute": "label",
+            "line": 3,
+            "expected": [
+              "runs"
+            ],
+            "suggestion": "label it in runs or bind a field that counts screens",
+            "message": "stat \"Screens\" counts runs (runs), but its label says screens"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "runs"
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "name": "Checkout",
+              "status": "failed"
+            },
+            {
+              "name": "Login",
+              "status": "passed"
+            }
+          ]
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "4 problems to fix (4 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] unbacked_quantifier (line 1 h1): \"Most screens\" claims a share of screens, but nothing in that sentence counts screens Suggestion: bind the share with rv-value fields that count screens (for example a part and a total), or drop the quantifier.\n2. [error] unit_mismatch (line 2 rv-value): the value bound to runs (count) counts runs, but the text calls it screens Suggestion: bind a field that counts screens or say runs.\n3. [error] unit_mismatch (line 3 rv-stat [label]): stat \"Screens\" counts runs (runs), but its label says screens Suggestion: label it in runs or bind a field that counts screens.\n4. [error] mock_invented_value (line 4 rv-mock): mock value(s) $42.10 are typed Suggestion: bind real values with rv-value or mark the mock hypothetical=\"reason\"."
+  }
+}

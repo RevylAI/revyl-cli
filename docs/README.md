@@ -23,6 +23,7 @@ See [docs.revyl.com](https://docs.revyl.com) for documentation on how to use the
 - [Compare iOS and Android with Atlas](cross-platform-review.md)
 - [Review Figma designs against Atlas](figma-review.md)
 - [Compose agent investigations and query-backed views](agent-investigations.md)
+- [Work with artifacts](artifacts.md)
 - [Run in sandboxed and headless environments](sandboxed-environments.md)
 - [Local runtime files](local-runtime-files.md)
 - [Update the CLI](upgrade.md)

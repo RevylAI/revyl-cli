@@ -1,0 +1,117 @@
+{
+  "name": "invalid-queries",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "query_failed",
+      "query_not_read"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-queries",
+        "title": "invalid-queries",
+        "html": "<h1><rv-value query=\"runs\" agg=\"count\"></rv-value> runs</h1>\n<p><rv-value query=\"broken\" field=\"x\" fmt=\"text\"></rv-value> and <rv-value query=\"writer\" field=\"id\" fmt=\"text\"></rv-value></p>",
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          },
+          "broken": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 1
+            },
+            "pick": "nope"
+          },
+          "writer": {
+            "tool": "annotations create",
+            "arguments": {}
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 2,
+    "status": "rejected",
+    "counts": {
+      "error": 2,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-queries",
+        "status": "rejected",
+        "html": "<h1><rv-value query=\"runs\" agg=\"count\"></rv-value> runs</h1>\n<p><rv-value query=\"broken\" field=\"x\" fmt=\"text\"></rv-value> and <rv-value query=\"writer\" field=\"id\" fmt=\"text\"></rv-value></p>",
+        "diagnostics": [
+          {
+            "code": "query_failed",
+            "severity": "error",
+            "element": "queries",
+            "attribute": "broken",
+            "path": "queries.broken",
+            "message": "pick 'nope' is not a path in the tests.history result",
+            "suggestion": "run revyl tools call tests.history - yourself to see the error and the result shape"
+          },
+          {
+            "code": "query_not_read",
+            "severity": "error",
+            "element": "queries",
+            "attribute": "writer",
+            "path": "queries.writer",
+            "message": "annotations create is not a revyl capability name",
+            "suggestion": "bind only read-only capabilities from revyl tools search"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          },
+          "broken": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 1
+            },
+            "pick": "nope"
+          },
+          "writer": {
+            "tool": "annotations create",
+            "arguments": {}
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "name": "Checkout",
+              "status": "failed",
+              "duration": 42
+            },
+            {
+              "name": "Login",
+              "status": "failed",
+              "duration": 17
+            },
+            {
+              "name": "Search",
+              "status": "passed",
+              "duration": 9
+            }
+          ]
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "2 problems to fix (2 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] query_failed (queries.broken): pick 'nope' is not a path in the tests.history result Suggestion: run revyl tools call tests.history - yourself to see the error and the result shape.\n2. [error] query_not_read (queries.writer): annotations create is not a revyl capability name Suggestion: bind only read-only capabilities from revyl tools search."
+  }
+}

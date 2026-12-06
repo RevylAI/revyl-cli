@@ -22,6 +22,7 @@ const (
 	OptimizeTests       Guide = "optimize-tests"
 	FigmaReview         Guide = "figma-review"
 	CrossPlatformReview Guide = "cross-platform-review"
+	Artifacts           Guide = "artifacts"
 	AuthBypass          Guide = "auth-bypass"
 	AtlasReview         Guide = "atlas-review"
 )
@@ -65,6 +66,7 @@ var all = []Info{
 	{Guide: OptimizeTests, Package: "revyl-cli-optimize-tests"},
 	{Guide: FigmaReview, Package: "revyl-cli-figma-review"},
 	{Guide: CrossPlatformReview, Package: "revyl-cli-cross-platform-review"},
+	{Guide: Artifacts, Package: "revyl-artifacts"},
 	{Guide: AuthBypass, Package: "revyl-cli-auth-bypass", ExplicitOnly: true},
 	{Guide: AtlasReview, Package: "revyl-cli-atlas-review", ExplicitOnly: true},
 }

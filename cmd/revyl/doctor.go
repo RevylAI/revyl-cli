@@ -66,7 +66,7 @@ var doctorCmd = &cobra.Command{
 CHECKS PERFORMED:
   - CLI version (current vs latest available)
   - Authentication status (valid API key?)
-  - API connectivity (can reach backend.revyl.ai?)
+  - API connectivity (can reach the backend: REVYL_BACKEND_URL, or backend.revyl.ai by default?)
   - Project configuration (.revyl/config.yaml exists and valid?)
   - Build system detection (if in project directory)
   - ffmpeg availability (required for session action clips)

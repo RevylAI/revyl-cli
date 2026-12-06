@@ -117,11 +117,16 @@ an agent has permission from the user.
 | `sessions` | Discover Explore and test sessions for an app, build, Git branch or commit, read their reports, and inspect performance, logs, network or device state without a test execution |
 | `annotations` | Read threads, create a grounded annotation, reply with an idempotency key |
 | `agents` | Start a turn of Revyl's agent when authorized, wait for runs, read and list runs and what they created, list agent templates, stop a run and everything under it |
+| `artifacts` | List the organization's artifacts and pull one into `./<artifact_id>` ([Work with artifacts](artifacts.md)) |
 
 `revyl tools search` is the current executable inventory. Its schema is derived
 from a curated subset of the owning commands' flags. File downloads, browser
 launches, arbitrary paths for output, credential changes and implicit sharing
-are not part of this catalog. Existing CLI commands remain available separately.
+are not part of this catalog; the one download is `artifacts.pull`, which
+writes only to its fixed `./<artifact_id>` folder. `revyl artifact check`,
+`push`, `upload` and `preview` stay out of the catalog because they publish
+revisions or read and write a folder the caller chooses. Existing CLI commands remain available
+separately.
 
 `revyl tools cookbook` lists reusable workflows. Read a specific one with
 `revyl tools cookbook failed-build`, `atlas-drilldown`, `compare-builds`,
@@ -351,6 +356,12 @@ sort by name. The optional `tag` name filter applies to the fetched page.
 `next_offset` while `has_more` is true, even when tag filtering leaves an empty
 page. `total` describes the server-filtered cohort before local tag filtering,
 and is null if unavailable; a full page then conservatively indicates more rows.
+`status_counts` are the Tests page's Total, Passing, Failing and Not run numbers
+for the app (or the organization), unaffected by `search`, `platform`, `tag` or
+paging: each test counts by its latest finished run, and cancelled, timed-out
+and errored runs count as failing. They are null when the server could not
+count in time. Each row carries the page's `last_status`,
+`last_execution_time` and `last_execution_id`.
 
 ## Cookbook: test status on a Git branch or commit
 
@@ -404,8 +415,14 @@ lists with totals instead of both full graphs:
 
 ```bash
 revyl tools call atlas.diff '{"app":"<APP_UUID>","a":["build=<BASE_UUID>"],"b":["build=<HEAD_UUID>"]}'
+revyl tools call atlas.diff '{"app":"<APP_UUID>","b":["build=latest"]}'
 revyl tools call atlas.diff '{"app":"<APP_UUID>","partition_by":"device_model"}'
 ```
+
+The second call answers which screens have no capture from the latest build:
+side A is every build and side B the latest, so `screens.only_a` lists them. A
+side's `build` takes `latest`, `all`, a version or an exact ID. When the app has
+one build, both sides match and `only_a` is empty.
 
 `atlas.brief` returns the common build, branch, device and OS values inline,
 so they can be passed straight to `atlas.diff`. `atlas.graph` adds them only

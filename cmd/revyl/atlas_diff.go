@@ -104,6 +104,10 @@ func applyAtlasDiffTerm(query *api.AtlasQuery, key, value string) error {
 	}
 	switch key {
 	case "build", "branch_id":
+		if key == "build" && value == "all" {
+			query.BuildID = ""
+			return nil
+		}
 		if id, err := uuid.Parse(value); err != nil || id.String() != value {
 			return fmt.Errorf("%s takes an exact lowercase UUID, such as a value listed by the graph's filters", key)
 		}
@@ -256,7 +260,7 @@ func readAtlasDiffGraphs(ctx context.Context, client *api.Client, queries []api.
 }
 
 func atlasDiffScreenSummary(item map[string]interface{}) map[string]interface{} {
-	return map[string]interface{}{"id": atlasString(item, "id"), "name": item["name"], "product_area": item["product_area"]}
+	return map[string]interface{}{"id": atlasString(item, "id"), "name": item["name"], "product_area": item["product_area"], "observation_id": item["representative_observation_id"]}
 }
 
 func atlasDiffEdgeSummary(item map[string]interface{}) map[string]interface{} {
@@ -484,7 +488,35 @@ func listAtlasPartitionValues(ctx context.Context, client *api.Client, query api
 
 const atlasDiffCountNote = "Counts are observation counts inside each scope. The graph does not serve per-screen run counts; run counts come from the filter listings."
 
+// resolveAtlasDiffBuildTerms turns each side's build=latest or build=VERSION
+// into the build ID it names, so a side takes the same build references as the
+// base build filter. build=all stays as it is and clears the build filter.
+func resolveAtlasDiffBuildTerms(ctx context.Context, client *api.Client, query api.AtlasQuery, raw []string) ([]string, error) {
+	resolved := make([]string, 0, len(raw))
+	for _, term := range raw {
+		key, value, found := strings.Cut(term, "=")
+		if !found || strings.TrimSpace(key) != "build" || value == "all" || value == "" {
+			resolved = append(resolved, term)
+			continue
+		}
+		buildID, err := resolveAtlasBuildReference(ctx, client, query.AppID, query.BranchID, value)
+		if err != nil {
+			return nil, err
+		}
+		resolved = append(resolved, "build="+buildID)
+	}
+	return resolved, nil
+}
+
 func runAtlasScopeDiff(ctx context.Context, client *api.Client, app *api.App, query api.AtlasQuery, sideA, sideB, launchA, launchB []string, limit int) (map[string]interface{}, error) {
+	sideA, err := resolveAtlasDiffBuildTerms(ctx, client, query, sideA)
+	if err != nil {
+		return nil, fmt.Errorf("scope a: %w", err)
+	}
+	sideB, err = resolveAtlasDiffBuildTerms(ctx, client, query, sideB)
+	if err != nil {
+		return nil, fmt.Errorf("scope b: %w", err)
+	}
 	queryA, summaryA, err := buildAtlasDiffSide(query, sideA, launchA)
 	if err != nil {
 		return nil, fmt.Errorf("scope a: %w", err)
@@ -513,7 +545,7 @@ func runAtlasScopeDiff(ctx context.Context, client *api.Client, app *api.App, qu
 		"screens":        diffAtlasItems(graphs[0].Nodes, graphs[1].Nodes, atlasDiffScreenIdentity, atlasDiffScreenSummary, limit),
 		"relationships":  diffAtlasItems(graphs[0].Edges, graphs[1].Edges, atlasDiffRelationshipIdentity, atlasDiffEdgeSummary, limit),
 		"partial":        !atlasGraphCompleteness(graphs),
-		"interpretation": "Both sides share every base filter; each side's terms replace the base value for that key. Only-in-one-side means observed in that scope and not in the other, not added or removed. Shared identities are candidates, not verified pixel matches. A partial side cannot establish absence. Observation counts come from testing and exploration, not user traffic.",
+		"interpretation": "Both sides share every base filter; each side's terms replace the base value for that key. Only-in-one-side means observed in that scope and not in the other, not added or removed. Shared identities are candidates, not verified pixel matches. A partial side cannot establish absence. Observation counts come from testing and exploration, not user traffic. When the app has only one build, a latest-build side matches all builds, so say in a few words that there is only one build to compare.",
 	}, nil
 }
 
@@ -608,7 +640,9 @@ Every scope shares the base filters (--build, --branch-id, --from, --to, --range
 --launch). --a and --b add KEY=VALUE terms for each side; a side's term replaces
 the base value for the same key. Keys: build, branch_id, device_model, runtime,
 test_id, report_id, workflow_execution_id, from, to and include_variants. build
-and branch_id take exact UUIDs.
+takes latest, all, a build version or an exact build ID; branch_id takes an
+exact UUID. --b build=latest lists, under only_a, the screens observed in other
+builds but not in the latest one.
 
 --partition-by reads one graph per value of a filter key (device_model, runtime,
 build, branch_id, test_id, report_id, workflow_execution_id or launch:KEY) and

@@ -64,8 +64,8 @@ var skillCmd = &cobra.Command{
 Revyl ships embedded skills. The default install and --cli install three:
 - revyl-cli: the one model-invocable Revyl skill. It holds the rules for every
   Revyl task and routes to one guide in references/ per workflow: dev-loop,
-  atlas, create, analyze, import-tests, optimize-tests, figma-review, and
-  cross-platform-review
+  atlas, create, analyze, import-tests, optimize-tests, figma-review,
+  cross-platform-review, and artifacts
 - revyl-cli-auth-bypass: test-only auth bypass across Web and mobile app stacks,
   loaded only on an explicit request
 - revyl-cli-atlas-review: grounded Atlas feedback edits, loaded only on an
@@ -87,6 +87,7 @@ EXAMPLES:
   revyl skill show dev-loop
   revyl skill show auth-bypass --reference web
   revyl skill install --name revyl-cli-atlas-review
+  revyl skill install --name revyl-artifacts
   revyl skill update
   revyl skill update --consolidate
   revyl skill export --name revyl-cli-create -o SKILL.md`,
@@ -110,8 +111,8 @@ var skillShowCmd = &cobra.Command{
 	Long: `Print a workflow guide, or an embedded SKILL.md, from this CLI version.
 
 A guide name (dev-loop, atlas, create, analyze, import-tests, optimize-tests,
-figma-review, cross-platform-review, auth-bypass, atlas-review) or its full
-revyl-cli-<guide> name prints that guide. revyl-cli prints the router skill.
+figma-review, cross-platform-review, artifacts, auth-bypass, atlas-review) or
+its package name (revyl-cli-<guide>, revyl-artifacts) prints that guide. revyl-cli prints the router skill.
 --reference prints one of a guide's reference files, such as auth-bypass's
 platform recipes. --name prints a skill package's SKILL.md.
 

@@ -2,6 +2,8 @@ package providers
 
 import (
 	"context"
+	"fmt"
+	"math/rand/v2"
 	"net"
 	"os"
 	"os/exec"
@@ -189,13 +191,26 @@ func listenOnWildcardProviderTestPort(t *testing.T) (net.Listener, int) {
 	return ln, addr.Port
 }
 
+// freeProviderTestPort returns a free port below every platform's ephemeral
+// range, so neither another test's :0 listener nor a health probe's outgoing
+// connection to the unserved port can take it between a Stop and the next Start.
 func freeProviderTestPort(t *testing.T) int {
 	t.Helper()
-	ln, port := listenOnProviderTestPort(t)
-	if err := ln.Close(); err != nil {
-		t.Fatalf("Close listener: %v", err)
+	const first, count = 20000, 12000
+	start := rand.IntN(count)
+	for offset := range count {
+		port := first + (start+offset)%count
+		ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+		if err != nil {
+			continue
+		}
+		if err := ln.Close(); err != nil {
+			t.Fatalf("Close listener: %v", err)
+		}
+		return port
 	}
-	return port
+	t.Fatal("no free port below the ephemeral range")
+	return 0
 }
 
 func readProviderRuntimeFailure(t *testing.T, failures <-chan hotreload.RuntimeFailure) hotreload.RuntimeFailure {

@@ -435,6 +435,291 @@ func (e AppRepositorySummaryProvider) Valid() bool {
 	}
 }
 
+// Defines values for ArtifactKind.
+const (
+	ArtifactKindFile ArtifactKind = "file"
+	ArtifactKindHtml ArtifactKind = "html"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactKind enum.
+func (e ArtifactKind) Valid() bool {
+	switch e {
+	case ArtifactKindFile:
+		return true
+	case ArtifactKindHtml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactVisibility.
+const (
+	ArtifactVisibilityOrg     ArtifactVisibility = "org"
+	ArtifactVisibilityPrivate ArtifactVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactVisibility enum.
+func (e ArtifactVisibility) Valid() bool {
+	switch e {
+	case ArtifactVisibilityOrg:
+		return true
+	case ArtifactVisibilityPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactCreateRequestKind.
+const (
+	ArtifactCreateRequestKindFile ArtifactCreateRequestKind = "file"
+	ArtifactCreateRequestKindHtml ArtifactCreateRequestKind = "html"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactCreateRequestKind enum.
+func (e ArtifactCreateRequestKind) Valid() bool {
+	switch e {
+	case ArtifactCreateRequestKindFile:
+		return true
+	case ArtifactCreateRequestKindHtml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactCreateRequestSource.
+const (
+	ArtifactCreateRequestSourceApi ArtifactCreateRequestSource = "api"
+	ArtifactCreateRequestSourceCli ArtifactCreateRequestSource = "cli"
+	ArtifactCreateRequestSourceUi  ArtifactCreateRequestSource = "ui"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactCreateRequestSource enum.
+func (e ArtifactCreateRequestSource) Valid() bool {
+	switch e {
+	case ArtifactCreateRequestSourceApi:
+		return true
+	case ArtifactCreateRequestSourceCli:
+		return true
+	case ArtifactCreateRequestSourceUi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactCreateRequestVisibility.
+const (
+	ArtifactCreateRequestVisibilityOrg     ArtifactCreateRequestVisibility = "org"
+	ArtifactCreateRequestVisibilityPrivate ArtifactCreateRequestVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactCreateRequestVisibility enum.
+func (e ArtifactCreateRequestVisibility) Valid() bool {
+	switch e {
+	case ArtifactCreateRequestVisibilityOrg:
+		return true
+	case ArtifactCreateRequestVisibilityPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactDiagnosticSeverity.
+const (
+	ArtifactDiagnosticSeverityError   ArtifactDiagnosticSeverity = "error"
+	ArtifactDiagnosticSeverityInfo    ArtifactDiagnosticSeverity = "info"
+	ArtifactDiagnosticSeverityWarning ArtifactDiagnosticSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactDiagnosticSeverity enum.
+func (e ArtifactDiagnosticSeverity) Valid() bool {
+	switch e {
+	case ArtifactDiagnosticSeverityError:
+		return true
+	case ArtifactDiagnosticSeverityInfo:
+		return true
+	case ArtifactDiagnosticSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactDiagnosticFixFidelity.
+const (
+	ArtifactDiagnosticFixFidelityLossless ArtifactDiagnosticFixFidelity = "lossless"
+	ArtifactDiagnosticFixFidelityLossy    ArtifactDiagnosticFixFidelity = "lossy"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactDiagnosticFixFidelity enum.
+func (e ArtifactDiagnosticFixFidelity) Valid() bool {
+	switch e {
+	case ArtifactDiagnosticFixFidelityLossless:
+		return true
+	case ArtifactDiagnosticFixFidelityLossy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactKitStatus.
+const (
+	ArtifactKitStatusDegraded ArtifactKitStatus = "degraded"
+	ArtifactKitStatusPass     ArtifactKitStatus = "pass"
+	ArtifactKitStatusRejected ArtifactKitStatus = "rejected"
+	ArtifactKitStatusRepaired ArtifactKitStatus = "repaired"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactKitStatus enum.
+func (e ArtifactKitStatus) Valid() bool {
+	switch e {
+	case ArtifactKitStatusDegraded:
+		return true
+	case ArtifactKitStatusPass:
+		return true
+	case ArtifactKitStatusRejected:
+		return true
+	case ArtifactKitStatusRepaired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactRevisionActorType.
+const (
+	ArtifactRevisionActorTypeAgent ArtifactRevisionActorType = "agent"
+	ArtifactRevisionActorTypeUser  ArtifactRevisionActorType = "user"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactRevisionActorType enum.
+func (e ArtifactRevisionActorType) Valid() bool {
+	switch e {
+	case ArtifactRevisionActorTypeAgent:
+		return true
+	case ArtifactRevisionActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactRevisionSource.
+const (
+	ArtifactRevisionSourceApi  ArtifactRevisionSource = "api"
+	ArtifactRevisionSourceChat ArtifactRevisionSource = "chat"
+	ArtifactRevisionSourceCli  ArtifactRevisionSource = "cli"
+	ArtifactRevisionSourceUi   ArtifactRevisionSource = "ui"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactRevisionSource enum.
+func (e ArtifactRevisionSource) Valid() bool {
+	switch e {
+	case ArtifactRevisionSourceApi:
+		return true
+	case ArtifactRevisionSourceChat:
+		return true
+	case ArtifactRevisionSourceCli:
+		return true
+	case ArtifactRevisionSourceUi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactRevisionCreateRequestSource.
+const (
+	ArtifactRevisionCreateRequestSourceApi ArtifactRevisionCreateRequestSource = "api"
+	ArtifactRevisionCreateRequestSourceCli ArtifactRevisionCreateRequestSource = "cli"
+	ArtifactRevisionCreateRequestSourceUi  ArtifactRevisionCreateRequestSource = "ui"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactRevisionCreateRequestSource enum.
+func (e ArtifactRevisionCreateRequestSource) Valid() bool {
+	switch e {
+	case ArtifactRevisionCreateRequestSourceApi:
+		return true
+	case ArtifactRevisionCreateRequestSourceCli:
+		return true
+	case ArtifactRevisionCreateRequestSourceUi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactRevisionCreateRequestVisibility.
+const (
+	ArtifactRevisionCreateRequestVisibilityOrg     ArtifactRevisionCreateRequestVisibility = "org"
+	ArtifactRevisionCreateRequestVisibilityPrivate ArtifactRevisionCreateRequestVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactRevisionCreateRequestVisibility enum.
+func (e ArtifactRevisionCreateRequestVisibility) Valid() bool {
+	switch e {
+	case ArtifactRevisionCreateRequestVisibilityOrg:
+		return true
+	case ArtifactRevisionCreateRequestVisibilityPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactSessionOrigin.
+const (
+	ArtifactSessionOriginAgentRun   ArtifactSessionOrigin = "agent_run"
+	ArtifactSessionOriginApi        ArtifactSessionOrigin = "api"
+	ArtifactSessionOriginAtlasChat  ArtifactSessionOrigin = "atlas_chat"
+	ArtifactSessionOriginAutomation ArtifactSessionOrigin = "automation"
+	ArtifactSessionOriginCli        ArtifactSessionOrigin = "cli"
+	ArtifactSessionOriginUi         ArtifactSessionOrigin = "ui"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactSessionOrigin enum.
+func (e ArtifactSessionOrigin) Valid() bool {
+	switch e {
+	case ArtifactSessionOriginAgentRun:
+		return true
+	case ArtifactSessionOriginApi:
+		return true
+	case ArtifactSessionOriginAtlasChat:
+		return true
+	case ArtifactSessionOriginAutomation:
+		return true
+	case ArtifactSessionOriginCli:
+		return true
+	case ArtifactSessionOriginUi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactValidateRequestMode.
+const (
+	ArtifactValidateRequestModeAuthor ArtifactValidateRequestMode = "author"
+	ArtifactValidateRequestModeRead   ArtifactValidateRequestMode = "read"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactValidateRequestMode enum.
+func (e ArtifactValidateRequestMode) Valid() bool {
+	switch e {
+	case ArtifactValidateRequestModeAuthor:
+		return true
+	case ArtifactValidateRequestModeRead:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AsyncStatus.
 const (
 	AsyncStatusCancelled    AsyncStatus = "cancelled"
@@ -1986,6 +2271,30 @@ func (e CapyProofHarnessModelId) Valid() bool {
 	case CapyProofHarnessModelIdOpenaigpt61Sol:
 		return true
 	case CapyProofHarnessModelIdOpenaigpt6Luna:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatEvidenceSource.
+const (
+	ChatEvidenceSourceAnalysis ChatEvidenceSource = "analysis"
+	ChatEvidenceSourceAtlas    ChatEvidenceSource = "atlas"
+	ChatEvidenceSourceFigma    ChatEvidenceSource = "figma"
+	ChatEvidenceSourceReport   ChatEvidenceSource = "report"
+)
+
+// Valid indicates whether the value is a known member of the ChatEvidenceSource enum.
+func (e ChatEvidenceSource) Valid() bool {
+	switch e {
+	case ChatEvidenceSourceAnalysis:
+		return true
+	case ChatEvidenceSourceAtlas:
+		return true
+	case ChatEvidenceSourceFigma:
+		return true
+	case ChatEvidenceSourceReport:
 		return true
 	default:
 		return false
@@ -4572,6 +4881,30 @@ func (e FallbackTrigger) Valid() bool {
 	}
 }
 
+// Defines values for FileArtifactDocumentRenderTier.
+const (
+	FileArtifactDocumentRenderTierDownload FileArtifactDocumentRenderTier = "download"
+	FileArtifactDocumentRenderTierImage    FileArtifactDocumentRenderTier = "image"
+	FileArtifactDocumentRenderTierPdf      FileArtifactDocumentRenderTier = "pdf"
+	FileArtifactDocumentRenderTierVideo    FileArtifactDocumentRenderTier = "video"
+)
+
+// Valid indicates whether the value is a known member of the FileArtifactDocumentRenderTier enum.
+func (e FileArtifactDocumentRenderTier) Valid() bool {
+	switch e {
+	case FileArtifactDocumentRenderTierDownload:
+		return true
+	case FileArtifactDocumentRenderTierImage:
+		return true
+	case FileArtifactDocumentRenderTierPdf:
+		return true
+	case FileArtifactDocumentRenderTierVideo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GithubPullRequestEventGroupingGroupBy.
 const (
 	GithubPullRequestEventGroupingGroupByAuthorGithubLogin  GithubPullRequestEventGroupingGroupBy = "author_github_login"
@@ -6312,6 +6645,24 @@ func (e ListBuildsApiV1AppsAppIdBuildsGetParamsArtifactKinds) Valid() bool {
 	}
 }
 
+// Defines values for ListArtifactsApiV1ArtifactsGetParamsKind.
+const (
+	ListArtifactsApiV1ArtifactsGetParamsKindFile ListArtifactsApiV1ArtifactsGetParamsKind = "file"
+	ListArtifactsApiV1ArtifactsGetParamsKindHtml ListArtifactsApiV1ArtifactsGetParamsKind = "html"
+)
+
+// Valid indicates whether the value is a known member of the ListArtifactsApiV1ArtifactsGetParamsKind enum.
+func (e ListArtifactsApiV1ArtifactsGetParamsKind) Valid() bool {
+	switch e {
+	case ListArtifactsApiV1ArtifactsGetParamsKindFile:
+		return true
+	case ListArtifactsApiV1ArtifactsGetParamsKindHtml:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAtlasAnnotationFeedbackParamsStatus.
 const (
 	ListAtlasAnnotationFeedbackParamsStatusAll       ListAtlasAnnotationFeedbackParamsStatus = "all"
@@ -7094,6 +7445,341 @@ type AppStoreConnectDeployInputs struct {
 	Ipa      *string `json:"ipa,omitempty"`
 	IssuerId string  `json:"issuer_id"`
 	KeyId    string  `json:"key_id"`
+}
+
+// Artifact defines model for Artifact.
+type Artifact struct {
+	AgentConversationId *openapi_types.UUID `json:"agent_conversation_id,omitempty"`
+	ArchivedAt          *time.Time          `json:"archived_at,omitempty"`
+	CreatedAt           time.Time           `json:"created_at"`
+	CreatedByAgentRunId *openapi_types.UUID `json:"created_by_agent_run_id,omitempty"`
+	CreatedByUserId     *openapi_types.UUID `json:"created_by_user_id,omitempty"`
+	Id                  openapi_types.UUID  `json:"id"`
+	Kind                ArtifactKind        `json:"kind"`
+	LatestRevisionId    *openapi_types.UUID `json:"latest_revision_id,omitempty"`
+	Title               string              `json:"title"`
+	UpdatedAt           time.Time           `json:"updated_at"`
+	Visibility          ArtifactVisibility  `json:"visibility"`
+}
+
+// ArtifactKind defines model for Artifact.Kind.
+type ArtifactKind string
+
+// ArtifactVisibility defines model for Artifact.Visibility.
+type ArtifactVisibility string
+
+// ArtifactBlob A content-addressed object under its organization's prefix, named by its SHA-256.
+//
+// Backfilled chat artifacts keep their conversation-scoped `atlas-chat/` keys.
+type ArtifactBlob struct {
+	ContentType string `json:"content_type"`
+	Key         string `json:"key"`
+	Sha256      string `json:"sha256"`
+	SizeBytes   int    `json:"size_bytes"`
+}
+
+// ArtifactCreateRequest defines model for ArtifactCreateRequest.
+type ArtifactCreateRequest struct {
+	AgentConversationId *openapi_types.UUID `json:"agent_conversation_id,omitempty"`
+
+	// AgentRunId The agent run a sandboxed caller claims; it must match the run its key belongs to.
+	AgentRunId *openapi_types.UUID `json:"agent_run_id,omitempty"`
+
+	// File A blob a completed upload verified, by its SHA-256.
+	File   *ArtifactFileInput        `json:"file,omitempty"`
+	Frames *[]ArtifactHtmlFrameInput `json:"frames,omitempty"`
+	Kind   ArtifactCreateRequestKind `json:"kind"`
+
+	// KitVersion The artifact kit release the frames were written for.
+	KitVersion *int                             `json:"kit_version,omitempty"`
+	Source     *ArtifactCreateRequestSource     `json:"source,omitempty"`
+	Summary    *string                          `json:"summary,omitempty"`
+	Title      string                           `json:"title"`
+	Visibility *ArtifactCreateRequestVisibility `json:"visibility,omitempty"`
+}
+
+// ArtifactCreateRequestKind defines model for ArtifactCreateRequest.Kind.
+type ArtifactCreateRequestKind string
+
+// ArtifactCreateRequestSource defines model for ArtifactCreateRequest.Source.
+type ArtifactCreateRequestSource string
+
+// ArtifactCreateRequestVisibility defines model for ArtifactCreateRequest.Visibility.
+type ArtifactCreateRequestVisibility string
+
+// ArtifactDetail defines model for ArtifactDetail.
+type ArtifactDetail struct {
+	Artifact       Artifact         `json:"artifact"`
+	LatestRevision ArtifactRevision `json:"latest_revision"`
+}
+
+// ArtifactDiagnostic defines model for ArtifactDiagnostic.
+type ArtifactDiagnostic struct {
+	Attribute  *string                    `json:"attribute,omitempty"`
+	Code       string                     `json:"code"`
+	Element    *string                    `json:"element,omitempty"`
+	Expected   *[]string                  `json:"expected,omitempty"`
+	Fix        *ArtifactDiagnosticFix     `json:"fix,omitempty"`
+	Line       *int                       `json:"line,omitempty"`
+	Message    string                     `json:"message"`
+	Path       *string                    `json:"path,omitempty"`
+	Severity   ArtifactDiagnosticSeverity `json:"severity"`
+	Suggestion *string                    `json:"suggestion,omitempty"`
+}
+
+// ArtifactDiagnosticSeverity defines model for ArtifactDiagnostic.Severity.
+type ArtifactDiagnosticSeverity string
+
+// ArtifactDiagnosticCounts defines model for ArtifactDiagnosticCounts.
+type ArtifactDiagnosticCounts struct {
+	Error   int `json:"error"`
+	Info    int `json:"info"`
+	Warning int `json:"warning"`
+}
+
+// ArtifactDiagnosticFix defines model for ArtifactDiagnosticFix.
+type ArtifactDiagnosticFix struct {
+	Applied     bool                          `json:"applied"`
+	Fidelity    ArtifactDiagnosticFixFidelity `json:"fidelity"`
+	Replacement string                        `json:"replacement"`
+}
+
+// ArtifactDiagnosticFixFidelity defines model for ArtifactDiagnosticFix.Fidelity.
+type ArtifactDiagnosticFixFidelity string
+
+// ArtifactFileInput A blob a completed upload verified, by its SHA-256.
+type ArtifactFileInput struct {
+	Filename string `json:"filename"`
+	Sha256   string `json:"sha256"`
+}
+
+// ArtifactFrame One frame; `data` names the JSON {queries, results, captured_at} it renders.
+type ArtifactFrame struct {
+	// Blob A content-addressed object under its organization's prefix, named by its SHA-256.
+	//
+	// Backfilled chat artifacts keep their conversation-scoped `atlas-chat/` keys.
+	Blob ArtifactBlob `json:"blob"`
+
+	// Data A content-addressed object under its organization's prefix, named by its SHA-256.
+	//
+	// Backfilled chat artifacts keep their conversation-scoped `atlas-chat/` keys.
+	Data  *ArtifactBlob      `json:"data,omitempty"`
+	Id    openapi_types.UUID `json:"id"`
+	Title string             `json:"title"`
+}
+
+// ArtifactHtmlFrameInput A frame's new HTML, or the SHA-256 of a frame the latest revision already holds.
+type ArtifactHtmlFrameInput struct {
+	CarrySha256 *string            `json:"carry_sha256,omitempty"`
+	Html        *string            `json:"html,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Queries Read-only queries the frame binds; the server captures their results on publish.
+	Queries *map[string]ArtifactPageQuery `json:"queries,omitempty"`
+	Title   string                        `json:"title"`
+}
+
+// ArtifactKitStatus defines model for ArtifactKitStatus.
+type ArtifactKitStatus string
+
+// ArtifactMultipartUpload defines model for ArtifactMultipartUpload.
+type ArtifactMultipartUpload struct {
+	MultipartUploadId string   `json:"multipart_upload_id"`
+	PartSizeBytes     int      `json:"part_size_bytes"`
+	PartUrls          []string `json:"part_urls"`
+}
+
+// ArtifactPage defines model for ArtifactPage.
+type ArtifactPage struct {
+	Items      []Artifact `json:"items"`
+	NextCursor *string    `json:"next_cursor,omitempty"`
+}
+
+// ArtifactPageQuery A read-only revyl capability call whose result the server captures and freezes.
+type ArtifactPageQuery struct {
+	Arguments *map[string]JsonValue `json:"arguments,omitempty"`
+	Pick      *string               `json:"pick,omitempty"`
+	Tool      string                `json:"tool"`
+}
+
+// ArtifactRevision defines model for ArtifactRevision.
+type ArtifactRevision struct {
+	ActorId             *string                   `json:"actor_id,omitempty"`
+	ActorType           ArtifactRevisionActorType `json:"actor_type"`
+	ArtifactId          openapi_types.UUID        `json:"artifact_id"`
+	CreatedAt           time.Time                 `json:"created_at"`
+	CreatedByAgentRunId *openapi_types.UUID       `json:"created_by_agent_run_id,omitempty"`
+
+	// DisplayRevisionNumber The number people see. An agent run's earlier saves fold into its last revision and share its number, so the latest revision's number is the count. Null from servers that predate it.
+	DisplayRevisionNumber *int                      `json:"display_revision_number,omitempty"`
+	Document              ArtifactRevision_Document `json:"document"`
+	Id                    openapi_types.UUID        `json:"id"`
+
+	// RevisionNumber Storage order, which addresses frame documents; not shown to people.
+	RevisionNumber int `json:"revision_number"`
+
+	// Session The session that wrote a revision, which the artifact header links to.
+	//
+	// Decision: `docs/reference/decisions/artifact-contracts.md`, "Session link".
+	Session *ArtifactSession       `json:"session,omitempty"`
+	Source  ArtifactRevisionSource `json:"source"`
+	Summary string                 `json:"summary"`
+}
+
+// ArtifactRevisionActorType defines model for ArtifactRevision.ActorType.
+type ArtifactRevisionActorType string
+
+// ArtifactRevision_Document defines model for ArtifactRevision.Document.
+type ArtifactRevision_Document struct {
+	union json.RawMessage
+}
+
+// ArtifactRevisionSource defines model for ArtifactRevision.Source.
+type ArtifactRevisionSource string
+
+// ArtifactRevisionConflict defines model for ArtifactRevisionConflict.
+type ArtifactRevisionConflict struct {
+	Code             *string             `json:"code,omitempty"`
+	LatestRevisionId *openapi_types.UUID `json:"latest_revision_id"`
+	Message          string              `json:"message"`
+}
+
+// ArtifactRevisionCreateRequest defines model for ArtifactRevisionCreateRequest.
+type ArtifactRevisionCreateRequest struct {
+	// AgentRunId The agent run a sandboxed caller claims; it must match the run its key belongs to.
+	AgentRunId               *openapi_types.UUID `json:"agent_run_id,omitempty"`
+	ExpectedLatestRevisionId openapi_types.UUID  `json:"expected_latest_revision_id"`
+
+	// File A blob a completed upload verified, by its SHA-256.
+	File   *ArtifactFileInput        `json:"file,omitempty"`
+	Frames *[]ArtifactHtmlFrameInput `json:"frames,omitempty"`
+
+	// KitVersion The artifact kit release the frames were written for.
+	KitVersion *int                                 `json:"kit_version,omitempty"`
+	Source     *ArtifactRevisionCreateRequestSource `json:"source,omitempty"`
+	Summary    *string                              `json:"summary,omitempty"`
+	Title      *string                              `json:"title,omitempty"`
+
+	// Visibility Omit to keep the artifact's visibility.
+	Visibility *ArtifactRevisionCreateRequestVisibility `json:"visibility,omitempty"`
+}
+
+// ArtifactRevisionCreateRequestSource defines model for ArtifactRevisionCreateRequest.Source.
+type ArtifactRevisionCreateRequestSource string
+
+// ArtifactRevisionCreateRequestVisibility Omit to keep the artifact's visibility.
+type ArtifactRevisionCreateRequestVisibility string
+
+// ArtifactRevisionPage defines model for ArtifactRevisionPage.
+type ArtifactRevisionPage struct {
+	Items      []ArtifactRevision `json:"items"`
+	NextCursor *string            `json:"next_cursor,omitempty"`
+}
+
+// ArtifactSession The session that wrote a revision, which the artifact header links to.
+//
+// Decision: `docs/reference/decisions/artifact-contracts.md`, "Session link".
+type ArtifactSession struct {
+	// AgentConversationId The root conversation of the run that wrote it; null when none, or once that conversation is deleted.
+	AgentConversationId *openapi_types.UUID `json:"agent_conversation_id,omitempty"`
+
+	// AgentRunId The agent run that wrote it; its page is /agent-runs/<id>.
+	AgentRunId *openapi_types.UUID `json:"agent_run_id,omitempty"`
+
+	// AppId atlas_chat only: the app whose Atlas page opens the chat; null for a chat with no home app.
+	AppId *openapi_types.UUID `json:"app_id,omitempty"`
+
+	// Origin atlas_chat, agent_run or automation when an agent run wrote it, by where its root conversation started; else the request's source: cli, api or ui.
+	Origin ArtifactSessionOrigin `json:"origin"`
+
+	// ViewerCanOpen Whether the reader may open the session: an Atlas chat only by its owner, a run by whoever may read it through the agent-run API, and never for cli, api or ui.
+	ViewerCanOpen bool `json:"viewer_can_open"`
+}
+
+// ArtifactSessionOrigin atlas_chat, agent_run or automation when an agent run wrote it, by where its root conversation started; else the request's source: cli, api or ui.
+type ArtifactSessionOrigin string
+
+// ArtifactSingleUpload defines model for ArtifactSingleUpload.
+type ArtifactSingleUpload struct {
+	Headers map[string]string `json:"headers"`
+	Url     string            `json:"url"`
+}
+
+// ArtifactUploadCompleteRequest defines model for ArtifactUploadCompleteRequest.
+type ArtifactUploadCompleteRequest struct {
+	MultipartUploadId *string               `json:"multipart_upload_id,omitempty"`
+	Parts             *[]ArtifactUploadPart `json:"parts,omitempty"`
+}
+
+// ArtifactUploadCompleted defines model for ArtifactUploadCompleted.
+type ArtifactUploadCompleted struct {
+	// File One verified file; only image, video and PDF tiers ever render inline.
+	File FileArtifactDocument `json:"file"`
+}
+
+// ArtifactUploadGrant defines model for ArtifactUploadGrant.
+type ArtifactUploadGrant struct {
+	ExpiresAt time.Time                `json:"expires_at"`
+	Multipart *ArtifactMultipartUpload `json:"multipart,omitempty"`
+	Single    *ArtifactSingleUpload    `json:"single,omitempty"`
+	UploadId  openapi_types.UUID       `json:"upload_id"`
+}
+
+// ArtifactUploadPart defines model for ArtifactUploadPart.
+type ArtifactUploadPart struct {
+	Etag       string `json:"etag"`
+	PartNumber int    `json:"part_number"`
+}
+
+// ArtifactUploadRequest defines model for ArtifactUploadRequest.
+type ArtifactUploadRequest struct {
+	ContentType string `json:"content_type"`
+	Filename    string `json:"filename"`
+	Sha256      string `json:"sha256"`
+	SizeBytes   int    `json:"size_bytes"`
+}
+
+// ArtifactValidateFrame defines model for ArtifactValidateFrame.
+type ArtifactValidateFrame struct {
+	Html    string                        `json:"html"`
+	Id      string                        `json:"id"`
+	Queries *map[string]ArtifactPageQuery `json:"queries,omitempty"`
+	Title   *string                       `json:"title,omitempty"`
+}
+
+// ArtifactValidateRequest Frames to lint. Query results are never accepted from the client.
+type ArtifactValidateRequest struct {
+	EvidenceIds *[]string                    `json:"evidence_ids,omitempty"`
+	Frames      []ArtifactValidateFrame      `json:"frames"`
+	KitVersion  *int                         `json:"kit_version,omitempty"`
+	Mode        *ArtifactValidateRequestMode `json:"mode,omitempty"`
+}
+
+// ArtifactValidateRequestMode defines model for ArtifactValidateRequest.Mode.
+type ArtifactValidateRequestMode string
+
+// ArtifactValidateResponse defines model for ArtifactValidateResponse.
+type ArtifactValidateResponse struct {
+	Counts     ArtifactDiagnosticCounts `json:"counts"`
+	Frames     []ArtifactValidatedFrame `json:"frames"`
+	KitVersion int                      `json:"kit_version"`
+
+	// PublishCapturesQueries Whether publishing to this server captures declared queries into each frame's data.
+	PublishCapturesQueries *bool             `json:"publish_captures_queries,omitempty"`
+	Repair                 string            `json:"repair"`
+	Status                 ArtifactKitStatus `json:"status"`
+}
+
+// ArtifactValidatedFrame defines model for ArtifactValidatedFrame.
+type ArtifactValidatedFrame struct {
+	CapturedAt   time.Time                    `json:"captured_at"`
+	Diagnostics  []ArtifactDiagnostic         `json:"diagnostics"`
+	EvidenceUsed []string                     `json:"evidence_used"`
+	Html         string                       `json:"html"`
+	Id           string                       `json:"id"`
+	Queries      map[string]ArtifactPageQuery `json:"queries"`
+	Results      map[string]JsonValue         `json:"results"`
+	Status       ArtifactKitStatus            `json:"status"`
 }
 
 // AsyncStatus defines model for AsyncStatus.
@@ -9935,6 +10621,28 @@ type CapyProofHarness struct {
 // CapyProofHarnessModelId defines model for CapyProofHarness.ModelId.
 type CapyProofHarnessModelId string
 
+// ChatEvidence defines model for ChatEvidence.
+type ChatEvidence struct {
+	AppId         *openapi_types.UUID     `json:"app_id,omitempty"`
+	Id            openapi_types.UUID      `json:"id"`
+	ImageUrl      *string                 `json:"image_url,omitempty"`
+	ObservationId *openapi_types.UUID     `json:"observation_id,omitempty"`
+	Query         *ChatInvestigationQuery `json:"query,omitempty"`
+	ScreenId      *openapi_types.UUID     `json:"screen_id,omitempty"`
+	Source        ChatEvidenceSource      `json:"source"`
+	SourceUrl     string                  `json:"source_url"`
+	Title         string                  `json:"title"`
+}
+
+// ChatEvidenceSource defines model for ChatEvidence.Source.
+type ChatEvidenceSource string
+
+// ChatInvestigationQuery defines model for ChatInvestigationQuery.
+type ChatInvestigationQuery struct {
+	Arguments *map[string]JsonValue `json:"arguments,omitempty"`
+	Tool      string                `json:"tool"`
+}
+
 // CheckVariableExistsResponse Response for check variable exists endpoint.
 type CheckVariableExistsResponse struct {
 	// Exists Whether the variable exists
@@ -12472,6 +13180,25 @@ type ExtractBuildPackageIdResponse struct {
 // - FINAL_FAIL: Only trigger fallback if overall test fails
 type FallbackTrigger string
 
+// FileArtifactDocument One verified file; only image, video and PDF tiers ever render inline.
+type FileArtifactDocument struct {
+	// Blob A content-addressed object under its organization's prefix, named by its SHA-256.
+	//
+	// Backfilled chat artifacts keep their conversation-scoped `atlas-chat/` keys.
+	Blob                ArtifactBlob                   `json:"blob"`
+	Filename            string                         `json:"filename"`
+	ImageHeight         *int                           `json:"image_height,omitempty"`
+	ImageWidth          *int                           `json:"image_width,omitempty"`
+	Kind                string                         `json:"kind,omitempty"`
+	RenderTier          FileArtifactDocumentRenderTier `json:"render_tier"`
+	VerifiedByteSize    int                            `json:"verified_byte_size"`
+	VerifiedContentType string                         `json:"verified_content_type"`
+	Version             *int                           `json:"version,omitempty"`
+}
+
+// FileArtifactDocumentRenderTier defines model for FileArtifactDocument.RenderTier.
+type FileArtifactDocumentRenderTier string
+
 // GenerateWorkflowShareableLinkRequest defines model for GenerateWorkflowShareableLinkRequest.
 type GenerateWorkflowShareableLinkRequest struct {
 	ExpirationHours   *int    `json:"expiration_hours,omitempty"`
@@ -12827,6 +13554,14 @@ type HotReloadRelayResponse struct {
 type HotReloadRelayRevokeResponse struct {
 	RelayId string `json:"relay_id"`
 	Revoked bool   `json:"revoked"`
+}
+
+// HtmlArtifactDocument Ordered frames: one renders as a scrolling page, several as a board.
+type HtmlArtifactDocument struct {
+	Frames     []ArtifactFrame `json:"frames"`
+	Kind       string          `json:"kind,omitempty"`
+	KitVersion *int            `json:"kit_version,omitempty"`
+	Version    *int            `json:"version,omitempty"`
 }
 
 // IOSCrashAppImage Customer binary identity and relative instruction offset for symbolication.
@@ -16936,6 +17671,44 @@ type CreateBuildUploadUrlApiV1AppsAppIdBuildsUploadUrlPostParams struct {
 	XRevylCloudAgentProviderConversationId *string `json:"X-Revyl-Cloud-Agent-Provider-Conversation-Id,omitempty"`
 }
 
+// ListArtifactsApiV1ArtifactsGetParams defines parameters for ListArtifactsApiV1ArtifactsGet.
+type ListArtifactsApiV1ArtifactsGetParams struct {
+	Kind                *ListArtifactsApiV1ArtifactsGetParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	AgentConversationId *openapi_types.UUID                       `form:"agent_conversation_id,omitempty" json:"agent_conversation_id,omitempty"`
+	Cursor              *string                                   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit               *int                                      `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListArtifactsApiV1ArtifactsGetParamsKind defines parameters for ListArtifactsApiV1ArtifactsGet.
+type ListArtifactsApiV1ArtifactsGetParamsKind string
+
+// CreateArtifactApiV1ArtifactsPostParams defines parameters for CreateArtifactApiV1ArtifactsPost.
+type CreateArtifactApiV1ArtifactsPostParams struct {
+	XRevylAgent *string `json:"X-Revyl-Agent,omitempty"`
+}
+
+// CompleteArtifactUploadApiV1ArtifactsUploadsUploadIdCompletePostParams defines parameters for CompleteArtifactUploadApiV1ArtifactsUploadsUploadIdCompletePost.
+type CompleteArtifactUploadApiV1ArtifactsUploadsUploadIdCompletePostParams struct {
+	XRevylAgent *string `json:"X-Revyl-Agent,omitempty"`
+}
+
+// ValidateArtifactApiV1ArtifactsValidatePostParams defines parameters for ValidateArtifactApiV1ArtifactsValidatePost.
+type ValidateArtifactApiV1ArtifactsValidatePostParams struct {
+	XRevylClient       *string `json:"X-Revyl-Client,omitempty"`
+	XRevylCheckAttempt *string `json:"X-Revyl-Check-Attempt,omitempty"`
+}
+
+// ListArtifactRevisionsApiV1ArtifactsArtifactIdRevisionsGetParams defines parameters for ListArtifactRevisionsApiV1ArtifactsArtifactIdRevisionsGet.
+type ListArtifactRevisionsApiV1ArtifactsArtifactIdRevisionsGetParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPostParams defines parameters for CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPost.
+type CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPostParams struct {
+	XRevylAgent *string `json:"X-Revyl-Agent,omitempty"`
+}
+
 // ListAtlasAnnotationFeedbackParams defines parameters for ListAtlasAnnotationFeedback.
 type ListAtlasAnnotationFeedbackParams struct {
 	Search           *string                                      `form:"search,omitempty" json:"search,omitempty"`
@@ -17278,6 +18051,11 @@ type RunAutomationParams struct {
 // CreateAutomationTriggerJSONBody defines parameters for CreateAutomationTrigger.
 type CreateAutomationTriggerJSONBody struct {
 	union json.RawMessage
+}
+
+// GetChatPagePdfApiV1ChatArtifactsArtifactIdPdfGetParams defines parameters for GetChatPagePdfApiV1ChatArtifactsArtifactIdPdfGet.
+type GetChatPagePdfApiV1ChatArtifactsArtifactIdPdfGetParams struct {
+	RevisionId *openapi_types.UUID `form:"revision_id,omitempty" json:"revision_id,omitempty"`
 }
 
 // ListComputerRunsApiV1ComputerRunsGetParams defines parameters for ListComputerRunsApiV1ComputerRunsGet.
@@ -17801,6 +18579,21 @@ type StartBuildMultipartUploadApiV1AppsAppIdBuildsMultipartUploadStartPostJSONRe
 
 // CreateBuildUploadSessionApiV1AppsAppIdBuildsUploadSessionPostJSONRequestBody defines body for CreateBuildUploadSessionApiV1AppsAppIdBuildsUploadSessionPost for application/json ContentType.
 type CreateBuildUploadSessionApiV1AppsAppIdBuildsUploadSessionPostJSONRequestBody = BuildUploadSessionRequest
+
+// CreateArtifactApiV1ArtifactsPostJSONRequestBody defines body for CreateArtifactApiV1ArtifactsPost for application/json ContentType.
+type CreateArtifactApiV1ArtifactsPostJSONRequestBody = ArtifactCreateRequest
+
+// GrantArtifactUploadApiV1ArtifactsUploadsPostJSONRequestBody defines body for GrantArtifactUploadApiV1ArtifactsUploadsPost for application/json ContentType.
+type GrantArtifactUploadApiV1ArtifactsUploadsPostJSONRequestBody = ArtifactUploadRequest
+
+// CompleteArtifactUploadApiV1ArtifactsUploadsUploadIdCompletePostJSONRequestBody defines body for CompleteArtifactUploadApiV1ArtifactsUploadsUploadIdCompletePost for application/json ContentType.
+type CompleteArtifactUploadApiV1ArtifactsUploadsUploadIdCompletePostJSONRequestBody = ArtifactUploadCompleteRequest
+
+// ValidateArtifactApiV1ArtifactsValidatePostJSONRequestBody defines body for ValidateArtifactApiV1ArtifactsValidatePost for application/json ContentType.
+type ValidateArtifactApiV1ArtifactsValidatePostJSONRequestBody = ArtifactValidateRequest
+
+// CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPostJSONRequestBody defines body for CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPost for application/json ContentType.
+type CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPostJSONRequestBody = ArtifactRevisionCreateRequest
 
 // DeclareAtlasAnnotationAttachmentUploadJSONRequestBody defines body for DeclareAtlasAnnotationAttachmentUpload for application/json ContentType.
 type DeclareAtlasAnnotationAttachmentUploadJSONRequestBody = AtlasAttachmentUploadRequest
@@ -19746,6 +20539,95 @@ func (t ActionBlock_StepType) MarshalJSON() ([]byte, error) {
 }
 
 func (t *ActionBlock_StepType) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsHtmlArtifactDocument returns the union data inside the ArtifactRevision_Document as a HtmlArtifactDocument
+func (t ArtifactRevision_Document) AsHtmlArtifactDocument() (HtmlArtifactDocument, error) {
+	var body HtmlArtifactDocument
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromHtmlArtifactDocument overwrites any union data inside the ArtifactRevision_Document as the provided HtmlArtifactDocument
+func (t *ArtifactRevision_Document) FromHtmlArtifactDocument(v HtmlArtifactDocument) error {
+	v.Kind = "html"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeHtmlArtifactDocument performs a merge with any union data inside the ArtifactRevision_Document, using the provided HtmlArtifactDocument
+func (t *ArtifactRevision_Document) MergeHtmlArtifactDocument(v HtmlArtifactDocument) error {
+	v.Kind = "html"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsFileArtifactDocument returns the union data inside the ArtifactRevision_Document as a FileArtifactDocument
+func (t ArtifactRevision_Document) AsFileArtifactDocument() (FileArtifactDocument, error) {
+	var body FileArtifactDocument
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFileArtifactDocument overwrites any union data inside the ArtifactRevision_Document as the provided FileArtifactDocument
+func (t *ArtifactRevision_Document) FromFileArtifactDocument(v FileArtifactDocument) error {
+	v.Kind = "file"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFileArtifactDocument performs a merge with any union data inside the ArtifactRevision_Document, using the provided FileArtifactDocument
+func (t *ArtifactRevision_Document) MergeFileArtifactDocument(v FileArtifactDocument) error {
+	v.Kind = "file"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ArtifactRevision_Document) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ArtifactRevision_Document) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "file":
+		return t.AsFileArtifactDocument()
+	case "html":
+		return t.AsHtmlArtifactDocument()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t ArtifactRevision_Document) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ArtifactRevision_Document) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

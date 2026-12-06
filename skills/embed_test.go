@@ -30,6 +30,7 @@ var shippedContents = map[string]string{
 	RevylMCPCreateName:              RevylMCPCreateContent,
 	RevylMCPAnalyzeName:             RevylMCPAnalyzeContent,
 	RevylMCPDevLoopName:             RevylMCPDevLoopContent,
+	RevylArtifactsName:              RevylArtifactsContent,
 }
 
 func TestFilesMatchCompleteSourcePackages(t *testing.T) {
