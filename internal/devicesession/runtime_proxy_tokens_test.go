@@ -169,7 +169,7 @@ func TestWebLogsReadPageLogLinesAsTheLogsPanelShowsThem(t *testing.T) {
 	})
 	session.Platform = "web"
 
-	logs, err := manager.PollDeviceLogsOnSession(context.Background(), session, "7", 100)
+	logs, err := manager.PollDeviceLogsOnSession(context.Background(), session, "7", 100, nil)
 
 	if err != nil {
 		t.Fatal(err)
@@ -273,7 +273,7 @@ func TestPhoneLogAndRequestPollsKeepTheirWorkerPaths(t *testing.T) {
 	})
 	session.Platform = "ios"
 
-	logs, logsErr := manager.PollDeviceLogsOnSession(context.Background(), session, "0", 100)
+	logs, logsErr := manager.PollDeviceLogsOnSession(context.Background(), session, "0", 100, nil)
 	requests, requestsErr := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", 100, 262144)
 
 	if logsErr != nil || requestsErr != nil || logs.PageLogs != nil || requests.RuntimeSummary != nil {

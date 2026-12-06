@@ -4128,6 +4128,7 @@ type DeviceLogsPollResponse struct {
 	CaptureRunning bool                    `json:"capture_running"`
 	Items          []string                `json:"items"`
 	PageLogs       *api.RuntimePageLogPage `json:"page_logs,omitempty"`
+	WindowHasMore  *bool                   `json:"-"`
 }
 
 type PerfSampleItem struct {
@@ -4197,10 +4198,10 @@ func (m *DeviceSessionManager) PollDeviceLogsForSession(ctx context.Context, ind
 	if err != nil {
 		return nil, err
 	}
-	return m.PollDeviceLogsOnSession(ctx, session, cursor, limit)
+	return m.PollDeviceLogsOnSession(ctx, session, cursor, limit, nil)
 }
 
-func (m *DeviceSessionManager) PollDeviceLogsOnSession(ctx context.Context, session *DeviceSession, cursor string, limit int) (*DeviceLogsPollResponse, error) {
+func (m *DeviceSessionManager) PollDeviceLogsOnSession(ctx context.Context, session *DeviceSession, cursor string, limit int, sinceUnixMs *int64) (*DeviceLogsPollResponse, error) {
 	if session.Platform == "web" {
 		var page api.RuntimePageLogPage
 		if err := m.readRuntimePage(ctx, session, "page_logs", cursor, limit, &page); err != nil {
@@ -4217,15 +4218,22 @@ func (m *DeviceSessionManager) PollDeviceLogsOnSession(ctx context.Context, sess
 		return &DeviceLogsPollResponse{Success: true, Platform: "web", SessionID: session.SessionID, NextCursor: strconv.FormatInt(page.NextCursor, 10), CaptureRunning: true, Items: lines, PageLogs: &page}, nil
 	}
 	path := fmt.Sprintf("/device_logs?cursor=%s&limit=%d", url.QueryEscape(cursor), limit)
+	if sinceUnixMs != nil {
+		path += "&since_unix_ms=" + strconv.FormatInt(*sinceUnixMs, 10)
+	}
 	respBody, err := m.WorkerRequestOnSession(ctx, session, path, nil)
 	if err != nil {
 		return nil, err
 	}
-	var result DeviceLogsPollResponse
+	var result struct {
+		DeviceLogsPollResponse
+		WindowHasMore *bool `json:"window_has_more"`
+	}
 	if err := json.Unmarshal(respBody, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse device_logs response: %w", err)
 	}
-	return &result, nil
+	result.DeviceLogsPollResponse.WindowHasMore = result.WindowHasMore
+	return &result.DeviceLogsPollResponse, nil
 }
 
 func (m *DeviceSessionManager) PollPerformanceMetricsForSession(ctx context.Context, index int, cursor string, limit int) (*PerfPollResponse, error) {

@@ -519,6 +519,18 @@ the screen. Your harness owns the assertions; a saved screenshot alone does
 not prove a test passed. See the [device command reference](https://docs.revyl.com/cli/command-reference)
 for taps, typing, app lifecycle, and other actions.
 
+To check recent app logs without downloading the session's entire log, take a
+snapshot with `--since` on iOS or Android:
+
+```bash
+revyl device logs --session-id "$SESSION_ID" --no-follow --since 30s
+```
+
+Use a positive duration such as `30s` or `5m`. The snapshot includes only
+timestamped lines from the requested window. Omit `--since` for the entire
+captured history, including lines without timestamps. Android workers that
+support `--since` capture log timestamps in UTC.
+
 To change the text size or appearance of a running iOS simulator or Android
 emulator without opening the Settings app:
 

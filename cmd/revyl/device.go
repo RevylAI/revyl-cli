@@ -4044,12 +4044,33 @@ By default, polls continuously (--follow) printing one captured log line per ent
 (logcat on Android, OSLog/NSLog on iOS; debug level and above on both). On Web,
 each line is the page's console, exception or failed-request line, redacted, as
 the session's Logs panel shows it.
-Use --no-follow to print everything captured so far, then exit.`,
+Use --no-follow to print everything captured so far, then exit.
+On iOS and Android, add --since to return only timestamped lines from a recent window.`,
 	Example: `  revyl device logs
   revyl device logs --no-follow
+  revyl device logs --no-follow --since 30s
   revyl device logs --interval 5s --json
   revyl device logs -s 0 -f --json`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		follow, _ := cmd.Flags().GetBool("follow")
+		noFollow, _ := cmd.Flags().GetBool("no-follow")
+		follow = follow && !noFollow
+
+		var sinceUnixMs *int64
+		if cmd.Flags().Changed("since") {
+			since, _ := cmd.Flags().GetDuration("since")
+			if since <= 0 {
+				return fmt.Errorf("--since must be a positive duration, for example 30s")
+			}
+			if follow {
+				return fmt.Errorf("--since requires snapshot mode; pass --no-follow")
+			}
+			cutoff := time.Now().Add(-since).UnixMilli()
+			if cutoff < 0 {
+				return fmt.Errorf("--since is too large; pass a duration such as 30s or 5m")
+			}
+			sinceUnixMs = &cutoff
+		}
 		mgr, err := getDeviceSessionMgr(cmd)
 		if err != nil {
 			return err
@@ -4059,10 +4080,8 @@ Use --no-follow to print everything captured so far, then exit.`,
 			return err
 		}
 
-		follow, _ := cmd.Flags().GetBool("follow")
-		noFollow, _ := cmd.Flags().GetBool("no-follow")
-		if noFollow {
-			follow = false
+		if sinceUnixMs != nil && session.Platform != "ios" && session.Platform != "android" {
+			return fmt.Errorf("--since is only supported for iOS and Android sessions; omit it to read this session's logs")
 		}
 		intervalStr, _ := cmd.Flags().GetString("interval")
 		interval, parseErr := time.ParseDuration(intervalStr)
@@ -4071,37 +4090,38 @@ Use --no-follow to print everything captured so far, then exit.`,
 		}
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 
-		ctx, cancel := context.WithCancel(cmd.Context())
-		defer cancel()
-
-		sigCh := make(chan os.Signal, 1)
-		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		go func() {
-			<-sigCh
-			cancel()
-		}()
+		ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGINT, syscall.SIGTERM)
+		defer stop()
 
 		cursor := "0"
-		platform := session.Platform
-
+		limit := 200
+		if session.Platform == "web" {
+			limit = 100
+		}
 		if !jsonOutput {
-			ui.PrintInfo("Polling session %s (%s)...", sessionDisplayLabel(session), platform)
+			ui.PrintInfo("Polling session %s (%s)...", sessionDisplayLabel(session), session.Platform)
 		}
 
 		const maxNoFollowPages = 500
 		linesPrinted := 0
 		var pageLinesDropped int64
 		for page := 1; ; page++ {
-			limit := 200
-			if platform == "web" {
-				limit = 100
-			}
-			resp, pollErr := pollLogsWithRetry(ctx, mgr, session, cursor, limit)
+			resp, pollErr := pollLogsWithRetry(ctx, mgr, session, cursor, limit, sinceUnixMs)
 			if pollErr != nil {
 				if ctx.Err() != nil {
 					return nil
 				}
 				return fmt.Errorf("failed to poll device logs: %w", pollErr)
+			}
+			hasMore := len(resp.Items) > 0
+			if sinceUnixMs != nil {
+				if resp.WindowHasMore == nil {
+					return fmt.Errorf("this device worker does not support --since; omit the flag or use a session on an updated worker")
+				}
+				hasMore = *resp.WindowHasMore
+				if hasMore && cursor == resp.NextCursor {
+					return fmt.Errorf("device log window did not advance; retry the snapshot")
+				}
 			}
 			cursor = resp.NextCursor
 			linesPrinted += len(resp.Items)
@@ -4110,7 +4130,7 @@ Use --no-follow to print everything captured so far, then exit.`,
 				ui.PrintWarning("The page logged faster than the session keeps; %d lines were dropped", resp.PageLogs.DroppedLines-pageLinesDropped)
 				pageLinesDropped = resp.PageLogs.DroppedLines
 			}
-			nothingCaptured := !follow && linesPrinted == 0
+			nothingCaptured := !follow && !hasMore && linesPrinted == 0
 			if jsonOutput && (len(resp.Items) > 0 || nothingCaptured) {
 				data, _ := json.Marshal(resp)
 				fmt.Println(string(data))
@@ -4126,9 +4146,13 @@ Use --no-follow to print everything captured so far, then exit.`,
 
 			if !follow {
 				if nothingCaptured && !jsonOutput {
-					printNothingCapturedNotice("log lines", resp.CaptureRunning)
+					if sinceUnixMs != nil {
+						ui.PrintInfo("No timestamped log lines in the requested window")
+					} else {
+						printNothingCapturedNotice("log lines", resp.CaptureRunning)
+					}
 				}
-				if len(resp.Items) == 0 {
+				if !hasMore {
 					return nil
 				}
 				if page >= maxNoFollowPages {
@@ -4224,6 +4248,7 @@ func pollLogsWithRetry(
 	session *devicesession.DeviceSession,
 	cursor string,
 	limit int,
+	sinceUnixMs *int64,
 ) (*devicesession.DeviceLogsPollResponse, error) {
 	backoffs := []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second}
 	var lastErr error
@@ -4231,7 +4256,7 @@ func pollLogsWithRetry(
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		resp, err := mgr.PollDeviceLogsOnSession(ctx, session, cursor, limit)
+		resp, err := mgr.PollDeviceLogsOnSession(ctx, session, cursor, limit, sinceUnixMs)
 		if err == nil {
 			return resp, nil
 		}
@@ -4774,6 +4799,7 @@ func init() {
 	sessionFlag(deviceLogsCmd)
 	deviceLogsCmd.Flags().BoolP("follow", "f", true, "Continuously poll (default: true)")
 	deviceLogsCmd.Flags().Bool("no-follow", false, "Single snapshot then exit")
+	deviceLogsCmd.Flags().Duration("since", 0, "Only include iOS or Android log lines from this duration (e.g. 30s); requires --no-follow")
 	deviceLogsCmd.Flags().String("interval", "2s", "Poll interval (e.g. 1s, 500ms)")
 	deviceLogsCmd.Flags().Bool("json", false, "Output raw JSON per poll")
 
