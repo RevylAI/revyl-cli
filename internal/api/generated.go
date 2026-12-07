@@ -9968,7 +9968,7 @@ type BuildBranchUpdateRequest struct {
 
 // BuildCache Cache archive definition stored on a sandbox build configuration.
 type BuildCache struct {
-	// Hash Project-relative or ~/ files whose contents decide whether the cache changed. When they match the restored archive's, the build does not save it again.
+	// Hash Project-relative or ~/ files whose contents select the cache archive. A build restores the archive saved for their contents, else the most recently saved one, and saves only when none exists for them yet.
 	Hash *[]string `json:"hash,omitempty"`
 
 	// Key Org-local cache key. The build runner prefixes it with the org ID.

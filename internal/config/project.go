@@ -294,7 +294,8 @@ type BuildCache struct {
 	Paths []string `yaml:"paths" json:"paths"`
 
 	// Hash are optional project-relative or ~/ files or globs whose contents
-	// decide whether the restored cache changed and needs saving again.
+	// select the cache archive: a build restores the archive saved for them,
+	// else the most recently saved one, and saves only when none exists yet.
 	Hash []string `yaml:"hash,omitempty" json:"hash,omitempty"`
 }
 
