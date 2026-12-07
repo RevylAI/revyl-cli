@@ -9980,7 +9980,7 @@ type BuildCache struct {
 
 // BuildCacheDeleteResponse defines model for BuildCacheDeleteResponse.
 type BuildCacheDeleteResponse struct {
-	// DeletedObjects Number of platform variants removed from storage.
+	// DeletedObjects Number of stored archives removed, across platforms.
 	DeletedObjects int    `json:"deleted_objects"`
 	Key            string `json:"key"`
 }
@@ -9990,13 +9990,20 @@ type BuildCacheListResponse struct {
 	Caches []BuildCacheSummary `json:"caches"`
 }
 
-// BuildCacheSummary One stored build cache object.
+// BuildCacheSummary One stored build cache on one platform.
 type BuildCacheSummary struct {
+	// ArchiveCount Number of stored archives. A cache with `hash` files keeps one per distinct hash of those files.
+	ArchiveCount *int `json:"archive_count,omitempty"`
+
 	// Key Org-local cache key as written in build configs.
-	Key          string    `json:"key"`
+	Key string `json:"key"`
+
+	// LastModified When the cache was last saved.
 	LastModified time.Time `json:"last_modified"`
 	Platform     string    `json:"platform"`
-	SizeBytes    int       `json:"size_bytes"`
+
+	// SizeBytes Total size of the cache's stored archives.
+	SizeBytes int `json:"size_bytes"`
 }
 
 // BuildCollectionBuildItem defines model for BuildCollectionBuildItem.

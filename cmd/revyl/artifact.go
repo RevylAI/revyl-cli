@@ -786,6 +786,8 @@ func writeArtifactFolder(cmd *cobra.Command, client *api.Client, dir string, man
 					_ = root.Remove(filepath.FromSlash(path))
 				}
 				_ = root.Remove(artifactFramesDirName)
+				// Windows refuses to remove a directory while a Root holds it open.
+				_ = root.Close()
 				_ = os.Remove(dir)
 			}
 			return fmt.Errorf("artifact pull: download %s: %w", download.path, err)
