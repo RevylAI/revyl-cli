@@ -143,7 +143,7 @@ advertises one.
 `revyl computer create --sku SKU` (macOS only) places the computer only on a
 host of that SKU, so its guest gets that SKU's memory and vCPUs. The CLI checks
 the SKU's shape before sending anything. Without `--sku`, create places the
-computer on any host, preferring smaller ones. A persistent computer created
+computer on any host. A persistent computer created
 with `--sku` keeps that SKU on every `revyl computer start`, which has no SKU
 flag. The SKU changes placement only: billing is the same as for any other
 computer.
@@ -151,7 +151,7 @@ computer.
 | Refusal | HTTP | When | What to do |
 | --- | --- | --- | --- |
 | `sku_unsupported` | 422 | No host serves that SKU. The refusal lists the SKUs hosts serve now, and the CLI prints them. | Pick one from `revyl computer skus`, or omit `--sku`. |
-| `sku_unavailable` | 409 | Hosts serve that SKU, but none that could run this computer is up right now, on create or on a persistent computer's start. | Retry later, or create with another SKU from `revyl computer skus`. |
+| `sku_unavailable` | 409 | Hosts serve that SKU, but none that could run this computer is up and free right now, on create or on a persistent computer's start. The refusal comes at once instead of after a wait for a busy host, though a request that races another for the last free host, or that arrives while host capacity can't be read, can still wait and fail to start. | Retry later, or create with another SKU from `revyl computer skus`. |
 
 Neither refusal creates or starts anything.
 

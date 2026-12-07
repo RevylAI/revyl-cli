@@ -119,7 +119,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().Bool("persistent", false, "Keep the whole disk when it stops or reaches its lifetime end, so it can start again under the same ID (macOS only)")
 	create.Flags().String("from-snapshot", "", "Create a persistent macOS computer whose disk starts as this snapshot's (ID or name); it does not take the snapshot's computer's --inference, so pass --inference again for that")
 	create.Flags().Bool("inference", false, "Place the computer on a host with its own vision model loaded, so instruction, validation and extract run on it (macOS only)")
-	create.Flags().String("sku", "", "Place the computer only on a host of this SKU, such as m5-pro-48gb; one ending in -inference runs its own vision model, which leaves the guest less memory. revyl computer skus lists the SKUs hosts serve (macOS only; default: any host, smaller ones first)")
+	create.Flags().String("sku", "", "Place the computer only on a host of this SKU, such as m5-pro-48gb; one ending in -inference runs its own vision model, which leaves the guest less memory. revyl computer skus lists the SKUs hosts serve (macOS only; default: any host)")
 	create.Flags().String("name", "", "With --persistent or --from-snapshot: a name unique among your organization's live computers, which start, get, stop and delete take in place of the ID")
 	create.Flags().StringArray("label", nil, "With --persistent or --from-snapshot: a KEY=VALUE label, repeatable; list --persistent --label filters on it")
 	addComputerHostFlag(create)
@@ -1545,7 +1545,7 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			refusal.Hint = strings.Replace(refusal.Hint, api.InferenceUnavailableCreateHint, "Retry later, or start this run without its model with revyl computer start "+invocation.ComputerSessionID+" --no-inference.", 1)
 		}
 		if cmd.Name() == "start" && errors.As(err, &refusal) && refusal.Code == "sku_unavailable" {
-			refusal.Message = "no host of this computer's SKU is up right now, so it did not start"
+			refusal.Message = "no host of this computer's SKU is free right now, so it did not start"
 			refusal.Hint = "Retry later: a persistent computer keeps the SKU it was created with; revyl computer skus lists the SKUs hosts serve now."
 		}
 		invocation.Error = err.Error()

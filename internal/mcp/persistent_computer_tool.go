@@ -63,7 +63,7 @@ var persistentComputerRefusals = map[string]string{
 	"run_conflict":                     "This computer's last run hasn't finished stopping. The disk is kept; try start again in a few minutes, or check it with action get.",
 	"inference_unavailable":            "No Mac with its own vision model is up, so this computer did not start. Retry later, or start it with without_inference true.",
 	"sku_unsupported":                  "No host serves that sku, so nothing was created. Run revyl computer skus for the SKUs hosts serve, or leave out sku.",
-	"sku_unavailable":                  "No host of this computer's SKU is up right now; a persistent computer keeps its SKU. Try again later.",
+	"sku_unavailable":                  "No host of this computer's SKU is free right now; a persistent computer keeps its SKU. Try again later.",
 	"inaccessible":                     "No persistent computer or snapshot with that ID or name is in this organization. List computers with action list.",
 }
 

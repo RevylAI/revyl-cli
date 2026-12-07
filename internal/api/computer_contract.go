@@ -336,7 +336,7 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 					refusal.Hint = "Pick one from revyl computer skus, or create the computer without --sku."
 				}
 				if refusal.Code == "sku_unavailable" {
-					refusal.Message = "no host of that SKU is up right now, so nothing was created or started"
+					refusal.Message = "no host of that SKU is free right now, so nothing was created or started"
 					refusal.Hint = "Retry later, or pick another SKU from revyl computer skus."
 				}
 				inferenceCapacity := refusal.Code == "inference_unavailable"

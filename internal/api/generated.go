@@ -11951,7 +11951,7 @@ type ComputerRunCreate struct {
 	// configuration.
 	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
 
-	// Sku macOS only: place the computer only on a host of this SKU, one GET /api/v1/computer-skus lists. Its guest gets that SKU's memory and vCPU. Refused with sku_unsupported, whose skus lists the ones served, when no host serves it, and with sku_unavailable when none that could run this computer is up. A persistent computer keeps its SKU on every later start. Omit to place it on any host, preferring smaller ones.
+	// Sku macOS only: place the computer only on a host of this SKU, one GET /api/v1/computer-skus lists. Its guest gets that SKU's memory and vCPU. Refused with sku_unsupported, whose skus lists the ones served, when no host serves it, and with sku_unavailable when none that could run this computer is up and free. A persistent computer keeps its SKU on every later start. Omit to place it on any host.
 	Sku *string `json:"sku,omitempty"`
 
 	// TimeoutSeconds Lifetime in seconds from creation, 60-345600; one past the service's current lifetime ceiling is refused with lifetime_unsupported, whose max_timeout_seconds names the longest it serves. A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 360, so one shorter than 540 is refused with invalid_request, whose min_timeout_seconds names that minimum. Omit for the default 7200.
