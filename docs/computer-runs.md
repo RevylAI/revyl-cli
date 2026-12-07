@@ -808,7 +808,11 @@ revyl computer drag C1 --start-x 100 --start-y 100 --end-x 600 --end-y 400
 revyl computer scroll C1 --x 640 --y 360 --direction down --amount 5
 revyl computer type C1 --text-env PASSWORD
 revyl computer key C1 --key cmd+space
+revyl computer view C1 --terminal
 ```
+
+`view --terminal` draws the live screen in your terminal pane and sends clicks,
+drags, scrolling and typing to it; see [terminal-viewer.md](terminal-viewer.md).
 
 `click` takes either `--x` and `--y` or `--target "the Save button"`, never both.
 With `--target`, Revyl takes a screenshot, finds the described element on it

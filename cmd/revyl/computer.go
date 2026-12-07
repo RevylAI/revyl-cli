@@ -722,6 +722,7 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 	command.AddCommand(process)
 	command.AddCommand(newComputerTunnelCommand())
 	addComputerScreenCommands(command)
+	addComputerViewCommand(command)
 	addComputerStepCommands(command)
 	command.AddCommand(newComputerInferenceCommand())
 	return command
