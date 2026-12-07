@@ -75,6 +75,11 @@ revyl skill show <guide> prints any guide from this CLI version. Each guide is
 also installable as its own top-level revyl-cli-<guide> skill with --name, and
 MCP skills remain available by exact name.
 
+The CLI also embeds revstack (github.com/RevylAI/revstack), seven slash skills
+for proving changes on Revyl: proof, verify, chaos, repro, matrix, perf and
+explore. revyl skill install revstack installs all seven; name one to install
+only it. revyl skill list shows the revstack release this CLI carries.
+
 EXAMPLES:
   revyl skill list
   revyl skill install
@@ -88,6 +93,9 @@ EXAMPLES:
   revyl skill show auth-bypass --reference web
   revyl skill install --name revyl-cli-atlas-review
   revyl skill install --name revyl-artifacts
+  revyl skill install revstack --claude --yes
+  revyl skill install verify chaos --cursor
+  revyl skill show verify
   revyl skill update
   revyl skill update --consolidate
   revyl skill export --name revyl-cli-create -o SKILL.md`,
@@ -113,13 +121,17 @@ var skillShowCmd = &cobra.Command{
 A guide name (dev-loop, atlas, create, analyze, import-tests, optimize-tests,
 figma-review, cross-platform-review, artifacts, auth-bypass, atlas-review) or
 its package name (revyl-cli-<guide>, revyl-artifacts) prints that guide. revyl-cli prints the router skill.
---reference prints one of a guide's reference files, such as auth-bypass's
-platform recipes. --name prints a skill package's SKILL.md.
+A revstack skill name (proof, verify, chaos, repro, matrix, perf, explore)
+prints its SKILL.md.
+--reference prints one of a guide's or revstack skill's reference files, such
+as auth-bypass's platform recipes or chaos's probes. --name prints a skill
+package's SKILL.md.
 
 EXAMPLES:
   revyl skill show dev-loop
   revyl skill show auth-bypass --reference web
   revyl skill show revyl-cli
+  revyl skill show chaos --reference probes
   revyl skill show --name revyl-cli-create | pbcopy`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runSkillShow,
@@ -156,27 +168,34 @@ var (
 
 // skillInstallCmd installs embedded skills to the appropriate directory.
 var skillInstallCmd = &cobra.Command{
-	Use:   "install",
+	Use:   "install [skill-name|revstack...]",
 	Short: "Install Revyl agent skills for your AI coding tool",
 	Long: `Choose and install Revyl agent skill packages.
+
+Name skills as arguments or with --name. The name revstack selects all seven
+revstack skills embedded in this CLI (proof, verify, chaos, repro, matrix,
+perf and explore); name one of them to install only it. They install under
+their revstack names, so their slash commands stay /proof, /verify and so on.
 
 Without skill selectors, installs the recommended skills listed by
 revyl skill list. An interactive terminal opens a picker with them preselected;
 --yes, --json, and non-interactive runs install them and name them on stderr.
 Choose specific skills with --name (or --skill), a family with --cli or --mcp,
-or every skill with --all. With no agent flag or detected agent directory,
+or every CLI and MCP skill with --all. With no agent flag or detected agent directory,
 installs for Cursor and Codex.
 
 Packages are shared in .agents/skills, with per-skill Claude compatibility links.
 Cursor, Codex, and OpenCode discover the shared directory directly. --copy keeps independent
 packages in each selected agent's directory instead. Use --global for user scope.
-Existing legacy installations are preserved. When they, or missing symlink
+Existing packages are left unchanged unless --force replaces them;
+revyl skill update refreshes the unmodified ones Revyl installed and preserves
+local edits. Existing legacy installations are preserved. When they, or missing symlink
 support, block shared storage, non-interactive runs continue as with --copy;
 move them aside to switch to shared storage.
 A project install inside a Git repository also writes a short Revyl skill index
 between Revyl markers in the repository root's AGENTS.md, or CLAUDE.md when
 that is its only instruction file; --no-agents-md skips it. --global never
-writes into a repository.
+writes into a repository, and neither does an install of revstack skills alone.
 Cursor Marketplace plugin users do not need this command because the plugin
 already bundles its CLI-first skills and routing rule.
 
@@ -187,8 +206,10 @@ EXAMPLES:
   revyl skill install --skill revyl-cli-create --agent codex --yes
   revyl skill install --name revyl-cli-auth-bypass --claude --global
   revyl skill install --opencode --yes
-  revyl skill install --all --cursor --yes`,
-	Args: cobra.NoArgs,
+  revyl skill install --all --cursor --yes
+  revyl skill install revstack --claude --yes
+  revyl skill install --name verify --name chaos --codex`,
+	Args: cobra.ArbitraryArgs,
 	RunE: runSkillInstall,
 }
 
@@ -203,7 +224,7 @@ func init() {
 
 	// install flags
 	addInstallTargetFlags(skillInstallCmd)
-	skillInstallCmd.Flags().StringSliceVar(&skillInstallNames, "name", nil, "Skill name(s) to install (repeatable)")
+	skillInstallCmd.Flags().StringSliceVar(&skillInstallNames, "name", nil, "Skill name(s) to install, or revstack for every revstack skill (repeatable)")
 
 	// Register subcommands
 	skillCmd.AddCommand(skillListCmd)
@@ -229,7 +250,7 @@ func runSkillShow(cmd *cobra.Command, args []string) error {
 		}
 		content, err := skills.PackageFile(packageName, path)
 		if err != nil {
-			return fmt.Errorf("guide %s has no reference %q", guide, skillShowReference)
+			return fmt.Errorf("%s has no reference %q", args[0], skillShowReference)
 		}
 		recordSkillShown(cmd, guide)
 		_, err = cmd.OutOrStdout().Write(content)
@@ -273,7 +294,8 @@ func runSkillExport(cmd *cobra.Command, args []string) error {
 }
 
 func runSkillInstall(cmd *cobra.Command, args []string) error {
-	return runSkillInstallSelected(cmd, args, skillInstallNames)
+	names := append(append([]string{}, skillInstallNames...), args...)
+	return runSkillInstallSelected(cmd, args, names)
 }
 
 func runSkillInstallSelected(cmd *cobra.Command, args []string, selectedNames []string) error {
@@ -287,14 +309,14 @@ func installSkillsToTargets(targets []skillInstallTarget, selected []skillcatalo
 
 func resolveInstallSkills(selectedNames []string) ([]skillcatalog.Skill, error) {
 	if len(selectedNames) > 0 && (skillInstallCLI || skillInstallMCP) {
-		return nil, fmt.Errorf("--name cannot be combined with --cli or --mcp")
+		return nil, fmt.Errorf("skill names and --name cannot be combined with --cli or --mcp")
 	}
 
 	if len(selectedNames) == 0 {
 		return resolveInstallSkillsByFamily(skillInstallCLI, skillInstallMCP)
 	}
 
-	available := strings.Join(skillcatalog.Names(), ", ")
+	available := strings.Join(skillcatalog.Names(), ", ") + ", or " + skills.RevstackBundle + " for every revstack skill"
 	resolved := make([]skillcatalog.Skill, 0, len(selectedNames))
 	seen := make(map[string]struct{}, len(selectedNames))
 
@@ -303,15 +325,24 @@ func resolveInstallSkills(selectedNames []string) ([]skillcatalog.Skill, error) 
 		if name == "" {
 			continue
 		}
-		sk, ok := skillcatalog.Get(name)
-		if !ok {
-			return nil, fmt.Errorf("unknown skill %q. Available skills: %s", name, available)
+		selected, isBundle := skillcatalog.Bundle(name)
+		if !isBundle && name == skills.RevstackBundle {
+			return nil, errRevstackNotEmbedded
 		}
-		if _, ok := seen[sk.Name]; ok {
-			continue
+		if !isBundle {
+			sk, ok := skillcatalog.Get(name)
+			if !ok {
+				return nil, fmt.Errorf("unknown skill %q. Available skills: %s", name, available)
+			}
+			selected = []skillcatalog.Skill{sk}
 		}
-		resolved = append(resolved, sk)
-		seen[sk.Name] = struct{}{}
+		for _, sk := range selected {
+			if _, ok := seen[sk.Name]; ok {
+				continue
+			}
+			resolved = append(resolved, sk)
+			seen[sk.Name] = struct{}{}
+		}
 	}
 
 	if len(resolved) == 0 {
@@ -366,15 +397,18 @@ func addInstallTargetFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolVar(&skillInstallOpenCode, "opencode", false, "Install for OpenCode")
 	cmd.Flags().BoolVar(&skillInstallGlobal, "global", false, "Install to user-level (global) directory instead of project-level")
 	cmd.Flags().BoolVar(&skillInstallForce, "force", false, "Overwrite existing skill installations")
-	cmd.Flags().BoolVar(&skillInstallAll, "all", false, "Explicitly select every CLI and MCP skill")
+	cmd.Flags().BoolVar(&skillInstallAll, "all", false, "Explicitly select every CLI and MCP skill (revstack installs by name)")
 	cmd.Flags().BoolVarP(&skillInstallYes, "yes", "y", false, "Skip confirmation; without selectors, install the recommended skills")
 	cmd.Flags().BoolVar(&skillInstallCopy, "copy", false, "Copy to agent directories instead of using shared storage and links")
 	cmd.Flags().BoolVar(&skillInstallJSON, "json", false, "Output structured JSON without interactive prompts")
 	cmd.Flags().StringSliceVarP(&skillInstallAgents, "agent", "a", nil, "Agent integration(s): cursor, codex, claude-code, opencode")
 }
 
+// errRevstackNotEmbedded reports a build made without make revstack.
+var errRevstackNotEmbedded = fmt.Errorf("this revyl build doesn't include the revstack skills; install a released revyl (see revyl upgrade), or build from source with make -C revyl-cli revstack build")
+
 func registerSkillShortcutCommands() {
-	for _, sk := range skillcatalog.All() {
+	for _, sk := range skillcatalog.Revyl() {
 		selected := sk
 		skillNameCmd := &cobra.Command{
 			Use:   selected.Name,
@@ -394,6 +428,22 @@ func registerSkillShortcutCommands() {
 		skillNameCmd.AddCommand(installOneCmd)
 		skillCmd.AddCommand(skillNameCmd)
 	}
+
+	bundleCmd := &cobra.Command{
+		Use:   skills.RevstackBundle,
+		Short: "Operations for the revstack skills",
+	}
+	installBundleCmd := &cobra.Command{
+		Use:   "install",
+		Short: "Install every revstack skill",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runSkillInstallSelected(cmd, args, []string{skills.RevstackBundle})
+		},
+	}
+	addInstallTargetFlags(installBundleCmd)
+	bundleCmd.AddCommand(installBundleCmd)
+	skillCmd.AddCommand(bundleCmd)
 }
 
 // resolveInstallTargets determines which directories to install the skills to

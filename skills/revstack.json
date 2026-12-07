@@ -1,0 +1,6 @@
+{
+  "repository": "RevylAI/revstack",
+  "version": "v0.1.0",
+  "asset_url": "https://github.com/{repository}/releases/download/{version}/revstack-{number}.tar.gz",
+  "sha256": "e585e1db5724b50999b2910515d16f58349ca3396be5971afff7ae9ff909c80d"
+}

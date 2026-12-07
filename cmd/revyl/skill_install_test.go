@@ -15,6 +15,7 @@ import (
 	"github.com/revyl/cli/internal/skillcatalog"
 	"github.com/revyl/cli/internal/testutil"
 	"github.com/revyl/cli/internal/ui"
+	"github.com/revyl/cli/skills"
 )
 
 func resetSkillInstallFlags(t *testing.T) {
@@ -40,14 +41,6 @@ func resetSkillInstallFlags(t *testing.T) {
 	})
 }
 
-func skillNames(skills []skillcatalog.Skill) []string {
-	names := make([]string, 0, len(skills))
-	for _, skill := range skills {
-		names = append(names, skill.Name)
-	}
-	return names
-}
-
 func captureSkillUIMessages(t *testing.T) *[]string {
 	t.Helper()
 	var messages []string
@@ -68,8 +61,8 @@ func TestChooseInstallSkillsHonorsExplicitSelectors(t *testing.T) {
 	}
 	skillInstallAll = true
 	selected, usedDefault, err = chooseInstallSkills(nil)
-	if err != nil || usedDefault || len(selected) != len(skillcatalog.All()) {
-		t.Fatalf("--all = %d skills, default=%v, err=%v", len(selected), usedDefault, err)
+	if err != nil || usedDefault || strings.Join(skillNames(selected), ",") != strings.Join(skillNames(skillcatalog.Revyl()), ",") {
+		t.Fatalf("--all = %v, default=%v, err=%v; want every CLI and MCP skill without revstack", skillNames(selected), usedDefault, err)
 	}
 	if _, _, err := chooseInstallSkills([]string{"revyl-cli-dev-loop"}); err == nil {
 		t.Fatal("mixed selectors were accepted")
@@ -109,7 +102,11 @@ func TestInstallPickerPreselectsDefaultSet(t *testing.T) {
 	skillInputIsTTY = func() bool { return true }
 	want := skillNames(skillcatalog.DefaultInstall())
 	selectAgentSkills = func(_ string, options []ui.SelectOption, initial []string) ([]string, error) {
-		if strings.Join(initial, ",") != strings.Join(want, ",") || len(options) != len(skillcatalog.All()) {
+		wantOptions := len(skillcatalog.All())
+		if _, ok := skillcatalog.Bundle(skills.RevstackBundle); ok {
+			wantOptions++
+		}
+		if strings.Join(initial, ",") != strings.Join(want, ",") || len(options) != wantOptions {
 			t.Fatalf("picker defaults=%v options=%d, want defaults %v", initial, len(options), want)
 		}
 		return initial, nil

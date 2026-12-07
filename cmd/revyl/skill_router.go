@@ -33,7 +33,8 @@ var skillReferenceNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 // guideShowTarget resolves `revyl skill show <guide>` to the guide and the
 // embedded file that holds its text. The router itself resolves to
-// skillguide.Router and its SKILL.md.
+// skillguide.Router and its SKILL.md; a revstack skill resolves to its own
+// package with no guide.
 func guideShowTarget(name, reference string) (skillguide.Guide, string, string, error) {
 	name = strings.TrimSpace(name)
 	if name == skillguide.RouterPackage || name == string(skillguide.Router) {
@@ -42,9 +43,18 @@ func guideShowTarget(name, reference string) (skillguide.Guide, string, string, 
 		}
 		return skillguide.Router, skillguide.RouterPackage, skills.SkillFileName, nil
 	}
+	if skills.IsRevstackSkill(name) {
+		if reference == "" {
+			return "", name, skills.SkillFileName, nil
+		}
+		if !skillReferenceNamePattern.MatchString(reference) {
+			return "", "", "", fmt.Errorf("invalid --reference %q; pass a reference name such as report", reference)
+		}
+		return "", name, skills.RouterReferenceDir + "/" + reference + ".md", nil
+	}
 	info, ok := skillguide.Lookup(name)
 	if !ok {
-		return "", "", "", fmt.Errorf("unknown guide %q. Guides: %s", name, strings.Join(guideNames(), ", "))
+		return "", "", "", fmt.Errorf("unknown guide %q. Guides: %s; revstack skills: %s", name, strings.Join(guideNames(), ", "), strings.Join(skills.Revstack().SkillNames(), ", "))
 	}
 	if reference != "" {
 		if !skillReferenceNamePattern.MatchString(reference) {

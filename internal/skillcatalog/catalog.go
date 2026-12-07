@@ -1,6 +1,8 @@
 package skillcatalog
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/revyl/cli/internal/skillguide"
@@ -14,13 +16,18 @@ type Skill struct {
 	Name        string
 	Description string
 	Content     string
+	// Bundle names the set a vendored skill installs with, such as
+	// skills.RevstackBundle, and Source the repository and commit it was
+	// vendored from. Both are empty for the CLI's own skills.
+	Bundle string
+	Source string
 }
 
 func (s Skill) Files() ([]skills.File, error) {
 	return skills.Files(s.Name)
 }
 
-var catalog = []Skill{
+var cliCatalog = []Skill{
 	{
 		Name:        skills.RevylCLIName,
 		Description: "The Revyl CLI skill: rules for every Revyl task and a router to one workflow guide each for the dev loop, Atlas, test authoring, run triage, test import and optimization, and Figma and iOS-vs-Android reviews.",
@@ -103,6 +110,73 @@ var catalog = []Skill{
 	},
 }
 
+// catalog returns the CLI's own skills followed by the revstack skills this
+// build embeds.
+func catalog() []Skill {
+	return append(Revyl(), revstackCatalog()...)
+}
+
+// revstackCatalog lists the embedded revstack skills, each described by the
+// first sentence of its metadata.json abstract, or by its SKILL.md
+// description when the abstract is missing.
+func revstackCatalog() []Skill {
+	state := skills.Revstack()
+	out := make([]Skill, 0, len(state.SkillNames()))
+	for _, name := range state.SkillNames() {
+		content, err := skills.PackageFile(name, SkillFileName)
+		if err != nil {
+			panic(err)
+		}
+		out = append(out, Skill{
+			Name:        name,
+			Description: revstackDescription(name, content),
+			Content:     string(content),
+			Bundle:      skills.RevstackBundle,
+			Source:      state.Source(),
+		})
+	}
+	return out
+}
+
+func revstackDescription(name string, content []byte) string {
+	if data, err := skills.PackageFile(name, "metadata.json"); err == nil {
+		var metadata struct {
+			Abstract string `json:"abstract"`
+		}
+		if json.Unmarshal(data, &metadata) == nil && metadata.Abstract != "" {
+			sentence, _, _ := strings.Cut(metadata.Abstract, ". ")
+			return "/" + name + ": " + strings.TrimSuffix(sentence, ".") + "."
+		}
+	}
+	parts := strings.SplitN(string(content), "---\n", 3)
+	if len(parts) == 3 {
+		for _, line := range strings.Split(parts[1], "\n") {
+			if description, ok := strings.CutPrefix(line, "description: "); ok {
+				return description
+			}
+		}
+	}
+	panic(fmt.Sprintf("revstack skill %s has no description", name))
+}
+
+// Bundle returns the skills a bundle name such as skills.RevstackBundle
+// installs, in catalog order.
+func Bundle(name string) ([]Skill, bool) {
+	name = strings.TrimSpace(name)
+	out := []Skill{}
+	for _, sk := range revstackCatalog() {
+		if sk.Bundle == name {
+			out = append(out, sk)
+		}
+	}
+	return out, len(out) > 0
+}
+
+// Revyl returns the CLI's own skills, without vendored bundles.
+func Revyl() []Skill {
+	return append([]Skill(nil), cliCatalog...)
+}
+
 var publicSkillNames = []string{
 	skills.RevylCLIName,
 	skills.RevylCLIAuthBypassName,
@@ -119,9 +193,7 @@ var authBypassLeafAliases = []string{
 
 // All returns a copy of all embedded skills in deterministic install order.
 func All() []Skill {
-	out := make([]Skill, len(catalog))
-	copy(out, catalog)
-	return out
+	return catalog()
 }
 
 // Public returns the first-class customer-facing skills in display/install order.
@@ -169,8 +241,9 @@ func skillsByName(names []string) []Skill {
 
 // Names returns all valid skill names in deterministic order.
 func Names() []string {
-	names := make([]string, 0, len(catalog))
-	for _, sk := range catalog {
+	all := catalog()
+	names := make([]string, 0, len(all))
+	for _, sk := range all {
 		names = append(names, sk.Name)
 	}
 	return names
@@ -202,7 +275,7 @@ func canonicalSkillName(name string) string {
 //   - bool: Whether the name or alias resolved.
 func Get(name string) (Skill, bool) {
 	name = canonicalSkillName(strings.TrimSpace(name))
-	for _, sk := range catalog {
+	for _, sk := range catalog() {
 		if sk.Name == name {
 			return sk, true
 		}

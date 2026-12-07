@@ -45,6 +45,9 @@ func Files(name string) ([]File, error) {
 		RevylCLIFigmaReviewName, RevylCLICrossPlatformReviewName,
 		RevylMCPName, RevylMCPCreateName, RevylMCPAnalyzeName, RevylMCPDevLoopName, RevylArtifactsName:
 	default:
+		if IsRevstackSkill(name) {
+			return revstackFiles(name)
+		}
 		return nil, fmt.Errorf("unknown skill package %q", name)
 	}
 	return packageFiles(packages, name)

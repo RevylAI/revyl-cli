@@ -14,6 +14,7 @@ import (
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/skillcatalog"
 	"github.com/revyl/cli/internal/ui"
+	"github.com/revyl/cli/skills"
 )
 
 var (
@@ -41,6 +42,9 @@ type skillInstallEntry struct {
 	Path   string `json:"path"`
 	Status string `json:"status"`
 	Reason string `json:"reason,omitempty"`
+	// Source is the repository and commit a vendored package came from,
+	// such as RevylAI/revstack@<commit>.
+	Source string `json:"source,omitempty"`
 }
 
 type skillInstallResult struct {
@@ -100,7 +104,7 @@ func chooseInstallSkills(names []string) (selected []skillcatalog.Skill, usedDef
 		if len(names) > 0 || skillInstallCLI || skillInstallMCP {
 			return nil, false, fmt.Errorf("--all cannot be combined with --name, --skill, --cli, or --mcp")
 		}
-		return skillcatalog.All(), false, nil
+		return skillcatalog.Revyl(), false, nil
 	}
 	if len(names) > 0 || skillInstallCLI || skillInstallMCP {
 		selected, err = resolveInstallSkills(names)
@@ -122,6 +126,9 @@ func promptSkillSelection() ([]skillcatalog.Skill, error) {
 		defaults = append(defaults, skill.Name)
 		options = append(options, ui.SelectOption{Label: skill.Name, Value: skill.Name, Description: skill.Description})
 	}
+	if revstack, ok := skillcatalog.Bundle(skills.RevstackBundle); ok {
+		options = append(options, ui.SelectOption{Label: skills.RevstackBundle + " (optional)", Value: skills.RevstackBundle, Description: fmt.Sprintf("All %d revstack slash skills for proving changes on Revyl: %s", len(revstack), strings.Join(skillNames(revstack), ", "))})
+	}
 	for _, skill := range skillcatalog.All() {
 		if !recommended[skill.Name] {
 			options = append(options, ui.SelectOption{Label: skill.Name + " (optional)", Value: skill.Name, Description: skill.Description})
@@ -132,14 +139,32 @@ func promptSkillSelection() ([]skillcatalog.Skill, error) {
 		return nil, err
 	}
 	result := make([]skillcatalog.Skill, 0, len(selected))
+	seen := make(map[string]bool, len(selected))
 	for _, name := range selected {
-		skill, ok := skillcatalog.Get(name)
-		if !ok {
-			return nil, fmt.Errorf("unknown selected skill %q", name)
+		chosen, isBundle := skillcatalog.Bundle(name)
+		if !isBundle {
+			skill, ok := skillcatalog.Get(name)
+			if !ok {
+				return nil, fmt.Errorf("unknown selected skill %q", name)
+			}
+			chosen = []skillcatalog.Skill{skill}
 		}
-		result = append(result, skill)
+		for _, skill := range chosen {
+			if !seen[skill.Name] {
+				seen[skill.Name] = true
+				result = append(result, skill)
+			}
+		}
 	}
 	return result, nil
+}
+
+func skillNames(selected []skillcatalog.Skill) []string {
+	names := make([]string, 0, len(selected))
+	for _, skill := range selected {
+		names = append(names, skill.Name)
+	}
+	return names
 }
 
 func chooseSkillTargets() ([]skillInstallTarget, error) {
@@ -227,7 +252,7 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 		for _, skill := range selected {
 			selectedNames = append(selectedNames, skill.Name)
 		}
-		ui.PrintInfo("No skills selected; installing the recommended set: %s. Use --name <skill> to choose specific skills or --all for every skill.", strings.Join(selectedNames, ", "))
+		ui.PrintInfo("No skills selected; installing the recommended set: %s. Use --name <skill> to choose specific skills, revstack for the revstack skills, or --all for every CLI and MCP skill.", strings.Join(selectedNames, ", "))
 	}
 	targets, err := chooseSkillTargets()
 	if err != nil {
@@ -247,7 +272,7 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 		for _, target := range targets {
 			ui.PrintDim("  Agent: %s", target.tool)
 		}
-		if !skillInstallGlobal && !skillInstallNoAgentsMD {
+		if !skillInstallGlobal && !skillInstallNoAgentsMD && revstackSkillCount(selected) < len(selected) {
 			if root, name, _, err := skillIndexLocation(); err == nil && root != "" {
 				ui.PrintDim("Revyl skill index: %s (--no-agents-md skips it)", filepath.Join(root, name))
 			}
@@ -277,7 +302,8 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 			return err
 		}
 	}
-	if installErr == nil && !skillInstallGlobal && !skillInstallNoAgentsMD {
+	onlyRevstack := revstackSkillCount(selected) == len(selected)
+	if installErr == nil && !skillInstallGlobal && !skillInstallNoAgentsMD && !onlyRevstack {
 		path, err := writeSkillIndex(true, skillInstallForce)
 		reportSkillIndexWrite(path, err, skillInstallJSON)
 	}
@@ -288,13 +314,31 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 				status = "installed"
 			}
 		}
-		completion := analytics.CommandCompletion{Domain: "skill_install", DomainStatus: status}
+		completion := analytics.CommandCompletion{Domain: "skill_install", DomainStatus: status, Properties: map[string]interface{}{}}
 		if health, err := inspectSkillScope(skillInstallGlobal); err == nil && health.Layout != skillLayoutNone {
-			completion.Properties = map[string]interface{}{"skill_layout": health.Layout}
+			completion.Properties["skill_layout"] = health.Layout
+		}
+		if count := revstackSkillCount(selected); count > 0 {
+			completion.Properties["revstack_skill_count"] = count
+		}
+		if len(completion.Properties) == 0 {
+			completion.Properties = nil
 		}
 		analytics.SetCommandCompletion(cmd.Context(), completion)
 	}
 	return installErr
+}
+
+// revstackSkillCount is the bounded revstack_skill_count analytics value: how
+// many of the selected skills are revstack skills.
+func revstackSkillCount(selected []skillcatalog.Skill) int {
+	count := 0
+	for _, skill := range selected {
+		if skill.Bundle == skills.RevstackBundle {
+			count++
+		}
+	}
+	return count
 }
 
 // reportSkillIndexWrite prints the one stderr line for a skill index write;
@@ -476,13 +520,19 @@ func installedSkillPaths(global bool) ([]skillInstallEntry, error) {
 			}
 			skill, known := skillcatalog.Get(entry.Name())
 			skillName := skill.Name
+			state, stateErr := readInstalledSkillState(realPath)
+			if known && skill.Bundle != "" && (stateErr != nil || state.Name != skill.Name) {
+				continue
+			}
 			if !known {
-				state, err := readInstalledSkillState(realPath)
-				if errors.Is(err, os.ErrNotExist) {
+				if errors.Is(stateErr, os.ErrNotExist) {
 					continue
 				}
-				if err != nil {
-					return nil, fmt.Errorf("read installed skill %s: %w", path, err)
+				if source, ok := retiredRevstackSkill(realPath, entry.Name()); stateErr != nil && ok {
+					stateErr, state = nil, installedSkillState{Name: entry.Name(), Source: source}
+				}
+				if stateErr != nil {
+					return nil, fmt.Errorf("read installed skill %s: %w", path, stateErr)
 				}
 				skillName = state.Name
 			}
@@ -497,7 +547,11 @@ func installedSkillPaths(global bool) ([]skillInstallEntry, error) {
 				}
 			}
 			seen[realPath] = true
-			result = append(result, skillInstallEntry{Name: skillName, Path: realPath, Status: "installed"})
+			installed := skillInstallEntry{Name: skillName, Path: realPath, Status: "installed"}
+			if stateErr == nil {
+				installed.Source = state.Source
+			}
+			result = append(result, installed)
 		}
 	}
 	return result, nil
@@ -554,6 +608,26 @@ func runSkillUpdate(cmd *cobra.Command, names []string) error {
 	return errors.Join(failures...)
 }
 
+// retiredRevstackSkill reports whether skillDir holds a revstack skill Revyl
+// installed that this build no longer embeds, and the source it came from.
+func retiredRevstackSkill(skillDir, name string) (string, bool) {
+	root, err := os.OpenRoot(skillDir)
+	if err != nil {
+		return "", false
+	}
+	defer root.Close()
+	data, err := root.ReadFile(skillInstallStateFile)
+	if err != nil || len(data) > 1024*1024 {
+		return "", false
+	}
+	var record installedSkillState
+	if json.Unmarshal(data, &record) != nil || record.Name != name {
+		return "", false
+	}
+	prefix := skills.Revstack().Manifest.Repository + "@"
+	return record.Source, strings.HasPrefix(record.Source, prefix)
+}
+
 // refreshInstalledSkills updates every installed, unmodified Revyl-managed
 // package in a scope from this CLI version, limited to requested names when
 // any are given and skipping the paths in skip. Edited or unmanaged packages
@@ -569,7 +643,10 @@ func refreshInstalledSkills(global bool, requested, skip map[string]bool) (skill
 		if (len(requested) > 0 && !requested[entry.Name]) || skip[entry.Path] {
 			continue
 		}
-		if err := validateManagedSkill(entry.Path, entry.Name); err != nil {
+		if _, known := skillcatalog.Get(entry.Name); !known {
+			entry.Status = "preserved"
+			entry.Reason = "no longer in the revstack skills this revyl build embeds; remove it if you no longer use it"
+		} else if err := validateManagedSkill(entry.Path, entry.Name); err != nil {
 			entry.Status = "preserved"
 			entry.Reason = err.Error()
 			failures = append(failures, fmt.Errorf("%s: %w", entry.Name, err))
@@ -636,6 +713,29 @@ func runSkillConsolidate(cmd *cobra.Command) error {
 	return errors.Join(failures...)
 }
 
+// skillBundleEntry is one bundled skill set in revyl skill list --json.
+// Version and SHA256 describe what this build embeds; Embedded is false, with
+// an empty skill list, for a build made without its bundle.
+type skillBundleEntry struct {
+	Name       string   `json:"name"`
+	Repository string   `json:"repository"`
+	Version    string   `json:"version,omitempty"`
+	SHA256     string   `json:"sha256,omitempty"`
+	Source     string   `json:"source,omitempty"`
+	Embedded   bool     `json:"embedded"`
+	Unpinned   bool     `json:"unpinned,omitempty"`
+	Skills     []string `json:"skills"`
+}
+
+func revstackBundleEntry() skillBundleEntry {
+	state := skills.Revstack()
+	entry := skillBundleEntry{Name: skills.RevstackBundle, Repository: state.Manifest.Repository, Skills: state.SkillNames()}
+	if stamp := state.Stamp; stamp != nil {
+		entry.Version, entry.SHA256, entry.Source, entry.Embedded, entry.Unpinned = stamp.Version, stamp.SHA256, stamp.Source(), true, stamp.Unpinned
+	}
+	return entry
+}
+
 func printSkillCatalog(cmd *cobra.Command) error {
 	if skillListInstalled {
 		entries := []skillInstallEntry{}
@@ -656,7 +756,11 @@ func printSkillCatalog(cmd *cobra.Command) error {
 			return json.NewEncoder(cmd.OutOrStdout()).Encode(skillInstallResult{Skills: entries})
 		}
 		for _, entry := range entries {
-			fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\n", entry.Name, entry.Path)
+			line := entry.Name + "\t" + entry.Path
+			if entry.Source != "" {
+				line += "\t" + entry.Source
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), line)
 		}
 		return nil
 	}
@@ -677,10 +781,12 @@ func printSkillCatalog(cmd *cobra.Command) error {
 		}
 		entries = append(entries, entry)
 	}
+	bundles := []skillBundleEntry{revstackBundleEntry()}
 	if skillListJSON {
 		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
-			Skills []catalogEntry `json:"skills"`
-		}{Skills: entries})
+			Skills  []catalogEntry     `json:"skills"`
+			Bundles []skillBundleEntry `json:"bundles"`
+		}{Skills: entries, Bundles: bundles})
 	}
 	for _, entry := range entries {
 		name := entry.Name
@@ -688,6 +794,13 @@ func printSkillCatalog(cmd *cobra.Command) error {
 			name += " (also inside " + entry.IncludedIn + ")"
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "%s — %s\n", name, entry.Description)
+	}
+	for _, bundle := range bundles {
+		if !bundle.Embedded {
+			ui.PrintDim("%s: not in this build of revyl (built without make revstack).", bundle.Name)
+			continue
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "%s — %s from %s; install with revyl skill install %s\n", bundle.Name, strings.Join(bundle.Skills, ", "), bundle.Source, bundle.Name)
 	}
 	ui.PrintDim("revyl skill install installs these recommended skills unless you pass --name <skill> or --all. Use list --all for optional skills.")
 	if summary := skillToolingSummary(); summary != "" {

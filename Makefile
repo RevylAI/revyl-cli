@@ -58,7 +58,7 @@ vet-all:
 	@echo "✅ Cross-platform vet passed"
 
 ## build: Build the revyl and revyl-computer binaries
-build:
+build: revstack
 	@echo "Building $(BINARY) and $(COMPUTER_BINARY)..."
 	@mkdir -p $(BUILD_DIR)
 	$(GOBUILD) $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) $(CMD_DIR)
@@ -68,7 +68,7 @@ build:
 ## build-linux-amd64: Cross-compile linux/amd64 for proof-sandbox dogfood
 ## Use with PROOF_SANDBOX_CLI_BINARY=$(PWD)/build/revyl-linux-amd64 on the workflow worker.
 ## Modal cannot run the darwin binary from revyl-copenhagen / `make build`.
-build-linux-amd64:
+build-linux-amd64: revstack
 	@echo "Building $(BINARY) for linux/amd64 (proof-sandbox dogfood)..."
 	@mkdir -p $(BUILD_DIR)
 	GOOS=linux GOARCH=amd64 $(GOBUILD) $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY)-linux-amd64 $(CMD_DIR)
@@ -76,12 +76,12 @@ build-linux-amd64:
 	@echo "Dogfood: export PROOF_SANDBOX_CLI_BINARY=\"$$(cd $(BUILD_DIR) && pwd)/$(BINARY)-linux-amd64\""
 
 ## build-all: Build both CLI binaries for all release platforms
-build-all:
+build-all: revstack
 	@echo "Building for all platforms..."
 	@VERSION="$(VERSION)" COMMIT="$(COMMIT)" DATE="$(DATE)" $(SCRIPTS_DIR)/build-all.sh
 
 ## install: Install both CLI binaries to $GOBIN or $GOPATH/bin
-install:
+install: revstack
 	@echo "Installing $(BINARY) and $(COMPUTER_BINARY)..."
 	$(GOCMD) install $(LDFLAGS) $(CMD_DIR) $(COMPUTER_CMD_DIR)
 
@@ -92,7 +92,7 @@ clean:
 	@rm -f $(BINARY) $(COMPUTER_BINARY)
 
 ## test: Run tests with summary
-test:
+test: revstack
 	@echo "Running tests..."
 	@$(SCRIPTS_DIR)/go-test-summary.sh ./...
 
@@ -344,6 +344,26 @@ sync-router-references:
 ## check-router-references: Fail when skills/revyl-cli/references/ is stale
 check-router-references:
 	@$(GOCMD) run ./cmd/sync-router-references --root "$(CURDIR)" --check
+
+# revstack skills
+# skills/revstack.json pins one RevylAI/revstack release asset by version and
+# SHA-256. `revstack` downloads, verifies and extracts it into the gitignored
+# internal/revstack/bundle/ that go:embed reads, and skips the download when
+# the bundle already matches. REVSTACK_DIR=<checkout> builds an unpinned
+# bundle from a local revstack checkout, offline; releases refuse it.
+.PHONY: revstack check-revstack bump-revstack
+
+## revstack: Download, verify and extract the pinned revstack skills for go:embed
+revstack:
+	@$(GOCMD) run ./cmd/revstack fetch --root "$(CURDIR)"
+
+## check-revstack: Fail unless the embedded revstack skills are the pinned release
+check-revstack:
+	@$(GOCMD) run ./cmd/revstack check --root "$(CURDIR)"
+
+## bump-revstack: Pin revstack release VERSION=vX.Y.Z (rewrites version and sha256)
+bump-revstack:
+	@$(GOCMD) run ./cmd/revstack bump --root "$(CURDIR)" --version "$(VERSION)"
 
 # Cursor plugin skill sync
 # Copied skills come from skills/ (source of truth, embedded by embed.go),

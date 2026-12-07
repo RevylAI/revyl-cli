@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.177-9D61FF" alt="Version" /></a>
+  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.178-9D61FF" alt="Version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/RevylAI/homebrew-tap"><img src="https://img.shields.io/badge/brew-RevylAI/tap/revyl-orange" alt="Homebrew" /></a>
   <a href="https://pypi.org/project/revyl/"><img src="https://img.shields.io/pypi/v/revyl" alt="PyPI" /></a>
@@ -296,7 +296,11 @@ revyl skill update --global              # Update installed, unmodified global s
 revyl skill update --consolidate         # Switch separate revyl-cli-* guides to the revyl-cli router
 revyl skill show dev-loop                # Print one guide from this CLI version
 revyl skill export --name revyl-cli-create -o SKILL.md
+revyl skill install revstack             # Install the revstack slash skills (/proof, /verify, /chaos, ...)
 ```
+
+Each CLI release embeds a pinned [revstack](https://github.com/RevylAI/revstack)
+release; see [Install revstack skills from the CLI](docs/revstack.md).
 
 The recommended skills, which `--cli` also selects, are `revyl-cli`, the one
 model-invocable Revyl skill, plus the explicit-only `revyl-cli-auth-bypass` and

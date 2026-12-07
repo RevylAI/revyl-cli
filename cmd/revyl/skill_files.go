@@ -28,6 +28,8 @@ type installedSkillState struct {
 	Name          string            `json:"name"`
 	CLIVersion    string            `json:"cli_version"`
 	Files         map[string]string `json:"files"`
+	// Source is the repository and commit of a vendored package.
+	Source string `json:"source,omitempty"`
 }
 
 func skillCanonicalBase(target skillInstallTarget) string {
@@ -119,7 +121,7 @@ func installSkillTo(baseDir string, selected skillcatalog.Skill, force bool) (st
 		return skillPath, false, err
 	}
 	defer os.RemoveAll(staged)
-	state := installedSkillState{SchemaVersion: 1, Name: selected.Name, CLIVersion: version, Files: make(map[string]string, len(files))}
+	state := installedSkillState{SchemaVersion: 1, Name: selected.Name, CLIVersion: version, Files: make(map[string]string, len(files)), Source: selected.Source}
 	for _, file := range files {
 		if !fs.ValidPath(file.Path) || strings.Contains(file.Path, "\\") || file.Path == skillInstallStateFile {
 			return skillPath, false, fmt.Errorf("invalid skill package path %q", file.Path)
