@@ -317,11 +317,27 @@ and `exp: iat + 120`, and `jti` containing 16 random bytes encoded as
 unpadded base64url. The app must verify the signature, issuer, audience, and
 expiry, consume each `jti` only once, and exchange the code for its own session.
 
-The worker waits up to 30 seconds for navigation to leave the sign-in path on
-the same origin. Failure stops startup with `sign_in_failed`. The signing
-secret and code stay out of workflow inputs, CLI output, and reports; recording
-starts after the redirect. Only the selected variable ID is retained in session
-metadata to authorize the worker's secret read.
+The worker allows 30 seconds, including reading the secret, for the app to
+answer the link and leave the sign-in path on the same origin. When sign-in
+doesn't complete, startup stops and the session records one of these reasons:
+
+| Reason | When | Class |
+|---|---|---|
+| `sign_in_navigation_timeout` | No response to the link reached the browser before the 30 seconds ran out, while the browser still responded. | Infrastructure (Revyl) |
+| `sign_in_navigation_uncommitted` | The site's response reached the browser, but the page didn't open before the 30 seconds ran out. | Infrastructure (Revyl) |
+| `sign_in_redirect_timeout` | The page opened, but the app was still on its sign-in path when the 30 seconds ran out. | Customer (your app) |
+| `sign_in_timeout` | Reading the sign-in secret timed out, a location check was unanswered when time ran out, or the browser stopped responding. | Infrastructure (Revyl) |
+| `sign_in_secret_unavailable` | Revyl couldn't read the sign-in secret, for example because its backend answered with an error. | Infrastructure (Revyl) |
+| `sign_in_failed` | The session's sign-in launch variable was deleted or is no longer a sign-in secret, or any other failure after the browser started opening the link. | Customer (your app) |
+
+For the first three, the session's error shows
+`runtime_code=sign_in_navigation_failed`, and for `sign_in_secret_unavailable`
+it shows `runtime_code=sign_in_failed`, each followed by a message that names
+the case.
+
+The signing secret and code stay out of workflow inputs, CLI output, and
+reports; recording starts after the redirect. Only the selected variable ID is
+retained in session metadata to authorize the worker's secret read.
 
 The config block is accepted in shared project configuration, but only Web
 sessions act on it. Existing mobile `launch_vars`, `before_script`, and
