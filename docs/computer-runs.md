@@ -381,7 +381,11 @@ computer runs a write only while no exec runs; `upload` and `download` run as an
 move files beside a running command. The wait counts toward the command's `--timeout`. A command
 whose timeout passes while it waits never starts: `exec` and `files` exit 124 with "Command never
 started", and the JSON result is `timed_out` with `"termination":"confirmed"` and
-`"queued":true`. Nothing ran, so retrying it is safe. Buffered exec output
+`"queued":true`. Nothing ran, so retrying it is safe. A command whose process
+the computer can't confirm killed after its timeout, such as one stuck reading a
+disk that is still being restored, ends `timed_out` with `"termination":"unknown"`;
+the computer keeps running and kills it once it can. On a computer started from
+a disk saved before this, such a result ends the computer. Buffered exec output
 keeps only the first 1 MiB, so send a long build's output to a file and read the
 end of it, for example `-- /bin/zsh -lc 'make test > test.log 2>&1; status=$?; tail -n 200 test.log; exit $status'`,
 or stream it.
