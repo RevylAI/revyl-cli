@@ -203,6 +203,8 @@ type APIError struct {
 	BillingReported bool
 	// ExistingAppID names the app an app_exists conflict found under the requested name.
 	ExistingAppID string
+	// DeviceLimit and DevicesInUse are a computer_limit refusal's organization device limit and the slots in use.
+	DeviceLimit, DevicesInUse *int
 }
 
 // ParseRetryAfter parses an HTTP Retry-After header (delay seconds or HTTP date) into a non-negative

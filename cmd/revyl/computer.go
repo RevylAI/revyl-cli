@@ -281,7 +281,9 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			if jsonOutput, _ := cmd.Flags().GetBool("json"); !jsonOutput && errors.As(err, &refusal) {
 				switch refusal.Code {
 				case "computer_limit":
-					refusal.Message = computerLimitMessage
+					if refusal.DeviceLimit == nil || refusal.DevicesInUse == nil {
+						refusal.Message = computerLimitMessage
+					}
 				case "computer_not_enabled":
 					refusal.Message = computerNotEnabledMessage(osName, refusal)
 				case "display_unsupported":

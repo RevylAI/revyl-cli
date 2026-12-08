@@ -263,6 +263,14 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 					refusal.Message = fmt.Sprintf("Revyl couldn't read %s of %s for the session profile right now", branch, *repository)
 					refusal.Hint = "Retry the start; if it keeps failing, check Revyl's connection to the repository."
 				}
+				if refusal.Code == "computer_limit" && safe.DeviceLimit != nil && safe.DevicesInUse != nil && *safe.DeviceLimit >= 0 && *safe.DevicesInUse >= 0 {
+					refusal.DeviceLimit, refusal.DevicesInUse = safe.DeviceLimit, safe.DevicesInUse
+					refusal.Message = ComputerLimitMessage(*safe.DeviceLimit, *safe.DevicesInUse)
+				}
+				if refusal.Code == "start_failed" {
+					refusal.Message = "the computer failed to start on Revyl's side"
+					refusal.Hint = "Start it again; contact support if this keeps happening."
+				}
 				if refusal.Code == "runtime_unavailable" {
 					refusal.RetryAfter = ParseRetryAfter(response.Header.Get("Retry-After"))
 					if safe.Reason != nil && *safe.Reason == ComputerAPIErrorReasonNoComputerHost {
@@ -270,7 +278,7 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 						refusal.Message = "no computer host can take a new computer right now (capacity), so no computer was created"
 						refusal.Hint = "Retry in " + computerRetryWait(refusal.RetryAfter, 30*time.Second) + ". If it keeps happening for minutes, check which Revyl backend this CLI targets: a local development backend usually has no computer hosts."
 					} else {
-						refusal.Message = "Revyl's computer runtime couldn't serve this request right now"
+						refusal.Message = "a temporary problem on Revyl's side stopped this request, so nothing was created or changed"
 						refusal.Hint = "Retry in " + computerRetryWait(refusal.RetryAfter, 5*time.Second) + "."
 					}
 				}
@@ -688,4 +696,13 @@ func wholeDuration(d time.Duration) string {
 		text = strings.TrimSuffix(text, "0m")
 	}
 	return text
+}
+
+// ComputerLimitMessage says a computer_limit refusal's organization device limit and how many slots are in use.
+func ComputerLimitMessage(deviceLimit, devicesInUse int) string {
+	devices := "devices"
+	if deviceLimit == 1 {
+		devices = "device"
+	}
+	return fmt.Sprintf("Your organization can run %d %s at once, and its computers, phone sessions and builds are using %d now, so no computer was created. A slot frees up when one of them ends.", deviceLimit, devices, devicesInUse)
 }

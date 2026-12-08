@@ -87,7 +87,7 @@ func computerFailureText(reason string, createdWithInference bool) string {
 	return reason
 }
 
-const computerNoCapacityMessage = "Revyl can't start a computer right now: no host is free, or a service it needs is down. No computer was created."
+const computerNoCapacityMessage = "Revyl can't start a computer right now because of a temporary problem on its side: no host is free, or a service it needs is down. No computer was created."
 const computerNoCapacityNextStep = "Don't retry in a loop: tell the person Revyl computers are unavailable right now, or try once more in a few minutes."
 const computerLimitMessage = "Every device slot a computer can use is busy with other computers, phone sessions or builds. Stop one, then try again."
 const computerMacosWithProMessage = "macOS computers come with Pro. Add a card to unlock them; your free minutes still cover macOS.\nAdd one with: revyl billing add-card"

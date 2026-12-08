@@ -194,7 +194,11 @@ func TestComputerRefusalCodesSurface(t *testing.T) {
 		_, err := NewClientWithBaseURL("fixture-key", server.URL).GetComputerRun(context.Background(), uuid.New())
 		server.Close()
 		var apiErr *APIError
-		if !errors.As(err, &apiErr) || apiErr.StatusCode != status || apiErr.Message != "computer request refused: "+code {
+		want := "computer request refused: " + code
+		if code == "start_failed" {
+			want = "the computer failed to start on Revyl's side"
+		}
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != status || apiErr.Code != code || apiErr.Message != want {
 			t.Fatalf("%s was not surfaced: %v", code, err)
 		}
 	}

@@ -2811,18 +2811,23 @@ func (e ComputerAPIErrorDetail2) Valid() bool {
 // Defines values for ComputerAPIErrorMessage.
 const (
 	ComputerAPIErrorMessageAPersistentComputerStopsToSaveItsDisk180SecondsBeforeItsLifetimeEndsAfterAStartThatCanTake360SecondsSoItNeedsTimeoutSecondsOfAtLeast5409MinutesSeeMinTimeoutSeconds ComputerAPIErrorMessage = "A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 360 seconds, so it needs timeout_seconds of at least 540 (9 minutes); see min_timeout_seconds."
+	ComputerAPIErrorMessageATemporaryProblemOnRevylsSideStoppedThisRequestSoNothingWasCreatedOrChangedTryAgainInAFewMinutes                                                                    ComputerAPIErrorMessage = "A temporary problem on Revyl's side stopped this request, so nothing was created or changed. Try again in a few minutes."
 	ComputerAPIErrorMessageLocalInferenceNeedsAPaidPlanUpgradeThisOrganizationsPlanToUseIt                                                                                                     ComputerAPIErrorMessage = "Local inference needs a paid plan. Upgrade this organization's plan to use it."
 	ComputerAPIErrorMessageNoComputerHostCanApplyADisplaySizeYetOmitDisplayToStartAtTheDefault1280x800                                                                                         ComputerAPIErrorMessage = "No computer host can apply a display size yet; omit --display to start at the default 1280x800."
 	ComputerAPIErrorMessageNoComputerHostCanRunThatLongYetSeeMaxTimeoutSeconds                                                                                                                 ComputerAPIErrorMessage = "No computer host can run that long yet; see max_timeout_seconds."
 	ComputerAPIErrorMessagePersistentComputersNeedAPaidPlanUpgradeThisOrganizationsPlanToUseThem                                                                                               ComputerAPIErrorMessage = "Persistent computers need a paid plan. Upgrade this organization's plan to use them."
 	ComputerAPIErrorMessagePlainArgvpathAreNoLongerAcceptedUpgradeYourClientToSendArgvB64pathB64                                                                                               ComputerAPIErrorMessage = "Plain argv/path are no longer accepted; upgrade your client to send argv_b64/path_b64."
+	ComputerAPIErrorMessageTheComputerFailedToStartOnRevylsSideStartItAgainContactSupportIfThisKeepsHappening                                                                                  ComputerAPIErrorMessage = "The computer failed to start on Revyl's side. Start it again; contact support if this keeps happening."
 	ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To345600                                                                                                                      ComputerAPIErrorMessage = "timeout_seconds must be whole seconds from 60 to 345600."
+	ComputerAPIErrorMessageYourOrganizationIsUsingEveryDeviceSlotItHasSoNoComputerWasCreatedASlotFreesUpWhenOneOfItsComputersPhoneSessionsOrBuildsEndsSeeDeviceLimitAndDevicesInUse            ComputerAPIErrorMessage = "Your organization is using every device slot it has, so no computer was created. A slot frees up when one of its computers, phone sessions or builds ends; see device_limit and devices_in_use."
 )
 
 // Valid indicates whether the value is a known member of the ComputerAPIErrorMessage enum.
 func (e ComputerAPIErrorMessage) Valid() bool {
 	switch e {
 	case ComputerAPIErrorMessageAPersistentComputerStopsToSaveItsDisk180SecondsBeforeItsLifetimeEndsAfterAStartThatCanTake360SecondsSoItNeedsTimeoutSecondsOfAtLeast5409MinutesSeeMinTimeoutSeconds:
+		return true
+	case ComputerAPIErrorMessageATemporaryProblemOnRevylsSideStoppedThisRequestSoNothingWasCreatedOrChangedTryAgainInAFewMinutes:
 		return true
 	case ComputerAPIErrorMessageLocalInferenceNeedsAPaidPlanUpgradeThisOrganizationsPlanToUseIt:
 		return true
@@ -2834,7 +2839,11 @@ func (e ComputerAPIErrorMessage) Valid() bool {
 		return true
 	case ComputerAPIErrorMessagePlainArgvpathAreNoLongerAcceptedUpgradeYourClientToSendArgvB64pathB64:
 		return true
+	case ComputerAPIErrorMessageTheComputerFailedToStartOnRevylsSideStartItAgainContactSupportIfThisKeepsHappening:
+		return true
 	case ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To345600:
+		return true
+	case ComputerAPIErrorMessageYourOrganizationIsUsingEveryDeviceSlotItHasSoNoComputerWasCreatedASlotFreesUpWhenOneOfItsComputersPhoneSessionsOrBuildsEndsSeeDeviceLimitAndDevicesInUse:
 		return true
 	default:
 		return false
@@ -10933,6 +10942,12 @@ type ComputerAPIError struct {
 	// Code The refusal code session profile, step_engine_busy and agent_run_start_not_recordable refusals carry; equals detail here.
 	Code   *ComputerAPIErrorCode   `json:"code,omitempty"`
 	Detail ComputerAPIError_Detail `json:"detail"`
+
+	// DeviceLimit With computer_limit, how many devices the organization may run at once in the slots a computer uses.
+	DeviceLimit *int `json:"device_limit,omitempty"`
+
+	// DevicesInUse With computer_limit, how many of those slots its computers, phone sessions and builds hold now, queued work included.
+	DevicesInUse *int `json:"devices_in_use,omitempty"`
 
 	// Errors With invalid_request, each field the request got wrong and why, when Revyl can name it.
 	Errors *[]ComputerRequestError `json:"errors,omitempty"`
