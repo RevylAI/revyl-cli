@@ -495,6 +495,30 @@ type ChildTestInfo struct {
 	Duration string
 }
 
+func workflowProgressCounts(children []ChildTestInfo, total, completed, passed, failed int) (int, int, int) {
+	if len(children) == 0 || len(children) > total {
+		return completed, passed, failed
+	}
+	var done, successes, failures int
+	for _, child := range children {
+		if child.Success != nil {
+			done++
+			if *child.Success {
+				successes++
+			} else {
+				failures++
+			}
+		} else if status.IsTerminal(child.Status) {
+			done++
+		}
+	}
+	if len(children) == total {
+		return done, successes, failures
+	}
+	passed, failed = max(successes, passed), max(failures, failed)
+	return max(done, completed, passed+failed), passed, failed
+}
+
 func PrintVerboseWorkflowStatus(statusStr string, completedTests, totalTests, passedTests, failedTests int, duration string, childTests []ChildTestInfo) {
 	if quietMode {
 		return
@@ -506,8 +530,9 @@ func PrintVerboseWorkflowStatus(statusStr string, completedTests, totalTests, pa
 
 	statusLine := fmt.Sprintf("%s %s", statusIcon, InfoStyle.Render(statusStr))
 
+	completedTests, passedTests, failedTests = workflowProgressCounts(childTests, totalTests, completedTests, passedTests, failedTests)
 	if totalTests > 0 {
-		statusLine += fmt.Sprintf(" [%d/%d tests]", completedTests, totalTests)
+		statusLine += fmt.Sprintf(" [%d/%d tests completed]", completedTests, totalTests)
 	}
 
 	if passedTests > 0 || failedTests > 0 {
@@ -531,8 +556,9 @@ func PrintBasicWorkflowStatus(statusStr string, completedTests, totalTests int, 
 
 	statusLine := fmt.Sprintf("%s %s", statusIcon, statusStr)
 
+	completedTests, _, _ = workflowProgressCounts(childTests, totalTests, completedTests, 0, 0)
 	if totalTests > 0 {
-		statusLine += fmt.Sprintf(" [%d/%d tests]", completedTests, totalTests)
+		statusLine += fmt.Sprintf(" [%d/%d tests completed]", completedTests, totalTests)
 	}
 
 	if !isTTY {
@@ -547,7 +573,7 @@ func PrintBasicWorkflowStatus(statusStr string, completedTests, totalTests int, 
 
 func printChildTestLines(children []ChildTestInfo) {
 	for _, ct := range children {
-		icon := "  ▶"
+		icon := "  " + status.StatusIcon(ct.Status)
 		result := ct.Status
 		if ct.Success != nil {
 			if *ct.Success {

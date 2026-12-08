@@ -740,12 +740,12 @@ func (m *Monitor) pollWorkflowStatus(ctx context.Context, taskID, workflowID str
 	defer ticker.Stop()
 
 	var lastStatus *WorkflowStatus
-	var lastChildTests []ChildTestProgress
+	var childLabels map[string]api.CLIWorkflowTestInfo
 	var consecutiveErrors int
 	const maxConsecutiveErrors = 10
 	firstPoll := true
 	pollCount := 0
-	const childTestPollInterval = 3 // fetch child tests every Nth poll
+	const childLabelPollInterval = 3
 
 	for {
 		if !firstPoll {
@@ -805,9 +805,15 @@ func (m *Monitor) pollWorkflowStatus(ctx context.Context, taskID, workflowID str
 
 		consecutiveErrors = 0
 
-		if pollCount%childTestPollInterval == 0 {
-			if children := m.fetchChildTestProgress(ctx, client, taskID); children != nil {
-				lastChildTests = children
+		terminal := statusutil.IsTerminal(statusResp.Status)
+		if terminal || (pollCount-1)%childLabelPollInterval == 0 {
+			for _, child := range statusResp.ChildTasks {
+				if childLabels[child.ID].Name == "" {
+					if labels := m.fetchChildLabels(ctx, client, taskID); labels != nil {
+						childLabels = labels
+					}
+					break
+				}
 			}
 		}
 
@@ -820,7 +826,7 @@ func (m *Monitor) pollWorkflowStatus(ctx context.Context, taskID, workflowID str
 			FailedTests:    statusResp.FailedTests,
 			Duration:       statusResp.Duration,
 			ErrorMessage:   statusResp.ErrorMessage,
-			ChildTests:     lastChildTests,
+			ChildTests:     workflowChildProgress(statusResp.ChildTasks, childLabels),
 			ChildTasks:     statusResp.ChildTasks,
 		}
 
@@ -830,15 +836,13 @@ func (m *Monitor) pollWorkflowStatus(ctx context.Context, taskID, workflowID str
 			onProgress(status)
 		}
 
-		if statusutil.IsTerminal(status.Status) {
+		if terminal {
 			return status, nil
 		}
 	}
 }
 
-// fetchChildTestProgress returns nil on a report request or decode failure so
-// polling can still report aggregate progress.
-func (m *Monitor) fetchChildTestProgress(ctx context.Context, client *http.Client, taskID string) []ChildTestProgress {
+func (m *Monitor) fetchChildLabels(ctx context.Context, client *http.Client, taskID string) map[string]api.CLIWorkflowTestInfo {
 	url := fmt.Sprintf("%s/api/v1/workflows/share/unified-report", m.backendURL)
 	body := fmt.Sprintf(`{"workflow_task_id":%q}`, taskID)
 
@@ -859,24 +863,28 @@ func (m *Monitor) fetchChildTestProgress(ctx context.Context, client *http.Clien
 		return nil
 	}
 
-	var report struct {
-		ChildTasks []struct {
-			TestName             string   `json:"test_name"`
-			Platform             string   `json:"platform"`
-			Status               string   `json:"status"`
-			Success              *bool    `json:"success"`
-			ExecutionTimeSeconds *float64 `json:"execution_time_seconds"`
-		} `json:"child_tasks"`
-	}
+	var report api.CLIUnifiedWorkflowReportResponse
 	if err := json.NewDecoder(resp.Body).Decode(&report); err != nil {
 		return nil
 	}
 
-	children := make([]ChildTestProgress, 0, len(report.ChildTasks))
+	labels := make(map[string]api.CLIWorkflowTestInfo, len(report.ChildTasks))
 	for _, ct := range report.ChildTasks {
+		labels[ct.TaskID] = api.CLIWorkflowTestInfo{Name: ct.TestName, Platform: ct.Platform}
+	}
+	return labels
+}
+
+func workflowChildProgress(tasks []api.CLIWorkflowChildExecution, labels map[string]api.CLIWorkflowTestInfo) []ChildTestProgress {
+	children := make([]ChildTestProgress, 0, len(tasks))
+	for _, ct := range tasks {
+		label := labels[ct.ID]
+		if label.Name == "" {
+			label.Name = ct.TestID
+		}
 		cp := ChildTestProgress{
-			TestName: ct.TestName,
-			Platform: ct.Platform,
+			TestName: label.Name,
+			Platform: label.Platform,
 			Status:   ct.Status,
 			Success:  ct.Success,
 		}

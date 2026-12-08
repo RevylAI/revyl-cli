@@ -130,6 +130,56 @@ func TestWorkflowProgressKeepsStdoutForJSON(t *testing.T) {
 	}
 }
 
+func TestWorkflowProgressCountsTheOutcomesItPrints(t *testing.T) {
+	passed := true
+	children := []ChildTestInfo{
+		{TestName: "Login", Success: &passed},
+		{TestName: "Notes", Status: "running"},
+		{TestName: "Search", Status: "queued"},
+		{TestName: "Checkout", Success: &passed},
+		{TestName: "Profile", Success: &passed},
+	}
+	for name, print := range map[string]func(){
+		"basic":   func() { PrintBasicWorkflowStatus("running", 1, 5, children) },
+		"verbose": func() { PrintVerboseWorkflowStatus("running", 1, 5, 1, 0, "", children) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, stderr := captureStdoutAndStderr(t, print)
+			if !strings.Contains(stderr, "[3/5 tests completed]") || !strings.Contains(stderr, "▶ Notes  running") ||
+				!strings.Contains(stderr, "Search  queued") || strings.Count(stderr, "  passed") != 3 {
+				t.Fatalf("incorrect progress:\n%s", stderr)
+			}
+			if name == "verbose" && !strings.Contains(stderr, "(3 passed, 0 failed)") {
+				t.Fatalf("incorrect result counts:\n%s", stderr)
+			}
+		})
+	}
+}
+
+func TestWorkflowProgressCountsTerminalChildrenWithoutInventingResults(t *testing.T) {
+	failed := false
+	children := []ChildTestInfo{
+		{TestName: "Login", Status: "failed", Success: &failed},
+		{TestName: "Notes", Status: "cancelled"},
+		{TestName: "Search", Status: "queued"},
+	}
+	_, stderr := captureStdoutAndStderr(t, func() {
+		PrintVerboseWorkflowStatus("running", 0, 3, 0, 0, "", children)
+	})
+	if !strings.Contains(stderr, "[2/3 tests completed] (0 passed, 1 failed)") || !strings.Contains(stderr, "⊘ Notes  cancelled") {
+		t.Fatalf("incorrect progress:\n%s", stderr)
+	}
+}
+
+func TestWorkflowProgressKeepsAggregateWhenChildrenAreMissing(t *testing.T) {
+	_, stderr := captureStdoutAndStderr(t, func() {
+		PrintBasicWorkflowStatus("running", 4, 5, []ChildTestInfo{{TestName: "Search", Status: "running"}})
+	})
+	if !strings.Contains(stderr, "[4/5 tests completed]") {
+		t.Fatalf("lost aggregate progress:\n%s", stderr)
+	}
+}
+
 func TestBranchFallbackNoticeWithoutBranchIdentity(t *testing.T) {
 	got := BranchFallbackNotice("", "")
 	want := "Your Git branch has no usable build; using the app's default branch."
