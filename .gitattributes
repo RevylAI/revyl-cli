@@ -7,6 +7,7 @@ examples/cursor-automation/** text=auto eol=lf
 /plugins/revyl-openai/**/*.png binary !eol
 /plugins/revyl-opencode/** text eol=lf
 /plugins/revyl-amp/** text eol=lf
+/plugins/revyl-bb/skills/** text eol=lf
 /plugins/revyl-mcp/skills/** text eol=lf
 /internal/pinnedskills/overrides/** text eol=lf
 /cursor-plugin/install-local.sh text eol=lf

@@ -148,8 +148,8 @@ func EvaluateGuard(input GuardInput) GuardResult {
 		))
 		return GuardResult{ExitCode: 0, Stdout: stdout.String()}
 	}
-	if compare == 0 && input.BaseRef != "" && input.BaseRef != "main" {
-		stdout.WriteString("The staging release workflow will patch-bump this plugin unless the PR opts out; only a pull request into main must bump it.\n")
+	if compare == 0 && input.BaseRef == "staging" {
+		stdout.WriteString("The staging release workflow will patch-bump this plugin unless the PR opts out.\n")
 		return GuardResult{ExitCode: 0, Stdout: stdout.String()}
 	}
 
