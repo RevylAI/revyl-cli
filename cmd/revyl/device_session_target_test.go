@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -131,6 +132,7 @@ type idTargetedFlowServer struct {
 	ActiveSessionCall *atomic.Int32
 	ProxiedPaths      chan string
 	HealthBody        string
+	RecordedScreen    [2]int
 }
 
 // newIDTargetedFlowServer serves durable-ID resolution plus device-proxy
@@ -156,14 +158,15 @@ func newIDTargetedFlowServer(t *testing.T) *idTargetedFlowServer {
 			_, _ = w.Write([]byte(`{"org_id":"org-1","sessions":[]}`))
 		case r.URL.Path == "/api/v1/execution/device-sessions/"+flowSessionID:
 			flow.SessionLookups.Add(1)
-			_, _ = w.Write([]byte(`{
-				"id":"` + flowSessionID + `",
+			_, _ = fmt.Fprintf(w, `{
+				"id":%q,
 				"org_id":"org-1",
 				"platform":"ios",
+				"screen_width":%d,"screen_height":%d,
 				"status":"running",
-				"workflow_run_id":"` + flowWorkflowRunID + `",
+				"workflow_run_id":%q,
 				"started_at":"2026-02-19T00:00:00Z"
-			}`))
+			}`, flowSessionID, flow.RecordedScreen[0], flow.RecordedScreen[1], flowWorkflowRunID)
 		case r.URL.Path == "/api/v1/execution/streaming/worker-connection/"+flowWorkflowRunID:
 			_, _ = w.Write([]byte(`{"status":"ready","workflow_run_id":"` + flowWorkflowRunID +
 				`","worker_ws_url":"ws://` + r.Host + `/ws/stream?token=test"}`))
@@ -925,6 +928,53 @@ func newDeviceInspectionTestCommand(t *testing.T, sessionID string) *cobra.Comma
 		}
 	}
 	return cmd
+}
+
+func TestDeviceInfo_ReportsActiveScreenDimensions(t *testing.T) {
+	for _, tc := range []struct {
+		name, health  string
+		width, height int
+	}{
+		{"folded display", `{"device_connected":true,"screen_width":466,"screen_height":678}`, 466, 678},
+		{"incomplete health keeps recorded pair", `{"device_connected":true,"screen_width":466}`, 951, 669},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			withWorkingDirectory(t, dir)
+			cache := seedForeignSessionCache(t, dir)
+			t.Setenv("REVYL_API_KEY", "test-api-key")
+			flow := newIDTargetedFlowServer(t)
+			flow.RecordedScreen = [2]int{951, 669}
+			flow.HealthBody = tc.health
+			t.Setenv("REVYL_BACKEND_URL", flow.Server.URL)
+			cmd := newDeviceInspectionTestCommand(t, flowSessionID)
+
+			output := captureStdout(t, func() {
+				if err := deviceInfoCmd.RunE(cmd, nil); err != nil {
+					t.Fatalf("device info: %v", err)
+				}
+			})
+			var info devicesession.DeviceSession
+			if err := json.Unmarshal([]byte(output), &info); err != nil {
+				t.Fatal(err)
+			}
+			if info.SessionID != flowSessionID || info.ScreenWidth != tc.width || info.ScreenHeight != tc.height {
+				t.Fatalf("session %q screen %dx%d; want %q %dx%d", info.SessionID, info.ScreenWidth, info.ScreenHeight, flowSessionID, tc.width, tc.height)
+			}
+			if err := cmd.Flags().Set("json", "false"); err != nil {
+				t.Fatal(err)
+			}
+			_, text := captureStdoutAndStderrSeparate(t, func() {
+				if err := deviceInfoCmd.RunE(cmd, nil); err != nil {
+					t.Fatalf("device info: %v", err)
+				}
+			})
+			if want := fmt.Sprintf("Screen: %dx%d", tc.width, tc.height); !strings.Contains(text, want) {
+				t.Fatalf("device info output = %q, want %q", text, want)
+			}
+			assertSessionCacheUnchanged(t, dir, cache)
+		})
+	}
 }
 
 func TestDeviceInfo_SurfacesDurableIDResolveFailures(t *testing.T) {

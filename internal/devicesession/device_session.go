@@ -2772,6 +2772,21 @@ func parseWorkerHealth(body []byte) (workerHealthResponse, error) {
 	return health, nil
 }
 
+func (m *DeviceSessionManager) ScreenDimensionsForInfo(ctx context.Context, session *DeviceSession) (int, int) {
+	if session.Platform == "ios" || session.Platform == "android" {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		body, err := m.proxyWorkerRequestForSession(ctx, session, "/health", nil)
+		if err == nil {
+			health, err := parseWorkerHealth(body)
+			if err == nil && health.ScreenWidth > 0 && health.ScreenHeight > 0 {
+				return health.ScreenWidth, health.ScreenHeight
+			}
+		}
+	}
+	return session.ScreenWidth, session.ScreenHeight
+}
+
 func applyBackendScreenDimensions(session *DeviceSession, width, height *int) {
 	if width != nil && *width > 0 {
 		session.ScreenWidth = *width

@@ -3558,7 +3558,9 @@ var deviceInfoCmd = &cobra.Command{
 			}
 			return err
 		}
-		jsonOrPrint(cmd, session, formatDeviceInfoFallback(session))
+		info := *session
+		info.ScreenWidth, info.ScreenHeight = mgr.ScreenDimensionsForInfo(cmd.Context(), session)
+		jsonOrPrint(cmd, &info, formatDeviceInfoFallback(&info))
 		return nil
 	},
 }

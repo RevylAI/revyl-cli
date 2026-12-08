@@ -586,6 +586,17 @@ its state, and the screen size changes, so take a new screenshot before you tap
 by coordinates. With `--json`, `set-orientation landscape` prints
 `{"orientation": "landscape", "status": "set"}`. Web sessions refuse it.
 
+`revyl device info --json` reports `screen_width` and `screen_height` in iOS
+points or Android pixels. They follow the active display after a fold or
+rotation. If the mobile worker cannot report both dimensions, the CLI shows
+the session's last recorded dimensions when available.
+
+On a standalone iPhone Duo (`--computer=none`), `revyl device record` follows
+the active display. You can start a clip folded or unfolded and switch panels
+without stopping the recording. The MP4 fits both panel shapes onto a fixed
+canvas without stretching them. Recordings on a Duo attached to a Revyl
+computer still use the simulator's default display.
+
 `revyl device a11y` reads, changes, and resets text size, appearance, and the
 accessibility settings of a running session in one place:
 
