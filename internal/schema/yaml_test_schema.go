@@ -120,6 +120,10 @@ Execute a system-level action.
 - type: manual
   step_type: go_home
 
+# Shake the device (opens shake-triggered menus such as a debug menu)
+- type: manual
+  step_type: shake
+
 # Navigate to URL/deep link
 - type: manual
   step_type: navigate
@@ -240,7 +244,7 @@ manual step types:
   step_type: end
 ` + "```" + `
 
-Device steps (open_app, kill_app, go_home, set_location, set_appearance,
+Device steps (open_app, kill_app, go_home, shake, set_location, set_appearance,
 set_orientation, set_fold_state, set_font_size, pinch, download_file, play_audio)
 are mobile-only, and a Web test that uses them is rejected. set_fold_state runs
 only on a multi-display iOS device; any other device fails the step.
@@ -396,7 +400,7 @@ func YAMLTestSchemaJSON() map[string]interface{} {
 			"autoAppOpen":        true,
 			"supportedPlatforms": []string{"ios", "android", "web"},
 			"webManualStepTypes": []string{"wait", "navigate", "back", "end"},
-			"manualStepsOnlyFor": []string{"navigate", "open_app", "kill_app", "go_home", "wait", "set_location", "set_orientation", "set_appearance", "set_fold_state", "download_file", "end"},
+			"manualStepsOnlyFor": []string{"navigate", "open_app", "kill_app", "go_home", "shake", "wait", "set_location", "set_orientation", "set_appearance", "set_fold_state", "download_file", "end"},
 		},
 		"device": map[string]interface{}{
 			"fields": map[string]string{
@@ -446,12 +450,13 @@ func YAMLTestSchemaJSON() map[string]interface{} {
 					"step_type":        "enum (required)",
 					"step_description": "string (optional, depends on step_type)",
 				},
-				"stepTypes": []string{"wait", "open_app", "kill_app", "go_home", "navigate", "set_location", "set_orientation", "set_appearance", "set_fold_state", "download_file", "end"},
+				"stepTypes": []string{"wait", "open_app", "kill_app", "go_home", "shake", "navigate", "set_location", "set_orientation", "set_appearance", "set_fold_state", "download_file", "end"},
 				"stepDescriptionFormats": map[string]string{
 					"wait":            "Number of seconds (e.g., '3')",
 					"open_app":        "Bundle ID for system apps, or omit for installed app",
 					"kill_app":        "Not used",
 					"go_home":         "Not used",
+					"shake":           "Not used",
 					"navigate":        "URL or deep link",
 					"set_location":    "Latitude,Longitude (e.g., '37.7749,-122.4194')",
 					"set_orientation": "portrait or landscape",

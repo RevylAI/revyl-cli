@@ -130,7 +130,7 @@ Use these block types:
 
 - `instructions`: one meaningful user intent.
 - `validation`: a durable assertion about user-visible state.
-- `manual`: framework actions such as `wait`, `go_home`, `navigate`, `set_location`, `kill_app`, and `open_app` on mobile.
+- `manual`: framework actions such as `wait`, `go_home`, `shake`, `navigate`, `set_location`, `kill_app`, and `open_app` on mobile.
 - `extraction`: read screen data into `variable_name`.
 - `code_execution`: run a saved script, referenced by name with `script`.
 - `module_import`: import a reusable module by name or ID.

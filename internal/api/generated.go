@@ -6199,6 +6199,7 @@ const (
 	StepTypeSetFontSize     StepType = "set_font_size"
 	StepTypeSetLocation     StepType = "set_location"
 	StepTypeSetOrientation  StepType = "set_orientation"
+	StepTypeShake           StepType = "shake"
 	StepTypeSwipe           StepType = "swipe"
 	StepTypeTap             StepType = "tap"
 	StepTypeValidation      StepType = "validation"
@@ -6265,6 +6266,8 @@ func (e StepType) Valid() bool {
 	case StepTypeSetLocation:
 		return true
 	case StepTypeSetOrientation:
+		return true
+	case StepTypeShake:
 		return true
 	case StepTypeSwipe:
 		return true
