@@ -2724,6 +2724,7 @@ const (
 	ComputerAPIErrorDetail1HostPinForbidden              ComputerAPIErrorDetail1 = "host_pin_forbidden"
 	ComputerAPIErrorDetail1InferenceNotEnabled           ComputerAPIErrorDetail1 = "inference_not_enabled"
 	ComputerAPIErrorDetail1LifetimeUnsupported           ComputerAPIErrorDetail1 = "lifetime_unsupported"
+	ComputerAPIErrorDetail1OutcomeUnknown                ComputerAPIErrorDetail1 = "outcome_unknown"
 	ComputerAPIErrorDetail1PersistentComputerLimit       ComputerAPIErrorDetail1 = "persistent_computer_limit"
 	ComputerAPIErrorDetail1PersistentComputersNotEnabled ComputerAPIErrorDetail1 = "persistent_computers_not_enabled"
 	ComputerAPIErrorDetail1RepositoryUnavailable         ComputerAPIErrorDetail1 = "repository_unavailable"
@@ -2755,6 +2756,8 @@ func (e ComputerAPIErrorDetail1) Valid() bool {
 	case ComputerAPIErrorDetail1InferenceNotEnabled:
 		return true
 	case ComputerAPIErrorDetail1LifetimeUnsupported:
+		return true
+	case ComputerAPIErrorDetail1OutcomeUnknown:
 		return true
 	case ComputerAPIErrorDetail1PersistentComputerLimit:
 		return true
@@ -10950,8 +10953,11 @@ type ComputerAPIError struct {
 	// ``request_access`` for a member, who asks an owner or admin.
 	// ``contact_sales`` is for Pro, whose next step is Enterprise.
 	// ``billing_url`` is the step's link and ``message`` names the step without it.
-	Offer *ComputerLimitOffer    `json:"offer,omitempty"`
-	Phase *ComputerAPIErrorPhase `json:"phase,omitempty"`
+	Offer *ComputerLimitOffer `json:"offer,omitempty"`
+
+	// OperationId With outcome_unknown, the operation (step) whose outcome could not be read. It reached the computer and may still be running: read it by this ID, or resubmit with the same request_id, never a new one.
+	OperationId *openapi_types.UUID    `json:"operation_id,omitempty"`
+	Phase       *ComputerAPIErrorPhase `json:"phase,omitempty"`
 
 	// Reason With runtime_unavailable, no_computer_host means no live host could take the computer, so nothing was created; retry after Retry-After. With run_conflict, previous_run_settling means the computer's last run is still stopping or reporting its save, so nothing was started; retry after Retry-After.
 	Reason *ComputerAPIErrorReason `json:"reason,omitempty"`

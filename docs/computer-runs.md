@@ -1380,6 +1380,27 @@ with `Prefer: respond-async`; when the backend answers that one is still running
 the CLI reads it by operation UUID every 2 seconds until its evidence settles,
 within the same overall wait.
 
+A submit answered `outcome_unknown` reached the computer, so the CLI reads that
+step the same way instead of reporting a refusal; so does one answered
+`runtime_unavailable` without `reason`, which an older backend also sends after
+the step started. When the computer has no such step, nothing ran and the
+refusal stands, with a hint to retry under the same `--request-id`. When it has
+one, the CLI first resubmits the identical request, which the computer answers
+with that step, or `request_conflict` if the step is another input sent under
+the same request ID, and never starts twice. Reads
+answered `runtime_unavailable` or `outcome_unknown` are retried for about a
+minute; past that, or once any other refusal comes back for a started step, the
+CLI exits 1 with `status: unconfirmed` and `error_code: outcome_unknown`, and
+never says the step was refused:
+
+```text
+Error: the command may still be running as step O1: Revyl couldn't confirm its outcome (runtime_unavailable); check `revyl computer operation get C1 O1` before retrying
+To wait for it without running it twice, rerun the same command with --request-id R1.
+```
+
+Rerunning with the same `--request-id` and input reads that step's result
+instead of starting it again.
+
 On a lost response use `operation get C1 O1`, `get C1` or `report C1`, not a fresh
 submission. A running result reports `status: pending`. An unavailable original
 owner cannot be recreated by retrying; there is no cross-restart command recovery

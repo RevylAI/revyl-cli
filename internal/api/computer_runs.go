@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,6 +27,10 @@ const computerOperationWaitMargin = 30 * time.Second
 var ErrComputerExportCutOff = errors.New("computer export was cut off")
 
 var computerOperationPollInterval = 2 * time.Second
+
+// computerOperationUnreadableReads bounds consecutive reads of a started
+// operation that can't reach its outcome, about a minute at the poll interval.
+var computerOperationUnreadableReads = 30
 
 var computerStartPollInterval = 250 * time.Millisecond
 
@@ -760,10 +765,17 @@ func (c *Client) SubmitComputerOperation(ctx context.Context, request ComputerCo
 	ctx, cancel := context.WithTimeout(ctx, computerOperationWaitFor(request))
 	defer cancel()
 	operationID := ComputerOperationID(request.ComputerSessionId, request.RequestId)
-	response, err := c.doComputerMutationOnce(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/operations", request.ComputerSessionId), wireRequest, request.RequestId.String(), computerOperationWait, map[string]string{"Prefer": "respond-async"})
-	result, err := readComputerOperation(response, err, request.ComputerSessionId, operationID, true)
-	if err == nil && result == nil {
-		result, err = c.awaitComputerOperation(ctx, request.ComputerSessionId, operationID)
+	submit := func() (*ComputerCommandResponse, error) {
+		response, err := c.doComputerMutationOnce(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/operations", request.ComputerSessionId), wireRequest, request.RequestId.String(), computerOperationWait, map[string]string{"Prefer": "respond-async"})
+		return readComputerOperation(response, err, request.ComputerSessionId, operationID, true)
+	}
+	result, err := submit()
+	var refusal *APIError
+	switch {
+	case err == nil && result == nil:
+		result, err = c.awaitComputerOperation(ctx, request, operationID, nil, nil)
+	case errors.As(err, &refusal) && computerOutcomeUnreadable(refusal):
+		result, err = c.awaitComputerOperation(ctx, request, operationID, refusal, submit)
 	}
 	if err != nil {
 		return nil, err
@@ -831,32 +843,103 @@ func (c *Client) GetComputerOperation(ctx context.Context, id, operationID uuid.
 	return readComputerOperation(response, err, id, operationID, true)
 }
 
-func (c *Client) awaitComputerOperation(ctx context.Context, id, operationID uuid.UUID) (*ComputerCommandResponse, error) {
+// awaitComputerOperation reads a submitted operation by ID until its
+// evidence settles. submitRefusal is the submit's own unreadable refusal, if
+// any: a runtime_unavailable submit may not have reached the computer, so an
+// operation the computer never saw answers that refusal, since nothing ran.
+// An operation it did see may be another input sent earlier under the same
+// request ID, which a read by ID can't tell apart, so the identical request is
+// resubmitted once the step is known to exist: the computer keys submits by
+// request ID and compares their input, so it returns that step or refuses
+// request_conflict, and never starts a second one. Any other refusal comes
+// after the operation was started and leaves its outcome unknown, as does a
+// read that stays unreadable past its bound.
+func (c *Client) awaitComputerOperation(ctx context.Context, request ComputerCommandRequest, operationID uuid.UUID, submitRefusal *APIError, resubmit func() (*ComputerCommandResponse, error)) (*ComputerCommandResponse, error) {
+	id := request.ComputerSessionId
 	var unrecorded *ComputerCommandResponse
+	unreadable, unreadableReads := submitRefusal, 0
+	confirmed := submitRefusal == nil || submitRefusal.Code == "outcome_unknown"
+	seen := confirmed
 	for {
 		select {
 		case <-ctx.Done():
 			if unrecorded != nil {
 				return unrecorded, nil
 			}
+			if unreadable != nil {
+				return nil, computerOutcomeUnknown(request, operationID, unreadable, safeComputerTransportError(ctx.Err()))
+			}
 			return nil, safeComputerTransportError(ctx.Err())
 		case <-time.After(computerOperationPollInterval):
 		}
 		result, err := c.GetComputerOperation(ctx, id, operationID)
+		if err == nil && !confirmed {
+			seen = true
+			if result, err = resubmit(); err == nil {
+				confirmed = true
+			}
+		}
 		var apiErr *APIError
 		refusal := errors.As(err, &apiErr)
 		switch {
 		case err == nil && result != nil && result.Evidence != "pending":
 			return result, nil
-		case err == nil && result != nil:
-			unrecorded = result
-		case err == nil, ctx.Err() != nil, errors.Is(err, errComputerReadFailed),
+		case err == nil:
+			seen, unreadable, unreadableReads = true, nil, 0
+			unrecorded = cmp.Or(result, unrecorded)
+		case ctx.Err() != nil, errors.Is(err, errComputerReadFailed),
 			refusal && (apiErr.Code == "evidence_unavailable" || apiErr.Code == "" && apiErr.StatusCode >= 500):
-		case refusal && apiErr.Code == "operation_not_found":
-			return nil, fmt.Errorf("%w: %w", ErrComputerOutcomeUnconfirmed, err)
+		case refusal && computerOutcomeUnreadable(apiErr):
+			unreadable, unreadableReads = apiErr, unreadableReads+1
+			if unreadableReads >= computerOperationUnreadableReads {
+				return nil, computerOutcomeUnknown(request, operationID, apiErr, nil)
+			}
+		case refusal && apiErr.Code == "operation_not_found" && !seen:
+			submitRefusal.Hint = fmt.Sprintf("Nothing ran: the computer has no step %s. Retry with --request-id %s, so a retry can never run it twice.", operationID, request.RequestId)
+			return nil, submitRefusal
+		case refusal && apiErr.Code == "request_conflict" && !confirmed:
+			return nil, err
+		case refusal:
+			return nil, computerOutcomeUnknown(request, operationID, apiErr, nil)
 		default:
 			return nil, err
 		}
+	}
+}
+
+// computerOutcomeUnreadable says whether a refusal means Revyl couldn't read
+// or reach an operation that may already be running, rather than refusing it.
+func computerOutcomeUnreadable(refusal *APIError) bool {
+	return refusal.Code == "outcome_unknown" || refusal.Code == "runtime_unavailable" && refusal.RefusalReason == ""
+}
+
+// computerOutcomeUnknownError is a started operation whose outcome Revyl
+// couldn't confirm. It matches ErrComputerOutcomeUnconfirmed and its
+// outcome_unknown APIError, and prints only that error.
+type computerOutcomeUnknownError struct {
+	refusal *APIError
+	cause   error
+}
+
+func (e *computerOutcomeUnknownError) Error() string { return e.refusal.Error() }
+
+func (e *computerOutcomeUnknownError) Unwrap() []error {
+	return []error{ErrComputerOutcomeUnconfirmed, e.refusal, e.cause}
+}
+
+func computerOutcomeUnknown(request ComputerCommandRequest, operationID uuid.UUID, last *APIError, cause error) error {
+	reason := last.Code
+	if reason == "" {
+		reason = fmt.Sprintf("HTTP %d", last.StatusCode)
+	}
+	return &computerOutcomeUnknownError{
+		refusal: &APIError{
+			StatusCode: last.StatusCode,
+			Code:       "outcome_unknown",
+			Message:    fmt.Sprintf("the command may still be running as step %s: Revyl couldn't confirm its outcome (%s); check `revyl computer operation get %s %s` before retrying", operationID, reason, request.ComputerSessionId, operationID),
+			Hint:       fmt.Sprintf("To wait for it without running it twice, rerun the same command with --request-id %s.", request.RequestId),
+		},
+		cause: cause,
 	}
 }
 
