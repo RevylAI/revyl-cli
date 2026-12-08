@@ -341,3 +341,41 @@ func snapshotSkillDiscoveryTree(t *testing.T, root string) map[string]string {
 	}
 	return snapshot
 }
+
+func TestSkillListShowsTheArtifactsSkillWithoutInstallingItByDefault(t *testing.T) {
+	resetSkillInstallFlags(t)
+	withWorkingDir(t, t.TempDir())
+	testutil.SetHomeDir(t, t.TempDir())
+	originalInstalled, originalJSON, originalAll := skillListInstalled, skillListJSON, skillListAll
+	skillListInstalled, skillListJSON, skillListAll = false, true, false
+	t.Cleanup(func() { skillListInstalled, skillListJSON, skillListAll = originalInstalled, originalJSON, originalAll })
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+
+	if err := printSkillCatalog(cmd); err != nil {
+		t.Fatal(err)
+	}
+
+	var listed struct {
+		Skills []struct {
+			Name     string `json:"name"`
+			Optional bool   `json:"optional"`
+		} `json:"skills"`
+	}
+	if err := json.Unmarshal(output.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	optional := map[string]bool{}
+	for _, skill := range listed.Skills {
+		optional[skill.Name] = skill.Optional
+	}
+	if isOptional, listedArtifacts := optional["revyl-artifacts"]; !listedArtifacts || !isOptional || optional["revyl-cli"] {
+		t.Fatalf("listed skills = %+v, want revyl-artifacts listed as optional beside the recommended ones", listed.Skills)
+	}
+	for _, skill := range skillcatalog.DefaultInstall() {
+		if skill.Name == "revyl-artifacts" {
+			t.Fatal("the default install gained revyl-artifacts")
+		}
+	}
+}

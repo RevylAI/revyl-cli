@@ -163,15 +163,45 @@ func (c *Client) CreateArtifactRevision(ctx context.Context, artifactID string, 
 	return &revision, nil
 }
 
+// artifactBlobOverrunBytes bounds how far past its recorded size a mismatched
+// download is read, so the error can report what arrived.
+const artifactBlobOverrunBytes = 1 << 20
+
+// ArtifactBlobMismatchError is a downloaded blob whose bytes differ from the
+// size and SHA-256 its revision records, as when a proxy rewrites the body.
+type ArtifactBlobMismatchError struct {
+	ExpectedSha256  string
+	ExpectedSize    int64
+	ReceivedSha256  string
+	ReceivedSize    int64
+	ReceivedAtLeast bool
+	ContentType     string
+	ContentEncoding string
+}
+
+func (e *ArtifactBlobMismatchError) Error() string {
+	received := fmt.Sprintf("%d bytes, SHA-256 %s", e.ReceivedSize, e.ReceivedSha256)
+	if e.ReceivedAtLeast {
+		received = fmt.Sprintf("more than %d bytes", e.ReceivedSize)
+	}
+	served := "Content-Type " + e.ContentType
+	if e.ContentEncoding != "" {
+		served += ", Content-Encoding " + e.ContentEncoding
+	}
+	return fmt.Sprintf("downloaded blob %s does not match its recorded size and SHA-256: expected %d bytes, SHA-256 %s; received %s (%s)", e.ExpectedSha256, e.ExpectedSize, e.ExpectedSha256, received, served)
+}
+
 // DownloadArtifactBlob streams one blob of a revision into w and verifies its
-// size and SHA-256. The request is retried only before a response arrives.
+// size and SHA-256. It asks for the stored bytes unencoded, because a CDN may
+// rewrite a compressible body. The request is retried only before a response
+// arrives.
 func (c *Client) DownloadArtifactBlob(ctx context.Context, artifactID, revisionID string, blob ArtifactBlob, w io.Writer) error {
 	ctx, cancel := context.WithTimeout(ctx, partUploadAttemptTimeout(int64(blob.SizeBytes)))
 	defer cancel()
 	path := fmt.Sprintf("/api/v1/artifacts/%s/revisions/%s/blobs/%s", url.PathEscape(artifactID), url.PathEscape(revisionID), url.PathEscape(blob.Sha256))
 	downloadClient := *c.httpClient
 	downloadClient.Timeout = 0
-	resp, err := c.doRequestWithRetryClient(ctx, http.MethodGet, path, nil, &downloadClient)
+	resp, err := c.doRequestWithRetryClient(ctx, http.MethodGet, path, nil, &downloadClient, map[string]string{"Accept-Encoding": "identity"})
 	if err != nil {
 		return err
 	}
@@ -180,12 +210,21 @@ func (c *Client) DownloadArtifactBlob(ctx context.Context, artifactID, revisionI
 	}
 	defer resp.Body.Close()
 	hasher := sha256.New()
-	written, err := io.Copy(io.MultiWriter(w, hasher), io.LimitReader(resp.Body, int64(blob.SizeBytes)+1))
+	limit := int64(blob.SizeBytes) + artifactBlobOverrunBytes
+	written, err := io.Copy(io.MultiWriter(w, hasher), io.LimitReader(resp.Body, limit))
 	if err != nil {
 		return fmt.Errorf("download of blob %s was interrupted: %w", blob.Sha256, err)
 	}
-	if written != int64(blob.SizeBytes) || hex.EncodeToString(hasher.Sum(nil)) != blob.Sha256 {
-		return fmt.Errorf("downloaded blob %s does not match its recorded size and SHA-256", blob.Sha256)
+	if received := hex.EncodeToString(hasher.Sum(nil)); written != int64(blob.SizeBytes) || received != blob.Sha256 {
+		return &ArtifactBlobMismatchError{
+			ExpectedSha256:  blob.Sha256,
+			ExpectedSize:    int64(blob.SizeBytes),
+			ReceivedSha256:  received,
+			ReceivedSize:    written,
+			ReceivedAtLeast: written == limit,
+			ContentType:     resp.Header.Get("Content-Type"),
+			ContentEncoding: resp.Header.Get("Content-Encoding"),
+		}
 	}
 	return nil
 }

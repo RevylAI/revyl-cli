@@ -39,7 +39,11 @@ func newToolsCommand() *cobra.Command {
 		if len(args) > 0 {
 			query = args[0]
 		}
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(searchInvestigationTools(catalog, query))
+		matches := searchInvestigationTools(catalog, query)
+		if len(matches) == 0 {
+			cmd.PrintErrln("No tool matches. tools search finds tools by what they do, not your app's data; to find screens, call atlas.search.")
+		}
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(matches)
 	}})
 	command.AddCommand(&cobra.Command{Use: "describe <tool>", Short: "Read a tool's input schema and command mapping", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		tool, err := findInvestigationTool(cmd, args[0])
@@ -214,7 +218,13 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 	}
 	argv, err := tool.Arguments(input)
 	if err != nil {
-		return toolFailure(tool, input, "invalid_arguments", "Invalid arguments: "+err.Error()+". Use tools describe "+tool.Name+" to check parameter names, types, and limits.")
+		failure := toolFailure(tool, input, "invalid_arguments", "Invalid arguments: "+err.Error()+". Use tools describe "+tool.Name+" to check parameter names, types, and limits.")
+		var parameterErr *toolcatalog.ParameterError
+		if name, ok := input["app"].(string); ok && errors.As(err, &parameterErr) && parameterErr.Parameter == "app" && strings.TrimSpace(name) != "" && len(name) <= 120 {
+			failure.Message = "Invalid arguments: app takes an app id (UUID) from an apps.list result, not a name. Call apps.list with search set to the name, then pass the id it returns."
+			failure.Recovery = append(failure.Recovery, toolRecovery{Tool: "apps.list", Arguments: map[string]any{"search": name}})
+		}
+		return failure
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
 	if devMode {
@@ -331,8 +341,7 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 				return envelope.Error
 			}
 		}
-		code, hint := classifyInvestigationFailure(stderr.String())
-		return toolFailure(tool, input, code, hint)
+		return readFailure(tool, input, apiError.StatusCode, stderr.String())
 	}
 	if !json.Valid(stdout.Bytes()) {
 		return toolFailure(tool, input, "invalid_response", "Tool returned invalid JSON; no result was accepted.")

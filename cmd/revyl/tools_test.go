@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -609,6 +611,27 @@ func TestToolCallInvalidArgumentsNameTheParameterAndLimit(t *testing.T) {
 	}
 }
 
+func TestToolCallWithAnAppNameRecoversThroughAppsList(t *testing.T) {
+	tool, err := findInvestigationTool(rootCmd, "atlas.brief")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = executeInvestigationTool(&cobra.Command{}, tool, map[string]any{"app": "Bug Bazaar"}, nil)
+
+	var failure *investigationError
+	if !errors.As(err, &failure) || failure.Code != "invalid_arguments" {
+		t.Fatalf("got %v, want invalid_arguments", err)
+	}
+	want := []toolRecovery{{Tool: "apps.list", Arguments: map[string]any{"search": "Bug Bazaar"}}}
+	if !reflect.DeepEqual(failure.Recovery, want) {
+		t.Fatalf("recovery = %+v, want %+v", failure.Recovery, want)
+	}
+	if _, err := findInvestigationTool(rootCmd, want[0].Tool); err != nil {
+		t.Fatalf("recovery names a tool the catalog lacks: %v", err)
+	}
+}
+
 func TestToolCallPassesThroughOnlyTheAtlasInputRefusal(t *testing.T) {
 	for stderr, want := range map[string]string{
 		"Error: at most 8 launch filters are allowed\n": "at most 8 launch filters are allowed",
@@ -646,6 +669,31 @@ func TestAtlasGraphOverBudgetPointsToNarrowerReads(t *testing.T) {
 	for _, want := range []string{"atlas.brief", "atlas.area", "limit caps screens but not their relationships"} {
 		if !strings.Contains(failure.Message, want) {
 			t.Errorf("message %q does not mention %q", failure.Message, want)
+		}
+	}
+}
+
+func TestAtlasReadThroughAnUnreachableBackendSaysRetryUnchanged(t *testing.T) {
+	tool, err := findInvestigationTool(rootCmd, "atlas.graph")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]any{"app": "00000000-0000-4000-8000-000000000001"}
+	for _, scenario := range []struct {
+		status         int
+		code           string
+		retryUnchanged bool
+	}{
+		{http.StatusBadGateway, "backend_unavailable", true},
+		{http.StatusServiceUnavailable, "backend_unavailable", true},
+		{http.StatusInternalServerError, "backend_error", false},
+	} {
+		stderr := fmt.Sprintf("Error: error code: %d\n", scenario.status)
+
+		failure := readFailure(tool, input, scenario.status, stderr)
+
+		if failure.Code != scenario.code || failure.RetryUnchanged != scenario.retryUnchanged {
+			t.Errorf("HTTP %d: got %s retry_unchanged=%t, want %s retry_unchanged=%t", scenario.status, failure.Code, failure.RetryUnchanged, scenario.code, scenario.retryUnchanged)
 		}
 	}
 }

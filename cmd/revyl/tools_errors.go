@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"regexp"
 	"strings"
 
@@ -97,6 +98,18 @@ func toolFailure(tool toolcatalog.Definition, input map[string]any, code, messag
 		failure.Message = "Tool output exceeded its budget. Narrow the query, reduce limit/tail, or read an omitted report field in chunks; no partial result was accepted."
 	}
 	return failure
+}
+
+// readFailure names a gateway's 502 or 503 as an unreachable backend, such as
+// one restarting, which the same call succeeds against once it is back.
+func readFailure(tool toolcatalog.Definition, input map[string]any, apiStatusCode int, stderr string) *investigationError {
+	if apiStatusCode == http.StatusBadGateway || apiStatusCode == http.StatusServiceUnavailable {
+		failure := toolFailure(tool, input, "backend_unavailable", "The Revyl backend did not answer, as while it restarts; the arguments are not the cause. Retry the same call in about a minute.")
+		failure.RetryUnchanged = true
+		return failure
+	}
+	code, hint := classifyInvestigationFailure(stderr)
+	return toolFailure(tool, input, code, hint)
 }
 
 func classifyInvestigationFailure(stderr string) (string, string) {

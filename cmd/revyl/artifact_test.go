@@ -253,6 +253,51 @@ func TestArtifactPullThatFailsMidDownloadLeavesNoFolderAndCanBeRetried(t *testin
 	}
 }
 
+func TestArtifactPullSurvivesAnHTMLRewritingCDNAndNamesAMismatch(t *testing.T) {
+	revision := artifactHTMLRevision(artifactFixtureRevision1, 1,
+		[]interface{}{artifactFixtureFrameHTML, "Summary", artifactFixtureHTMLBody, "text/html"},
+	)
+	blobPath := "/api/v1/artifacts/" + artifactFixtureID + "/revisions/" + artifactFixtureRevision1 + "/blobs/" + artifactSHA(artifactFixtureHTMLBody)
+	rewriteAlways := false
+	newArtifactFixtureBackend(t, func(w http.ResponseWriter, r *http.Request, body []byte) bool {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/artifacts/"+artifactFixtureID:
+			writeArtifactFixtureJSON(w, http.StatusOK, artifactDetailJSON("html", revision))
+		case r.Method == http.MethodGet && r.URL.Path == blobPath:
+			served := artifactFixtureHTMLBody
+			if rewriteAlways || strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+				served = append(append([]byte{}, served...), []byte(`<script defer src="https://beacon.example/beacon.js"></script>`)...)
+			}
+			_, _ = w.Write(served)
+		default:
+			return false
+		}
+		return true
+	})
+
+	dir := filepath.Join(t.TempDir(), "review")
+	if _, err := runArtifactCommand(t, "pull", artifactFixtureID, dir, "--json"); err != nil {
+		t.Fatalf("pull through a CDN that rewrites compressible HTML: %v", err)
+	}
+	if got := readArtifactFixtureFile(t, filepath.Join(dir, "frames", artifactFixtureFrameHTML+".html")); !bytes.Equal(got, artifactFixtureHTMLBody) {
+		t.Fatalf("html frame = %q", got)
+	}
+
+	rewriteAlways = true
+	output, err := runArtifactCommand(t, "pull", artifactFixtureID, filepath.Join(t.TempDir(), "again"), "--json")
+	if err == nil {
+		t.Fatal("pull accepted a rewritten blob")
+	}
+	var envelope artifactErrorJSON
+	if err := json.Unmarshal([]byte(output), &envelope); err != nil {
+		t.Fatalf("error envelope %q: %v", output, err)
+	}
+	want := fmt.Sprintf("expected %d bytes", len(artifactFixtureHTMLBody))
+	if envelope.ErrorCode != "blob_mismatch" || !strings.Contains(envelope.Error, want) || !strings.Contains(envelope.Error, "received ") || envelope.NextStep == "" {
+		t.Fatalf("envelope = %+v", envelope)
+	}
+}
+
 func TestArtifactPushSendsOnlyChangedFramesAgainstTheBaseRevision(t *testing.T) {
 	edited := []byte("<main class=\"rv-screen\"><h1>Release review, edited</h1></main>\n")
 	backend, dir := pulledArtifactFixture(t, func(w http.ResponseWriter, r *http.Request, body []byte) bool {
@@ -314,11 +359,89 @@ func TestArtifactPushSendsOnlyChangedFramesAgainstTheBaseRevision(t *testing.T) 
 	}
 
 	stdout, err = runArtifactCommand(t, "push", dir, "--json")
-	if err != nil || !strings.Contains(stdout, "\"pushed\": false") {
+	if err != nil || !strings.Contains(stdout, "\"pushed\": false") || !strings.Contains(stdout, "\"display_revision_number\"") {
 		t.Fatalf("second push should find nothing to send: %v %s", err, stdout)
 	}
 	if posts := backend.recorded(http.MethodPost, "/api/v1/artifacts/"+artifactFixtureID+"/revisions"); len(posts) != 1 {
 		t.Fatalf("an unchanged folder was pushed again")
+	}
+}
+
+func TestArtifactPullWritesAChatPageAsHTMLAndPushCarriesItsEnvelope(t *testing.T) {
+	const sourceID, observationID = "e0000000-0000-4000-8000-000000000001", "f0000000-0000-4000-8000-000000000001"
+	envelope := []byte(`{"kind":"atlas_page","version":1,"kit_version":2,"page":{"id":"` + artifactFixtureID + `","title":"Checkout","summary":"",` +
+		`"queries":{"brief":{"tool":"atlas.brief","arguments":{"app":"a1000000-0000-4000-8000-000000000001"}}},` +
+		`"html":"<rv-screen ev=\"` + sourceID + `\"></rv-screen>"},"document_html":"<html></html>","captured_at":"2026-11-30T10:00:00Z",` +
+		`"sources":[{"id":"` + sourceID + `","source":"atlas","title":"Cart","app_id":"a1000000-0000-4000-8000-000000000001","observation_id":"` + observationID + `"}]}`)
+	edited := []byte("<main class=\"rv-screen\"><h1>Release review, edited</h1></main>\n")
+	backend, _ := newArtifactFixtureBackend(t, func(w http.ResponseWriter, r *http.Request, body []byte) bool {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/artifacts/"+artifactFixtureID:
+			writeArtifactFixtureJSON(w, http.StatusOK, artifactDetailJSON("html", artifactHTMLRevision(artifactFixtureRevision1, 1,
+				[]interface{}{artifactFixtureFrameHTML, "Summary", artifactFixtureHTMLBody, "text/html"},
+				[]interface{}{artifactFixtureFrameJSON, "Checkout", envelope, "application/json"},
+			)))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/artifacts/validate":
+			writeArtifactFixtureJSON(w, http.StatusOK, passingArtifactValidation(t, body))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/artifacts/"+artifactFixtureID+"/revisions":
+			writeArtifactFixtureJSON(w, http.StatusCreated, artifactHTMLRevision(artifactFixtureRevision2, 2,
+				[]interface{}{artifactFixtureFrameHTML, "Summary", edited, "text/html"},
+				[]interface{}{artifactFixtureFrameJSON, "Checkout", envelope, "application/json"},
+			))
+		default:
+			return false
+		}
+		return true
+	})
+	blobPath := "/api/v1/artifacts/" + artifactFixtureID + "/revisions/" + artifactFixtureRevision1 + "/blobs/"
+	backend.blobs[blobPath+artifactSHA(artifactFixtureHTMLBody)] = artifactFixtureHTMLBody
+	backend.blobs[blobPath+artifactSHA(envelope)] = envelope
+	dir := filepath.Join(t.TempDir(), "review")
+
+	if _, err := runArtifactCommand(t, "pull", artifactFixtureID, dir, "--json"); err != nil {
+		t.Fatalf("pull: %v", err)
+	}
+
+	page := string(readArtifactFixtureFile(t, filepath.Join(dir, "frames", artifactFixtureFrameJSON+".html")))
+	if page != `<rv-screen ev="`+observationID+`"></rv-screen>` {
+		t.Fatalf("converted page = %q", page)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "frames", artifactFixtureFrameJSON+".json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("pull also left the envelope behind: %v", err)
+	}
+	var queries map[string]map[string]interface{}
+	if err := json.Unmarshal(readArtifactFixtureFile(t, filepath.Join(dir, "frames", artifactFixtureFrameJSON+".queries.json")), &queries); err != nil {
+		t.Fatal(err)
+	}
+	if queries["brief"]["tool"] != "atlas.brief" {
+		t.Fatalf("queries = %v", queries)
+	}
+	var manifest artifactManifest
+	if err := json.Unmarshal(readArtifactFixtureFile(t, filepath.Join(dir, "manifest.json")), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if frame := manifest.Frames[1]; frame.ContentType != "text/html" || frame.Path != "frames/"+artifactFixtureFrameJSON+".html" {
+		t.Fatalf("converted manifest frame = %+v", frame)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "frames", artifactFixtureFrameHTML+".html"), edited, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runArtifactCommand(t, "push", dir, "--json"); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	var sent struct {
+		Frames []map[string]interface{} `json:"frames"`
+	}
+	if err := json.Unmarshal(backend.recorded(http.MethodPost, "/api/v1/artifacts/"+artifactFixtureID+"/revisions")[0].body, &sent); err != nil {
+		t.Fatal(err)
+	}
+	if carried := sent.Frames[1]; carried["carry_sha256"] != artifactSHA(envelope) || carried["html"] != nil {
+		t.Fatalf("unchanged converted frame = %v", carried)
+	}
+	stdout, err := runArtifactCommand(t, "push", dir, "--json")
+	if err != nil || !strings.Contains(stdout, "\"pushed\": false") {
+		t.Fatalf("the pushed folder should match its new revision: %v %s", err, stdout)
 	}
 }
 

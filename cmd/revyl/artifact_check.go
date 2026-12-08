@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"text/tabwriter"
 	"unicode/utf8"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/artifactkit"
 )
 
 const (
@@ -32,6 +34,35 @@ const (
 )
 
 var artifactKitElementPattern = regexp.MustCompile(`(?i)<rv-[a-z]`)
+
+var artifactActionPattern = regexp.MustCompile(`(?i)<rv-action\b[^>]*?\bdo\s*=\s*["']([^"']+)["']|\bdata-rv-action\s*=\s*["']([^"']+)["']`)
+
+// artifactChatOnlyActions returns, sorted, the kit actions the frames use that
+// only Atlas Chat runs: every action but open_in_atlas, under its current name.
+func artifactChatOnlyActions(frames []api.ArtifactValidateFrame) []string {
+	known := map[string]bool{}
+	for _, action := range artifactkit.Actions {
+		known[action] = true
+	}
+	used := map[string]bool{}
+	for _, frame := range frames {
+		for _, match := range artifactActionPattern.FindAllStringSubmatch(frame.Html, -1) {
+			action := strings.TrimSpace(match[1] + match[2])
+			if replacement, ok := artifactkit.ActionReplacements[action]; ok {
+				action = replacement
+			}
+			if known[action] && action != "open_in_atlas" {
+				used[action] = true
+			}
+		}
+	}
+	actions := make([]string, 0, len(used))
+	for action := range used {
+		actions = append(actions, action)
+	}
+	sort.Strings(actions)
+	return actions
+}
 
 // artifactCheckFolder is a folder's HTML frames and their declared queries as
 // one validate request. usesKit records whether any frame declares queries or
@@ -400,6 +431,9 @@ check that is not rejected, or a successful push, resets it.`,
 					cmd.PrintErrf("The server applied lossless fixes; run revyl artifact check %s --write to keep them in your files.\n", dir)
 				}
 			}
+			if actions := artifactChatOnlyActions(folder.request.Frames); len(actions) > 0 {
+				cmd.PrintErrf("Note: frames use %s, which only Atlas Chat runs, so a reader who opens this artifact outside Atlas Chat won't see those buttons. Only open_in_atlas shows everywhere.\n", strings.Join(actions, ", "))
+			}
 			if response.Status != api.ArtifactKitStatusRejected {
 				cmd.PrintErrf("Preview it with revyl artifact preview %s, then publish with revyl artifact push %s.\n", dir, dir)
 			}
@@ -420,13 +454,17 @@ check that is not rejected, or a successful push, resets it.`,
 // captures queries. A frame that declares queries is refused by any other
 // server, because its bound values would publish empty. A bound frame is sent
 // in full, even unchanged, so its values are captured again, and the kit
-// version is sent only with new HTML. It returns the kit version to send and
-// how many carried frames it resent.
-func attachArtifactQueries(dir string, frames []api.ArtifactHtmlFrameInput, validation *api.ArtifactValidateResponse) (*int, int, error) {
+// version is sent only with new HTML. A carried chat page keeps the values its
+// envelope captured. It returns the kit version to send and how many carried
+// frames it resent.
+func attachArtifactQueries(dir string, frames []api.ArtifactHtmlFrameInput, carriedPages map[string]bool, validation *api.ArtifactValidateResponse) (*int, int, error) {
 	captures := validation != nil && validation.PublishCapturesQueries != nil && *validation.PublishCapturesQueries
 	resent, sendsHTML := 0, false
 	for index := range frames {
 		frame := &frames[index]
+		if carriedPages[frame.Id.String()] {
+			continue
+		}
 		queries, err := readArtifactFrameQueries(dir, frame.Id.String())
 		if err != nil {
 			return nil, 0, err

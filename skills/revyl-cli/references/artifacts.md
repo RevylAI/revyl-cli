@@ -75,7 +75,9 @@ it, and pick is an optional path into its JSON result.
 Call the capability directly first to learn its result shape, then bind fields that
 exist. Bind numbers with rv-value, rv-stat, rv-table or rv-chart; a typed digit in page
 text is rejected unless its element carries inline-reason, and the h1 and lede, which
-state the answer, must bind every number they show.
+state the answer, must bind every number they show. The name of an app the page cites
+("Vault 2") may be written as is; any other name with a digit binds as text, such as
+<rv-value query="brief" field="app.name" fmt="text"></rv-value> for an atlas.brief query.
 Missing data. Before calling something missing, search for it under alternate names,
 states and variants (a loading state: spinner, skeleton, splash, progress; empty, error and
 signed-out states; other builds, platforms and branches the question allows). The view is
@@ -103,8 +105,11 @@ Recipes (guidance, not schemas; depart when the question needs it):
   the ring on the element and its fields filled from evidence. Actions inside it:
   file_issue, ask_follow_up.
 - Flow ("show me the X flow"): the path in order with real captures; mark missing or
-  unobserved steps. Arrows render as unverified because pages carry no recorded
-  transitions; never call them recorded. Actions: run_tests_on_flow,
+  unobserved steps. An arrow is solid when Atlas recorded a transition from the earlier
+  step's screen to the next one in any run of the app, and dashed otherwise; call only
+  solid arrows recorded. A solid arrow does not prove one run took the whole path, so
+  take every step from one run: atlas.graph with report_id returns that run's screens,
+  their captures and its transitions in one call. Actions: run_tests_on_flow,
   explore_to_capture for a missing step.
 - Pattern gallery ("which screens have X"): count line; a grid of matching captures with
   the matched element pinned; say plainly when nothing matches and show the nearest.
@@ -158,26 +163,26 @@ issues is issues, never screens.
 
 ## Elements
 
-Read an element's reference before you use it the first time.
+Read an element's reference before you use it the first time: open the linked file, or run its command where the skill's files are not at hand.
 
-| Element | Purpose |
-|---|---|
-| [<rv-screen>](rv-screen.md) | One verified capture at a readable size, with a host-owned caption (screen name, build) and an Inspect affordance |
-| [<rv-region>](rv-region.md) | A highlight box on the parent capture |
-| [<rv-zoom>](rv-zoom.md) | A magnified crop of one element on a verified capture, about two to three times phone size: a ring on the element, the label above the crop and the full screen as a small thumbnail beside it |
-| [<rv-flow>](rv-flow.md) | A journey of captures in order with arrows |
-| [<rv-step>](rv-step.md) | One step of rv-flow |
-| [<rv-compare>](rv-compare.md) | Two captures with labelled sides, titled by the two labels when both are set |
-| [<rv-finding>](rv-finding.md) | A finding with confidence, severity and cited captures |
-| [<rv-issue>](rv-issue.md) | One issue as one row: the whole capture with a ring on the element, a large zoom of that element, then a text column with severity, why, how often it was seen, the fix and any actions |
-| [<rv-stat>](rv-stat.md) | One headline number with a label and optional delta, bound to a query, with a View query affordance |
-| [<rv-value>](rv-value.md) | An inline number or label inside prose, bound to a query |
-| [<rv-chart>](rv-chart.md) | A chart drawn from one query's rows: bar, horizontal bar, line (one or more series), stacked bars, or a sparkline |
-| [<rv-diagram>](rv-diagram.md) | A flowchart or sequence diagram drawn from Mermaid text written inside the element |
-| [<rv-table>](rv-table.md) | A sortable table from a query, with status chips for change/status/coverage columns and thumbnails for capture columns |
-| [<rv-image>](rv-image.md) | An image that did not come from Atlas, such as a PR screenshot you retained with retain_file |
-| [<rv-mock>](rv-mock.md) | A proposed or redesigned screen you draw with HTML and CSS |
-| [<rv-action>](rv-action.md) | A typed action button you can place anywhere: next to a finding, under a gallery, at the end of a page |
+| Element | Purpose | Read it with |
+|---|---|---|
+| [<rv-screen>](rv-screen.md) | One verified capture at a readable size, with a host-owned caption (screen name, build) and an Inspect affordance | `revyl skill show artifacts --reference rv-screen` |
+| [<rv-region>](rv-region.md) | A highlight box on the parent capture | `revyl skill show artifacts --reference rv-region` |
+| [<rv-zoom>](rv-zoom.md) | A magnified crop of one element on a verified capture, about two to three times phone size: a ring on the element, the label above the crop and the full screen as a small thumbnail beside it | `revyl skill show artifacts --reference rv-zoom` |
+| [<rv-flow>](rv-flow.md) | A journey of captures in order with arrows | `revyl skill show artifacts --reference rv-flow` |
+| [<rv-step>](rv-step.md) | One step of rv-flow | `revyl skill show artifacts --reference rv-step` |
+| [<rv-compare>](rv-compare.md) | Two captures with labelled sides, titled by the two labels when both are set | `revyl skill show artifacts --reference rv-compare` |
+| [<rv-finding>](rv-finding.md) | A finding with confidence, severity and cited captures | `revyl skill show artifacts --reference rv-finding` |
+| [<rv-issue>](rv-issue.md) | One issue as one row: the whole capture with a ring on the element, a large zoom of that element, then a text column with severity, why, how often it was seen, the fix and any actions | `revyl skill show artifacts --reference rv-issue` |
+| [<rv-stat>](rv-stat.md) | One headline number with a label and optional delta, bound to a query, with a View query affordance | `revyl skill show artifacts --reference rv-stat` |
+| [<rv-value>](rv-value.md) | An inline number or label inside prose, bound to a query | `revyl skill show artifacts --reference rv-value` |
+| [<rv-chart>](rv-chart.md) | A chart drawn from one query's rows: bar, horizontal bar, line (one or more series), stacked bars, or a sparkline | `revyl skill show artifacts --reference rv-chart` |
+| [<rv-diagram>](rv-diagram.md) | A flowchart or sequence diagram drawn from Mermaid text written inside the element | `revyl skill show artifacts --reference rv-diagram` |
+| [<rv-table>](rv-table.md) | A sortable table from a query, with status chips for change/status/coverage columns and thumbnails for capture columns | `revyl skill show artifacts --reference rv-table` |
+| [<rv-image>](rv-image.md) | An image that did not come from Atlas, such as a PR screenshot you retained with retain_file | `revyl skill show artifacts --reference rv-image` |
+| [<rv-mock>](rv-mock.md) | A proposed or redesigned screen you draw with HTML and CSS | `revyl skill show artifacts --reference rv-mock` |
+| [<rv-action>](rv-action.md) | A typed action button you can place anywhere: next to a finding, under a gallery, at the end of a page | `revyl skill show artifacts --reference rv-action` |
 
 ## Names that are not in the kit
 

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -496,6 +497,50 @@ func TestArtifactPreviewRendersEveryReleasedKitWithItsShellPolicyAndCapturedValu
 				if strings.Contains(page, source) {
 					t.Fatalf("the page loads a network resource: %s", source)
 				}
+			}
+		})
+	}
+}
+
+func TestArtifactPreviewSeedsAPlaceholderForEachCaptureTheCheckAccepts(t *testing.T) {
+	item := artifactGolden(t, "valid-compare-and-flow")
+	var response map[string]interface{}
+	if err := json.Unmarshal(item.Response, &response); err != nil {
+		t.Fatal(err)
+	}
+	accepted := "8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11"
+	response["frames"].([]interface{})[0].(map[string]interface{})["evidence_used"] = []string{accepted}
+	checked, _ := json.Marshal(response)
+	for name, want := range map[string][]string{
+		"online":  {accepted},
+		"offline": {accepted, "1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			serveArtifactValidation(t, http.StatusOK, checked)
+			dir := writeArtifactCheckFixture(t, item.Request)
+			args := []string{"preview", dir, "--json"}
+			if name == "offline" {
+				args = append(args, "--offline")
+			}
+
+			stdout, err := runArtifactCommand(t, args...)
+
+			if err != nil {
+				t.Fatalf("preview: %v", err)
+			}
+			var result map[string]interface{}
+			_ = json.Unmarshal([]byte(stdout), &result)
+			page := string(readArtifactFixtureFile(t, result["path"].(string)))
+			data := regexp.MustCompile(`(?s)<script type="application/json" id="rv-preview-data">(.*?)</script>`).FindStringSubmatch(page)
+			var preview struct {
+				Frames      map[string]artifactPreviewFrameData `json:"frames"`
+				Placeholder string                              `json:"placeholder"`
+			}
+			if data == nil || json.Unmarshal([]byte(data[1]), &preview) != nil {
+				t.Fatal("the page carries no preview data")
+			}
+			if !slices.Equal(preview.Frames["1"].Evidence, want) || !strings.HasPrefix(preview.Placeholder, "<svg") {
+				t.Fatalf("placeholder evidence = %v, want %v", preview.Frames["1"].Evidence, want)
 			}
 		})
 	}

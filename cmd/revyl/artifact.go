@@ -42,15 +42,18 @@ const (
 // artifactManifest is the folder contract written by pull. The hidden base
 // marker holds the same shape as pulled, so push can diff the folder against it.
 type artifactManifest struct {
-	Contract       string                  `json:"contract"`
-	ArtifactID     string                  `json:"artifact_id"`
-	Kind           string                  `json:"kind"`
-	Title          string                  `json:"title"`
-	Visibility     string                  `json:"visibility"`
-	RevisionID     string                  `json:"revision_id"`
-	RevisionNumber int                     `json:"revision_number"`
-	Frames         []artifactManifestFrame `json:"frames,omitempty"`
-	File           *artifactManifestFile   `json:"file,omitempty"`
+	Contract       string `json:"contract"`
+	ArtifactID     string `json:"artifact_id"`
+	Kind           string `json:"kind"`
+	Title          string `json:"title"`
+	Visibility     string `json:"visibility"`
+	RevisionID     string `json:"revision_id"`
+	RevisionNumber int    `json:"revision_number"`
+	// DisplayRevisionNumber is the number people see for the revision, which
+	// pull and push print; revision_number is its storage order.
+	DisplayRevisionNumber int                     `json:"display_revision_number,omitempty"`
+	Frames                []artifactManifestFrame `json:"frames,omitempty"`
+	File                  *artifactManifestFile   `json:"file,omitempty"`
 }
 
 type artifactManifestFrame struct {
@@ -62,6 +65,10 @@ type artifactManifestFrame struct {
 	// QueriesSha256 hashes the frame's queries file as pulled or pushed, so
 	// push sees an edit to the queries alone.
 	QueriesSha256 string `json:"queries_sha256,omitempty"`
+	// SourceSha256 is the stored blob pull converted this frame from, an
+	// Atlas Chat page envelope; push carries that blob while the frame's
+	// HTML is unchanged.
+	SourceSha256 string `json:"source_sha256,omitempty"`
 }
 
 type artifactManifestFile struct {
@@ -74,8 +81,9 @@ type artifactManifestFile struct {
 }
 
 type artifactDownload struct {
-	blob api.ArtifactBlob
-	path string
+	blob    api.ArtifactBlob
+	path    string
+	frameID string
 	// queriesOf names the frame whose stored data this download is; pull
 	// keeps only its query definitions, as the frame's queries file.
 	queriesOf string
@@ -466,13 +474,14 @@ func artifactLocalFilename(filename string) string {
 // a file artifact at its existing local name; empty derives it.
 func artifactSnapshot(artifact api.Artifact, title, visibility string, revision api.ArtifactRevision, filePath string) (artifactManifest, []artifactDownload, error) {
 	manifest := artifactManifest{
-		Contract:       artifactManifestContract,
-		ArtifactID:     artifact.Id.String(),
-		Kind:           string(artifact.Kind),
-		Title:          title,
-		Visibility:     visibility,
-		RevisionID:     revision.Id.String(),
-		RevisionNumber: revision.RevisionNumber,
+		Contract:              artifactManifestContract,
+		ArtifactID:            artifact.Id.String(),
+		Kind:                  string(artifact.Kind),
+		Title:                 title,
+		Visibility:            visibility,
+		RevisionID:            revision.Id.String(),
+		RevisionNumber:        revision.RevisionNumber,
+		DisplayRevisionNumber: artifactRevisionNumber(revision),
 	}
 	var downloads []artifactDownload
 	switch artifact.Kind {
@@ -484,7 +493,7 @@ func artifactSnapshot(artifact api.Artifact, title, visibility string, revision 
 		for _, frame := range document.Frames {
 			path := artifactFramePath(frame.Id.String(), frame.Blob.ContentType)
 			manifest.Frames = append(manifest.Frames, artifactManifestFrame{ID: frame.Id.String(), Title: frame.Title, ContentType: frame.Blob.ContentType, Sha256: frame.Blob.Sha256, Path: path})
-			downloads = append(downloads, artifactDownload{blob: frame.Blob, path: path})
+			downloads = append(downloads, artifactDownload{blob: frame.Blob, path: path, frameID: frame.Id.String()})
 			if frame.Data != nil {
 				downloads = append(downloads, artifactDownload{blob: *frame.Data, path: artifactQueriesPath(frame.Id.String()), queriesOf: frame.Id.String()})
 			}
@@ -653,7 +662,10 @@ func sha256Hex(data []byte) string {
 
 // artifactPushPlan is the difference between a pulled folder and its base.
 type artifactPushPlan struct {
-	frames        []api.ArtifactHtmlFrameInput
+	frames []api.ArtifactHtmlFrameInput
+	// carriedPages are the frames that carry an Atlas Chat page envelope,
+	// which keeps the values it captured.
+	carriedPages  map[string]bool
 	newFrames     int
 	carriedFrames int
 	fileChanged   bool
@@ -664,7 +676,7 @@ type artifactPushPlan struct {
 }
 
 func planArtifactPush(dir string, base, manifest *artifactManifest) (*artifactPushPlan, error) {
-	plan := &artifactPushPlan{titleChanged: manifest.Title != base.Title}
+	plan := &artifactPushPlan{titleChanged: manifest.Title != base.Title, carriedPages: map[string]bool{}}
 	if base.Kind == string(api.ArtifactKindFile) {
 		if base.File == nil {
 			return nil, &artifactCommandError{code: "invalid_folder", message: "the base marker records no file", nextStep: "Pull the artifact into a new folder"}
@@ -713,10 +725,17 @@ func planArtifactPush(dir string, base, manifest *artifactManifest) (*artifactPu
 		unbinding := baseFrame.QueriesSha256 != "" && queriesSha == ""
 		switch {
 		case known && baseFrame.Sha256 == sha && baseFrame.ContentType == contentType && !unbinding:
-			input.CarrySha256 = &sha
+			carried := sha
+			if baseFrame.SourceSha256 != "" {
+				carried = baseFrame.SourceSha256
+				plan.carriedPages[frame.ID] = true
+			}
+			input.CarrySha256 = &carried
 			plan.carriedFrames++
+		case contentType != artifactContentTypeHTML && !known:
+			return nil, &artifactCommandError{code: "unsupported_frame_edit", message: "frame " + path + " is a JSON page envelope from an Atlas Chat publish, which only the artifact that stores it can carry", nextStep: "Pull the chat artifact with this CLI, which writes its page frames as HTML, and copy frames/<frame-id>.html and its queries file instead, or replace the frame with an HTML frame"}
 		case contentType != artifactContentTypeHTML:
-			return nil, &artifactCommandError{code: "unsupported_frame_edit", message: "frame " + path + " is a JSON envelope from an older chat publish and can only be carried unchanged", nextStep: "Undo the edit to that frame, or replace it with an HTML frame"}
+			return nil, &artifactCommandError{code: "unsupported_frame_edit", message: "frame " + path + " is a JSON page envelope from an Atlas Chat publish and can only be carried unchanged", nextStep: "Undo the edit to that frame, or pull the artifact again with this CLI, which writes its page frames as HTML"}
 		case !utf8.Valid(body):
 			return nil, &artifactCommandError{code: "invalid_frame", message: "frame " + path + " is not valid UTF-8", nextStep: "Save the frame as UTF-8 HTML"}
 		default:
@@ -773,12 +792,16 @@ func writeArtifactFolder(cmd *cobra.Command, client *api.Client, dir string, man
 	written := []string{}
 	for _, download := range downloads {
 		var err error
-		if download.queriesOf == "" {
+		paths := []string{download.path}
+		switch {
+		case download.queriesOf != "":
+			err = writeArtifactFrameQueries(cmd, client, manifest, download, dir)
+		case download.frameID != "" && download.blob.ContentType == artifactContentTypeJSON:
+			paths, err = writeArtifactChatFrame(cmd, client, &manifest, download, dir)
+		default:
 			err = writeArtifactFolderFile(dir, download.path, func(w io.Writer) error {
 				return client.DownloadArtifactBlob(cmd.Context(), manifest.ArtifactID, manifest.RevisionID, download.blob, w)
 			})
-		} else {
-			err = writeArtifactFrameQueries(cmd, client, manifest, download, dir)
 		}
 		if err != nil {
 			if previous == nil {
@@ -790,14 +813,18 @@ func writeArtifactFolder(cmd *cobra.Command, client *api.Client, dir string, man
 				_ = root.Close()
 				_ = os.Remove(dir)
 			}
+			var mismatch *api.ArtifactBlobMismatchError
+			if errors.As(err, &mismatch) {
+				return &artifactCommandError{code: "blob_mismatch", message: "artifact pull: download " + download.path + ": " + mismatch.Error(), nextStep: "Something between this machine and Revyl changed the download, such as a proxy or CDN that rewrites HTML; nothing was pushed or overwritten. Pull again, and if it keeps failing, pull from another network or report it with revyl feedback --type bug"}
+			}
 			return fmt.Errorf("artifact pull: download %s: %w", download.path, err)
 		}
-		written = append(written, download.path)
+		written = append(written, paths...)
 	}
 	if previous != nil && previous.ArtifactID == manifest.ArtifactID {
 		kept := map[string]bool{}
-		for _, download := range downloads {
-			kept[download.path] = true
+		for _, path := range written {
+			kept[path] = true
 		}
 		for _, frame := range previous.Frames {
 			if !kept[frame.Path] {
@@ -811,19 +838,15 @@ func writeArtifactFolder(cmd *cobra.Command, client *api.Client, dir string, man
 			}
 		}
 	}
-	for _, download := range downloads {
-		if download.queriesOf == "" {
+	for index := range manifest.Frames {
+		if !artifactFrameIDIsFileName(manifest.Frames[index].ID) {
 			continue
 		}
-		for index := range manifest.Frames {
-			if manifest.Frames[index].ID == download.queriesOf {
-				sha, err := artifactQueriesSha256(dir, download.queriesOf)
-				if err != nil {
-					return err
-				}
-				manifest.Frames[index].QueriesSha256 = sha
-			}
+		sha, err := artifactQueriesSha256(dir, manifest.Frames[index].ID)
+		if err != nil {
+			return err
 		}
+		manifest.Frames[index].QueriesSha256 = sha
 	}
 	if err := writeArtifactFolderJSON(dir, artifactManifestFileName, manifest); err != nil {
 		return err
@@ -878,7 +901,7 @@ uses to send only what changed. Pull refuses to overwrite local changes unless
 			if artifactJSONOutput(cmd) {
 				return writeIndentedJSON(cmd.OutOrStdout(), map[string]interface{}{"contract": "revyl_artifact_pull.v1", "dir": dir, "manifest": manifest})
 			}
-			cmd.PrintErrf("Pulled %q revision %d into %s. Edit it, check it with revyl artifact preview %s, then revyl artifact push %s.\n", manifest.Title, artifactRevisionNumber(detail.LatestRevision), dir, dir, dir)
+			cmd.PrintErrf("Pulled %q revision %d into %s. Edit it, check it with revyl artifact check %s, look at it with revyl artifact preview %s, then publish it with revyl artifact push %s.\n", manifest.Title, manifest.DisplayRevisionNumber, dir, dir, dir, dir)
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), dir)
 			return err
 		}),
@@ -941,11 +964,15 @@ are, and exits non-zero with error_code revision_conflict.`,
 			}
 			if !plan.changed && (!visibilityChanged || visibilityValue == base.Visibility) {
 				setArtifactCompletion(cmd, "unchanged", base.ArtifactID)
-				result["pushed"], result["revision_id"], result["revision_number"] = false, base.RevisionID, base.RevisionNumber
+				number := base.DisplayRevisionNumber
+				if number == 0 {
+					number = base.RevisionNumber
+				}
+				result["pushed"], result["revision_id"], result["revision_number"], result["display_revision_number"] = false, base.RevisionID, base.RevisionNumber, number
 				if artifactJSONOutput(cmd) {
 					return writeIndentedJSON(cmd.OutOrStdout(), result)
 				}
-				cmd.PrintErrln("Nothing to push: the folder matches revision", base.RevisionNumber)
+				cmd.PrintErrln("Nothing to push: the folder matches revision", number)
 				return nil
 			}
 			var expected uuid.UUID
@@ -997,7 +1024,7 @@ are, and exits non-zero with error_code revision_conflict.`,
 					request.File.Sha256 = verified.Blob.Sha256
 				}
 			} else {
-				kitVersion, resent, err := attachArtifactQueries(dir, plan.frames, validation)
+				kitVersion, resent, err := attachArtifactQueries(dir, plan.frames, plan.carriedPages, validation)
 				if err != nil {
 					return err
 				}
@@ -1034,6 +1061,7 @@ are, and exits non-zero with error_code revision_conflict.`,
 			if err != nil {
 				return err
 			}
+			keepConvertedArtifactFrames(&updated, base)
 			for index := range updated.Frames {
 				if updated.Frames[index].QueriesSha256, err = artifactQueriesSha256(dir, updated.Frames[index].ID); err != nil {
 					return err
@@ -1186,6 +1214,9 @@ the size, SHA-256 and real type before anything is published.`,
 				return fmt.Errorf("artifact upload: read %s: %w", path, err)
 			}
 			filename := filepath.Base(path)
+			if extension := strings.ToLower(filepath.Ext(filename)); extension == ".html" || extension == ".htm" {
+				cmd.PrintErrf("Uploading %s as a downloadable file. Use revyl artifact push for HTML pages.\n", filename)
+			}
 			verified, mode, err := uploadArtifactFile(cmd, client, path, filename, sha, size)
 			if err != nil {
 				return err
@@ -1276,6 +1307,124 @@ the size, SHA-256 and real type before anything is published.`,
 
 // writeArtifactFrameQueries saves the query definitions from a frame's stored
 // data as its queries file; the captured results stay on the server.
+// artifactChatPageEnvelope is the part of a stored Atlas Chat page frame that
+// pull converts: the page's HTML, the queries it binds to, and the sources its
+// evidence ids name.
+type artifactChatPageEnvelope struct {
+	Kind string `json:"kind"`
+	Page struct {
+		HTML    string `json:"html"`
+		Queries map[string]struct {
+			Tool      string                   `json:"tool"`
+			Arguments map[string]api.JsonValue `json:"arguments"`
+			Pick      string                   `json:"pick"`
+		} `json:"queries"`
+	} `json:"page"`
+	Sources []struct {
+		ID            string  `json:"id"`
+		Source        string  `json:"source"`
+		ObservationID *string `json:"observation_id"`
+	} `json:"sources"`
+}
+
+// convertArtifactChatPage turns a chat page envelope into the HTML frame and
+// queries an org artifact stores, with each evidence id rewritten from the
+// envelope's source id to the Atlas observation it names. ok is false when the
+// envelope is not a page or its HTML cites a source with no observation, such
+// as retained media, which an HTML frame cannot cite.
+func convertArtifactChatPage(body []byte) (frameHTML string, queries map[string]api.ArtifactPageQuery, ok bool) {
+	var envelope artifactChatPageEnvelope
+	if json.Unmarshal(body, &envelope) != nil || envelope.Kind != "atlas_page" || strings.TrimSpace(envelope.Page.HTML) == "" {
+		return "", nil, false
+	}
+	replacements := []string{}
+	for _, source := range envelope.Sources {
+		if source.ID == "" {
+			continue
+		}
+		if source.Source != "atlas" || source.ObservationID == nil {
+			if strings.Contains(envelope.Page.HTML, source.ID) {
+				return "", nil, false
+			}
+			continue
+		}
+		replacements = append(replacements, source.ID, *source.ObservationID)
+	}
+	frameHTML = strings.NewReplacer(replacements...).Replace(envelope.Page.HTML)
+	if len(envelope.Page.Queries) == 0 {
+		return frameHTML, nil, true
+	}
+	queries = map[string]api.ArtifactPageQuery{}
+	for name, query := range envelope.Page.Queries {
+		converted := api.ArtifactPageQuery{Tool: query.Tool}
+		if len(query.Arguments) > 0 {
+			arguments := query.Arguments
+			converted.Arguments = &arguments
+		}
+		if query.Pick != "" {
+			pick := query.Pick
+			converted.Pick = &pick
+		}
+		queries[name] = converted
+	}
+	return frameHTML, queries, true
+}
+
+// writeArtifactChatFrame downloads a chat page envelope frame and writes it
+// as frames/<frame-id>.html, with its queries file, recording the envelope as
+// the frame's source. An envelope it cannot convert is written unchanged as
+// frames/<frame-id>.json. It returns the paths it wrote.
+func writeArtifactChatFrame(cmd *cobra.Command, client *api.Client, manifest *artifactManifest, download artifactDownload, dir string) ([]string, error) {
+	var stored bytes.Buffer
+	if err := client.DownloadArtifactBlob(cmd.Context(), manifest.ArtifactID, manifest.RevisionID, download.blob, &stored); err != nil {
+		return nil, err
+	}
+	write := func(path string, body []byte) error {
+		return writeArtifactFolderFile(dir, path, func(w io.Writer) error {
+			_, err := w.Write(body)
+			return err
+		})
+	}
+	frameHTML, queries, ok := convertArtifactChatPage(stored.Bytes())
+	if !ok {
+		return []string{download.path}, write(download.path, stored.Bytes())
+	}
+	path := artifactFramePath(download.frameID, artifactContentTypeHTML)
+	if err := write(path, []byte(frameHTML)); err != nil {
+		return nil, err
+	}
+	paths := []string{path}
+	if queries != nil {
+		if err := writeArtifactFolderJSON(dir, artifactQueriesPath(download.frameID), queries); err != nil {
+			return paths, err
+		}
+		paths = append(paths, artifactQueriesPath(download.frameID))
+	}
+	for index := range manifest.Frames {
+		if frame := &manifest.Frames[index]; frame.ID == download.frameID {
+			frame.ContentType, frame.Path, frame.Sha256, frame.SourceSha256 = artifactContentTypeHTML, path, sha256Hex([]byte(frameHTML)), download.blob.Sha256
+		}
+	}
+	return paths, nil
+}
+
+// keepConvertedArtifactFrames keeps a pushed revision's frames that still
+// carry a chat envelope as the HTML the folder holds for them.
+func keepConvertedArtifactFrames(updated *artifactManifest, base *artifactManifest) {
+	converted := map[string]artifactManifestFrame{}
+	for _, frame := range base.Frames {
+		if frame.SourceSha256 != "" {
+			converted[frame.ID] = frame
+		}
+	}
+	for index, frame := range updated.Frames {
+		if local, ok := converted[frame.ID]; ok && frame.Sha256 == local.SourceSha256 {
+			local.Title = frame.Title
+			updated.Frames[index] = local
+		}
+	}
+}
+
 func writeArtifactFrameQueries(cmd *cobra.Command, client *api.Client, manifest artifactManifest, download artifactDownload, dir string) error {
 	var stored bytes.Buffer
 	if err := client.DownloadArtifactBlob(cmd.Context(), manifest.ArtifactID, manifest.RevisionID, download.blob, &stored); err != nil {

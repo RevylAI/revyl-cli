@@ -201,6 +201,13 @@ func Public() []Skill {
 	return skillsByName(publicSkillNames)
 }
 
+// Listed returns the skills `skill list` shows without --all: the public
+// skills, then the optional revyl-artifacts skill, which an install adds only
+// when asked for by name.
+func Listed() []Skill {
+	return skillsByName(append(append([]string{}, publicSkillNames...), skills.RevylArtifactsName))
+}
+
 // DefaultInstall returns the recommended skill set that `skill install` uses
 // when no selector is given: non-interactive runs install it and the
 // interactive picker preselects it.

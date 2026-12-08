@@ -150,8 +150,9 @@ only printed.`,
 func newArtifactLinkCommand() *cobra.Command {
 	var revision string
 	command := &cobra.Command{
-		Use:   "link <artifact-id>",
-		Short: "Print the link to an artifact's page",
+		Use:    "link <artifact-id>",
+		Short:  "Print the link to an artifact's page (use revyl artifact open --no-open)",
+		Hidden: true,
 		Long: `Print the link to an artifact's page, which anyone in your organization can
 open. The link follows the latest revision; --revision links
 one revision by the number or id revyl artifact revisions lists.`,

@@ -129,6 +129,9 @@ func Build(root *cobra.Command, specs []Spec) ([]Definition, error) {
 			if name == "step-id" || name == "action-id" || name == "session-id" || name == "app" || name == "branch-id" || name == "observation" || name == "report-id" || name == "test-id" || name == "client-request-id" || name == "base-build" || name == "head-build" || name == "conversation" {
 				parameter.Format = "uuid"
 			}
+			if name == "app" {
+				parameter.Description = "App id (UUID) from an apps.list result; apps.list finds an app by name"
+			}
 			if name == "reports" {
 				parameter.MaxItems = 5
 				parameter.MinItems = 1
@@ -209,7 +212,7 @@ func (d Definition) Arguments(input map[string]any) ([]string, error) {
 		}
 		if value != nil {
 			if err := validate(parameter, value); err != nil {
-				return nil, fmt.Errorf("parameter %s: %w", key, err)
+				return nil, &ParameterError{Parameter: key, Err: err}
 			}
 			values[key] = value
 		} else if present {
@@ -338,6 +341,17 @@ func LaunchStdin(input map[string]any) (string, bool) {
 	}
 	return strings.Join(lines, "\n"), len(lines) > 0
 }
+
+// ParameterError is an argument that fails its parameter's schema, such as a
+// name where the schema takes a UUID.
+type ParameterError struct {
+	Parameter string
+	Err       error
+}
+
+func (e *ParameterError) Error() string { return "parameter " + e.Parameter + ": " + e.Err.Error() }
+
+func (e *ParameterError) Unwrap() error { return e.Err }
 
 func validate(parameter Parameter, value any) error {
 	switch parameter.Type {

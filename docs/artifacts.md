@@ -41,13 +41,13 @@ also return the new revision's `display_revision_number` and `revision_url`
 with `--json`; their `revision_number` is the storage order, not the number
 people see.
 
-## Open, link and summarize an artifact
+## Open and summarize an artifact
 
 ```bash
 revyl artifact open <artifact-id>                    # opens its page in your browser
 revyl artifact open <artifact-id> --revision 2       # one revision, by number or id
 revyl artifact open <artifact-id> --no-open          # print the link only
-revyl artifact link <artifact-id> --json             # the link to share
+revyl artifact open <artifact-id> --no-open --json   # the link to share
 revyl artifact get <artifact-id>                     # title, kind, visibility, revisions, links
 ```
 
@@ -109,13 +109,20 @@ The folder holds:
 
 | Path | Contents |
 | --- | --- |
-| `manifest.json` | Artifact id, kind, title, visibility, revision id and number, and each frame's id, title, content type and SHA-256, or the file's name, type, size, SHA-256 and render tier |
-| `frames/<frame-id>.html` | One file per HTML frame |
-| `frames/<frame-id>.json` | A frame that an older chat publish stored as a JSON page envelope; push can only carry it unchanged |
-| `frames/<frame-id>.queries.json` | Optional, written by you: the read-only queries a frame's kit elements bind to, as an object mapping each query name to `{"tool": "<capability>", "arguments": {...}, "pick": "<optional.path>"}` |
+| `manifest.json` | Artifact id, kind, title, visibility, revision id, storage `revision_number` and the `display_revision_number` people see, and each frame's id, title, content type and SHA-256 (plus `source_sha256` for a converted chat page), or the file's name, type, size, SHA-256 and render tier |
+| `frames/<frame-id>.html` | One file per HTML frame, including each Atlas Chat page |
+| `frames/<frame-id>.json` | A chat frame that pull cannot write as HTML, such as a page citing retained media or an older block page; push can only carry it unchanged |
+| `frames/<frame-id>.queries.json` | Optional: the read-only queries a frame's kit elements bind to, as an object mapping each query name to `{"tool": "<capability>", "arguments": {...}, "pick": "<optional.path>"}`. Pull writes it for a chat page; you write it for frames you author |
 | `<filename>` | The file of a file artifact |
 | `.revyl-artifact-base` | The revision and hashes you pulled; push compares the folder against it |
 | `.revyl-artifact-check.json` | Written by check: how many checks in a row the folder has needed |
+
+Atlas Chat stores each page as a JSON envelope. Pull writes the page's HTML
+as `frames/<frame-id>.html`, with each evidence id rewritten to the Atlas
+observation it names, and its queries as `frames/<frame-id>.queries.json`, so
+you check, preview and edit it like any HTML frame. While that HTML is
+unchanged, push carries the stored envelope, which keeps the values and renders
+it captured; once you edit it, push sends it as a new HTML frame.
 
 Pull refuses to write into a folder that is not empty, that holds another
 artifact, or that has local edits. Pass `--force` to write anyway and discard
@@ -142,7 +149,10 @@ message, the expected values and a suggestion. Errors reject the artifact,
 warnings degrade it (the element renders with a visible marker), and notes are
 taste hints or fixes the server applied. The human output is one line per frame
 plus the server's numbered repair instructions; `--json` prints the server's
-response unchanged.
+response unchanged. When frames use an `rv-action` (or `data-rv-action`) that
+only Atlas Chat runs, which is every action except `open_in_atlas`, check adds
+a note on stderr: a reader who opens the artifact outside Atlas Chat won't see
+those buttons.
 
 | Status | Exit code |
 | --- | --- |
@@ -178,12 +188,15 @@ Preview renders the folder's current files into
 `.revyl-artifact-preview.html` inside the folder. Each HTML frame renders inside
 the Revyl kit's frame document, in an `<iframe sandbox="allow-scripts">` under
 the kit's Content-Security-Policy: only the kit runtime runs, and every network
-request is blocked. When frames declare queries, preview asks Revyl to capture
-them, as check does, and the kit elements show the captured values. Without a
-session or a reachable validator, or with `--offline`, the frames render
-unbound, and the page says why. Screens and other captures show as
-placeholders, because the preview does not download images. Preview opens a
-browser only with `--open`.
+request is blocked. When frames use kit elements, preview asks Revyl to check
+them, as check does: the kit elements show the captured values of declared
+queries, and every capture the check accepts shows as a grey placeholder,
+because the preview does not download images. Without a session or a reachable
+validator, or with `--offline`, the frames render unbound, the page says why
+when they declare queries, and every well-formed evidence id shows as a
+placeholder. The page uses the app's dark theme, fits a phone's width, and
+shows several frames as tabs, one frame at a time, as the app does. Preview
+opens a browser only with `--open`.
 
 ## Push your edits
 
@@ -219,7 +232,8 @@ When the check reports that the server captures queries on publish, push also
 sends each frame's declared queries and the kit version it validated against.
 Revyl runs those queries as you, stores the results with the revision, and the
 artifact viewer renders the same values preview showed. A frame that declares
-queries is sent in full on every push, so its values are captured again. A
+queries is sent in full on every push, so its values are captured again,
+except an unchanged chat page, which keeps its envelope's values. A
 server that does not capture queries would publish those frames without their
 values, so push refuses the folder (`error_code` `queries_not_captured`) and
 publishes nothing. Folders without queries push as before.
@@ -229,6 +243,29 @@ published a newer revision since, push publishes nothing, leaves your files as
 they are, and exits non-zero with `error_code` `revision_conflict` and the
 `latest_revision_id`. Pull the latest revision into a new folder, reapply your
 edits there, and push from it.
+
+## Flow arrows
+
+An `<rv-flow>` joins its steps with arrows. When the published artifact opens,
+Revyl looks up the transitions Atlas recorded between the screens of the
+captures its frames cite, and the flow draws an arrow solid when Atlas recorded
+a transition from one step's screen to the next, in that direction, in any run
+of the app. A capture of a screen's variant, such as its keyboard state, counts
+as that screen. Every other arrow is dashed, with a note that its transition was
+not recorded: a step whose two screens Atlas never saw in that order, a missing
+step, or an arrow the lookup could not answer in time. Preview has no Atlas
+data, so it draws every arrow dashed.
+
+A solid arrow shows that Atlas recorded the transition, not that one run took
+the whole path. To show a path that happened, take every step from one run.
+Read the run's `report_id` from `atlas.observation` or `atlas.report`, then
+scope `atlas.graph` to it, which returns that run's screens, a capture of each
+from that run, and its recorded transitions in one call:
+
+```bash
+revyl tools call atlas.graph '{"app": "<app-id>", "report_id": "<report-id>"}'
+revyl atlas graph --app <app-id> --report-id <report-id> --json
+```
 
 ## Upload a file
 

@@ -764,7 +764,7 @@ func printSkillCatalog(cmd *cobra.Command) error {
 		}
 		return nil
 	}
-	catalog := skillcatalog.Public()
+	catalog := skillcatalog.Listed()
 	if skillListAll {
 		catalog = skillcatalog.All()
 	}
@@ -772,10 +772,15 @@ func printSkillCatalog(cmd *cobra.Command) error {
 		Name        string `json:"name"`
 		Description string `json:"description"`
 		IncludedIn  string `json:"included_in,omitempty"`
+		Optional    bool   `json:"optional,omitempty"`
+	}
+	recommended := map[string]bool{}
+	for _, skill := range skillcatalog.DefaultInstall() {
+		recommended[skill.Name] = true
 	}
 	entries := make([]catalogEntry, 0, len(catalog))
 	for _, skill := range catalog {
-		entry := catalogEntry{Name: skill.Name, Description: skill.Description}
+		entry := catalogEntry{Name: skill.Name, Description: skill.Description, Optional: !recommended[skill.Name]}
 		if skillcatalog.IncludedInRouter(skill.Name) {
 			entry.IncludedIn = skillcatalog.CLIFamily()[0].Name
 		}
@@ -793,6 +798,10 @@ func printSkillCatalog(cmd *cobra.Command) error {
 		if entry.IncludedIn != "" {
 			name += " (also inside " + entry.IncludedIn + ")"
 		}
+		if entry.Optional && entry.IncludedIn == "" {
+			fmt.Fprintf(cmd.OutOrStdout(), "%s — %s Optional; install with revyl skill install --name %s\n", name, entry.Description, entry.Name)
+			continue
+		}
 		fmt.Fprintf(cmd.OutOrStdout(), "%s — %s\n", name, entry.Description)
 	}
 	for _, bundle := range bundles {
@@ -802,7 +811,7 @@ func printSkillCatalog(cmd *cobra.Command) error {
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "%s — %s from %s; install with revyl skill install %s\n", bundle.Name, strings.Join(bundle.Skills, ", "), bundle.Source, bundle.Name)
 	}
-	ui.PrintDim("revyl skill install installs these recommended skills unless you pass --name <skill> or --all. Use list --all for optional skills.")
+	ui.PrintDim("revyl skill install installs the recommended skills, those not marked optional, unless you pass --name <skill> or --all. Use list --all for every optional skill.")
 	if summary := skillToolingSummary(); summary != "" {
 		ui.PrintInfo("Installed: %s", summary)
 	}

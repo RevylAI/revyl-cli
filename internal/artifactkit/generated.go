@@ -28,5 +28,21 @@ var Elements = []string{
 	"rv-zoom",
 }
 
+// Actions lists the actions rv-action and data-rv-action take.
+var Actions = []string{
+	"ask_follow_up",
+	"explore_to_capture",
+	"file_issue",
+	"open_in_atlas",
+	"run_tests_on_flow",
+}
+
+// ActionReplacements maps each deprecated action to the action it runs.
+var ActionReplacements = map[string]string{
+	"capture_missing_step": "explore_to_capture",
+	"compare":              "ask_follow_up",
+	"refine":               "ask_follow_up",
+}
+
 // DocumentBodyMarker is replaced by a frame's HTML in a kit document shell.
 const DocumentBodyMarker = "<!--rv-body-->"
