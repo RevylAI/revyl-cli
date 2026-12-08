@@ -16,7 +16,7 @@ var computerValidationSchema []byte
 
 var resolvedComputerSchemas = sync.OnceValues(func() (map[string]*jsonschema.Resolved, error) {
 	result := make(map[string]*jsonschema.Resolved)
-	for _, name := range []string{"ComputerReport", "ComputerReportDetail", "ComputerCommandResponse", "ComputerExecStreamEventLine", "ComputerATIFTrajectory", "ComputerRunListResponse", "ComputerPerformanceReport", "ComputerHostingCapability", "ComputerInferenceEndpoint", "ComputerRelatedSessionListResponse", "ComputerSkuListResponse", "PersistentComputerStatus"} {
+	for _, name := range []string{"ComputerReport", "ComputerReportDetail", "ComputerCommandResponse", "ComputerExecStreamEventLine", "ComputerATIFTrajectory", "ComputerRunListResponse", "ComputerRunSummary", "ComputerPerformanceReport", "ComputerHostingCapability", "ComputerInferenceEndpoint", "ComputerRelatedSessionListResponse", "ComputerSkuListResponse", "PersistentComputerStatus"} {
 		var schema jsonschema.Schema
 		if err := json.Unmarshal(computerValidationSchema, &schema); err != nil {
 			return nil, err

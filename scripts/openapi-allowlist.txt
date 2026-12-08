@@ -257,6 +257,7 @@ GET /api/v1/computer-runs/{computer_session_id}/export/harbor
 GET /api/v1/computer-runs/{computer_session_id}/hosting
 POST /api/v1/computer-runs/{computer_session_id}/inference/endpoint
 GET /api/v1/computer-runs/{computer_session_id}/sessions
+GET /api/v1/computer-runs/{computer_session_id}/summary
 POST /api/v1/computer-runs/{computer_session_id}/extend
 POST /api/v1/computer-runs/{computer_session_id}/stop
 POST /api/v1/computer-runs/{computer_session_id}/files/uploads

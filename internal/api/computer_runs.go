@@ -78,6 +78,21 @@ func (c *Client) GetComputerRun(ctx context.Context, id uuid.UUID) (*ComputerRep
 	return readComputerReportDetail(response, err, id)
 }
 
+// GetComputerRunSummary reads one computer as the list shows it. Unlike the
+// list, the key a computer's own guest holds may read it for that computer.
+func (c *Client) GetComputerRunSummary(ctx context.Context, id uuid.UUID) (*ComputerRunSummary, error) {
+	response, err := c.doComputerRead(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/summary", id))
+	body, err := readComputerBody(response, err)
+	if err != nil {
+		return nil, err
+	}
+	var summary ComputerRunSummary
+	if response.StatusCode != http.StatusOK || validateComputerResponseSchema(body, "ComputerRunSummary") != nil || decodeComputerJSON(body, &summary, "computer_session_id", "state") != nil || summary.ComputerSessionId != id {
+		return nil, errComputerResponse
+	}
+	return &summary, nil
+}
+
 func (c *Client) AwaitComputerRunStarted(ctx context.Context, report *ComputerReport) (*ComputerReport, error) {
 	report, err := c.awaitComputerRun(ctx, report, computerStartPollInterval, func(report ComputerReport) bool {
 		return InspectComputerReport(report).State == "starting"

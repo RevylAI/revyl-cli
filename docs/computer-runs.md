@@ -85,6 +85,7 @@ revyl computer create --os macos --sku m5-pro-48gb --json
 revyl computer extend "$C1" --timeout 4h --json
 revyl computer
 revyl computer list
+revyl computer current --json        # inside a computer
 revyl computer get "$C1"
 revyl computer get "$C1" --full
 revyl computer hosting "$C1"
@@ -1126,6 +1127,15 @@ revyl device start --platform web --app "$WEB_APP" --computer "$C1" --browser sa
 
 A mobile `device start --json` reports `computer_session_id`: the computer the
 app session runs inside, or `null` for a standalone device.
+
+Inside a computer, `revyl computer current --json` reports the computer
+`REVYL_COMPUTER_ID` names, with the fields a `computer list` entry has, and
+`viewer_url`, its session page in the Revyl app. That page shows the computer
+live to signed-in members of its organization; the link carries no credential.
+The key an agent outpost or dev loop holds there reaches only its own computer,
+so `computer list` is refused with that key and `computer current` is how it
+finds its computer. A server from before `computer current` refuses it with a
+hint that names the computer and its page.
 
 Inside a running computer, `REVYL_COMPUTER_ID` makes `revyl build` run the
 configured recipe locally and makes `device start` target that computer. The

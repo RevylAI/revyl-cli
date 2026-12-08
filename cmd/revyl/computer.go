@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"regexp"
 	"slices"
@@ -345,6 +346,50 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 		})
 	}
 	command.AddCommand(listComputers)
+	current := &cobra.Command{
+		Use:   "current",
+		Short: "Show the computer this shell runs inside",
+		Long: `Inside a Revyl computer, where REVYL_COMPUTER_ID names it, show that computer:
+its ID, state and expiry, and viewer_url, its session page in the Revyl app,
+where signed-in members of its organization watch it live. The link carries no
+credential.
+
+The key an agent inside a computer holds may read only that computer, so use
+this there rather than revyl computer list.`,
+		Example: "  revyl computer current --json",
+	}
+	current.RunE = func(cmd *cobra.Command, args []string) error {
+		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
+			if len(args) != 0 {
+				return nil, errors.New("computer current does not accept positional arguments")
+			}
+			value := strings.TrimSpace(os.Getenv("REVYL_COMPUTER_ID"))
+			if value == "" {
+				return nil, errors.New("computer current runs inside a Revyl computer, where REVYL_COMPUTER_ID names it; elsewhere, use revyl computer list")
+			}
+			id, err := parseComputerUUID(value)
+			if err != nil {
+				return nil, fmt.Errorf("REVYL_COMPUTER_ID: %w", err)
+			}
+			invocation.ComputerSessionID = id.String()
+			client, err := computerClient(cmd)
+			if err != nil {
+				return nil, err
+			}
+			viewerURL := organizationSessionLink(commandDevMode(cmd), id.String())
+			summary, err := client.GetComputerRunSummary(cmd.Context(), id)
+			var refusal *api.APIError
+			if errors.As(err, &refusal) && refusal.StatusCode == http.StatusNotFound && refusal.Code == "" {
+				refusal.Message = "this Revyl server doesn't report a computer to its own guest yet"
+				refusal.Hint = "This computer is " + id.String() + "; its session page is " + viewerURL + "."
+			}
+			if err != nil {
+				return nil, err
+			}
+			return &computerCurrentResult{ComputerRunSummary: *summary, ViewerURL: viewerURL}, nil
+		})
+	}
+	command.AddCommand(current)
 	skus := &cobra.Command{Use: "skus", Short: "List the macOS host SKUs computers can be created on now", Long: `List the macOS host SKUs that hosts serve right now, smallest guest memory
 first, with the memory and vCPUs a computer's guest gets on each. Pass one to
 revyl computer create --sku. A SKU ending in -inference is a host that runs its
@@ -887,6 +932,13 @@ func newComputerSnapshotCommand() *cobra.Command {
 type computerSnapshotDeleteResult struct {
 	Snapshot string `json:"snapshot"`
 	State    string `json:"state"`
+}
+
+// computerCurrentResult is the computer a guest runs inside, with its
+// credential-free session page.
+type computerCurrentResult struct {
+	api.ComputerRunSummary
+	ViewerURL string `json:"viewer_url"`
 }
 
 type computerDeleteResult struct {
@@ -1853,6 +1905,15 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 				return err
 			}
 		} else if err := writePersistentComputerList(cmd.OutOrStdout(), result); err != nil {
+			return err
+		}
+	case *computerCurrentResult:
+		completion.DomainStatus = string(result.State)
+		if jsonOutput {
+			if err := writeComputerJSON(cmd.OutOrStdout(), result, api.ComputerMaxResponseJSON); err != nil {
+				return err
+			}
+		} else if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Computer: %s\nState: %s\nExpires: %s\nSession page: %s\n", result.ComputerSessionId, result.State, result.ExpiresAt.Format(time.RFC3339), result.ViewerURL); err != nil {
 			return err
 		}
 	case *computerDeleteResult:
