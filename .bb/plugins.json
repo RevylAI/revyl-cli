@@ -1,0 +1,8 @@
+{
+  "$schema": "https://getbb.app/schemas/plugins.schema.json",
+  "schemaVersion": 1,
+  "name": "revyl",
+  "plugins": [
+    { "name": "revyl-devices", "source": "./plugins/revyl-bb" }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "name": "bb-plugin-revyl-devices",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Revyl cloud iOS and Android devices, web browsers and persistent Macs for bb threads, through Revyl's hosted MCP server.",
+  "license": "MIT",
+  "author": "Revyl <support@revyl.ai>",
+  "homepage": "https://docs.revyl.com/agents/mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RevylAI/revyl-cli",
+    "directory": "plugins/revyl-bb"
+  },
+  "keywords": [
+    "bb-plugin",
+    "mobile-testing",
+    "ios",
+    "android",
+    "macos",
+    "web-testing",
+    "cloud-devices",
+    "simulator",
+    "emulator",
+    "mcp",
+    "revyl"
+  ],
+  "engines": {
+    "bb": ">=0.50",
+    "bbPluginSdk": ">=0.6.157"
+  },
+  "bb": {
+    "name": "Revyl Cloud Devices",
+    "description": "Let the agent start Revyl cloud iOS and Android devices, web browsers and persistent Macs, see and drive them, and stop them, with the session beside the thread.",
+    "branding": {
+      "icon": "./assets/icon.svg"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx",
+    "skills": [
+      "skills"
+    ]
+  },
+  "bbMarketplace": {
+    "category": "code-and-reviews",
+    "secondaryCategories": [
+      "cloud-and-remote",
+      "thread-content"
+    ],
+    "screenshots": [
+      "./screenshots/live-viewer.png",
+      "./screenshots/mac-persistent.png",
+      "./screenshots/web-excalidraw.png",
+      "./screenshots/android-cart.png"
+    ]
+  },
+  "files": [
+    "*.ts",
+    "*.tsx",
+    "*.css",
+    "assets",
+    "skills",
+    "PLUGIN_OVERVIEW.md",
+    "README.md",
+    "screenshots"
+  ],
+  "scripts": {
+    "sync-skills": "node scripts/sync-skills.mjs",
+    "test": "node --test server.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "bb plugin build"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.157",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}

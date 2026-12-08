@@ -1,0 +1,116 @@
+.revyl-bb-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.revyl-bb-card,
+.revyl-bb-notice {
+  border: 1px solid color-mix(in oklch, var(--ink) 14%, var(--canvas));
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.revyl-bb-notice p {
+  margin: 0 0 0.5rem;
+}
+
+.revyl-bb-card-header,
+.revyl-bb-banner {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.revyl-bb-card-header {
+  margin-bottom: 0.5rem;
+}
+
+.revyl-bb-banner {
+  border: 1px solid color-mix(in oklch, var(--ink) 14%, var(--canvas));
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+}
+
+.revyl-bb-title {
+  align-items: center;
+  display: inline-flex;
+  font-weight: 500;
+  gap: 0.5rem;
+}
+
+.revyl-bb-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.revyl-bb-dot {
+  background: color-mix(in oklch, var(--ink) 35%, var(--canvas));
+  border-radius: 999px;
+  height: 0.5rem;
+  width: 0.5rem;
+}
+
+.revyl-bb-dot-live {
+  background: oklch(0.68 0.17 150);
+}
+
+.revyl-bb-button {
+  background: transparent;
+  border: 1px solid color-mix(in oklch, var(--ink) 18%, var(--canvas));
+  border-radius: 0.375rem;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.8125rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+}
+
+.revyl-bb-button:hover {
+  background: color-mix(in oklch, var(--ink) 6%, var(--canvas));
+}
+
+.revyl-bb-button[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--ink) 10%, var(--canvas));
+}
+
+.revyl-bb-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.revyl-bb-danger {
+  color: oklch(0.6 0.2 25);
+}
+
+.revyl-bb-screen {
+  border-radius: 0.375rem;
+  display: block;
+  margin: 0 auto;
+  max-height: 70vh;
+  max-width: 100%;
+}
+
+.revyl-bb-viewer {
+  border: 0;
+  border-radius: 0.375rem;
+  display: block;
+  height: 75vh;
+  width: 100%;
+}
+
+.revyl-bb-muted {
+  color: color-mix(in oklch, var(--ink) 60%, var(--canvas));
+  font-size: 0.8125rem;
+  margin: 0.25rem 0 0;
+}
+
+.revyl-bb-error {
+  color: oklch(0.6 0.2 25);
+  font-size: 0.8125rem;
+  margin: 0.5rem 0 0;
+}
