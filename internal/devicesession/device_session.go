@@ -434,6 +434,27 @@ func ValidateComputerSessionStart(opts StartSessionOptions, platform, computerSe
 	return nil
 }
 
+// hostedSlotSettlingMaxWait bounds the one retry of a start into a full
+// computer; a longer Retry-After is answered with the refusal instead.
+var hostedSlotSettlingMaxWait = 60 * time.Second
+
+// hostedSlotSettlingWait is the Retry-After of a start into a computer refused
+// because a session there that has not started yet holds its last slot, and
+// false for any other outcome. Such a refusal created nothing, so the start
+// may be sent again.
+func hostedSlotSettlingWait(err error, computerSessionID string) (time.Duration, bool) {
+	var refusal *api.APIError
+	if computerSessionID == "" || !errors.As(err, &refusal) || refusal.StatusCode != http.StatusConflict {
+		return 0, false
+	}
+	switch refusal.DetailString("error") {
+	case "computer_platform_at_capacity", "computer_at_capacity":
+	default:
+		return 0, false
+	}
+	return refusal.RetryAfter, refusal.RetryAfter > 0 && refusal.RetryAfter <= hostedSlotSettlingMaxWait
+}
+
 // StartSession provisions a cloud device session and registers it in the local map.
 func (m *DeviceSessionManager) StartSession(
 	ctx context.Context,
@@ -704,6 +725,15 @@ func (m *DeviceSessionManager) StartSession(
 		return -1, nil, analytics.WithSafeDiagnostic(err, "session profile can't run on this backend")
 	}
 	resp, err := m.apiClient.StartDevice(startCtx, req)
+	if wait, ok := hostedSlotSettlingWait(err, req.ComputerSessionID); ok {
+		warn(fmt.Sprintf("This computer is still starting or stopping its other app session; retrying once in %s", wait))
+		select {
+		case <-ctx.Done():
+			return -1, nil, fmt.Errorf("failed to start device: %w", ctx.Err())
+		case <-time.After(wait):
+		}
+		resp, err = m.apiClient.StartDevice(api.WithTraceHandoff(ctx, m.apiClient.ExportStartDeviceTraceHandoff(ctx)), req)
+	}
 	if refusal, ok := sessionprofile.AsRefusal(err); ok && req.SessionProfile != nil {
 		return -1, nil, analytics.WithSafeDiagnostic(fmt.Errorf("failed to start device: session profile %s: %w", profile.Name(), refusal), "session profile refused: "+refusal.Code)
 	}

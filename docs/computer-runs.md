@@ -1171,7 +1171,11 @@ outpost stops every session it started outside its computer when it ends.
 starts an app session when the running computer's hosting capability lists that
 platform: iOS simulators and Web on macOS. The capability also caps each
 platform (`max_children_by_platform`); a start past that cap is refused with
-`409 computer_platform_at_capacity` before anything runs. Hosted Web needs
+`409 computer_platform_at_capacity` before anything runs. While the session
+holding the last slot has not started yet, the refusal carries `Retry-After`
+and the CLI retries the start once after it. An earlier session that failed to
+start frees its slot once the computer confirms its simulator or browser
+stopped; when it can't confirm that, start a new computer. Hosted Web needs
 no separate Web enablement and uses a registered deployment URL build, not a
 managed Web bundle. Hosted Web runs in Chrome by default; `--browser safari`
 runs it in Safari when the computer is a Mac whose hosting capability lists
