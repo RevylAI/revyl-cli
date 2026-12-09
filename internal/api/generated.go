@@ -5304,6 +5304,21 @@ func (e LaunchConfigurationKind) Valid() bool {
 	}
 }
 
+// Defines values for LaunchCrashCause.
+const (
+	LaunchCrashCauseUisceneLifecycleRequired LaunchCrashCause = "uiscene_lifecycle_required"
+)
+
+// Valid indicates whether the value is a known member of the LaunchCrashCause enum.
+func (e LaunchCrashCause) Valid() bool {
+	switch e {
+	case LaunchCrashCauseUisceneLifecycleRequired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LaunchCrashEvidence.
 const (
 	LaunchCrashEvidenceAppCode         LaunchCrashEvidence = "app_code"
@@ -13913,6 +13928,9 @@ type LaunchConfigEntryKind string
 // LaunchConfigurationKind Stored app-launch configuration payload type.
 type LaunchConfigurationKind string
 
+// LaunchCrashCause defines model for LaunchCrashCause.
+type LaunchCrashCause string
+
 // LaunchCrashEvidence defines model for LaunchCrashEvidence.
 type LaunchCrashEvidence string
 
@@ -13949,6 +13967,7 @@ type LaunchFailureCategory string
 // LaunchFailureDiagnosis defines model for LaunchFailureDiagnosis.
 type LaunchFailureDiagnosis struct {
 	Category      *LaunchFailureCategory `json:"category,omitempty"`
+	CrashCause    *LaunchCrashCause      `json:"crash_cause,omitempty"`
 	CrashEvidence *LaunchCrashEvidence   `json:"crash_evidence,omitempty"`
 	RuntimeProbe  *LaunchRuntimeProbe    `json:"runtime_probe,omitempty"`
 }
