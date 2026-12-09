@@ -712,6 +712,21 @@ a repeating list sharing one key. Generated parts of identifiers, such as
 record numbers, are ignored. `identity_recipe` names the recipe and version
 that derived them; compare ids only within one recipe.
 
+On an iOS simulator the rules are `image-missing-label`,
+`textfield-missing-label`, `button-missing-label`, `small-touch-target`,
+`color-contrast-insufficient`, `duplicate-label`, `heading-trait-missing` and
+`button-trait-missing`; `rule_source` is `revyl-ios-rules`, and frames are in
+points. The
+default `--warn-target-size` is 44 points. Static text contrast fails under
+4.5:1, or 3:1 for large text: text whose every line drawn in the screenshot
+has ink at least 18 points tall, so a two-line label is judged by each line.
+The trait rules run only when the tree carries traits; otherwise
+`skipped_rules` lists them. The heading rule looks only at single-line text,
+and `skipped_rules` lists it with `text_size_unavailable` when the screenshot
+shows none of the screen's text. A text field with no label but a placeholder
+or value has no `textfield-missing-label` finding, since VoiceOver speaks that
+text. Physical iPhones refuse the audit.
+
 Touch targets under `--min-target-size` (24 by default) fail unless WCAG
 2.5.8's spacing exception applies. Targets under `--warn-target-size` (the
 device's default unless set; `0` turns it off) are a `minor` warning at level
