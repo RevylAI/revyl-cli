@@ -215,7 +215,7 @@ func (s *Server) handleRunAgent(ctx context.Context, _ *mcp.CallToolRequest, inp
 	if err == nil {
 		return nil, run, nil
 	}
-	if !agentRunsRequestMayRecover(err) {
+	if api.AgentRunNotStarted(err) {
 		return agentRunsFailure(err, nil)
 	}
 	return agentRunsFailure(err, map[string]any{

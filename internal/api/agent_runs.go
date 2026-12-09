@@ -120,22 +120,99 @@ func parseAgentRunsResponse(resp *http.Response, target any) error {
 	return &AgentRunsAPIError{APIError: apiErr, Body: envelope}
 }
 
+// AgentRunNotStarted reports whether a failed start's answer proves Revyl
+// started no run: a refusal other than a 429, or a 5xx whose code says the run
+// wasn't started. Any other failure may have started it, and the same
+// idempotency key gets that run back.
+func AgentRunNotStarted(err error) bool {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	if AgentRunNotStartedCode(apiErr.Code) {
+		return true
+	}
+	return apiErr.StatusCode < http.StatusInternalServerError && apiErr.StatusCode != http.StatusTooManyRequests
+}
+
+// AgentRunNotStartedCode reports whether a 5xx answer's code says the run
+// wasn't started, so the failure is a refusal rather than an unknown outcome.
+func AgentRunNotStartedCode(code string) bool {
+	switch AgentApiErrorCode(code) {
+	case AgentApiErrorCodeCreditCheckUnavailable, AgentApiErrorCodeRepositoryProviderUnavailable, AgentApiErrorCodeApiKeyValidationUnavailable, AgentApiErrorCodeOrganizationRolesUnavailable:
+		return true
+	}
+	return false
+}
+
 // CreateAgentRun starts an agent run. Network failures and 5xx answers are
 // retried under the same idempotency key, so a retry returns the run Revyl
 // already accepted instead of starting another; replayed reports that answer.
 // CreateAgentRun starts a run. A non-empty revylClient replaces the client
 // surface the run records as started_from, which is otherwise cli.
 func (c *Client) CreateAgentRun(ctx context.Context, request *AgentRunCreateRequest, idempotencyKey, revylClient string) (*AgentRunObject, bool, error) {
-	resp, err := c.doRequestWithRetry(ctx, http.MethodPost, agentRunsPath, request, map[string]string{"Idempotency-Key": idempotencyKey, "X-Revyl-Client": revylClient})
+	httpClient := *c.httpClient
+	attempts := &agentRunStartAttempts{next: httpClient.Transport}
+	if attempts.next == nil {
+		attempts.next = http.DefaultTransport
+	}
+	httpClient.Transport = attempts
+	resp, err := c.doRequestWithRetryClient(ctx, http.MethodPost, agentRunsPath, request, &httpClient, map[string]string{"Idempotency-Key": idempotencyKey, "X-Revyl-Client": revylClient})
 	if err != nil {
 		return nil, false, err
 	}
 	replayed := resp.StatusCode == http.StatusOK
 	var run AgentRunObject
 	if err := parseAgentRunsResponse(resp, &run); err != nil {
+		if attempts.mayHaveStarted && AgentRunNotStarted(err) {
+			return nil, false, &agentRunStartUnconfirmedError{last: err}
+		}
 		return nil, false, err
 	}
 	return &run, replayed, nil
+}
+
+// agentRunStartAttempts records whether any attempt at a start got an answer,
+// or none, that doesn't prove Revyl started no run. It sends each attempt
+// without GetBody, so the transport can't resend a start whose answer it lost
+// on a reused connection: that loss reaches CreateAgentRun's own retries,
+// which see every answer and keep the idempotency key.
+type agentRunStartAttempts struct {
+	next           http.RoundTripper
+	mayHaveStarted bool
+}
+
+func (a *agentRunStartAttempts) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.GetBody = nil
+	resp, err := a.next.RoundTrip(req)
+	if err != nil {
+		a.mayHaveStarted = true
+		return nil, err
+	}
+	if resp.StatusCode < http.StatusBadRequest {
+		return resp, nil
+	}
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		a.mayHaveStarted = true
+		return nil, err
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	if !AgentRunNotStarted(parseAPIErrorBody(resp.StatusCode, body)) {
+		a.mayHaveStarted = true
+	}
+	return resp, nil
+}
+
+// agentRunStartUnconfirmedError is a start whose last answer proves only that
+// attempt started no run, after an earlier attempt may have started one. It
+// carries no API error, so the start reads as unconfirmed rather than refused.
+type agentRunStartUnconfirmedError struct{ last error }
+
+func (e *agentRunStartUnconfirmedError) Error() string {
+	return fmt.Sprintf("an earlier attempt may have started the run before the last one answered: %v", e.last)
 }
 
 func (c *Client) GetAgentRun(ctx context.Context, agentRunID string) (*AgentRunObject, error) {

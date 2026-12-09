@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/revyl/cli/internal/timing"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
@@ -216,7 +218,12 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 	if outputLimit < 4096 || outputLimit > toolOutputLimitBytes {
 		return fmt.Errorf("max-output-bytes must be 4096..120000")
 	}
-	argv, err := tool.Arguments(input)
+	argumentInput := input
+	if _, present := input["idempotency_key"]; tool.Name == "agents.run" && !present {
+		argumentInput = maps.Clone(input)
+		argumentInput["idempotency_key"] = uuid.NewString()
+	}
+	argv, err := tool.Arguments(argumentInput)
 	if err != nil {
 		failure := toolFailure(tool, input, "invalid_arguments", "Invalid arguments: "+err.Error()+". Use tools describe "+tool.Name+" to check parameter names, types, and limits.")
 		var parameterErr *toolcatalog.ParameterError
@@ -291,7 +298,8 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 		parsed := json.Unmarshal(stdout.Bytes(), &refusal) == nil && refusal.Error != ""
 		clientError := refusal.StatusCode >= http.StatusBadRequest && refusal.StatusCode < http.StatusInternalServerError && refusal.StatusCode != http.StatusTooManyRequests
 		namedReadRefusal := tool.ReadOnly && refusal.Code != "" && (clientError || refusal.StatusCode == 0)
-		if parsed && (namedReadRefusal || !tool.ReadOnly && clientError) {
+		writeRefused := clientError || tool.Name == "agents.run" && api.AgentRunNotStartedCode(refusal.Code)
+		if parsed && (namedReadRefusal || !tool.ReadOnly && writeRefused) {
 			code := refusal.Code
 			if code == "" {
 				code = "write_refused"
@@ -318,6 +326,11 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 		if !tool.ReadOnly {
 			if code, message := classifyInvestigationFailure(stderr.String()); code == "invalid_arguments" {
 				return toolFailure(tool, input, code, message)
+			}
+			if tool.Name == "agents.run" {
+				failure := toolFailure(tool, input, "write_outcome_unknown", "Revyl may have accepted the run anyway. To get it without starting a second one, call agents.run again with the recovery arguments, which keep its idempotency_key.")
+				failure.Recovery = append(failure.Recovery, toolRecovery{Tool: tool.Name, Arguments: argumentInput})
+				return failure
 			}
 			return toolFailure(tool, input, "write_outcome_unknown", "The write did not return a confirmed result and may have completed. Inspect existing results before retrying; preserve client_request_id when supported.")
 		}

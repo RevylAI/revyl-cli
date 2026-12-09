@@ -32,6 +32,10 @@ uncertain writes have separate codes. When Revyl refuses an `agents.run` or
 `agents.stop` call, such as a turn sent to a busy conversation, the error
 carries the agent runs API's own code, such as `agent_conversation_busy`, or
 `write_refused` when the refusal has none, and nothing was started or stopped.
+An `agents.run` refused with a code that says no run started, such as
+`credit_check_unavailable`, is a refusal too, unless an earlier attempt may
+have started the run: then it returns `write_outcome_unknown`, with the
+arguments to call again in `recovery`.
 A refused `agents.get`, `agents.list`, `agents.wait` or `agents.resources` call
 carries the CLI's or API's own code and next step, such as
 `agent_run_not_found`. When the API or the CLI rejects an argument, such as an

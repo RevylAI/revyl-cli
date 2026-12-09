@@ -92,6 +92,17 @@ func RefusalGuidance(action api.BillingAction, rates []api.RateCardItem, benefit
 	return RefusalAgentLine(action, benefits)
 }
 
+// AgentRunRefusalGuidance follows an agent run's billing refusal: the line an
+// agent follows, then for upgrading to Pro its auto-recharge rule. An agent
+// run isn't billed by device time, so no device price applies.
+func AgentRunRefusalGuidance(action api.BillingAction, benefits *api.UpgradeBenefits) string {
+	line := RefusalAgentLine(action, benefits)
+	if action != api.BillingActionAddCard {
+		return line
+	}
+	return fmt.Sprintf("%s\nAuto-recharge: %s. %s", line, autoRechargeRule(nil), stepUpDisclosure)
+}
+
 // RefusalAgentLine is the one line an agent follows after a billing refusal.
 // Only upgrading to Pro is recommended, with the refusal's own device counts
 // when benefits carries them; every other step is passed on as it is.

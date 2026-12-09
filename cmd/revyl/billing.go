@@ -213,7 +213,17 @@ func printBillingRefusalGuidance(w io.Writer, cmd *cobra.Command, err error) {
 	if !ok {
 		return
 	}
-	fmt.Fprintf(w, "\n%s\n", billingRefusalGuidance(cmd.Context(), refusal.BillingAction, refusal.UpgradeBenefits))
+	fmt.Fprintf(w, "\n%s\n", refusalGuidance(cmd.Context(), err, refusal))
+}
+
+// refusalGuidance follows the billing refusal in err. An agent run's names no
+// device price, since an agent run isn't billed by device time.
+func refusalGuidance(ctx context.Context, err error, refusal *api.BillingRefusal) string {
+	var agentRunRefusal *api.AgentRunsAPIError
+	if errors.As(err, &agentRunRefusal) {
+		return billingstatus.AgentRunRefusalGuidance(refusal.BillingAction, refusal.UpgradeBenefits)
+	}
+	return billingRefusalGuidance(ctx, refusal.BillingAction, refusal.UpgradeBenefits)
 }
 
 // billingRefusalGuidance prices the Pro offer at the plan's device rates.
@@ -275,7 +285,7 @@ func writeBillingErrorJSON(w io.Writer, cmd *cobra.Command, err error) {
 		BillingURL:      refusal.BillingURL,
 		BillingAction:   refusal.BillingAction,
 		UpgradeBenefits: refusal.UpgradeBenefits,
-		NextStep:        billingRefusalGuidance(cmd.Context(), refusal.BillingAction, refusal.UpgradeBenefits),
+		NextStep:        refusalGuidance(cmd.Context(), err, refusal),
 	}
 	var apiErr *api.APIError
 	if errors.As(err, &apiErr) {

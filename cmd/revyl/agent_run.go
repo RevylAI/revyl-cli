@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -327,11 +326,10 @@ func readAgentRunTemplateInputs(cmd *cobra.Command) (*map[string]api.JsonValue, 
 }
 
 // agentRunCreateError explains a start that has no run to show. A failure
-// with no answer may still have started the run, and the same idempotency key
-// gets that run back without starting another.
+// whose answer doesn't prove the run wasn't started may still have started it,
+// and the same idempotency key gets that run back without starting another.
 func agentRunCreateError(err error, idempotencyKey string, keyGiven bool) error {
-	var apiErr *api.APIError
-	if errors.As(err, &apiErr) && apiErr.StatusCode < http.StatusInternalServerError && apiErr.StatusCode != http.StatusTooManyRequests {
+	if api.AgentRunNotStarted(err) {
 		return agentRunsRequestError("start agent run", err)
 	}
 	retry := "run the command again with the same --idempotency-key"

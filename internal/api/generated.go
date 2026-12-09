@@ -90,6 +90,33 @@ func (e ActiveDeviceSessionsResponseConcurrencyMode) Valid() bool {
 	}
 }
 
+// Defines values for AgentApiErrorBillingAction.
+const (
+	AgentApiErrorBillingActionAddCard       AgentApiErrorBillingAction = "add_card"
+	AgentApiErrorBillingActionRaiseLimit    AgentApiErrorBillingAction = "raise_limit"
+	AgentApiErrorBillingActionRequestAccess AgentApiErrorBillingAction = "request_access"
+	AgentApiErrorBillingActionTopUp         AgentApiErrorBillingAction = "top_up"
+	AgentApiErrorBillingActionUpdateCard    AgentApiErrorBillingAction = "update_card"
+)
+
+// Valid indicates whether the value is a known member of the AgentApiErrorBillingAction enum.
+func (e AgentApiErrorBillingAction) Valid() bool {
+	switch e {
+	case AgentApiErrorBillingActionAddCard:
+		return true
+	case AgentApiErrorBillingActionRaiseLimit:
+		return true
+	case AgentApiErrorBillingActionRequestAccess:
+		return true
+	case AgentApiErrorBillingActionTopUp:
+		return true
+	case AgentApiErrorBillingActionUpdateCard:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentApiErrorCode.
 const (
 	AgentApiErrorCodeAgentConversationBusy                        AgentApiErrorCode = "agent_conversation_busy"
@@ -99,18 +126,25 @@ const (
 	AgentApiErrorCodeAgentPromptRequired                          AgentApiErrorCode = "agent_prompt_required"
 	AgentApiErrorCodeAgentPromptTooLarge                          AgentApiErrorCode = "agent_prompt_too_large"
 	AgentApiErrorCodeAgentRunNotFound                             AgentApiErrorCode = "agent_run_not_found"
+	AgentApiErrorCodeAgentRunWriteForbidden                       AgentApiErrorCode = "agent_run_write_forbidden"
+	AgentApiErrorCodeAgentRunsApiCallerForbidden                  AgentApiErrorCode = "agent_runs_api_caller_forbidden"
+	AgentApiErrorCodeAgentRunsApiOrganizationRequired             AgentApiErrorCode = "agent_runs_api_organization_required"
 	AgentApiErrorCodeAgentTemplateFixedForConversation            AgentApiErrorCode = "agent_template_fixed_for_conversation"
 	AgentApiErrorCodeAgentTemplateInputInvalid                    AgentApiErrorCode = "agent_template_input_invalid"
 	AgentApiErrorCodeAgentTemplateInputsTooLarge                  AgentApiErrorCode = "agent_template_inputs_too_large"
 	AgentApiErrorCodeAgentTemplateNotAvailableThroughAgentRunsApi AgentApiErrorCode = "agent_template_not_available_through_agent_runs_api"
 	AgentApiErrorCodeAgentTemplateNotFound                        AgentApiErrorCode = "agent_template_not_found"
+	AgentApiErrorCodeApiKeyValidationUnavailable                  AgentApiErrorCode = "api_key_validation_unavailable"
 	AgentApiErrorCodeAutomationNoLongerRunsAgent                  AgentApiErrorCode = "automation_no_longer_runs_agent"
 	AgentApiErrorCodeAutomationRunAsChanged                       AgentApiErrorCode = "automation_run_as_changed"
 	AgentApiErrorCodeAutomationRunAsUserNotMember                 AgentApiErrorCode = "automation_run_as_user_not_member"
+	AgentApiErrorCodeBillingDenied                                AgentApiErrorCode = "billing_denied"
+	AgentApiErrorCodeCreditCheckUnavailable                       AgentApiErrorCode = "credit_check_unavailable"
 	AgentApiErrorCodeIdempotencyKeyReusedWithDifferentInput       AgentApiErrorCode = "idempotency_key_reused_with_different_input"
 	AgentApiErrorCodeInvalidAgentConversationCursor               AgentApiErrorCode = "invalid_agent_conversation_cursor"
 	AgentApiErrorCodeInvalidAgentRunCursor                        AgentApiErrorCode = "invalid_agent_run_cursor"
 	AgentApiErrorCodeInvalidResourceCursor                        AgentApiErrorCode = "invalid_resource_cursor"
+	AgentApiErrorCodeOrganizationRolesUnavailable                 AgentApiErrorCode = "organization_roles_unavailable"
 	AgentApiErrorCodeRepositoryBranchNotFound                     AgentApiErrorCode = "repository_branch_not_found"
 	AgentApiErrorCodeRepositoryCheckoutFixedForConversation       AgentApiErrorCode = "repository_checkout_fixed_for_conversation"
 	AgentApiErrorCodeRepositoryCommitNotFound                     AgentApiErrorCode = "repository_commit_not_found"
@@ -136,6 +170,12 @@ func (e AgentApiErrorCode) Valid() bool {
 		return true
 	case AgentApiErrorCodeAgentRunNotFound:
 		return true
+	case AgentApiErrorCodeAgentRunWriteForbidden:
+		return true
+	case AgentApiErrorCodeAgentRunsApiCallerForbidden:
+		return true
+	case AgentApiErrorCodeAgentRunsApiOrganizationRequired:
+		return true
 	case AgentApiErrorCodeAgentTemplateFixedForConversation:
 		return true
 	case AgentApiErrorCodeAgentTemplateInputInvalid:
@@ -146,11 +186,17 @@ func (e AgentApiErrorCode) Valid() bool {
 		return true
 	case AgentApiErrorCodeAgentTemplateNotFound:
 		return true
+	case AgentApiErrorCodeApiKeyValidationUnavailable:
+		return true
 	case AgentApiErrorCodeAutomationNoLongerRunsAgent:
 		return true
 	case AgentApiErrorCodeAutomationRunAsChanged:
 		return true
 	case AgentApiErrorCodeAutomationRunAsUserNotMember:
+		return true
+	case AgentApiErrorCodeBillingDenied:
+		return true
+	case AgentApiErrorCodeCreditCheckUnavailable:
 		return true
 	case AgentApiErrorCodeIdempotencyKeyReusedWithDifferentInput:
 		return true
@@ -159,6 +205,8 @@ func (e AgentApiErrorCode) Valid() bool {
 	case AgentApiErrorCodeInvalidAgentRunCursor:
 		return true
 	case AgentApiErrorCodeInvalidResourceCursor:
+		return true
+	case AgentApiErrorCodeOrganizationRolesUnavailable:
 		return true
 	case AgentApiErrorCodeRepositoryBranchNotFound:
 		return true
@@ -7201,16 +7249,27 @@ type ActiveDeviceSessionsResponse struct {
 // ActiveDeviceSessionsResponseConcurrencyMode defines model for ActiveDeviceSessionsResponse.ConcurrencyMode.
 type ActiveDeviceSessionsResponseConcurrencyMode string
 
-// AgentApiError defines model for AgentApiError.
+// AgentApiError A refusal's code and sentence; a billing refusal adds the device gate's Billing settings link and action.
 type AgentApiError struct {
-	Code   AgentApiErrorCode  `json:"code"`
-	Detail *JsonValue         `json:"detail,omitempty"`
-	Error  string             `json:"error"`
-	Errors *[]AgentInputError `json:"errors,omitempty"`
+	BillingAction *AgentApiErrorBillingAction `json:"billing_action,omitempty"`
+	BillingUrl    *string                     `json:"billing_url,omitempty"`
+	Code          AgentApiErrorCode           `json:"code"`
+	Detail        *JsonValue                  `json:"detail,omitempty"`
+	Error         string                      `json:"error"`
+	Errors        *[]AgentInputError          `json:"errors,omitempty"`
 }
+
+// AgentApiErrorBillingAction defines model for AgentApiError.BillingAction.
+type AgentApiErrorBillingAction string
 
 // AgentApiErrorCode defines model for AgentApiError.Code.
 type AgentApiErrorCode string
+
+// AgentApiServiceError defines model for AgentApiServiceError.
+type AgentApiServiceError struct {
+	Code  string `json:"code"`
+	Error string `json:"error"`
+}
 
 // AgentEvidence The resource a run's answer cites as `revyl:<evidence_kind>/<evidence_id>`.
 type AgentEvidence struct {
@@ -15501,6 +15560,19 @@ type RequestBodyMatchesPatternFilter struct {
 
 	// Pattern An RE2 pattern, case-sensitive unless it opens with (?i).
 	Pattern string `json:"pattern"`
+}
+
+// RequestValidationErrorResponse defines model for RequestValidationErrorResponse.
+type RequestValidationErrorResponse struct {
+	Errors  []RequestValidationIssue `json:"errors"`
+	Message string                   `json:"message"`
+}
+
+// RequestValidationIssue defines model for RequestValidationIssue.
+type RequestValidationIssue struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+	Type    string `json:"type"`
 }
 
 // ResolvedBuild Normalized representation of a resolved build artifact.
