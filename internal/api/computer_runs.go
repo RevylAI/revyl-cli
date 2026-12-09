@@ -34,6 +34,8 @@ var computerOperationUnreadableReads = 30
 
 var computerStartPollInterval = 250 * time.Millisecond
 
+const computerStartWaitQuery = "?wait_seconds=10"
+
 var computerSessionProfilePollInterval = 2 * time.Second
 
 var computerReleasePollInterval = time.Second
@@ -94,13 +96,13 @@ func (c *Client) GetComputerRunSummary(ctx context.Context, id uuid.UUID) (*Comp
 }
 
 func (c *Client) AwaitComputerRunStarted(ctx context.Context, report *ComputerReport) (*ComputerReport, error) {
-	report, err := c.awaitComputerRun(ctx, report, computerStartPollInterval, func(report ComputerReport) bool {
+	report, err := c.awaitComputerRun(ctx, report, computerStartPollInterval, computerStartWaitQuery, func(report ComputerReport) bool {
 		return InspectComputerReport(report).State == "starting"
 	})
 	if err != nil {
 		return nil, err
 	}
-	return c.awaitComputerRun(ctx, report, computerSessionProfilePollInterval, func(report ComputerReport) bool {
+	return c.awaitComputerRun(ctx, report, computerSessionProfilePollInterval, "", func(report ComputerReport) bool {
 		profile := report.SessionProfile
 		return profile != nil && InspectComputerReport(report).State == "active" &&
 			(profile.Status == ComputerSessionProfileStatusPending || profile.Status == ComputerSessionProfileStatusRunning)
@@ -108,7 +110,7 @@ func (c *Client) AwaitComputerRunStarted(ctx context.Context, report *ComputerRe
 }
 
 func (c *Client) AwaitComputerRunSettled(ctx context.Context, report *ComputerReport) (*ComputerReport, error) {
-	return c.awaitComputerRun(ctx, report, computerReleasePollInterval, func(report ComputerReport) bool {
+	return c.awaitComputerRun(ctx, report, computerReleasePollInterval, "", func(report ComputerReport) bool {
 		return ComputerRunUnsettled(report)
 	})
 }
@@ -126,15 +128,24 @@ func ComputerReleaseSettling(report ComputerReport) bool {
 	return status.State == "stopped" && status.Release == "unknown" && time.Now().Before(report.ExpiresAt)
 }
 
-func (c *Client) awaitComputerRun(ctx context.Context, report *ComputerReport, interval time.Duration, waiting func(ComputerReport) bool) (*ComputerReport, error) {
+// awaitComputerRun reads the computer at most once per interval while it is
+// waiting. A query that makes the backend hold the read until the computer
+// changes also skips the wait before the first read; an older backend ignores
+// it and answers at once.
+func (c *Client) awaitComputerRun(ctx context.Context, report *ComputerReport, interval time.Duration, query string, waiting func(ComputerReport) bool) (*ComputerReport, error) {
 	id := report.ComputerSessionId
+	readAt := time.Now()
+	if query != "" {
+		readAt = time.Time{}
+	}
 	for waiting(*report) {
 		select {
 		case <-ctx.Done():
 			return report, nil
-		case <-time.After(interval):
+		case <-time.After(interval - time.Since(readAt)):
 		}
-		response, err := c.doComputerRead(ctx, fmt.Sprintf("/api/v1/computer-runs/%s", id))
+		readAt = time.Now()
+		response, err := c.doComputerRead(ctx, fmt.Sprintf("/api/v1/computer-runs/%s", id)+query)
 		_, next, err := readComputerReportDetailAndReport(response, err, id)
 		var apiErr *APIError
 		switch {
