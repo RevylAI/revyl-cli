@@ -413,9 +413,12 @@ to 64 MiB of output. Output past that, or more than the connection keeps up with
 is dropped: `output_truncated` is `true`, and without `--json` a note on stderr
 says so. Streamed output is not stored, so reading the operation later with
 `operation get` returns its outcome and exit code with empty stdout and stderr.
-If the stream ends without a result, the command may have run or still be
-running: the CLI exits 1 with `owner_unavailable` and names the `operation get`
-command that reads its outcome. A backend or computer that can't stream yet makes
+If the connection breaks before the result, as when a Revyl backend restarts,
+the command keeps running: the CLI reads its result by operation ID until it
+ends, then reports it as above with `output_truncated` `true`, since output
+after the break is not delivered. If that read can't confirm the outcome either,
+the CLI exits with an error naming the `operation get` command that reads it. A
+stream that ends with an `error` event exits 1 with that code. A backend or computer that can't stream yet makes
 the CLI run the exec buffered instead, printing its usual output (with `--json`,
 the single operation result); when `--stdin` is larger than buffered exec accepts,
 the CLI stops with an error instead and nothing runs.

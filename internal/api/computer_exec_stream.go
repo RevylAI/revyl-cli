@@ -2,12 +2,15 @@ package api
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const ComputerMaxStreamStdinBytes = 1_048_576
@@ -90,6 +93,12 @@ func (c *Client) StreamComputerExec(ctx context.Context, request ComputerCommand
 	}
 	scanner := bufio.NewScanner(response.Body)
 	scanner.Buffer(make([]byte, 0, 64*1024), computerExecStreamMaxLine)
+	scanner.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		if atEOF && bytes.IndexByte(data, '\n') < 0 {
+			return 0, nil, nil
+		}
+		return bufio.ScanLines(data, atEOF)
+	})
 	for scanner.Scan() {
 		idle.Reset(computerExecStreamIdleTimeout)
 		event := ComputerExecStreamEvent{Line: scanner.Bytes()}
@@ -149,5 +158,33 @@ func (c *Client) StreamComputerExec(ctx context.Context, request ComputerCommand
 	if errors.Is(scanner.Err(), bufio.ErrTooLong) {
 		return nil, errComputerResponse
 	}
-	return nil, ended
+	return c.awaitInterruptedComputerExec(ctx, request, operationID, ended, onEvent)
+}
+
+// awaitInterruptedComputerExec reads the result of an exec whose stream broke
+// before its result, as when a backend restarts. The exec runs on, so its
+// result arrives by operation ID; output after the break is not delivered.
+func (c *Client) awaitInterruptedComputerExec(ctx context.Context, request ComputerCommandRequest, operationID uuid.UUID, ended *APIError, onEvent func(ComputerExecStreamEvent) error) (*ComputerExecStreamResult, error) {
+	result, err := c.awaitComputerOperation(ctx, request, operationID, nil, nil)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, computerOutcomeUnknown(request, operationID, ended, err)
+		}
+		return nil, err
+	}
+	if info, _ := InspectComputerExecution(*result); info.Kind != "" && info.Kind != "exec" {
+		return nil, errComputerResponse
+	}
+	line, err := json.Marshal(struct {
+		Type            string                  `json:"type"`
+		Response        ComputerCommandResponse `json:"response"`
+		OutputTruncated bool                    `json:"output_truncated"`
+	}{"result", *result, true})
+	if err != nil {
+		return nil, errComputerResponse
+	}
+	if err := onEvent(ComputerExecStreamEvent{Line: line}); err != nil {
+		return nil, err
+	}
+	return &ComputerExecStreamResult{Response: *result, OutputTruncated: true}, nil
 }

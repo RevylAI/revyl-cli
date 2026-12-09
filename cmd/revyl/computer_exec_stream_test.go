@@ -81,7 +81,7 @@ func TestComputerExecStreamsOutputAndFallsBackWhenStreamingIsUnsupported(t *test
 		{
 			name: "stream_ending_without_a_result_points_at_the_operation", args: []string{"--stream"},
 			streamStatus: 200, streamBody: output("stdout", "partial") + "\n",
-			wantError: "read its outcome with revyl computer operation get " + id.String() + " " + operationID.String(),
+			wantError: "revyl computer operation get " + id.String() + " " + operationID.String(),
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -108,6 +108,10 @@ func TestComputerExecStreamsOutputAndFallsBackWhenStreamingIsUnsupported(t *test
 					}
 					w.Header().Set("Content-Type", "application/json")
 					fmt.Fprint(w, response("buffered"))
+				case "/api/v1/computer-runs/" + id.String() + "/operations/" + operationID.String():
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(404)
+					fmt.Fprint(w, `{"detail":"operation_not_found"}`)
 				default:
 					t.Errorf("unexpected path %s", r.URL.Path)
 					w.WriteHeader(500)
