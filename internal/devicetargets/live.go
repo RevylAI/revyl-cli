@@ -41,9 +41,16 @@ func LoadCatalog(ctx context.Context, client LiveTargetsClient) *Catalog {
 }
 
 // ResolveRuntime validates an explicitly requested device model and runtime.
-// An empty runtime resolves to the newest one the model supports, reported
-// through runtimeDefaulted so callers can tell the person which one was used.
+// A bare version takes its catalog label first; one the catalog doesn't name,
+// such as an Android API level, goes to the backend as typed, which resolves
+// or refuses it. An empty runtime resolves to the newest one the model
+// supports, reported through runtimeDefaulted so callers can tell the person
+// which one was used.
 func (c *Catalog) ResolveRuntime(platform, model, runtime string) (resolvedRuntime string, runtimeDefaulted bool, err error) {
+	runtime = c.NormalizeRuntime(platform, runtime)
+	if IsBareRuntime(runtime) {
+		return runtime, false, nil
+	}
 	if runtime == "" {
 		runtime, err = c.NewestRuntime(platform, model)
 		if err != nil {

@@ -34,6 +34,7 @@ import (
 	"github.com/revyl/cli/internal/billingstatus"
 	"github.com/revyl/cli/internal/config"
 	startdevice "github.com/revyl/cli/internal/device"
+	"github.com/revyl/cli/internal/devicetargets"
 	"github.com/revyl/cli/internal/filelock"
 	"github.com/revyl/cli/internal/launcharguments"
 	"github.com/revyl/cli/internal/launchenv"
@@ -936,7 +937,7 @@ func (m *DeviceSessionManager) StartSession(
 		LastActivity:  now,
 		IdleTimeout:   idleTimeout,
 	}
-	if sessionID != "" && (session.DeviceModel == "" || session.OsVersion == "") {
+	if sessionID != "" && (session.DeviceModel == "" || session.OsVersion == "" || devicetargets.IsBareRuntime(session.OsVersion)) {
 		detailCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		if detail, err := m.apiClient.GetDeviceSessionByID(detailCtx, sessionID); err == nil {
 			applyBackendDeviceTarget(session, detail.DeviceModel, detail.OsVersion)

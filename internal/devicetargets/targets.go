@@ -219,6 +219,33 @@ func (c *Catalog) NewestRuntime(platform, model string) (string, error) {
 
 var runtimeVersionPattern = regexp.MustCompile(`(\d+(?:\.\d+)*)(.*)$`)
 
+var bareRuntimePattern = regexp.MustCompile(`^\d+(?:\.\d+)*(?:-[A-Za-z0-9.-]+)?$`)
+
+// IsBareRuntime reports whether a runtime is a version with no platform
+// label, such as "18.5" or an Android API level such as "34".
+func IsBareRuntime(runtime string) bool {
+	return bareRuntimePattern.MatchString(strings.TrimSpace(runtime))
+}
+
+// NormalizeRuntime returns the catalog runtime a bare version names, such as
+// "iOS 18.5" for "18.5" on iOS. Any other value comes back trimmed.
+func (c *Catalog) NormalizeRuntime(platform, runtime string) string {
+	runtime = strings.TrimSpace(runtime)
+	if !IsBareRuntime(runtime) {
+		return runtime
+	}
+	cfg, err := c.GetPlatformTargets(platform)
+	if err != nil {
+		return runtime
+	}
+	for _, available := range cfg.AvailableRuntimes {
+		if _, version, labelled := strings.Cut(available, " "); labelled && version == runtime {
+			return available
+		}
+	}
+	return runtime
+}
+
 // compareRuntimeVersions orders runtime labels such as "iOS 26.5" and
 // "iOS 27-beta-4" by version number, ranking a stable release above a
 // prerelease of the same version. Prerelease stages with the same build

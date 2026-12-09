@@ -20,6 +20,7 @@ import (
 	"github.com/revyl/cli/internal/buildselection"
 	"github.com/revyl/cli/internal/config"
 	startdevice "github.com/revyl/cli/internal/device"
+	"github.com/revyl/cli/internal/devicetargets"
 	"github.com/revyl/cli/internal/execution"
 	"github.com/revyl/cli/internal/launchvars"
 	"github.com/revyl/cli/internal/ui"
@@ -142,7 +143,7 @@ func configureExploreRunFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArrayVar(&exploreLaunchEnv, "launch-env", nil, "Inline launch variable KEY=VALUE (repeatable; avoid secrets)")
 	cmd.Flags().BoolVar(&exploreNoInheritedLaunchVars, "no-inherited-launch-vars", false, "Ignore inherited launch variables")
 	cmd.Flags().StringVar(&exploreDeviceModel, "device-model", "", "Device model target")
-	cmd.Flags().StringVar(&exploreOSVersion, "os-version", "", "OS version target")
+	cmd.Flags().StringVar(&exploreOSVersion, "os-version", "", "Target OS version (e.g. \"iOS 18.5\" or 18.5)")
 	cmd.Flags().DurationVar(&exploreMaxDuration, "max-duration", 30*time.Minute, "Maximum exploration duration (at most 90m; web: at most 30m)")
 	cmd.Flags().DurationVar(&exploreIdleTimeout, "idle-timeout", 15*time.Minute, "Stop an idle explorer after this duration (web: at most 60m)")
 	cmd.Flags().DurationVar(&exploreTimeout, "timeout", defaultExploreTimeout, "Maximum time to wait locally")
@@ -163,6 +164,7 @@ type exploreOutput struct {
 	AtlasStatus          string                   `json:"atlas_status"`
 	CustomerStatus       string                   `json:"customer_status"`
 	Outcome              string                   `json:"outcome"`
+	FailureReason        string                   `json:"failure_reason,omitempty"`
 	ReportURL            string                   `json:"report_url"`
 	ExplorersRequested   int                      `json:"explorers_requested"`
 	ExplorersLaunched    int                      `json:"explorers_launched"`
@@ -479,6 +481,10 @@ func buildExploreLaunchRequest(
 		request.DeviceModel = &value
 	}
 	if value := strings.TrimSpace(exploreOSVersion); value != "" {
+		if devicetargets.IsBareRuntime(value) {
+			targetsClient, _ := client.(devicetargets.LiveTargetsClient)
+			value = devicetargets.LoadCatalog(ctx, targetsClient).NormalizeRuntime(platform, value)
+		}
 		request.OsVersion = &value
 	}
 	if len(typedLaunchIDs) > 0 {
@@ -766,6 +772,10 @@ func exploreOutputFromRun(
 		})
 	}
 	outcome, success := exploreOutcome(run)
+	failureReason := ""
+	if !success && isExploreTerminal(run) {
+		failureReason = exploreFailureReason(run, report)
+	}
 	return exploreOutput{
 		BranchSource:         branchSource,
 		AutoGitBranchEnabled: autoGitBranchEnabled,
@@ -779,6 +789,7 @@ func exploreOutputFromRun(
 		AtlasStatus:          run.AtlasStatus,
 		CustomerStatus:       run.CustomerStatus,
 		Outcome:              outcome,
+		FailureReason:        failureReason,
 		ReportURL:            reportURL,
 		ExplorersRequested:   requested,
 		ExplorersLaunched:    configured,
@@ -788,6 +799,33 @@ func exploreOutputFromRun(
 		FindingsCount:        findingsCount,
 		Success:              success,
 	}
+}
+
+func exploreFailureReason(
+	run api.ExplorationRunResponse,
+	report *api.ExplorationRunReportResponse,
+) string {
+	if run.Summary != nil {
+		for _, key := range []string{"dispatch_error", "parent_workflow_error"} {
+			if reason, ok := (*run.Summary)[key].(string); ok && strings.TrimSpace(reason) != "" {
+				return strings.TrimSpace(reason)
+			}
+		}
+	}
+	if report == nil || report.Children == nil {
+		return ""
+	}
+	for _, child := range *report.Children {
+		if reason := strings.TrimSpace(stringValue(child.ErrorMessage)); reason != "" {
+			return reason
+		}
+		if child.Outcome != nil {
+			if reason := strings.TrimSpace(stringValue(child.Outcome.Detail)); reason != "" {
+				return reason
+			}
+		}
+	}
+	return ""
 }
 
 func exploreOutcome(run api.ExplorationRunResponse) (string, bool) {
@@ -919,6 +957,9 @@ func writeExploreOutput(cmd *cobra.Command, output exploreOutput, jsonOutput boo
 		fmt.Fprintf(cmd.OutOrStdout(), "%s: usable Atlas map ready.\n", statusLine)
 	} else {
 		fmt.Fprintf(cmd.OutOrStdout(), "%s.\n", statusLine)
+	}
+	if output.FailureReason != "" {
+		fmt.Fprintf(cmd.OutOrStdout(), "Reason: %s\n", output.FailureReason)
 	}
 	if output.RunID != "" {
 		fmt.Fprintf(cmd.OutOrStdout(), "Run: %s\n", output.RunID)

@@ -30,6 +30,8 @@ revyl explore run "My App" --branch staging \
 Strategies are `balanced`, `surface-sweep`, `journey-focus`, and `hard-edges`.
 Explorers beyond available device concurrency wait in the queue. Use
 `--device-model`, `--os-version` and `--idle-timeout` for runtime targeting.
+`--os-version` takes a runtime as `revyl device targets` lists it, such as
+`iOS 18.5`, or its bare version, such as `18.5`.
 A device model, OS version or model and OS pair the platform doesn't support is
 refused before the run starts, with an error such as
 `Unsupported ios device model '<model>'. Available: [...]` that lists the
@@ -238,8 +240,10 @@ Ctrl-C detaches; use `build cancel <job-id>` to cancel explicitly.
 
 With `--json`, progress stays on stderr and stdout contains one result object.
 Explore results include `.run_id`, `.build_id`, `.report_url`, `.outcome` and
-`.success`. Once explorers start, `.explorer_sessions` lists each explorer's device
-session as `.device_session_id`, `.session_status` and the session's
+`.success`. A failed result also includes `.failure_reason` when the run reports
+one, and the human output prints it on a `Reason:` line. Once explorers start,
+`.explorer_sessions` lists each explorer's device session as
+`.device_session_id`, `.session_status` and the session's
 `.report_url`, plus `.error_message` with the reason when the session failed or
 was blocked, such as when its device couldn't start. A usable partial map or
 setup blocker can still succeed. Failed, cancelled, locally timed-out and no-map
