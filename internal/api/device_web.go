@@ -27,6 +27,35 @@ type DeviceWebOptions struct {
 	Viewport      *DeviceWebViewport                        `json:"viewport,omitempty"`
 	SignIn        *DeviceWebSignIn                          `json:"sign_in,omitempty"`
 	Browser       CognisimSchemasSchemasWebSchemaWebBrowser `json:"browser,omitempty"`
+	Accessibility *WebAccessibilitySettings                 `json:"accessibility,omitempty"`
+}
+
+const WebZoomMaxPercent = 400
+
+func ParseWebZoomPercent(zoom int) (int, error) {
+	if zoom < 100 || zoom > WebZoomMaxPercent {
+		return 0, fmt.Errorf("--zoom must be a browser zoom from 100 to %d percent; got %d", WebZoomMaxPercent, zoom)
+	}
+	return zoom, nil
+}
+
+// WebAccessibilityChange is a web worker's set_accessibility_settings body;
+// the settings it omits stay, and a viewport without a height keeps the
+// current height.
+type WebAccessibilityChange struct {
+	Appearance   *string            `json:"appearance,omitempty"`
+	ReduceMotion *bool              `json:"reduce_motion,omitempty"`
+	ZoomPercent  *int               `json:"zoom_percent,omitempty"`
+	Viewport     *DeviceWebViewport `json:"viewport,omitempty"`
+}
+
+// WebAccessibilityState is the accessibility settings a web worker applied
+// and its viewport before zoom.
+type WebAccessibilityState struct {
+	Appearance   *string           `json:"appearance"`
+	ReduceMotion bool              `json:"reduce_motion"`
+	ZoomPercent  int               `json:"zoom_percent"`
+	Viewport     DeviceWebViewport `json:"viewport"`
 }
 
 type ExternalURLBuildRequest struct {

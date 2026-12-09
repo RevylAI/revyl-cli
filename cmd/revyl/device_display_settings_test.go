@@ -227,8 +227,8 @@ func TestDeviceSetFontSizeRefusesAScaleOnIOSBeforeTheWorker(t *testing.T) {
 	}
 }
 
-func TestWebDeviceStartRefusesFontSizeAndAppearance(t *testing.T) {
-	for _, flag := range []string{"font-size", "appearance"} {
+func TestWebDeviceStartRefusesFontSize(t *testing.T) {
+	for _, flag := range []string{"font-size"} {
 		t.Run(flag, func(t *testing.T) {
 			cmd := &cobra.Command{Use: "start"}
 			cmd.Flags().String(flag, "", "")

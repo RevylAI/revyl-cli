@@ -406,6 +406,8 @@ type StartSessionOptions struct {
 // accepts inference "local" on a session start inside a computer.
 const BackendCapabilityDeviceLocalInference = "device_local_inference"
 
+const BackendCapabilityWebAccessibilitySettings = "web_accessibility_settings"
+
 func ValidateComputerSessionStart(opts StartSessionOptions, platform, computerSessionID string) error {
 	if opts.Inference != "" && (opts.Inference != "local" || (platform != "ios" && platform != "web") || computerSessionID == "") {
 		return fmt.Errorf("--inference local runs only for iOS and Web sessions inside a computer; pass --platform ios or web and --computer <computer-id>")
@@ -4009,7 +4011,7 @@ func CheckDeviceActionPlatform(session *DeviceSession, action string) error {
 	case "hierarchy", "code_execution", "code-execution", "pinch", "shake", "install", "install_async", "launch", "relaunch", "home", "go_home", "go-home", "kill_app", "kill-app", "open-app", "set_location", "push_notification", "push", "performance_metrics", "performance", "perf", "device-state", "state", "device_state", "download_file", "download-file", "start_screen_recording", "stop_screen_recording":
 		return &api.APIError{StatusCode: http.StatusNotImplemented, Code: "not_available_on_platform", Message: fmt.Sprintf("%s is not available on platform web", action)}
 	}
-	if strings.HasPrefix(action, "set-") || strings.HasPrefix(action, "set_") || strings.HasPrefix(action, "device_state/") {
+	if action != "set_accessibility_settings" && (strings.HasPrefix(action, "set-") || strings.HasPrefix(action, "set_") || strings.HasPrefix(action, "device_state/")) {
 		return fmt.Errorf("%s is not available on platform web", action)
 	}
 	return nil

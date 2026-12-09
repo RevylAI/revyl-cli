@@ -23,23 +23,43 @@ import (
 )
 
 func parseWebViewport(raw string) (*api.DeviceWebViewport, error) {
-	parts := strings.Split(strings.TrimSpace(raw), "x")
-	if len(parts) != 2 {
-		return nil, fmt.Errorf("--viewport must be WIDTHxHEIGHT (width 320–3840, height 240–2160)")
+	invalid := fmt.Errorf("--viewport must be WIDTH or WIDTHxHEIGHT (width 320–3840, height 240–2160)")
+	widthText, heightText, hasHeight := strings.Cut(strings.TrimSpace(raw), "x")
+	width, err := strconv.Atoi(widthText)
+	if err != nil || width < 320 || width > 3840 {
+		return nil, invalid
 	}
-	width, widthErr := strconv.Atoi(parts[0])
-	height, heightErr := strconv.Atoi(parts[1])
-	if widthErr != nil || heightErr != nil || width < 320 || width > 3840 || height < 240 || height > 2160 {
-		return nil, fmt.Errorf("--viewport must be WIDTHxHEIGHT (width 320–3840, height 240–2160)")
+	viewport := &api.DeviceWebViewport{Width: &width}
+	if !hasHeight {
+		return viewport, nil
 	}
-	return &api.DeviceWebViewport{Width: &width, Height: &height}, nil
+	height, err := strconv.Atoi(heightText)
+	if err != nil || height < 240 || height > 2160 {
+		return nil, invalid
+	}
+	viewport.Height = &height
+	return viewport, nil
+}
+
+func formatWebViewport(viewport api.DeviceWebViewport) string {
+	if viewport.Width == nil {
+		return "unknown"
+	}
+	if viewport.Height == nil {
+		return strconv.Itoa(*viewport.Width)
+	}
+	return fmt.Sprintf("%dx%d", *viewport.Width, *viewport.Height)
 }
 
 func runWebDeviceStart(cmd *cobra.Command) error {
-	for _, name := range []string{"app-url", "app-link", "launch-var", "launch-arg-set", "launch-arg", "no-inherited-launch-vars", "locale", "orientation", "font-size", "appearance", "bold-text", "reduce-motion", "display-size", "increase-contrast", "fold-state", "device", "device-model", "os-version", "device-name"} {
+	for _, name := range []string{"app-url", "app-link", "launch-var", "launch-arg-set", "launch-arg", "no-inherited-launch-vars", "locale", "orientation", "font-size", "bold-text", "display-size", "increase-contrast", "fold-state", "device", "device-model", "os-version", "device-name"} {
 		if cmd.Flags().Changed(name) {
 			return fmt.Errorf("--%s is not available on platform web", name)
 		}
+	}
+	accessibility, err := webStartAccessibility(cmd)
+	if err != nil {
+		return err
 	}
 	appID, _ := cmd.Flags().GetString("app-id")
 	app, _ := cmd.Flags().GetString("app")
@@ -70,6 +90,10 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
+	if viewport.Height == nil {
+		defaultHeight := 800
+		viewport.Height = &defaultHeight
+	}
 	branchName, _ := cmd.Flags().GetString("branch")
 	if cmd.Flags().Changed("branch") && branchName == "" {
 		return fmt.Errorf("--branch requires a Revyl branch name")
@@ -91,6 +115,9 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 			return fmt.Errorf("--browser safari runs only inside a Mac computer; pass --computer <computer-id>")
 		}
 	}
+	if accessibility != nil && cmd.Flags().Changed("computer") && computerSessionID != "" {
+		return errWebAccessibilityInsideComputer
+	}
 	launchEnv, secretLaunchEnv, err := splitLaunchEnvEntries(getExactStringArrayFlag(cmd, "launch-env"))
 	if err != nil {
 		return err
@@ -102,7 +129,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 		}
 	}
 	inference, _ := cmd.Flags().GetString("inference")
-	opts := devicesession.StartSessionOptions{Platform: "web", AppID: strings.TrimSpace(appID), BranchName: branchName, BuildSelection: buildSelection, BuildVersionID: strings.TrimSpace(buildID), WebURL: webURL, WebCommitSHA: strings.TrimSpace(commit), LaunchEnv: launchEnv, Web: &api.DeviceWebOptions{SecretEnvVars: secretLaunchEnv, Viewport: viewport, Browser: browser}, ComputerSessionID: computerSessionID, Inference: strings.TrimSpace(inference)}
+	opts := devicesession.StartSessionOptions{Platform: "web", AppID: strings.TrimSpace(appID), BranchName: branchName, BuildSelection: buildSelection, BuildVersionID: strings.TrimSpace(buildID), WebURL: webURL, WebCommitSHA: strings.TrimSpace(commit), LaunchEnv: launchEnv, Web: &api.DeviceWebOptions{SecretEnvVars: secretLaunchEnv, Viewport: viewport, Browser: browser, Accessibility: accessibility}, ComputerSessionID: computerSessionID, Inference: strings.TrimSpace(inference)}
 	if !cmd.Flags().Changed("computer") {
 		opts.DefaultComputerSessionID = opts.ComputerSessionID
 		opts.ComputerSessionID = ""
@@ -171,6 +198,9 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 		if cookiesState != nil {
 			return errCookiesFileInsideComputer
 		}
+		if accessibility != nil {
+			return errWebAccessibilityInsideComputer
+		}
 		if sessionConfig, err = sessionWithoutProfilesInsideComputer(sessionConfig, sessionProfilePick); err != nil {
 			return err
 		}
@@ -184,6 +214,11 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 			return err
 		}
 		if err := sessionprofile.RequireBackendCapability(ctx, mgr.APIClient(), sessionprofile.BackendCapabilitySessionProfiles, "--cookies-file"); err != nil {
+			return err
+		}
+	}
+	if accessibility != nil {
+		if err := sessionprofile.RequireBackendCapability(ctx, mgr.APIClient(), devicesession.BackendCapabilityWebAccessibilitySettings, "--appearance, --reduce-motion and --zoom on platform web"); err != nil {
 			return err
 		}
 	}
@@ -224,4 +259,36 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 	return nil
 }
 
+func webStartAccessibility(cmd *cobra.Command) (*api.WebAccessibilitySettings, error) {
+	if !cmd.Flags().Changed("appearance") && !cmd.Flags().Changed("reduce-motion") && !cmd.Flags().Changed("zoom") {
+		return nil, nil
+	}
+	settings := &api.WebAccessibilitySettings{ReduceMotion: changedBoolFlag(cmd, "reduce-motion")}
+	if cmd.Flags().Changed("appearance") {
+		raw, _ := cmd.Flags().GetString("appearance")
+		appearance, err := api.ParseDeviceAppearance(raw)
+		if err != nil {
+			return nil, err
+		}
+		settings.Appearance = (*api.WebAccessibilitySettingsAppearance)(&appearance)
+	}
+	if cmd.Flags().Changed("zoom") {
+		raw, _ := cmd.Flags().GetInt("zoom")
+		zoom, err := api.ParseWebZoomPercent(raw)
+		if err != nil {
+			return nil, err
+		}
+		settings.ZoomPercent = &zoom
+	}
+	if settings.Appearance == nil && (settings.ReduceMotion == nil || !*settings.ReduceMotion) && (settings.ZoomPercent == nil || *settings.ZoomPercent == 100) {
+		return nil, nil
+	}
+	if browser, _ := cmd.Flags().GetString("browser"); strings.EqualFold(strings.TrimSpace(browser), "safari") {
+		return nil, fmt.Errorf("--appearance, --reduce-motion and --zoom need Chrome; Safari has no emulated appearance, reduced motion or zoom")
+	}
+	return settings, nil
+}
+
 var errCookiesFileInsideComputer = errors.New("--cookies-file can't apply inside a computer; pass --computer none")
+
+var errWebAccessibilityInsideComputer = errors.New("--appearance, --reduce-motion and --zoom need a Chrome session outside a Mac computer; pass --computer none")

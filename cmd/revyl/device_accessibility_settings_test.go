@@ -157,7 +157,6 @@ func TestDeviceA11ySetRefusesWhatTheSessionCannotApplyBeforeAnyWorkerCall(t *tes
 		{"reduce motion on iOS", "ios", []string{"--reduce-motion"}, "reduce motion is not available on an iOS simulator, which has no simctl option for it; it works on Android"},
 		{"display size on iOS", "ios", []string{"--display-size", "large"}, "display size is an Android setting; iOS has no display size"},
 		{"content size code on Android", "android", []string{"--font-size", "ax-xxxl"}, fontSizeAndroidCodeRefusal},
-		{"web session", "web", []string{"--increase-contrast"}, "revyl device a11y is not available on platform web; it needs an iOS simulator or Android emulator session"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			worker := &a11yWorker{platform: tc.platform, responses: map[string]string{}}
@@ -180,7 +179,7 @@ func TestDeviceA11ySetRefusesBadValuesBeforeAnyRequest(t *testing.T) {
 		args []string
 		want string
 	}{
-		{nil, "name at least one setting to change: --font-size, --appearance, --bold-text, --reduce-motion, --display-size or --increase-contrast"},
+		{nil, "name at least one setting to change: --font-size, --appearance, --bold-text, --reduce-motion, --display-size, --increase-contrast, --zoom or --viewport"},
 		{[]string{"--display-size", "huge"}, `display size must be small, default, large or largest; got "huge"`},
 		{[]string{"--appearance", "sepia"}, appearanceRefusal},
 		{[]string{"--font-size", "3.0"}, fmt.Sprintf(fontSizeShapeRefusal, "3.0")},
@@ -461,7 +460,6 @@ func TestDeviceStartInsideAComputerRefusesANamedAccessibilityFlagSetOff(t *testi
 func TestWebDeviceStartRefusesAccessibilitySettings(t *testing.T) {
 	for _, tc := range []struct{ flag, value string }{
 		{"bold-text", "true"}, {"bold-text", "false"},
-		{"reduce-motion", "true"}, {"reduce-motion", "false"},
 		{"display-size", "large"},
 		{"increase-contrast", "true"}, {"increase-contrast", "false"},
 	} {

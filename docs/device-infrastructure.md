@@ -146,9 +146,10 @@ keys a start can record:
 | `initial_fold_state` | `fold_state` | `folded` or `unfolded`, on supported foldables only |
 | `initial_appearance` | `device_setting` | `light` or `dark` |
 | `initial_bold_text` | `device_setting` | `On`, Android only |
-| `initial_reduce_motion` | `device_setting` | `On`, Android only |
+| `initial_reduce_motion` | `device_setting` | `On`, Android or Chrome Web |
 | `initial_display_size` | `device_setting` | `small`, `default`, `large` or `largest`, Android only |
 | `initial_increase_contrast` | `device_setting` | `On` |
+| `initial_zoom_percent` | `device_setting` | Browser zoom from `101` to `400`, Chrome Web only |
 
 The labels are Locale, Location, Orientation, Font size and Fold state, and a
 device setting's label is its key without `initial_`, such as `Bold text`. A
@@ -258,6 +259,16 @@ URL build from CI without starting a session, use
 [Web builds](web-builds.md)). `--commit` optionally identifies the URL build
 when used with `--url`. URLs cannot contain credentials, query
 strings, or fragments. No project input or local build is required.
+
+A Chrome Web session can start with `--appearance light|dark`,
+`--reduce-motion` and `--zoom` (100 to 400 percent), as in
+`revyl device start --platform web --url https://example.com/ --appearance dark --reduce-motion --zoom 400`.
+`--zoom 400` on the default 1280x800 viewport lays the page out 320 CSS pixels
+wide, the WCAG 1.4.10 reflow check on a desktop. For the 320 CSS pixel reflow
+check at 100%, start with `--viewport 320`, which uses height 800, or change
+to it mid-session with `revyl device a11y set --viewport 320 --zoom 100`.
+Safari and sessions inside a computer refuse these flags, and a zoom whose
+layout viewport would fall below 320 CSS pixels wide is refused.
 
 Managed Web builds run inside the session's app container. Revyl verifies the
 bundle, starts its configured command (or a static server), and waits for the
@@ -641,9 +652,37 @@ error names each one that failed and each one that applied. `a11y get --json` pr
 `a11y reset` returns text size, appearance, and every
 accessibility setting to the defaults. An Android emulator resets them, and any
 locale the session changed, when the session stops; an iOS simulator is deleted
-when it stops. Physical iPhones and Web sessions refuse the `a11y` commands, and
+when it stops. Physical iPhones refuse the `a11y` commands, and
 a session whose worker predates these settings refuses them with an error that
 says to start a new session.
+
+On a Chrome Web session `a11y set` takes `--appearance`, `--reduce-motion`
+(`prefers-reduced-motion: reduce`), `--zoom`, a browser zoom from 100 to 400
+percent, and `--viewport WIDTHxHEIGHT`, which resizes the session; a bare
+`--viewport WIDTH`, such as `--viewport 320` for the WCAG 1.4.10 reflow width,
+keeps the current height. They apply in one step. Zoom lays the page out at the
+viewport divided by the zoom, so `--zoom 200` on a 1280x800 viewport gives the
+page 640x400 CSS pixels; the screenshot keeps the viewport's size. A 320 pixel
+viewport leaves no room for zoom, so pass `--zoom 100` with `--viewport 320`; a
+combination that would leave less than 320 CSS pixels of width is refused and
+nothing changes. The CLI refuses `--font-size`, `--bold-text`, `--display-size`
+and `--increase-contrast` for a Web session, and `--zoom` and `--viewport` for
+iOS and Android, before it contacts the session.
+
+```bash
+revyl device a11y set --appearance dark --reduce-motion --zoom 200 --session-id "$SESSION_ID"
+revyl device a11y set --viewport 320 --zoom 100 --session-id "$SESSION_ID"
+revyl device a11y get --session-id "$SESSION_ID" --json
+revyl device a11y reset --session-id "$SESSION_ID"
+```
+
+`a11y get --json` on a Web session prints the settings Revyl applied:
+`{"appearance": "dark", "reduce_motion": true, "zoom_percent": 200, "viewport": {"width": 1280, "height": 800, "device_scale_factor": 1}}`,
+with `appearance` `null` when the browser default applies and `viewport` the
+size before zoom. A page's own scripts can still change what they render; `get`
+does not read the page back. `a11y reset` returns the settings to the defaults
+and the session to its start viewport. Safari Web sessions refuse the `a11y`
+commands.
 
 For supported foldable devices, see [live fold-state control](https://docs.revyl.com/reference/cli#live-fold-state).
 

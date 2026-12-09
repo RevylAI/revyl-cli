@@ -1014,7 +1014,11 @@ newest Web build on --branch, or on the app's default branch. They don't read
 your Git branch or a branch's pin. Managed Web bundles keep running standalone
 when REVYL_COMPUTER_ID is set; only URL builds use that default computer.
 --url refuses localhost; inside a computer, start on a public page and run
-revyl device navigate http://localhost:PORT to reach a server on the computer.`,
+revyl device navigate http://localhost:PORT to reach a server on the computer.
+Chrome web sessions take --appearance, --reduce-motion and --zoom (100 to 400
+percent); Safari refuses them. --zoom is browser zoom: the page lays out at the
+viewport divided by the zoom and must stay at least 320 CSS pixels wide.
+--viewport 320 starts at the WCAG reflow width with the default height.`,
 	Example: `  revyl device start --platform ios
   revyl device start --platform android --branch staging
   revyl device start --platform ios --all-branches
@@ -1023,6 +1027,8 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
   revyl device start --platform ios --font-size ax-xxxl --appearance dark
   revyl device start --platform android --font-size 2.0 --appearance dark
   revyl device start --platform android --bold-text --reduce-motion --display-size largest --increase-contrast
+  revyl device start --platform web --url https://example.com --appearance dark --reduce-motion --zoom 400
+  revyl device start --platform web --url https://example.com --viewport 320 --appearance dark
   revyl device start --platform ios --open=false`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		recordSetupRef(cmd)
@@ -1084,7 +1090,7 @@ revyl device navigate http://localhost:PORT to reach a server on the computer.`,
 		if strings.EqualFold(strings.TrimSpace(platform), "web") {
 			return runWebDeviceStart(cmd)
 		}
-		for _, name := range []string{"url", "commit", "viewport", "browser", "cookies-file"} {
+		for _, name := range []string{"url", "commit", "viewport", "browser", "cookies-file", "zoom"} {
 			if cmd.Flags().Changed(name) {
 				return fmt.Errorf("--%s is only available on platform web; pass --platform web", name)
 			}
@@ -4472,7 +4478,7 @@ func init() {
 	deviceStartCmd.Flags().String("app", "", "App name or ID (alias for --app-id); required for Web")
 	deviceStartCmd.Flags().String("url", "", "Create or reuse a URL build for this website before starting Web, such as example.com; on --app, or without one on the Web app named after the URL's host")
 	deviceStartCmd.Flags().String("commit", "", "Commit SHA identity for --url on platform web")
-	deviceStartCmd.Flags().String("viewport", "1280x800", "Web viewport WIDTHxHEIGHT (width 320–3840, height 240–2160)")
+	deviceStartCmd.Flags().String("viewport", "1280x800", "Web viewport WIDTH or WIDTHxHEIGHT (width 320–3840, height 240–2160); a bare width uses height 800")
 	deviceStartCmd.Flags().String("browser", "chrome", "Web browser: chrome, or safari inside a Mac computer (--computer)")
 	deviceStartCmd.Flags().String("cookies-file", "", "Web only: Playwright storage state or a JSON array of cookies the browser holds before it opens the app")
 	deviceStartCmd.Flags().Int("timeout", 900, "Idle timeout in seconds")
@@ -4494,9 +4500,10 @@ func init() {
 	deviceStartCmd.Flags().String("locale", "", "Initial device locale identifier (e.g. en_US, fr_FR)")
 	deviceStartCmd.Flags().String("orientation", "", "Initial device orientation (portrait or landscape)")
 	deviceStartCmd.Flags().String("font-size", "", "Initial text size: on an iOS simulator a content size code (xs, s, m, l, xl, xxl, xxxl, ax-m to ax-xxxl; l is the default, and no code is exactly 200%: ax-l puts body text at about 194% of the default and ax-xl at about 235%), on an Android emulator a scale from 0.5 to 2.0 (1.0 is the default, 2.0 is exactly 200% and the largest). For a 200% text-size check, use 2.0 on Android; on iOS ax-xl is the first code at or above 200% for body text, and ax-l is just under")
-	deviceStartCmd.Flags().String("appearance", "", "Initial appearance on an iOS simulator or Android emulator (light or dark)")
+	deviceStartCmd.Flags().String("appearance", "", "Initial appearance on an iOS simulator, Android emulator or Chrome web session (light or dark)")
 	deviceStartCmd.Flags().Bool("bold-text", false, "Start an Android 12 (API 31) or later emulator with bold text on; iOS simulators refuse it")
-	deviceStartCmd.Flags().Bool("reduce-motion", false, "Start an Android emulator with animations removed (all three animation scales at 0); iOS simulators refuse it")
+	deviceStartCmd.Flags().Bool("reduce-motion", false, "Start an Android emulator with animations removed (all three animation scales at 0), or a Chrome web session with prefers-reduced-motion: reduce; iOS simulators refuse it")
+	deviceStartCmd.Flags().Int("zoom", 100, "Start a Chrome web session at this browser zoom percent, from 100 to 400; the page lays out at the viewport divided by the zoom")
 	deviceStartCmd.Flags().String("display-size", "", "Initial Android display size, one of Android's own steps: small, default, large or largest; iOS simulators refuse it")
 	deviceStartCmd.Flags().Bool("increase-contrast", false, "Start with Increase Contrast on an iOS simulator, or high contrast text on an Android emulator")
 	deviceStartCmd.Flags().String("fold-state", "", "Start a foldable iPhone Duo folded or unfolded, before the app launches (folded or unfolded)")
