@@ -3120,6 +3120,9 @@ func (e *WorkerHTTPError) Error() string {
 			}
 		}
 	}
+	if e.cause == nil && e.proxyDetail != "" && e.workerEnded() {
+		return e.proxyDetail
+	}
 	message := fmt.Sprintf("worker returned %d on %s", e.StatusCode, path)
 	if e.Code != "" {
 		message = fmt.Sprintf("worker %s on %s (HTTP %d)", e.Code, path, e.StatusCode)
@@ -3160,9 +3163,7 @@ func (e *WorkerHTTPError) Error() string {
 		}
 		message += fmt.Sprintf("; failure_class=%s", e.proxyFailureClass())
 		action := strings.SplitN(strings.TrimPrefix(e.Path, "/"), "?", 2)[0]
-		if e.proxyCode == "worker_gone" && runtimeInputAction(action) {
-			message += "; the " + action + " never reached the device, so retrying the same command is safe"
-		} else if e.proxyCode == "" && e.StatusCode >= http.StatusInternalServerError && runtimeInputAction(action) {
+		if e.proxyCode == "" && e.StatusCode >= http.StatusInternalServerError && runtimeInputAction(action) {
 			message += undeliveredInputGuidance(action)
 		}
 	} else if e.failedAtGateway() {
@@ -3188,6 +3189,20 @@ func (e *WorkerHTTPError) Error() string {
 		message += "; session_trace_id=" + traceID.String()
 	}
 	return message
+}
+
+// workerSessionEndedError replaces the proxy's generic next step with this surface's own.
+type workerSessionEndedError struct {
+	worker   *WorkerHTTPError
+	nextStep string
+}
+
+func (e *workerSessionEndedError) Error() string {
+	return strings.TrimSuffix(e.worker.Error(), " Start a new session to continue.") + " " + e.nextStep + "."
+}
+
+func (e *workerSessionEndedError) Unwrap() error {
+	return e.worker
 }
 
 func (e *WorkerHTTPError) Unwrap() error {
@@ -3231,6 +3246,11 @@ func (e *WorkerHTTPError) proxyFailureClass() analytics.FailureClass {
 		return analytics.FailureClassSessionEnded
 	}
 	return analytics.FailureClassServer
+}
+
+// workerEnded reports a proxy failure that ended the session with its worker.
+func (e *WorkerHTTPError) workerEnded() bool {
+	return e.proxyCode == "worker_gone" || e.proxyCode == "worker_unresponsive"
 }
 
 func (e *WorkerHTTPError) sessionTerminating() bool {
@@ -4050,6 +4070,9 @@ func (m *DeviceSessionManager) workerRequestForSession(ctx context.Context, sess
 	}
 	if errors.As(err, &workerErr) && workerErr.sessionTerminating() {
 		return nil, analytics.WithFailureClass(workerErr, analytics.FailureClassSessionEnded)
+	}
+	if errors.As(err, &workerErr) && workerErr.workerEnded() {
+		return nil, &workerSessionEndedError{worker: workerErr, nextStep: m.nextStep(nextStepStartNewSession)}
 	}
 
 	// Non-idempotent actions must not be retried -- return errors directly.

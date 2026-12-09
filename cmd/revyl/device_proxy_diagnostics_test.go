@@ -144,7 +144,7 @@ func TestMobileTapProxyFailureSurfacesSanitizedCodeAndDetail(t *testing.T) {
 		t.Fatalf("tap 502 was swallowed or retried: calls=%d err=%v", tapCalls, err)
 	}
 	message := err.Error()
-	for _, want := range []string{"worker returned 502 on /tap", "proxy_code=worker_gone", "detail=Cannot reach device worker for tap", "failure_class=server", "never reached the device"} {
+	for _, want := range []string{"Cannot reach device worker for tap", "Start a new session with 'revyl device start'."} {
 		if !strings.Contains(message, want) {
 			t.Fatalf("error %q is missing %q", message, want)
 		}
