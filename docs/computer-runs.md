@@ -23,7 +23,10 @@ try once more in a few minutes rather than retry in a loop. A
 `runtime_unavailable` without that reason is a transient service fault; retry
 after a few seconds. Every other refused create also names no computer ID. A create whose
 computer was recorded but could not be started returns `start_failed`, and
-that computer reads as `failed`. Reading and stopping an existing computer
+that computer reads as `failed`. A computer that isn't persistent, restored
+or a snapshot, and whose first Mac started it but couldn't connect it to
+Revyl, is started once more on another Mac under the same ID before it reads
+`failed`; it reads `starting` meanwhile. Reading and stopping an existing computer
 still work. A hosted server admits only organizations enabled for computers,
 and only while its device lane has headroom (`computer_limit`): queued work
 counts against that lane, a computer takes one slot of the budget its iOS
