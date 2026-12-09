@@ -1907,10 +1907,11 @@ func (e AutomationUpdateRequestRunAsPrincipalKind) Valid() bool {
 
 // Defines values for BackendCapabilitiesCapabilities.
 const (
-	BackendCapabilitiesCapabilitiesDeviceLocalInference   BackendCapabilitiesCapabilities = "device_local_inference"
-	BackendCapabilitiesCapabilitiesHostedSessionProfiles  BackendCapabilitiesCapabilities = "hosted_session_profiles"
-	BackendCapabilitiesCapabilitiesSessionProfiles        BackendCapabilitiesCapabilities = "session_profiles"
-	BackendCapabilitiesCapabilitiesWebTestSessionProfiles BackendCapabilitiesCapabilities = "web_test_session_profiles"
+	BackendCapabilitiesCapabilitiesDeviceLocalInference     BackendCapabilitiesCapabilities = "device_local_inference"
+	BackendCapabilitiesCapabilitiesHostedSessionProfiles    BackendCapabilitiesCapabilities = "hosted_session_profiles"
+	BackendCapabilitiesCapabilitiesSessionProfiles          BackendCapabilitiesCapabilities = "session_profiles"
+	BackendCapabilitiesCapabilitiesWebAccessibilitySettings BackendCapabilitiesCapabilities = "web_accessibility_settings"
+	BackendCapabilitiesCapabilitiesWebTestSessionProfiles   BackendCapabilitiesCapabilities = "web_test_session_profiles"
 )
 
 // Valid indicates whether the value is a known member of the BackendCapabilitiesCapabilities enum.
@@ -1921,6 +1922,8 @@ func (e BackendCapabilitiesCapabilities) Valid() bool {
 	case BackendCapabilitiesCapabilitiesHostedSessionProfiles:
 		return true
 	case BackendCapabilitiesCapabilitiesSessionProfiles:
+		return true
+	case BackendCapabilitiesCapabilitiesWebAccessibilitySettings:
 		return true
 	case BackendCapabilitiesCapabilitiesWebTestSessionProfiles:
 		return true
@@ -6507,6 +6510,24 @@ func (e TestRunResult) Valid() bool {
 	case TestRunResultRunning:
 		return true
 	case TestRunResultUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebAccessibilitySettingsAppearance.
+const (
+	WebAccessibilitySettingsAppearanceDark  WebAccessibilitySettingsAppearance = "dark"
+	WebAccessibilitySettingsAppearanceLight WebAccessibilitySettingsAppearance = "light"
+)
+
+// Valid indicates whether the value is a known member of the WebAccessibilitySettingsAppearance enum.
+func (e WebAccessibilitySettingsAppearance) Valid() bool {
+	switch e {
+	case WebAccessibilitySettingsAppearanceDark:
+		return true
+	case WebAccessibilitySettingsAppearanceLight:
 		return true
 	default:
 		return false
@@ -17073,6 +17094,21 @@ type Viewport struct {
 	Width  *int `json:"width,omitempty"`
 }
 
+// WebAccessibilitySettings Accessibility settings a Chrome Web session emulates.
+//
+// A null appearance and reduce_motion false leave the browser's own
+// preference. Zoom works like browser zoom: the page lays out at the viewport
+// divided by zoom_percent / 100 at that many times the device scale, so the
+// captured surface keeps its size.
+type WebAccessibilitySettings struct {
+	Appearance   *WebAccessibilitySettingsAppearance `json:"appearance,omitempty"`
+	ReduceMotion *bool                               `json:"reduce_motion,omitempty"`
+	ZoomPercent  *int                                `json:"zoom_percent,omitempty"`
+}
+
+// WebAccessibilitySettingsAppearance defines model for WebAccessibilitySettings.Appearance.
+type WebAccessibilitySettingsAppearance string
+
 // WebBuildMetadata defines model for WebBuildMetadata.
 type WebBuildMetadata struct {
 	Artifact  *string      `json:"artifact,omitempty"`
@@ -17107,6 +17143,13 @@ type WebExternalBuildRequest struct {
 
 // WebSessionOptions defines model for WebSessionOptions.
 type WebSessionOptions struct {
+	// Accessibility Accessibility settings a Chrome Web session emulates.
+	//
+	// A null appearance and reduce_motion false leave the browser's own
+	// preference. Zoom works like browser zoom: the page lays out at the viewport
+	// divided by zoom_percent / 100 at that many times the device scale, so the
+	// captured surface keeps its size.
+	Accessibility *WebAccessibilitySettings                  `json:"accessibility,omitempty"`
 	Browser       *CognisimSchemasSchemasWebSchemaWebBrowser `json:"browser,omitempty"`
 	SecretEnvVars *map[string]string                         `json:"secret_env_vars,omitempty"`
 
