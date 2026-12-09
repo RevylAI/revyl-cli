@@ -1,0 +1,65 @@
+package api
+
+type DeviceAccessibilityAudit struct {
+	Status                string                            `json:"status"`
+	NotAuditedReason      *string                           `json:"not_audited_reason"`
+	NotAuditedDetail      *string                           `json:"not_audited_detail"`
+	Platform              string                            `json:"platform"`
+	ScreenKey             *string                           `json:"screen_key"`
+	ScreenName            *string                           `json:"screen_name"`
+	Engine                DeviceAccessibilityEngine         `json:"engine"`
+	NodeCount             *int                              `json:"node_count"`
+	TreeCoverageRatio     *float64                          `json:"tree_coverage_ratio"`
+	CaptureMs             *int                              `json:"capture_ms"`
+	EvaluateMs            *int                              `json:"evaluate_ms"`
+	ScreenshotScaleFactor *float64                          `json:"screenshot_scale_factor"`
+	OmittedFindingCount   int                               `json:"omitted_finding_count"`
+	Findings              []DeviceAccessibilityFinding      `json:"findings"`
+	SkippedRules          []DeviceAccessibilityAuditSkipped `json:"skipped_rules"`
+}
+
+type DeviceAccessibilityEngine struct {
+	Source  string `json:"source"`
+	Version string `json:"version"`
+}
+
+type DeviceAccessibilityFinding struct {
+	ID               string                           `json:"id"`
+	Rule             string                           `json:"rule"`
+	Category         string                           `json:"category"`
+	WCAG             []string                         `json:"wcag"`
+	Level            string                           `json:"level"`
+	Severity         string                           `json:"severity"`
+	PlatformSeverity *string                          `json:"platform_severity"`
+	Element          DeviceAccessibilityAuditElement  `json:"element"`
+	Measured         []DeviceAccessibilityMeasurement `json:"measured"`
+	Suggestion       *string                          `json:"suggestion"`
+	HelpURL          *string                          `json:"help_url"`
+}
+
+type DeviceAccessibilityAuditElement struct {
+	Identifier    *string                   `json:"identifier"`
+	HierarchyPath *string                   `json:"hierarchy_path"`
+	Label         *string                   `json:"label"`
+	Type          *string                   `json:"type"`
+	VisualFrame   *DeviceAccessibilityFrame `json:"visual_frame"`
+	TouchFrame    *DeviceAccessibilityFrame `json:"touch_frame"`
+}
+
+type DeviceAccessibilityFrame struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+type DeviceAccessibilityMeasurement struct {
+	Metric   string  `json:"metric"`
+	Measured float64 `json:"measured"`
+	Required float64 `json:"required"`
+}
+
+type DeviceAccessibilityAuditSkipped struct {
+	Rule   string `json:"rule"`
+	Reason string `json:"reason"`
+}

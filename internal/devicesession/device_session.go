@@ -4008,7 +4008,7 @@ func CheckDeviceActionPlatform(session *DeviceSession, action string) error {
 		return nil
 	}
 	switch action {
-	case "hierarchy", "code_execution", "code-execution", "pinch", "shake", "install", "install_async", "launch", "relaunch", "home", "go_home", "go-home", "kill_app", "kill-app", "open-app", "set_location", "push_notification", "push", "performance_metrics", "performance", "perf", "device-state", "state", "device_state", "download_file", "download-file", "start_screen_recording", "stop_screen_recording":
+	case "hierarchy", "code_execution", "code-execution", "pinch", "shake", "install", "install_async", "launch", "relaunch", "home", "go_home", "go-home", "kill_app", "kill-app", "open-app", "set_location", "push_notification", "push", "performance_metrics", "performance", "perf", "device-state", "state", "device_state", "download_file", "download-file", "start_screen_recording", "stop_screen_recording", "accessibility_audit":
 		return &api.APIError{StatusCode: http.StatusNotImplemented, Code: "not_available_on_platform", Message: fmt.Sprintf("%s is not available on platform web", action)}
 	}
 	if action != "set_accessibility_settings" && (strings.HasPrefix(action, "set-") || strings.HasPrefix(action, "set_") || strings.HasPrefix(action, "device_state/")) {

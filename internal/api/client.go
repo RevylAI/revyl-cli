@@ -5604,7 +5604,7 @@ func proxyWorkerMethodForAction(action string) string {
 		base = action[:idx]
 	}
 	switch base {
-	case "screenshot", "health", "device_info", "step_status", "install_status", "hierarchy", "performance_metrics", "network_requests", "device_logs", "logs", "requests", "page_logs", "tabs", "accessibility_settings":
+	case "screenshot", "health", "device_info", "step_status", "install_status", "hierarchy", "performance_metrics", "network_requests", "device_logs", "logs", "requests", "page_logs", "tabs", "accessibility_settings", "accessibility_audit":
 		return http.MethodGet
 	default:
 		return http.MethodPost

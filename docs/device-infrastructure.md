@@ -684,6 +684,53 @@ does not read the page back. `a11y reset` returns the settings to the defaults
 and the session to its start viewport. Safari Web sessions refuse the `a11y`
 commands.
 
+`revyl device audit --a11y` audits the screen a running session shows now.
+The device's accessibility rules run on the screen's accessibility tree and
+its pixels; the audit taps nothing and changes nothing:
+
+```bash
+revyl device audit --a11y --session-id "$SESSION_ID" --json
+revyl device audit --a11y --min-target-size 24 --warn-target-size 48 --session-id "$SESSION_ID"
+```
+
+Each finding in `findings` names its `rule`, its `rule_source` (the engine that
+applied it), its `wcag` criteria, `level` (`A`, `AA` or
+`best-practice`), `severity` (`critical`, `serious`, `moderate` or `minor`),
+the `element` with its `visual_frame` in logical units (points on iOS, dp on
+Android), `measured` values (a `metric` of `contrast_ratio`, `target_width` or
+`target_height` with its `measured` and `required` value) and a `suggestion`.
+Its `category` (`missing_label`, `target_size`, `contrast`, `duplicate_label`
+or `missing_trait`) is the same on both platforms, whatever the engine names the
+rule. Its `id` is the same for the same rule on the same element of the same
+screen across audits, whatever the label text, position or accessibility
+settings: it hashes the platform, the rule, the audit's `screen_key` and the
+element's `key`. The `screen_key` comes from the screen's developer
+identifiers (accessibility identifiers on iOS, resource IDs on Android), or its
+structure when it has fewer than two, and the element's `key` from its
+identifier or its path from the nearest identified ancestor, with the cells of
+a repeating list sharing one key. Generated parts of identifiers, such as
+record numbers, are ignored. `identity_recipe` names the recipe and version
+that derived them; compare ids only within one recipe.
+
+Touch targets under `--min-target-size` (24 by default) fail unless WCAG
+2.5.8's spacing exception applies. Targets under `--warn-target-size` (the
+device's default unless set; `0` turns it off) are a `minor` warning at level
+`best-practice` that cites no WCAG criterion, and the human summary counts
+`best-practice` findings apart from the WCAG findings. Target sizes are the
+elements' accessibility frames, which can be smaller than the area that
+responds to touch, which is why the larger size is only a warning. Rules a
+screen cannot support, which neither pass nor fail, are listed in
+`skipped_rules`.
+
+`status` is `audited` or `not_audited`. A screen whose tree exposes too few
+elements, or covers too little of the screen, to support the rules, such as an
+app drawing into a canvas, is `not_audited` with a `not_audited_reason` and
+`not_audited_detail`, and `findings` is `[]`: that is not a clean result. A
+large unlabelled element with nothing described inside it, such as a
+full-screen map, counts as uncovered. A device without an audit, such as a
+physical device, and Web sessions refuse the audit, and a session whose worker
+predates it refuses with an error that says to start a new session.
+
 For supported foldable devices, see [live fold-state control](https://docs.revyl.com/reference/cli#live-fold-state).
 
 ### Reach your machine from a phone session
