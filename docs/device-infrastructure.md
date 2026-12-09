@@ -746,6 +746,23 @@ full-screen map, counts as uncovered. A device without an audit, such as a
 physical device, and Web sessions refuse the audit, and a session whose worker
 predates it refuses with an error that says to start a new session.
 
+On an Android emulator, Google's Accessibility Test Framework (ATF) runs its
+checks on the emulator's active window and a screenshot through Revyl's
+auditor app, which the first audit on an emulator installs. `rule` names the
+ATF check (`SpeakableTextPresentCheck`, `TouchTargetSizeCheck`,
+`TextContrastCheck` or `DuplicateSpeakableTextCheck`), `rule_source` is `atf`,
+`platform_severity` keeps ATF's own `ERROR` or `WARNING`, and `help_url` links
+the check's help page. Sizes and frames are in dp: touch targets under
+`--min-target-size` (24 by default) fail unless WCAG 2.5.8's spacing exception
+applies, and under `--warn-target-size` (48 by default on Android) are a
+`minor` warning. Android measures the area that responds to touch, including a
+touch delegate, and reports it as the element's `touch_frame`. A screen that
+does not settle, a foreground app that changes during the audit, or a tree that
+covers too little of the screen, such as a Flutter or game canvas, is
+`not_audited`; so is a screen another UI Automation client such as Appium or
+Maestro holds (`preempted`), which the audit leaves alone. Physical Android
+phones refuse the audit.
+
 For supported foldable devices, see [live fold-state control](https://docs.revyl.com/reference/cli#live-fold-state).
 
 ### Reach your machine from a phone session
