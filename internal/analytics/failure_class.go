@@ -114,7 +114,7 @@ func classifyFailure(err error, completion CommandCompletion) FailureClass {
 	var apiErr *api.APIError
 	if errors.As(err, &apiErr) {
 		switch status := apiErr.StatusCode; {
-		case apiErr.Code == "edge_blocked":
+		case apiErr.IsEdgeBlocked():
 			return FailureClassNetwork
 		case status == http.StatusUnauthorized || status == http.StatusForbidden:
 			return FailureClassAuth

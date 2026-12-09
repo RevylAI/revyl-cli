@@ -174,6 +174,9 @@ func gitlabRequestError(err error, command string) error {
 	if !errors.As(err, &apiErr) {
 		return fmt.Errorf("Revyl could not complete the GitLab request; retry %s", command)
 	}
+	if apiErr.IsEdgeBlocked() {
+		return err
+	}
 	code := apiErr.Code
 	if code == "" {
 		code = apiErr.DetailString("code")
@@ -304,7 +307,7 @@ func collectGitlabStatus(cmd *cobra.Command, client *api.Client) (gitlabStatusRe
 	_, err = client.ListRepositoryProjects(cmd.Context(), api.RepositoryProjectCatalogQuery{Provider: api.RepositoryProjectCatalogQueryProviderGitlab, InstanceUrl: repository.InstanceURL, Namespace: repository.Namespace, RepositoryName: repository.Name})
 	if err != nil {
 		var apiErr *api.APIError
-		if errors.As(err, &apiErr) && (apiErr.StatusCode == 403 || apiErr.StatusCode == 404) {
+		if errors.As(err, &apiErr) && (apiErr.StatusCode == 403 || apiErr.StatusCode == 404) && !apiErr.IsEdgeBlocked() {
 			report.NextAction = "grant the automation account Developer access to this GitLab repository"
 			return report, nil
 		}

@@ -772,6 +772,9 @@ func runWorkflowConfigSet(cmd *cobra.Command, args []string) error {
 
 func workflowConfigActionError(action string, err error) error {
 	var apiErr *api.APIError
+	if errors.As(err, &apiErr) && apiErr.IsEdgeBlocked() {
+		return err
+	}
 	if errors.As(err, &apiErr) {
 		switch apiErr.StatusCode {
 		case http.StatusForbidden:

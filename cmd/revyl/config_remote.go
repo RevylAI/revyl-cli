@@ -624,7 +624,7 @@ func actionableCursorProofAuthorizationError(err error, local *config.ProjectCon
 	authStatus := cliRecoveryCommand("auth", "status")
 	doctor := cliRecoveryCommand("doctor")
 	var apiErr *api.APIError
-	if !errors.As(err, &apiErr) {
+	if !errors.As(err, &apiErr) || apiErr.IsEdgeBlocked() {
 		return err
 	}
 	switch apiErr.Code {
@@ -704,6 +704,9 @@ func actionableProjectConfigurationAPIError(
 			return err
 		}
 		return fmt.Errorf("Revyl could not complete the repository-bound configuration request: %v; retry %q, then run %q if it still fails", err, retryCommand, doctor)
+	}
+	if apiErr.IsEdgeBlocked() {
+		return err
 	}
 	switch apiErr.Code {
 	case "project_removed":

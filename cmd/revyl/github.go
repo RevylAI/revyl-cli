@@ -526,6 +526,9 @@ func terminalGithubInstallationPollingError(err error) error {
 
 func actionableGithubStatusError(err error, retryCommand string) error {
 	var apiErr *api.APIError
+	if errors.As(err, &apiErr) && apiErr.IsEdgeBlocked() {
+		return err
+	}
 	if errors.As(err, &apiErr) {
 		switch apiErr.StatusCode {
 		case 401:

@@ -229,7 +229,7 @@ argv or shell history.`,
 
 func atlasMemberWriteError(action string, err error) error {
 	var apiErr *api.APIError
-	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden {
+	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden && !apiErr.IsEdgeBlocked() {
 		return fmt.Errorf("atlas %s requires a Member, Admin or Owner role in this organization: %w", action, err)
 	}
 	return err

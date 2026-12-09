@@ -380,6 +380,11 @@ func (e *APIError) DetailBool(key string) bool {
 
 const EdgeBlockedCode = "edge_blocked"
 
+// IsEdgeBlocked reports whether Revyl's edge refused the request before the API saw it.
+func (e *APIError) IsEdgeBlocked() bool {
+	return e != nil && e.Code == EdgeBlockedCode
+}
+
 var cfRayPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 // edgeBlockedError returns an edge_blocked error for an HTML 403 that

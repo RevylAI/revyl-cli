@@ -262,6 +262,9 @@ func (r *Resolver) getTestStatus(ctx context.Context, name string) (*TestSyncSta
 }
 
 func applyRemoteLookupError(status *TestSyncStatus, apiErr *api.APIError) bool {
+	if apiErr.IsEdgeBlocked() {
+		return false
+	}
 	switch apiErr.StatusCode {
 	case 404:
 		status.LinkIssue = RemoteLinkIssueMissing

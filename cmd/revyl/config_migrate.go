@@ -68,6 +68,7 @@ type preparedLocalConfigMigration struct {
 	Omissions                     []config.LegacyConfigOmission
 	LegacyAppIDsByPlatformAndName map[string]map[string]string
 	LegacyWorkflowIDsByName       map[string]string
+	CatalogEdgeBlock              *api.APIError
 }
 
 type configMigrationIdentitySource string
@@ -75,9 +76,12 @@ type configMigrationIdentitySource string
 type configMigrationWorkflowError struct {
 	code    string
 	message string
+	cause   error
 }
 
 func (e *configMigrationWorkflowError) Error() string { return e.message }
+
+func (e *configMigrationWorkflowError) Unwrap() error { return e.cause }
 
 type configMigrationAppError struct {
 	code    string
@@ -103,6 +107,7 @@ const (
 	configMigrationIdentityCatalogLimit        configMigrationIdentitySource = "local_catalog_limit_exceeded"
 	configMigrationIdentityProviderUnavailable configMigrationIdentitySource = "local_repository_provider_unavailable"
 	configMigrationIdentityCatalogAmbiguous    configMigrationIdentitySource = "local_catalog_ambiguous"
+	configMigrationIdentityCatalogEdgeBlocked  configMigrationIdentitySource = "local_catalog_edge_blocked"
 	configMigrationIdentityRemoteExact         configMigrationIdentitySource = "remote_exact"
 	configMigrationIdentityRemoteExplicit      configMigrationIdentitySource = "remote_explicit"
 )
@@ -288,6 +293,9 @@ func runConfigMigrate(cmd *cobra.Command, options configMigrateOptions) error {
 		return err
 	}
 	reconciliation := inspectConfigMigrationReconciliation(cmd, result, identitySource)
+	if !jsonOutput && reconciliation.Outcome == "edge_blocked" {
+		ui.PrintWarning("%s", reconciliation.Explanation)
+	}
 
 	if options.check {
 		recordConfigMigrationOutcome(
@@ -596,8 +604,8 @@ func resolveConfigMigrationWorkflowLookups(
 	token, err := readActiveConfigToken()
 	if err != nil || strings.TrimSpace(token) == "" {
 		return nil, nil, &configMigrationWorkflowError{
-			"workflow_authentication_required",
-			fmt.Sprintf("legacy PR workflow names require authentication; run %q, then retry %q", cliRecoveryCommand("auth", "login"), cliRecoveryCommand("config", "migrate")),
+			code:    "workflow_authentication_required",
+			message: fmt.Sprintf("legacy PR workflow names require authentication; run %q, then retry %q", cliRecoveryCommand("auth", "login"), cliRecoveryCommand("config", "migrate")),
 		}
 	}
 	names := make([]string, 0, len(required.Lookups))
@@ -607,7 +615,7 @@ func resolveConfigMigrationWorkflowLookups(
 	resolutions, issues, err := workflowref.ResolveExactNamesBestEffort(cmd.Context(), newConfigMigrationWorkflowClient(cmd, token), names)
 	if err != nil {
 		var apiError *api.APIError
-		if errors.As(err, &apiError) {
+		if errors.As(err, &apiError) && !apiError.IsEdgeBlocked() {
 			switch apiError.StatusCode {
 			case 401:
 				return nil, nil, &configMigrationWorkflowError{
@@ -634,7 +642,10 @@ func resolveConfigMigrationWorkflowLookups(
 		if errors.As(err, &resolutionError) {
 			code = "workflow_" + string(resolutionError.Kind)
 		}
-		return nil, nil, &configMigrationWorkflowError{code: code, message: err.Error()}
+		if errors.As(err, &apiError) && apiError.IsEdgeBlocked() {
+			code = "workflow_edge_blocked"
+		}
+		return nil, nil, &configMigrationWorkflowError{code: code, message: err.Error(), cause: err}
 	}
 	resolved := make(map[string]string, len(resolutions))
 	for name, resolution := range resolutions {
@@ -699,6 +710,10 @@ func appendWorkflowLookupMigrationChange(
 		case "workflow_access_denied":
 			message = fmt.Sprintf("legacy workflow names could not be resolved because the active account cannot access this organization's workflow catalog and were omitted; run %q, ask an organization admin for access if needed, then retry %q before applying the migration to preserve them; if already applied, restore the reported migration backup first", cliRecoveryCommand("auth", "status"), cliRecoveryCommand("config", "migrate"))
 		}
+	}
+	var apiError *api.APIError
+	if errors.As(err, &apiError) && apiError.IsEdgeBlocked() {
+		message = "legacy workflow names could not be resolved and were omitted. " + apiError.Error()
 	}
 	changes = append(changes, config.LegacyConfigOmission{
 		Code:        code,
@@ -773,6 +788,9 @@ func inspectConfigMigrationReconciliation(
 			NextAction:  "retry_config_validate_when_connected",
 			Explanation: fmt.Sprintf("Canonical project lookup was unavailable. The migration remains local; retry %q when Revyl is reachable before publishing, or deliberately remain local.", configValidate),
 		}
+	}
+	if identitySource == configMigrationIdentityCatalogEdgeBlocked {
+		return configMigrationEdgeBlockedReconciliation("skipped", "Canonical project lookup", result.CatalogEdgeBlock)
 	}
 	if identitySource == configMigrationIdentityCatalogAuthRequired {
 		return configMigrationReconciliation{
@@ -944,6 +962,11 @@ func resolveConfigMigrationProjectIdentity(
 		},
 	)
 	if err != nil {
+		var apiError *api.APIError
+		if errors.As(err, &apiError) && apiError.IsEdgeBlocked() {
+			result.CatalogEdgeBlock = apiError
+			return configMigrationIdentityCatalogEdgeBlocked, nil
+		}
 		return configMigrationCatalogErrorSource(err), nil
 	}
 	if catalog == nil ||
@@ -1065,7 +1088,7 @@ func configMigrationCatalogErrorSource(err error) configMigrationIdentitySource 
 	switch {
 	case apiError.StatusCode == 401:
 		return configMigrationIdentityCatalogAuthRequired
-	case apiError.StatusCode == 403:
+	case apiError.StatusCode == 403 && !apiError.IsEdgeBlocked():
 		return configMigrationIdentityCatalogAccessDenied
 	case apiError.Code == "repository_projects_limit_exceeded":
 		return configMigrationIdentityCatalogLimit
@@ -1082,6 +1105,9 @@ func configMigrationValidationFailure(err error, configValidate string) (configM
 	var apiError *api.APIError
 	if !errors.As(err, &apiError) {
 		return configMigrationReconciliation{}, false
+	}
+	if apiError.IsEdgeBlocked() {
+		return configMigrationEdgeBlockedReconciliation("failed", "Canonical comparison", apiError), true
 	}
 	switch apiError.Code {
 	case "referenced_workflow_not_available",
@@ -1108,6 +1134,15 @@ func configMigrationValidationFailure(err error, configValidate string) (configM
 		return configMigrationReferenceValidationFailure(apiError, configValidate), true
 	default:
 		return configMigrationReconciliation{}, false
+	}
+}
+
+func configMigrationEdgeBlockedReconciliation(status, step string, edgeBlock *api.APIError) configMigrationReconciliation {
+	return configMigrationReconciliation{
+		Status:      status,
+		Outcome:     "edge_blocked",
+		NextAction:  "send_ray_id_to_support",
+		Explanation: fmt.Sprintf("%s did not run because the request was blocked at Revyl's edge; the migration remains local. %s", step, edgeBlock.Error()),
 	}
 }
 
@@ -1191,6 +1226,7 @@ func configMigrationIdentityProperties(
 		analyticsSource = configMigrationIdentityRepositoryBlocked
 	case configMigrationIdentityCatalogAuthRequired,
 		configMigrationIdentityCatalogAccessDenied,
+		configMigrationIdentityCatalogEdgeBlocked,
 		configMigrationIdentityCatalogLimit,
 		configMigrationIdentityProviderUnavailable:
 		analyticsSource = configMigrationIdentityCatalogUnavailable

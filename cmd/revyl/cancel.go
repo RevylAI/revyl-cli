@@ -53,7 +53,7 @@ func runCancelTest(cmd *cobra.Command, args []string) error {
 				ui.PrintInfo("Make sure you're using the correct task ID")
 				return fmt.Errorf("test execution not found")
 			}
-			if apiErr.StatusCode == 403 {
+			if apiErr.StatusCode == 403 && !apiErr.IsEdgeBlocked() {
 				ui.PrintError("Permission denied")
 				ui.PrintInfo("You can only cancel tests in your organization")
 				return fmt.Errorf("permission denied")
@@ -138,7 +138,7 @@ func runCancelWorkflow(cmd *cobra.Command, args []string) error {
 				ui.PrintInfo("Make sure you're using the correct task ID")
 				return fmt.Errorf("workflow execution not found")
 			}
-			if apiErr.StatusCode == 403 {
+			if apiErr.StatusCode == 403 && !apiErr.IsEdgeBlocked() {
 				ui.PrintError("Permission denied")
 				ui.PrintInfo("You can only cancel workflows in your organization")
 				return fmt.Errorf("permission denied")
@@ -209,7 +209,7 @@ func runCancelBuild(cmd *cobra.Command, args []string) error {
 
 	if err := client.CancelRemoteBuild(ctx, buildJobID); err != nil {
 		var apiErr *api.APIError
-		if errors.As(err, &apiErr) {
+		if errors.As(err, &apiErr) && !apiErr.IsEdgeBlocked() {
 			switch apiErr.StatusCode {
 			case 404:
 				ui.PrintError("Remote build not found: %s", buildJobID)

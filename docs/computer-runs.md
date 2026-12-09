@@ -66,10 +66,11 @@ Process commands carry only run-owned handles, limits and timeouts, not command
 text. Exec's optional working directory and environment travel the same way, as
 `cwd_b64` and a map of names to encoded values in `env_b64`.
 
-An HTTP 403 response with `text/html`, a nonempty `cf-ray` header, and a body
-that is not valid JSON is reported as `edge_blocked`, not an authentication
-failure. Contact Revyl support to review the edge security
-rule; signing in again does not resolve that block. The CLI does not retry the
+For every CLI command, an HTTP 403 response with `text/html`, a nonempty
+`cf-ray` header, and a body that is not valid JSON is reported as
+`edge_blocked`, not an authentication, access or configuration failure.
+Contact Revyl support to review the edge security rule; signing in again does
+not resolve that block. The CLI does not retry the
 operation automatically. Structured API refusals such as `forbidden` keep their
 existing meaning.
 

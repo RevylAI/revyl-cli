@@ -112,7 +112,7 @@ func runDeleteTest(cmd *cobra.Command, args []string) error {
 					if !jsonOutput {
 						ui.PrintWarning("Test not found on remote (may already be deleted)")
 					}
-				} else if apiErr.StatusCode == 403 {
+				} else if apiErr.StatusCode == 403 && !apiErr.IsEdgeBlocked() {
 					ui.PrintError("Permission denied")
 					return fmt.Errorf("not authorized to delete this test")
 				} else {
@@ -212,7 +212,7 @@ func runDeleteWorkflow(cmd *cobra.Command, args []string) error {
 				if !jsonOutput {
 					ui.PrintWarning("Workflow not found on remote (may already be deleted)")
 				}
-			} else if apiErr.StatusCode == 403 {
+			} else if apiErr.StatusCode == 403 && !apiErr.IsEdgeBlocked() {
 				ui.PrintError("Permission denied")
 				return fmt.Errorf("not authorized to delete this workflow")
 			} else {
