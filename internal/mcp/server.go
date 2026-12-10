@@ -26,6 +26,7 @@ import (
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devloop"
+	"github.com/revyl/cli/internal/diagnosticsmode"
 	"github.com/revyl/cli/internal/execution"
 	"github.com/revyl/cli/internal/hotreload"
 	_ "github.com/revyl/cli/internal/hotreload/providers"
@@ -751,6 +752,7 @@ type RunTestInput struct {
 	LaunchArgSets              []string `json:"launch_arg_sets,omitempty" jsonschema:"Stored iOS argument-set names or IDs."`
 	LaunchArguments            []string `json:"launch_arguments,omitempty" jsonschema:"Inline non-secret iOS app argument tokens in exact order."`
 	DisableInheritedLaunchVars bool     `json:"disable_inherited_launch_vars,omitempty" jsonschema:"Ignore REVYL_INHERITED_LAUNCH_ENV_VAR_IDS entirely; explicit launch_vars still apply."`
+	DiagnosticsMode            string   `json:"diagnostics_mode,omitempty" jsonschema:"fast or standard: how much the run captures beyond its result. fast starts sooner and does not capture hardware metrics (CPU %, FPS, App RSS, App VSS, System Mem %, memory-warning and app-termination markers), network traffic, app data state (per-step UserDefaults and SQLite changes) or runtime diagnostics (ThreadSanitizer, AddressSanitizer, UndefinedBehaviorSanitizer, Main Thread Checker); it keeps the video, step timeline and device logs, and reading a finished fast run's performance, network or state returns an error saying it was not captured in fast mode. iOS simulators only for now; other devices use standard. Omit for standard."`
 	FromCheckout               *bool    `json:"from_checkout,omitempty" jsonschema:"Run the project checkout's test, module and script files, uncommitted changes included, instead of the files in Git or the saved copies. Omitted, it follows run_test_definitions_from_git in the project's .revyl/config.yaml, as revyl test run does; false runs without the checkout's files"`
 }
 
@@ -780,6 +782,7 @@ type RunTestOutput struct {
 	TestDefinitionMissingGitBranchName string                           `json:"test_definition_missing_git_branch_name,omitempty"`
 	TestDefinitionSummary              string                           `json:"test_definition_summary,omitempty"`
 	TestDefinitionWarnings             []string                         `json:"test_definition_warnings,omitempty"`
+	Warnings                           []string                         `json:"warnings,omitempty" jsonschema:"Things to tell the person, such as a diagnostics_mode the platform or backend does not honor"`
 	NextSteps                          []devicesession.NextStep         `json:"next_steps,omitempty"`
 
 	BillingURL      string                     `json:"billing_url,omitempty" jsonschema:"Billing link for a refused start. Stop and show the person the error and this link; when billing_action is add_card, recommend upgrading to Pro. Never retry in a loop or add a card yourself."`
@@ -890,9 +893,16 @@ func (s *Server) handleRunTest(ctx context.Context, req *mcp.CallToolRequest, in
 		params.GitBranchName = checkoutUpload.GitBranchName
 	}
 
-	result, err := execution.RunTest(ctx, s.apiClient.GetAPIKey(), nil, params)
+	diagnosticsMode, err := diagnosticsmode.Parse(input.DiagnosticsMode)
 	if err != nil {
 		return nil, RunTestOutput{Success: false, ErrorMessage: err.Error()}, nil
+	}
+	var warnings []string
+	params.DiagnosticsMode = diagnosticsMode
+	params.OnWarning = func(warning string) { warnings = append(warnings, warning) }
+	result, err := execution.RunTest(ctx, s.apiClient.GetAPIKey(), nil, params)
+	if err != nil {
+		return nil, RunTestOutput{Success: false, ErrorMessage: err.Error(), Warnings: warnings}, nil
 	}
 
 	out := RunTestOutput{
@@ -915,6 +925,7 @@ func (s *Server) handleRunTest(ctx context.Context, req *mcp.CallToolRequest, in
 		TestDefinitionGitBranchName:        result.TestDefinitionGitBranchName,
 		TestDefinitionGitCommitSHA:         result.TestDefinitionGitCommitSHA,
 		TestDefinitionMissingGitBranchName: result.TestDefinitionMissingGitBranchName,
+		Warnings:                           warnings,
 	}
 	if result.TestDefinitionSource != "" {
 		testCountByFallbackReason := map[api.TestDefinitionFallbackReason]int{}

@@ -14,6 +14,7 @@ import (
 	"github.com/revyl/cli/internal/billingstatus"
 	"github.com/revyl/cli/internal/config"
 	startdevice "github.com/revyl/cli/internal/device"
+	"github.com/revyl/cli/internal/diagnosticsmode"
 	"github.com/revyl/cli/internal/launcharguments"
 	"github.com/revyl/cli/internal/launchvars"
 	"github.com/revyl/cli/internal/sse"
@@ -69,6 +70,12 @@ type RunTestParams struct {
 	// the backend uses the test's stored run_config; when set it overrides
 	// for this run only.
 	FailFast *bool
+	// DiagnosticsMode picks how much the run captures: fast or standard.
+	// Empty leaves diagnostics_mode out of the request.
+	DiagnosticsMode api.DiagnosticsMode
+	// OnWarning, when set, receives advisory warnings about the request, such
+	// as a diagnostics mode a backend ignores.
+	OnWarning func(string)
 	// LaunchEnvVars are inline launch environment variables (KEY=VALUE) applied
 	// to the app's launch environment for this run. Merged over org launch
 	// variables attached to the test; inline values take precedence.
@@ -194,7 +201,7 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 		VariableOverrides:   params.VariableOverrides,
 		TestDefinitionFiles: params.TestDefinitionFiles,
 	}
-	if params.HasLocation || params.Orientation != "" || params.FailFast != nil {
+	if params.HasLocation || params.Orientation != "" || params.FailFast != nil || params.DiagnosticsMode != "" {
 		runCfg := &api.CLIRunConfig{}
 		if params.HasLocation || params.Orientation != "" {
 			execMode := &api.CLIExecutionMode{}
@@ -212,7 +219,16 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 		if params.FailFast != nil {
 			runCfg.FailFast = params.FailFast
 		}
+		if params.DiagnosticsMode != "" {
+			mode := params.DiagnosticsMode
+			runCfg.DiagnosticsMode = &mode
+		}
 		req.RunConfig = runCfg
+	}
+	if params.DiagnosticsMode == api.DiagnosticsModeFast && params.OnWarning != nil {
+		for _, warning := range diagnosticsmode.Warnings(ctx, client, params.DiagnosticsMode) {
+			params.OnWarning(warning)
+		}
 	}
 	resp, err := client.ExecuteTest(ctx, req)
 	if err != nil {

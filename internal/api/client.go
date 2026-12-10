@@ -887,8 +887,9 @@ func parseResponseWithRaw(resp *http.Response, target interface{}) (json.RawMess
 }
 
 type CLIRunConfig struct {
-	ExecutionMode *CLIExecutionMode `json:"execution_mode,omitempty"`
-	FailFast      *bool             `json:"fail_fast,omitempty"`
+	ExecutionMode   *CLIExecutionMode `json:"execution_mode,omitempty"`
+	FailFast        *bool             `json:"fail_fast,omitempty"`
+	DiagnosticsMode *DiagnosticsMode  `json:"diagnostics_mode,omitempty"`
 }
 
 type CLIExecutionMode struct {
@@ -3937,6 +3938,8 @@ type DeviceRunConfig struct {
 	TimeoutSeconds int `json:"timeout_seconds,omitempty"`
 
 	ExecutionMode *DeviceExecutionModeConfig `json:"execution_mode,omitempty"`
+
+	DiagnosticsMode *DiagnosticsMode `json:"diagnostics_mode,omitempty"`
 }
 
 type DeviceExecutionModeConfig struct {

@@ -1876,6 +1876,7 @@ type devSessionProgressHooks struct {
 	startSpinner func(message string)
 	stopSpinner  func()
 	printInfo    func(format string, args ...interface{})
+	printWarning func(format string, args ...interface{})
 }
 
 type devSessionStartResult struct {
@@ -1889,6 +1890,7 @@ func defaultDevSessionProgressHooks() devSessionProgressHooks {
 		startSpinner: ui.StartSpinner,
 		stopSpinner:  ui.StopSpinner,
 		printInfo:    ui.PrintInfo,
+		printWarning: ui.PrintWarning,
 	}
 }
 
@@ -1914,6 +1916,9 @@ func startDevSessionWithProgress(
 		if hooks.printInfo != nil {
 			resolvedHooks.printInfo = hooks.printInfo
 		}
+		if hooks.printWarning != nil {
+			resolvedHooks.printWarning = hooks.printWarning
+		}
 	}
 
 	if hintEvery <= 0 {
@@ -1930,6 +1935,13 @@ func startDevSessionWithProgress(
 			resolvedHooks.stopSpinner()
 			printQueueNotice(notice)
 			resolvedHooks.startSpinner("Waiting for a free device...")
+		}
+	}
+	if opts.OnWarning == nil && opts.DiagnosticsMode != "" {
+		opts.OnWarning = func(warning string) {
+			resolvedHooks.stopSpinner()
+			resolvedHooks.printWarning("%s", warning)
+			resolvedHooks.startSpinner(spinnerMessage)
 		}
 	}
 	resolvedHooks.startSpinner(spinnerMessage)

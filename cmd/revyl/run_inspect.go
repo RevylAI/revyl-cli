@@ -108,6 +108,9 @@ func runStateRun(cmd *cobra.Command, args []string) error {
 		if live.Live {
 			return liveNotYetAvailable("device state", taskID)
 		}
+		if report.SkippedByFastMode() {
+			return runinspect.NotCapturedInFastMode("device state")
+		}
 		return fmt.Errorf("no device state captured for this run")
 	}
 	if download {
@@ -458,6 +461,9 @@ func runNetworkRun(cmd *cobra.Command, args []string) error {
 		if live.Live {
 			return liveNotYetAvailable("network capture", taskID)
 		}
+		if report.SkippedByFastMode() {
+			return runinspect.NotCapturedInFastMode("network capture")
+		}
 		return fmt.Errorf("no network capture uploaded for this run")
 	}
 	if download {
@@ -681,6 +687,9 @@ func runPerfRun(cmd *cobra.Command, args []string) error {
 	if report.HardwareMetricsURL == "" {
 		if live.Live {
 			return liveNotYetAvailable("hardware metrics", taskID)
+		}
+		if report.SkippedByFastMode() {
+			return runinspect.NotCapturedInFastMode("hardware metrics")
 		}
 		return fmt.Errorf("no hardware metrics uploaded for this run")
 	}
@@ -996,6 +1005,9 @@ func printSummary(cmd *cobra.Command, s runinspect.Summary) error {
 	fmt.Fprintf(w, "  network:          %s\n", availableTag(a.NetworkRequestsAvailable))
 	fmt.Fprintf(w, "  hardware_metrics: %s\n", availableTag(a.HardwareMetricsAvailable))
 	fmt.Fprintf(w, "  perfetto_trace:   %s\n", availableTag(a.PerfettoTraceAvailable))
+	if a.NotCapturedReason != "" {
+		fmt.Fprintf(w, "  %s\n", a.NotCapturedReason)
+	}
 
 	if len(s.IdentityHighlights) > 0 {
 		fmt.Fprintln(w)

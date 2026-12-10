@@ -1908,6 +1908,7 @@ func (e AutomationUpdateRequestRunAsPrincipalKind) Valid() bool {
 // Defines values for BackendCapabilitiesCapabilities.
 const (
 	BackendCapabilitiesCapabilitiesDeviceLocalInference     BackendCapabilitiesCapabilities = "device_local_inference"
+	BackendCapabilitiesCapabilitiesDiagnosticsMode          BackendCapabilitiesCapabilities = "diagnostics_mode"
 	BackendCapabilitiesCapabilitiesHostedSessionProfiles    BackendCapabilitiesCapabilities = "hosted_session_profiles"
 	BackendCapabilitiesCapabilitiesSessionProfiles          BackendCapabilitiesCapabilities = "session_profiles"
 	BackendCapabilitiesCapabilitiesWebAccessibilitySettings BackendCapabilitiesCapabilities = "web_accessibility_settings"
@@ -1918,6 +1919,8 @@ const (
 func (e BackendCapabilitiesCapabilities) Valid() bool {
 	switch e {
 	case BackendCapabilitiesCapabilitiesDeviceLocalInference:
+		return true
+	case BackendCapabilitiesCapabilitiesDiagnosticsMode:
 		return true
 	case BackendCapabilitiesCapabilitiesHostedSessionProfiles:
 		return true
@@ -4848,6 +4851,24 @@ func (e DevinConnectionType) Valid() bool {
 	case DevinConnectionTypeOrganizationDefault:
 		return true
 	case DevinConnectionTypePersonal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiagnosticsMode.
+const (
+	DiagnosticsModeFast     DiagnosticsMode = "fast"
+	DiagnosticsModeStandard DiagnosticsMode = "standard"
+)
+
+// Valid indicates whether the value is a known member of the DiagnosticsMode enum.
+func (e DiagnosticsMode) Valid() bool {
+	switch e {
+	case DiagnosticsModeFast:
+		return true
+	case DiagnosticsModeStandard:
 		return true
 	default:
 		return false
@@ -12919,6 +12940,12 @@ type DevinProofHarness struct {
 	Kind string `json:"kind"`
 }
 
+// DiagnosticsMode How much a run captures beyond its result.
+//
+// - FAST: the recording and the minimum logs, to start sooner
+// - STANDARD: today's capture
+type DiagnosticsMode string
+
 // DiscountItem defines model for DiscountItem.
 type DiscountItem struct {
 	Code          *string `json:"code,omitempty"`
@@ -15389,21 +15416,27 @@ type ReportContextResponse struct {
 	//
 	// This schema is still actively used and stored in the reports.device_metadata
 	// column in the database.
-	DeviceMetadata        *DeviceMetadata `json:"device_metadata,omitempty"`
-	DeviceModel           *string         `json:"device_model,omitempty"`
-	DeviceScaleFactor     *float32        `json:"device_scale_factor,omitempty"`
-	DeviceStatePartial    *bool           `json:"device_state_partial,omitempty"`
-	DeviceStateUrl        *string         `json:"device_state_url,omitempty"`
-	DurationSeconds       *float32        `json:"duration_seconds,omitempty"`
-	EffectiveFailedSteps  *int            `json:"effective_failed_steps,omitempty"`
-	EffectivePassedSteps  *int            `json:"effective_passed_steps,omitempty"`
-	EffectivePendingSteps *int            `json:"effective_pending_steps,omitempty"`
-	EffectiveRunningSteps *int            `json:"effective_running_steps,omitempty"`
-	EffectiveWarningSteps *int            `json:"effective_warning_steps,omitempty"`
-	ErrorMessage          *string         `json:"error_message,omitempty"`
-	ErrorType             *string         `json:"error_type,omitempty"`
-	ExecutionId           *string         `json:"execution_id,omitempty"`
-	FailedSteps           *int            `json:"failed_steps,omitempty"`
+	DeviceMetadata     *DeviceMetadata `json:"device_metadata,omitempty"`
+	DeviceModel        *string         `json:"device_model,omitempty"`
+	DeviceScaleFactor  *float32        `json:"device_scale_factor,omitempty"`
+	DeviceStatePartial *bool           `json:"device_state_partial,omitempty"`
+	DeviceStateUrl     *string         `json:"device_state_url,omitempty"`
+
+	// DiagnosticsMode How much a run captures beyond its result.
+	//
+	// - FAST: the recording and the minimum logs, to start sooner
+	// - STANDARD: today's capture
+	DiagnosticsMode       *DiagnosticsMode `json:"diagnostics_mode,omitempty"`
+	DurationSeconds       *float32         `json:"duration_seconds,omitempty"`
+	EffectiveFailedSteps  *int             `json:"effective_failed_steps,omitempty"`
+	EffectivePassedSteps  *int             `json:"effective_passed_steps,omitempty"`
+	EffectivePendingSteps *int             `json:"effective_pending_steps,omitempty"`
+	EffectiveRunningSteps *int             `json:"effective_running_steps,omitempty"`
+	EffectiveWarningSteps *int             `json:"effective_warning_steps,omitempty"`
+	ErrorMessage          *string          `json:"error_message,omitempty"`
+	ErrorType             *string          `json:"error_type,omitempty"`
+	ExecutionId           *string          `json:"execution_id,omitempty"`
+	FailedSteps           *int             `json:"failed_steps,omitempty"`
 
 	// GitBranchIsRepositoryDefaultBranch Whether git_branch_name was its repository's default branch when the run started; null when the run couldn't check it.
 	GitBranchIsRepositoryDefaultBranch *bool   `json:"git_branch_is_repository_default_branch,omitempty"`
@@ -16797,6 +16830,12 @@ type TestRunConfig struct {
 	// - NONE: No cache fallback, fail if cached steps fail
 	// - FULL_RERUN: If cached run fails, rerun entire test without cache
 	CacheRetryMode *CacheRetryMode `json:"cache_retry_mode,omitempty"`
+
+	// DiagnosticsMode How much a run captures beyond its result.
+	//
+	// - FAST: the recording and the minimum logs, to start sooner
+	// - STANDARD: today's capture
+	DiagnosticsMode *DiagnosticsMode `json:"diagnostics_mode,omitempty"`
 
 	// DisableGrid Locate step targets on the full screenshot without the grid overlay
 	DisableGrid *bool `json:"disable_grid,omitempty"`

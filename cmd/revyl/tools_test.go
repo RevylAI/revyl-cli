@@ -712,3 +712,41 @@ func TestAtlasLaunchHelpSaysEveryORedValueCountsTowardTheCap(t *testing.T) {
 		t.Errorf("launch parameter does not explain the cap: %s", schema)
 	}
 }
+
+func TestTestRunToolSendsOnlyTheChosenDiagnosticsMode(t *testing.T) {
+	tool, err := findInvestigationTool(rootCmd, "tests.run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const testID = "00000000-0000-4000-8000-000000000001"
+	for _, tc := range []struct {
+		name  string
+		input map[string]any
+		want  []string
+		none  []string
+	}{
+		{name: "neither", input: map[string]any{}, none: []string{"--fast"}},
+		{name: "fast", input: map[string]any{"fast": true}, want: []string{"--fast=true"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.input["test_id"] = testID
+
+			args, err := tool.Arguments(tc.input)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			joined := strings.Join(args, " ")
+			for _, want := range tc.want {
+				if !strings.Contains(joined, want) {
+					t.Fatalf("args = %q, want %s", args, want)
+				}
+			}
+			for _, flag := range tc.none {
+				if strings.Contains(joined, flag) {
+					t.Fatalf("args = %q, want no %s", args, flag)
+				}
+			}
+		})
+	}
+}

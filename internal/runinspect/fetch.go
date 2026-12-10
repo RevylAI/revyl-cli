@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/revyl/cli/internal/api"
+	statusutil "github.com/revyl/cli/internal/status"
 )
 
 // Report is a thin facade over the backend's context-report response —
@@ -43,6 +44,31 @@ type Report struct {
 	NetworkRequestsPartial bool
 	HardwareMetricsPartial bool
 	RuntimeCheckerFindings []api.IOSRuntimeCheckerFindingSummary
+	// DiagnosticsMode is the run's non-standard capture level ("fast", on
+	// iOS only), or empty for standard and for backends that predate the
+	// field.
+	DiagnosticsMode string
+	SessionStatus   string
+}
+
+// SkippedByFastMode reports a settled fast iOS run that has none of the
+// artifacts fast mode skips. A run that asked for fast but uploaded any of
+// them ran on a worker that ignored the mode, so its gaps keep the
+// ordinary explanation.
+func (r *Report) SkippedByFastMode() bool {
+	return r.DiagnosticsMode == string(api.DiagnosticsModeFast) &&
+		strings.EqualFold(r.Platform, "ios") &&
+		r.CompletedAt != "" &&
+		!statusutil.IsActive(strings.ToLower(strings.TrimSpace(r.SessionStatus))) &&
+		r.DeviceStateURL == "" &&
+		r.NetworkRequestsURL == "" &&
+		r.HardwareMetricsURL == ""
+}
+
+// NotCapturedInFastMode explains an artifact a fast run never captures, so
+// neither waiting nor retrying will produce it.
+func NotCapturedInFastMode(kind string) error {
+	return fmt.Errorf("Not captured in fast mode: fast mode skips %s. Read the run's logs or video, or start a new run without fast mode.", kind)
 }
 
 // ReportStep is the subset of a context-step record the inspector
@@ -121,6 +147,12 @@ func FetchReportReference(ctx context.Context, client *api.Client, taskID, kind 
 	}
 	if src.RuntimeCheckerFindings != nil {
 		out.RuntimeCheckerFindings = *src.RuntimeCheckerFindings
+	}
+	if src.DiagnosticsMode != nil {
+		out.DiagnosticsMode = string(*src.DiagnosticsMode)
+	}
+	if src.SessionStatus != nil {
+		out.SessionStatus = *src.SessionStatus
 	}
 	if out.StartedAt != "" && out.CompletedAt != "" {
 		if s, err := time.Parse(time.RFC3339, out.StartedAt); err == nil {

@@ -385,6 +385,8 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 func investigationFailureHint(stderr string) string {
 	message := strings.ToLower(stderr)
 	switch {
+	case strings.Contains(message, "not captured in fast mode"):
+		return "this diagnostic was not captured in fast mode; read the run's logs or video, or start a new run without fast mode"
 	case strings.Contains(message, "context deadline"), strings.Contains(message, "timed out"), strings.Contains(message, "timeout"):
 		return "query timed out; scope to a build, report, or smaller time window before retrying"
 	case strings.Contains(message, "500"), strings.Contains(message, "502"), strings.Contains(message, "503"), strings.Contains(message, "504"):

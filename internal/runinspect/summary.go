@@ -45,7 +45,14 @@ type Artifacts struct {
 	NetworkRequestsAvailable bool `json:"network_requests_available"`
 	HardwareMetricsAvailable bool `json:"hardware_metrics_available"`
 	PerfettoTraceAvailable   bool `json:"perfetto_trace_available"`
+	// NotCapturedReason explains artifacts that are missing for good, such
+	// as those a fast run skips. Empty otherwise.
+	NotCapturedReason string `json:"not_captured_reason,omitempty"`
 }
+
+// FastModeSummaryReason is the summary's explanation of what a fast run
+// does not capture.
+const FastModeSummaryReason = "Not captured in fast mode: fast mode skips device state, network capture, hardware metrics and runtime-checker findings."
 
 // BuildSummary projects a Report (+ optional identity highlights) into
 // the shared Summary shape.
@@ -68,6 +75,9 @@ func BuildSummary(report *Report, identity []IdentityField) Summary {
 		IdentityHighlights:     append([]IdentityField{}, identity...),
 		Steps:                  make([]SummaryStep, 0, len(report.Steps)),
 		RuntimeCheckerFindings: append([]api.IOSRuntimeCheckerFindingSummary{}, report.RuntimeCheckerFindings...),
+	}
+	if report.SkippedByFastMode() {
+		out.Artifacts.NotCapturedReason = FastModeSummaryReason
 	}
 	for _, s := range report.Steps {
 		out.Steps = append(out.Steps, SummaryStep{

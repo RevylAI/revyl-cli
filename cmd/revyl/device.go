@@ -29,8 +29,10 @@ import (
 	startdevice "github.com/revyl/cli/internal/device"
 	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devicetargets"
+	"github.com/revyl/cli/internal/diagnosticsmode"
 	"github.com/revyl/cli/internal/launcharguments"
 	"github.com/revyl/cli/internal/runinspect"
+	statusutil "github.com/revyl/cli/internal/status"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -1154,6 +1156,7 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 			return fmt.Errorf("invalid --orientation value %q: must be 'portrait' or 'landscape'", initialOrientation)
 		}
 		initialFoldState, _ := cmd.Flags().GetString("fold-state")
+		fastDiagnostics, _ := cmd.Flags().GetBool(diagnosticsmode.FastFlagName)
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		appID = normalizeOptionalDeviceFlagValue(appID)
 		buildVersionID = normalizeOptionalDeviceFlagValue(buildVersionID)
@@ -1340,6 +1343,7 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 			InitialDisplaySize:         initialDisplaySize,
 			InitialIncreaseContrast:    initialIncreaseContrast,
 			InitialFoldState:           initialFoldState,
+			DiagnosticsMode:            diagnosticsmode.FromFlag(fastDiagnostics),
 			IdleTimeout:                time.Duration(timeout) * time.Second,
 			DeviceModel:                selectedDeviceModel,
 			OsVersion:                  selectedOsVersion,
@@ -3101,15 +3105,30 @@ func withoutArtifactURLSignatures(report json.RawMessage) (json.RawMessage, erro
 	return json.Marshal(root)
 }
 
+func reportSkippedByFastMode(r *api.ReportContextResponse) bool {
+	absent := func(url *string) bool { return url == nil || strings.TrimSpace(*url) == "" }
+	return r.DiagnosticsMode != nil && *r.DiagnosticsMode == api.DiagnosticsModeFast &&
+		r.Platform != nil && strings.EqualFold(*r.Platform, "ios") &&
+		r.CompletedAt != nil &&
+		(r.SessionStatus == nil || !statusutil.IsActive(strings.ToLower(strings.TrimSpace(*r.SessionStatus)))) &&
+		absent(r.DeviceStateUrl) && absent(r.NetworkRequestsUrl) && absent(r.HardwareMetricsUrl)
+}
+
 func resolveReportArtifact(r *api.ReportContextResponse, kind string) (string, string, error) {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "perf", "performance", "hardware", "hardware_metrics":
 		if r.HardwareMetricsUrl == nil || strings.TrimSpace(*r.HardwareMetricsUrl) == "" {
+			if reportSkippedByFastMode(r) {
+				return "", "", runinspect.NotCapturedInFastMode("hardware metrics")
+			}
 			return "", "", fmt.Errorf("performance artifact not available for this session")
 		}
 		return strings.TrimSpace(*r.HardwareMetricsUrl), "hardware_metrics.json.gz", nil
 	case "network", "requests", "network_requests":
 		if r.NetworkRequestsUrl == nil || strings.TrimSpace(*r.NetworkRequestsUrl) == "" {
+			if reportSkippedByFastMode(r) {
+				return "", "", runinspect.NotCapturedInFastMode("network capture")
+			}
 			return "", "", fmt.Errorf("network artifact not available for this session")
 		}
 		return strings.TrimSpace(*r.NetworkRequestsUrl), "network_requests.json.gz", nil
@@ -4507,6 +4526,7 @@ func init() {
 	deviceStartCmd.Flags().String("display-size", "", "Initial Android display size, one of Android's own steps: small, default, large or largest; iOS simulators refuse it")
 	deviceStartCmd.Flags().Bool("increase-contrast", false, "Start with Increase Contrast on an iOS simulator, or high contrast text on an Android emulator")
 	deviceStartCmd.Flags().String("fold-state", "", "Start a foldable iPhone Duo folded or unfolded, before the app launches (folded or unfolded)")
+	deviceStartCmd.Flags().Bool(diagnosticsmode.FastFlagName, false, "Start sooner without hardware metrics, network traffic, app data state or runtime diagnostics; keeps the video, step timeline and device logs. iOS simulators only (diagnostics mode fast)")
 	deviceStartCmd.Flags().Bool("json", false, "Output as JSON")
 	deviceStartCmd.Flags().Bool("device", false, "Interactively select device model and OS version")
 	deviceStartCmd.Flags().String("device-model", "", "Target device model (e.g. \"iPhone 16\")")

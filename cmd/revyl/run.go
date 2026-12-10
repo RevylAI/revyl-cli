@@ -28,6 +28,7 @@ import (
 	"github.com/revyl/cli/internal/checkoutdefinitions"
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/devicetargets"
+	"github.com/revyl/cli/internal/diagnosticsmode"
 	"github.com/revyl/cli/internal/execution"
 	"github.com/revyl/cli/internal/launchenv"
 	"github.com/revyl/cli/internal/sessionprofile"
@@ -66,6 +67,7 @@ var (
 	runOsVersion                  string
 	runOrientation                string
 	runFailFast                   bool
+	runFastDiagnostics            bool
 	runLaunchEnv                  []string
 	runLaunchVars                 []string
 	runLaunchArgSets              []string
@@ -530,12 +532,23 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 		failFastPtr = &v
 		ui.PrintInfo("Fail Fast: %v", v)
 	}
+	diagnosticsMode := diagnosticsmode.FromFlag(runFastDiagnostics)
+	if diagnosticsMode != "" {
+		ui.PrintInfo("Diagnostics Mode: %s", diagnosticsMode)
+	}
 
 	testsDir := ""
 	if project != nil {
 		testsDir = project.TestsDir
 	}
 	testDefinitionGitBranchName := ""
+	printRunWarning := func(warning string) {
+		ui.StopSpinner()
+		ui.PrintWarning("%s", warning)
+		if !(runOutputJSON || runGitHubActions) {
+			ui.StartSpinner("Starting test execution...")
+		}
+	}
 	result, err := runTestExecution(ctx, apiKey, nil, execution.RunTestParams{
 		TestNameOrID:               testID,
 		TestsDir:                   testsDir,
@@ -556,6 +569,8 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 		OsVersion:                  osVersion,
 		Orientation:                runOrientation,
 		FailFast:                   failFastPtr,
+		DiagnosticsMode:            diagnosticsMode,
+		OnWarning:                  printRunWarning,
 		LaunchEnvVars:              launchEnvVars,
 		SecretLaunchEnvKeys:        secretLaunchEnvKeys,
 		VariableOverrides:          variableOverrides,

@@ -20,6 +20,7 @@ import (
 	startdevice "github.com/revyl/cli/internal/device"
 	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/devicetargets"
+	"github.com/revyl/cli/internal/diagnosticsmode"
 	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -627,6 +628,7 @@ type StartDeviceSessionInput struct {
 	NoOpen                     bool                   `json:"no_open,omitempty" jsonschema:"Skip opening the local browser (default: false). The experimental workspace always skips local browser opening."`
 	Orientation                string                 `json:"orientation,omitempty" jsonschema:"Initial orientation on iOS or Android: portrait or landscape. Rotate later with device_set_orientation."`
 	FoldState                  string                 `json:"fold_state,omitempty" jsonschema:"Start a foldable device folded or unfolded, before the app launches; needs device_model iPhone Duo."`
+	DiagnosticsMode            string                 `json:"diagnostics_mode,omitempty" jsonschema:"fast or standard: how much the session captures beyond its result. fast starts sooner and does not capture hardware metrics (CPU %, FPS, App RSS, App VSS, System Mem %, memory-warning and app-termination markers), network traffic, app data state (per-step UserDefaults and SQLite changes) or runtime diagnostics (ThreadSanitizer, AddressSanitizer, UndefinedBehaviorSanitizer, Main Thread Checker); it keeps the video, step timeline and device logs, and reading a finished fast run's performance, network or state returns an error saying it was not captured in fast mode. iOS simulators only for now; other devices use standard. Omit for standard."`
 }
 
 type StartDeviceSessionOutput struct {
@@ -722,6 +724,9 @@ func (s *Server) handleStartDeviceSession(ctx context.Context, req *mcp.CallTool
 		OsVersion:                  normalizeOptionalToolInput(input.OsVersion),
 		InitialOrientation:         strings.ToLower(normalizeOptionalToolInput(input.Orientation)),
 		InitialFoldState:           normalizeOptionalToolInput(input.FoldState),
+	}
+	if opts.DiagnosticsMode, err = diagnosticsmode.Parse(input.DiagnosticsMode); err != nil {
+		return nil, StartDeviceSessionOutput{Success: false, Error: err.Error()}, nil
 	}
 	if platform == "web" || input.Viewport != nil {
 		opts.Web = &api.DeviceWebOptions{Viewport: input.Viewport}

@@ -52,6 +52,16 @@ func (s *Server) registerRunInspectTools() {
 	}, s.handleGetRunTraces)
 }
 
+// deviceStateSkippedInFastMode explains a fast run's missing device state,
+// which identity, state and traces all read, instead of answering with an
+// empty success.
+func deviceStateSkippedInFastMode(report *runinspect.Report) error {
+	if !report.SkippedByFastMode() {
+		return nil
+	}
+	return runinspect.NotCapturedInFastMode("device state")
+}
+
 type GetRunSummaryInput struct {
 	TaskID string `json:"task_id" jsonschema:"Execution ID returned when the run started (REQUIRED)."`
 }
@@ -98,6 +108,9 @@ func (s *Server) handleGetRunIdentity(
 	if err != nil {
 		return nil, GetRunIdentityOutput{Error: err.Error()}, nil
 	}
+	if skipped := deviceStateSkippedInFastMode(report); skipped != nil {
+		return nil, GetRunIdentityOutput{TaskID: input.TaskID, Error: skipped.Error()}, nil
+	}
 	identity := runinspect.DetectIdentity(
 		lines,
 		runinspect.IndexerFromReport(report),
@@ -134,6 +147,9 @@ func (s *Server) handleGetRunState(
 	report, lines, err := runinspect.LoadArtifacts(ctx, s.apiClient, input.TaskID)
 	if err != nil {
 		return nil, GetRunStateOutput{Error: err.Error()}, nil
+	}
+	if skipped := deviceStateSkippedInFastMode(report); skipped != nil {
+		return nil, GetRunStateOutput{TaskID: input.TaskID, Error: skipped.Error()}, nil
 	}
 	indexer := runinspect.IndexerFromReport(report)
 	if input.Path == "" {
@@ -183,6 +199,9 @@ func (s *Server) handleGetRunTraces(
 	report, lines, err := runinspect.LoadArtifacts(ctx, s.apiClient, input.TaskID)
 	if err != nil {
 		return nil, GetRunTracesOutput{Error: err.Error()}, nil
+	}
+	if skipped := deviceStateSkippedInFastMode(report); skipped != nil {
+		return nil, GetRunTracesOutput{TaskID: input.TaskID, Error: skipped.Error()}, nil
 	}
 	opts := runinspect.TracesOptions{AtStep: input.AtStep}
 	for _, v := range input.Vendors {

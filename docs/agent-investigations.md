@@ -236,6 +236,12 @@ identifies a capture still in progress. Parser failures are errors, never a
 successful search of a silently truncated file. Zero matches in a complete
 capture differ from `evidence_unavailable`.
 
+A finished iOS run in fast mode keeps its video, steps and device logs but has
+no device state, network capture, hardware metrics or runtime-checker findings.
+`run summary` then sets `artifacts.not_captured_reason`, and state, identity,
+network and perf reads fail with `evidence_unavailable` saying fast mode skipped
+them; waiting or retrying does not produce them.
+
 iOS builds compiled with ThreadSanitizer, AddressSanitizer, or
 UndefinedBehaviorSanitizer also run with Main Thread Checker.
 Their reports are deduplicated into `runtime_checker_findings` on

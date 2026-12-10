@@ -35,6 +35,7 @@ import (
 	"github.com/revyl/cli/internal/config"
 	startdevice "github.com/revyl/cli/internal/device"
 	"github.com/revyl/cli/internal/devicetargets"
+	"github.com/revyl/cli/internal/diagnosticsmode"
 	"github.com/revyl/cli/internal/filelock"
 	"github.com/revyl/cli/internal/launcharguments"
 	"github.com/revyl/cli/internal/launchenv"
@@ -383,6 +384,10 @@ type StartSessionOptions struct {
 	// InitialFoldState folds or unfolds a foldable device before the app launches.
 	InitialFoldState string
 
+	// DiagnosticsMode picks how much the session captures: fast or
+	// standard. Empty leaves diagnostics_mode out of the start request.
+	DiagnosticsMode api.DiagnosticsMode
+
 	// IdleTimeout overrides the platform default idle timeout when non-zero.
 	IdleTimeout time.Duration
 
@@ -428,8 +433,8 @@ func ValidateComputerSessionStart(opts StartSessionOptions, platform, computerSe
 	if platform != "ios" && (len(opts.LaunchVars) > 0 || len(opts.LaunchArgSets) > 0 || len(opts.LaunchEnv) > 0 || len(opts.LaunchArguments) > 0) {
 		return fmt.Errorf("only iOS sessions inside a computer accept launch variables, arguments and environment; omit them")
 	}
-	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialLocale) != "" || strings.TrimSpace(opts.InitialFontSize) != "" || strings.TrimSpace(opts.InitialAppearance) != "" || opts.InitialBoldText != nil || opts.InitialReduceMotion != nil || strings.TrimSpace(opts.InitialDisplaySize) != "" || opts.InitialIncreaseContrast != nil || strings.TrimSpace(opts.InitialFoldState) != "" {
-		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, orientation, locale, font size, appearance, accessibility settings and fold state")
+	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialLocale) != "" || strings.TrimSpace(opts.InitialFontSize) != "" || strings.TrimSpace(opts.InitialAppearance) != "" || opts.InitialBoldText != nil || opts.InitialReduceMotion != nil || strings.TrimSpace(opts.InitialDisplaySize) != "" || opts.InitialIncreaseContrast != nil || strings.TrimSpace(opts.InitialFoldState) != "" || opts.DiagnosticsMode != "" {
+		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, orientation, locale, font size, appearance, accessibility settings, fold state and diagnostics mode")
 	}
 	if opts.SessionProfile.Runs() {
 		return fmt.Errorf("a session inside a computer starts without a session profile; pick none")
@@ -691,6 +696,16 @@ func (m *DeviceSessionManager) StartSession(
 			ExecutionMode: executionMode,
 		}
 	}
+	if opts.DiagnosticsMode != "" && platform != "web" {
+		if !opts.DiagnosticsMode.Valid() {
+			return -1, nil, fmt.Errorf("diagnostics mode must be fast or standard, got %q", opts.DiagnosticsMode)
+		}
+		if req.RunConfig == nil {
+			req.RunConfig = &api.DeviceRunConfig{}
+		}
+		mode := opts.DiagnosticsMode
+		req.RunConfig.DiagnosticsMode = &mode
+	}
 	if opts.DeviceModel != "" {
 		req.DeviceModel = opts.DeviceModel
 	}
@@ -717,6 +732,11 @@ func (m *DeviceSessionManager) StartSession(
 	warn := opts.OnWarning
 	if warn == nil {
 		warn = func(message string) { ui.PrintWarning("%s", message) }
+	}
+	if opts.DiagnosticsMode != "" && platform != "web" {
+		for _, warning := range diagnosticsmode.Warnings(ctx, m.apiClient, opts.DiagnosticsMode) {
+			warn(warning)
+		}
 	}
 	if req.Inference != "" {
 		if err := sessionprofile.RequireBackendCapability(ctx, m.apiClient, BackendCapabilityDeviceLocalInference, "--inference local"); err != nil {

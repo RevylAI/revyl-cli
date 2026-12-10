@@ -2599,3 +2599,84 @@ func TestParseExternalTunnelInput_RejectsDeepLinkWithoutTunnelURL(t *testing.T) 
 		t.Fatalf("error = %v, want url= hint", err)
 	}
 }
+
+type warningDevSessionStarter struct {
+	warning          string
+	receivedHandlers *[]bool
+}
+
+func (s warningDevSessionStarter) StartSession(
+	ctx context.Context,
+	opts devicesession.StartSessionOptions,
+) (int, *devicesession.DeviceSession, error) {
+	if s.receivedHandlers != nil {
+		*s.receivedHandlers = append(*s.receivedHandlers, opts.OnWarning != nil)
+	}
+	if opts.OnWarning != nil {
+		opts.OnWarning(s.warning)
+	}
+	return 0, &devicesession.DeviceSession{Index: 0, Platform: opts.Platform}, nil
+}
+
+func TestStartDevSessionWithProgress_LeavesStandardWarningsToTheSession(t *testing.T) {
+	var receivedHandlers []bool
+	hooks := &devSessionProgressHooks{
+		startSpinner: func(string) {},
+		stopSpinner:  func() {},
+		printInfo:    func(string, ...interface{}) {},
+		printWarning: func(string, ...interface{}) {},
+	}
+
+	_, _, err := startDevSessionWithProgress(
+		context.Background(),
+		warningDevSessionStarter{warning: "unused", receivedHandlers: &receivedHandlers},
+		devicesession.StartSessionOptions{Platform: "android"},
+		time.Hour,
+		hooks,
+	)
+
+	if err != nil {
+		t.Fatalf("startDevSessionWithProgress() error = %v", err)
+	}
+	if len(receivedHandlers) != 1 || receivedHandlers[0] {
+		t.Fatalf("OnWarning set = %v, want one start with no handler", receivedHandlers)
+	}
+}
+
+func TestStartDevSessionWithProgress_PrintsWarningsBetweenSpinners(t *testing.T) {
+	var mu sync.Mutex
+	var events []string
+	record := func(event string) {
+		mu.Lock()
+		defer mu.Unlock()
+		events = append(events, event)
+	}
+	hooks := &devSessionProgressHooks{
+		startSpinner: func(message string) { record("start " + message) },
+		stopSpinner:  func() { record("stop") },
+		printInfo:    func(format string, args ...interface{}) { record("info") },
+		printWarning: func(format string, args ...interface{}) { record("warning " + fmt.Sprintf(format, args...)) },
+	}
+
+	_, _, err := startDevSessionWithProgress(
+		context.Background(),
+		warningDevSessionStarter{warning: "this Revyl backend predates diagnostics modes and ignores fast mode"},
+		devicesession.StartSessionOptions{Platform: "android", DiagnosticsMode: api.DiagnosticsModeFast},
+		time.Hour,
+		hooks,
+	)
+
+	if err != nil {
+		t.Fatalf("startDevSessionWithProgress() error = %v", err)
+	}
+	want := []string{
+		"start Provisioning android device...",
+		"stop",
+		"warning this Revyl backend predates diagnostics modes and ignores fast mode",
+		"start Provisioning android device...",
+		"stop",
+	}
+	if strings.Join(events, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("events = %q, want %q", events, want)
+	}
+}
