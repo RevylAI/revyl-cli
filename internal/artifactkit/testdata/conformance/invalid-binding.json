@@ -37,8 +37,8 @@
     "kit_version": 3,
     "status": "rejected",
     "counts": {
-      "error": 1,
-      "warning": 3,
+      "error": 2,
+      "warning": 2,
       "info": 0
     },
     "frames": [
@@ -49,7 +49,7 @@
         "diagnostics": [
           {
             "code": "unknown_field",
-            "severity": "warning",
+            "severity": "error",
             "element": "rv-value",
             "attribute": "field",
             "line": 1,
@@ -153,6 +153,6 @@
         "captured_at": "2026-11-30T00:00:00.000Z"
       }
     ],
-    "repair": "4 problems to fix (1 error, 3 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] undeclared_query (line 2 rv-stat [query]): query 'missing' is not declared in queries Suggestion: declare it in the queries map as {tool, arguments, pick}. Expected: runs, summary.\n2. [warning] unknown_field (line 1 rv-value [field]): field 'totl' is not in query 'runs' Expected: name, status, duration.\n3. [warning] unknown_column (line 3 rv-chart [x]): unknown column 'nme' in query 'runs' Expected: name, status, duration.\n4. [warning] not_rows (line 4 rv-table [query]): query 'summary' is not an array Suggestion: point it at the array inside the result with rows=\"items\"."
+    "repair": "4 problems to fix (2 errors, 2 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] unknown_field (line 1 rv-value [field]): field 'totl' is not in query 'runs' Expected: name, status, duration.\n2. [error] undeclared_query (line 2 rv-stat [query]): query 'missing' is not declared in queries Suggestion: declare it in the queries map as {tool, arguments, pick}. Expected: runs, summary.\n3. [warning] unknown_column (line 3 rv-chart [x]): unknown column 'nme' in query 'runs' Expected: name, status, duration.\n4. [warning] not_rows (line 4 rv-table [query]): query 'summary' is not an array Suggestion: point it at the array inside the result with rows=\"items\"."
   }
 }

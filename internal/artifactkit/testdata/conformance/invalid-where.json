@@ -1,0 +1,103 @@
+{
+  "name": "invalid-where",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "invalid_where",
+      "unknown_field"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-where",
+        "title": "invalid-where",
+        "html": "<h1>\n  <rv-value query=\"runs\" agg=\"count\" where=\"status~failed\"></rv-value> failed\n  runs\n</h1>\n<p>\n  <rv-value query=\"runs\" agg=\"count\" where=\"report!=null\"></rv-value> runs left\n  a report.\n</p>",
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "rejected",
+    "counts": {
+      "error": 2,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-where",
+        "status": "rejected",
+        "html": "<h1>\n  <rv-value query=\"runs\" agg=\"count\" where=\"status~failed\"></rv-value> failed\n  runs\n</h1>\n<p>\n  <rv-value query=\"runs\" agg=\"count\" where=\"report!=null\"></rv-value> runs left\n  a report.\n</p>",
+        "diagnostics": [
+          {
+            "code": "invalid_where",
+            "severity": "error",
+            "element": "rv-value",
+            "attribute": "where",
+            "line": 2,
+            "suggestion": "separate terms with commas, such as status=failed,started_at>=2026-09-13",
+            "message": "where term 'status~failed' is not field=value, field!=value or a <, <=, > or >= bound"
+          },
+          {
+            "code": "unknown_field",
+            "severity": "error",
+            "element": "rv-value",
+            "attribute": "where",
+            "line": 6,
+            "expected": [
+              "name",
+              "status",
+              "report_id",
+              "started_at"
+            ],
+            "message": "where field 'report' is not in query 'runs'"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "name": "Checkout",
+              "status": "failed",
+              "report_id": "r1",
+              "started_at": "2026-09-13T08:00:00Z"
+            },
+            {
+              "name": "Login",
+              "status": "failed",
+              "report_id": null,
+              "started_at": "2026-09-13T09:30:00Z"
+            },
+            {
+              "name": "Search",
+              "status": "passed",
+              "report_id": "r3",
+              "started_at": "2026-09-12T22:00:00Z"
+            }
+          ]
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "2 problems to fix (2 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] invalid_where (line 2 rv-value [where]): where term 'status~failed' is not field=value, field!=value or a <, <=, > or >= bound Suggestion: separate terms with commas, such as status=failed,started_at>=2026-09-13.\n2. [error] unknown_field (line 6 rv-value [where]): where field 'report' is not in query 'runs' Expected: name, status, report_id, started_at."
+  }
+}

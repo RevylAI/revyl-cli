@@ -49,7 +49,7 @@ Answer with the app's real screens and real numbers. Lead with the verdict. Ever
 
 ### Values by reference
 Every number on the page comes from a query declared in the draft's queries map. Write numbers in prose with <rv-value>, never as digits. Build labels and dates also come from queries. A literal number is allowed only inside an element that carries inline-reason="..." (for example a quote from release notes) or inside <rv-mock>.
-query names a key in the draft's queries map. field is a dotted path into the result (counts.modified, items.0.name). For a result with rows: agg is count | sum | min | max | avg | first, and where filters rows with field=value pairs separated by commas (status=failed,platform=ios). field picks the column to aggregate or read.
+query names a key in the draft's queries map. field is a dotted path into the result (counts.modified, items.0.name). For a result with rows: agg is count | sum | min | max | avg | first, and where filters rows with terms separated by commas: field=value, field!=value, field=null or field!=null, and <, <=, > or >= bounds on numbers and dates, compared by UTC day (status=failed,report_id!=null,started_at>=2026-09-13,started_at<2026-09-14). field picks the column to aggregate or read.
 Formats: int, pct, num1, money, date, datetime, text, duration, bytes.
 
 ### Page rules
@@ -245,8 +245,9 @@ Older prompts and forks used these names. The linter rejects them.
 | missing_evidence | binding | An evidence id that is not a retrieved capture with an image. |
 | invalid_evidence_id | binding | An evidence id that is not shaped like an observation id. |
 | undeclared_query | binding | A query attribute that names no key in the queries map. |
-| unknown_field | binding | A field, of-field or delta-field that is not in the query result. |
+| unknown_field | binding | A field, of-field, delta-field or where field that is not in the query result. |
 | not_rows | binding | rv-chart or rv-table bound to a result that is not an array of rows. |
+| invalid_where | binding | A where term that is not field=value, field!=value or a <, <=, > or >= bound. |
 | unknown_column | binding | A chart axis or table column that the result rows do not have. |
 | unit_mismatch | claims | A bound number described with a different unit than the field counts. |
 | unbacked_quantifier | claims | A headline quantifier (most, all, half) with no bound value counting that unit. |

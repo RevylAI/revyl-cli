@@ -12,7 +12,7 @@ Attributes:
 - series: field. A column whose values split long-format rows into series (one row per x and series). Use with a single y column, or with agg to split each group's rows by that column (series="status").
 - agg: count | sum | avg. Group the query's raw rows by x, and by series when set, and chart one number per group: count counts the rows, sum and avg total or average the y column. Use it when no query returns one row per bar, such as sessions per day from a list of sessions.
 - bin: day | week. With agg, group a timestamp x by UTC day or by week (starting Monday), in date order. Leave it out to group by the x value itself, such as a build version.
-- where: where. Keep only rows matching field=value pairs separated by commas (product_area=Onboarding). Labels drop a leading word that repeats the filtered value.
+- where: where. Keep only rows matching every comma-separated term, written like rv-value where (product_area=Onboarding, started_at>=2026-09-13). Labels drop a leading word that repeats a value filtered with =.
 - accent: text. One category (bar, hbar, stacked) or series name (line, stacked) to emphasise, usually the one the headline names. Every other bar or series turns neutral grey.
 - fmt: int | pct | num1 | bytes (default int)
 - sort: none | asc | desc | x (default none). asc and desc order by value (the stack total for stacked); x orders by the x column, versions and dates in natural order.
@@ -34,7 +34,7 @@ Available since kit_version 1.
 | series | field |  |  | 2 | A column whose values split long-format rows into series (one row per x and series). Use with a single y column, or with agg to split each group's rows by that column (series="status"). |
 | agg | count \| sum \| avg |  |  | 3 | Group the query's raw rows by x, and by series when set, and chart one number per group: count counts the rows, sum and avg total or average the y column. Use it when no query returns one row per bar, such as sessions per day from a list of sessions. |
 | bin | day \| week |  |  | 3 | With agg, group a timestamp x by UTC day or by week (starting Monday), in date order. Leave it out to group by the x value itself, such as a build version. |
-| where | where |  |  | 2 | Keep only rows matching field=value pairs separated by commas (product_area=Onboarding). Labels drop a leading word that repeats the filtered value. |
+| where | where |  |  | 2 | Keep only rows matching every comma-separated term, written like rv-value where (product_area=Onboarding, started_at>=2026-09-13). Labels drop a leading word that repeats a value filtered with =. |
 | accent | text |  |  | 2 | One category (bar, hbar, stacked) or series name (line, stacked) to emphasise, usually the one the headline names. Every other bar or series turns neutral grey. |
 | fmt | int \| pct \| num1 \| bytes |  | int | 1 |  |
 | sort | none \| asc \| desc \| x |  | none | 1 | asc and desc order by value (the stack total for stacked); x orders by the x column, versions and dates in natural order. |
