@@ -14,11 +14,17 @@ else
 fi
 KEEP_LOG="${REVYL_GO_TEST_KEEP_LOG:-0}"
 
-printf 'Running: go test'
-printf ' %q' "$@"
+if [ -n "${REVYL_GO_TEST_COMMAND:-}" ]; then
+  read -ra GO_TEST <<< "$REVYL_GO_TEST_COMMAND"
+else
+  GO_TEST=(go test)
+fi
+
+printf 'Running:'
+printf ' %q' "${GO_TEST[@]}" "$@"
 printf '\n'
 
-go test "$@" 2>&1 | tee "$LOG_FILE"
+"${GO_TEST[@]}" "$@" 2>&1 | tee "$LOG_FILE"
 TEST_EXIT=${PIPESTATUS[0]}
 
 emit_failure_summary() {

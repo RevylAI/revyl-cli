@@ -9,7 +9,7 @@ import (
 )
 
 func TestSanitizeStringRedactsRevylCredentials(t *testing.T) {
-	for _, prefix := range []string{"rk_", "rst_staging_", "rst_preview-example_", "rst_preview_example_", "rrt_staging_", "rrt_preview-example_", "rrt_preview_example_"} {
+	for _, prefix := range []string{"rk_", "rst_staging_", "rst_preview-example_", "rst_preview_example_", "rrt_staging_", "rrt_preview-example_", "rrt_preview_example_", "rdt_staging_", "rdt_preview_example_"} {
 		t.Run(prefix, func(t *testing.T) {
 			credential := prefix + strings.Repeat("a", 43)
 			for _, diagnostic := range []string{
@@ -35,6 +35,8 @@ func TestSanitizeStringPreservesNonTokenPrefixes(t *testing.T) {
 	for _, diagnostic := range []string{
 		"/rst_template.rst",
 		"/rrt_template.rst",
+		"/rdt_template.rst",
+		"rdt_staging_" + strings.Repeat("a", 42),
 		"rst_staging_example",
 		"rrt_preview_example",
 		"rst_staging_" + strings.Repeat("a", 42),
