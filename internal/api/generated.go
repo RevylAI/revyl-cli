@@ -9433,6 +9433,9 @@ type AutoTopup struct {
 	// StepsUp The refill amount rises as usage grows, until the organization picks its own amount.
 	StepsUp *bool `json:"steps_up,omitempty"`
 
+	// ThresholdPinned The organization chose the threshold, so it stays put when the amount changes; otherwise it follows the amount.
+	ThresholdPinned *bool `json:"threshold_pinned,omitempty"`
+
 	// ThresholdUsd A refill runs when prepaid credit falls below this balance.
 	ThresholdUsd float32 `json:"threshold_usd"`
 }
