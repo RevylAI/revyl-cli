@@ -1878,7 +1878,7 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			case profile != nil && profile.Status == api.ComputerSessionProfileStatusFailed:
 				exitCode, exitMessage = 1, fmt.Sprintf("session profile %s failed, so Revyl stopped the computer", profile.Name)
 				if profile.FailureReason != nil {
-					exitMessage = fmt.Sprintf("session profile %s failed: %s; Revyl stopped the computer", profile.Name, *profile.FailureReason)
+					exitMessage = fmt.Sprintf("session profile %s failed: %s; Revyl stopped the computer", profile.Name, strings.TrimSuffix(*profile.FailureReason, "."))
 				}
 			case status.State == "failed" || status.State == "owner_lost":
 				exitCode, exitMessage = 125, fmt.Sprintf("computer is %s (release %s), not active", status.State, status.Release)
@@ -1904,8 +1904,9 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 				default:
 					exitMessage = fmt.Sprintf("session profile %s is still %s at --wait-timeout, so Revyl was asked to stop computer %s, and its release is %s; confirm it with revyl computer stop %s", profile.Name, profile.Status, result.ComputerSessionId, api.InspectComputerReport(*stopped).Release, result.ComputerSessionId)
 				}
-			case status.Evidence != "recorded":
-				exitCode = 74
+			// Pending evidence is a step's record still being written, such as the profile's own cleanup; see revyl-cli/docs/computer-runs.md, Exit codes.
+			case status.Evidence == "failed":
+				exitCode, exitMessage = 74, fmt.Sprintf("computer %s is %s, but Revyl couldn't record all of its evidence; revyl computer get %s shows what was recorded", result.ComputerSessionId, status.State, result.ComputerSessionId)
 			}
 		}
 		if jsonOutput || cmd.Name() == "report" {

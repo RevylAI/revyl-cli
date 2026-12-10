@@ -1524,10 +1524,10 @@ Execution outcome (`succeeded`, `failed`, `timed_out`, `unknown`), evidence heal
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | Successful recorded operation, successful read, or confirmed recorded stop. |
+| 0 | Successful recorded operation, successful read, confirmed recorded stop, or successful `create`. A computer that is `active`, with its session profile succeeded, counts even while Revyl is still recording a step that just ran on it. |
 | 1–255 | A command that exited non-zero exits with the guest's code and prints `Command exited with code N`. A guest code outside 1–255, such as a signal's negative code, exits 1 with the same message. |
 | 1 | Invalid input, authentication/API/transport failure, or another failed operation (`Command failed: <code>`; for `exec`, `not_found` means the program or `--cwd` directory doesn't exist). Without `--json`, stdout carries only the command's own output; `--json` prints the remote result. |
-| 74 | Execution succeeded but evidence is not recorded. |
+| 74 | Execution succeeded but evidence is not recorded. For `create`, Revyl couldn't record all of the new computer's evidence; `revyl computer get` shows what was recorded. |
 | 75 | Operation result remains pending, or a stopped computer's release is still pending, or still `unknown` before its lifetime ends, after stop's one-minute wait; run `stop` again to confirm it. |
 | 124 | Execution timed out (`Command timed out`); JSON retains termination certainty. |
 | 124 | Performance watch reached its timeout; the computer is not stopped. |
