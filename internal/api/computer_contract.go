@@ -223,7 +223,7 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 				return nil, upgradeErr
 			}
 		}
-		refusal := &APIError{StatusCode: response.StatusCode, Message: "computer request was refused"}
+		refusal := &APIError{StatusCode: response.StatusCode}
 		var safe ComputerAPIError
 		if decodeComputerJSON(body, &safe, "detail") == nil {
 			code, _ := safe.Detail.AsComputerAPIErrorDetail0()
@@ -396,9 +396,39 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 				}
 			}
 		}
+		if refusal.Code == "" {
+			refusal.RetryAfter = ParseRetryAfter(response.Header.Get("Retry-After"))
+			refusal.Message, refusal.Hint = uncodedComputerRefusalExplanation(response, refusal.RetryAfter, refusal.Detail != "")
+		}
 		return nil, refusal
 	}
 	return body, nil
+}
+
+// uncodedComputerRefusalExplanation says what an answer carrying no code the
+// CLI knows means, from its HTTP status: who failed, and whether a retry can
+// help. A failed mutation may still have taken effect, so only a read is
+// safe to retry blindly.
+func uncodedComputerRefusalExplanation(response *http.Response, retryAfter time.Duration, detailGiven bool) (message, hint string) {
+	status := strings.TrimSpace(fmt.Sprintf("HTTP %d %s", response.StatusCode, http.StatusText(response.StatusCode)))
+	switch {
+	case response.StatusCode >= http.StatusInternalServerError:
+		message = "Revyl's API failed this computer request with " + status
+		hint = "The failure is on Revyl's side, so a retry can help: retry in " + computerRetryWait(retryAfter, 5*time.Second) + ", and contact support@revyl.ai if it keeps failing."
+		if response.Request != nil && response.Request.Method != http.MethodGet {
+			hint = "The failure is on Revyl's side, and the request may still have taken effect: check the computer before you retry, and contact support@revyl.ai if it keeps failing."
+		}
+	case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusPaymentRequired:
+		message, hint = "Revyl refused this computer request with "+status, authHintForStatus(response.StatusCode, "")
+	case response.StatusCode == http.StatusTooManyRequests || response.StatusCode == http.StatusRequestTimeout:
+		message, hint = "Revyl refused this computer request with "+status, "A retry can help: retry in "+computerRetryWait(retryAfter, 5*time.Second)+"."
+	default:
+		message, hint = "Revyl refused this computer request with "+status, "Retrying the same request won't help; contact support@revyl.ai if it should have worked."
+	}
+	if !detailGiven {
+		message += " and gave no reason"
+	}
+	return message, hint
 }
 
 const computerRefusalMaxSentence = 500

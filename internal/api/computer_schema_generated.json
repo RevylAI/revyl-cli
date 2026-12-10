@@ -2885,7 +2885,7 @@
               "type": "null"
             }
           ],
-          "description": "Only in the create response: the requested Git branch that Git doesn't have, so the profile reads the default branch instead.",
+          "description": "Never set by this backend, which refuses a create whose Git branch the repository doesn't have with repository_branch_not_found. An earlier backend set it in the create response to the branch it replaced with the default branch.",
           "title": "Missing Git Branch Name"
         },
         "name": {

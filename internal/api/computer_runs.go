@@ -935,8 +935,10 @@ func (c *Client) awaitComputerOperation(ctx context.Context, request ComputerCom
 
 // computerOutcomeUnreadable says whether a refusal means Revyl couldn't read
 // or reach an operation that may already be running, rather than refusing it.
+// A server error with no code is one: Revyl's API, or the edge in front of
+// it, may have failed after the step reached the computer.
 func computerOutcomeUnreadable(refusal *APIError) bool {
-	return refusal.Code == "outcome_unknown" || refusal.Code == "runtime_unavailable" && refusal.RefusalReason == ""
+	return refusal.Code == "outcome_unknown" || refusal.Code == "runtime_unavailable" && refusal.RefusalReason == "" || refusal.Code == "" && refusal.StatusCode >= http.StatusInternalServerError
 }
 
 // computerOutcomeUnknownError is a started operation whose outcome Revyl

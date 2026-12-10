@@ -12130,11 +12130,13 @@ type ComputerRunCreate struct {
 	//
 	// The profiles are those the project stores from its default branch or its
 	// last `revyl config push`. commit_sha picks the commit a repository script is
-	// read at. Without it, git_branch_name reads that branch's head, or the
-	// default branch head when Git doesn't have the branch, as a test run's
-	// files do. Without either, the commit defaults to the one the stored
-	// configuration came from, or the default branch head for a pushed
-	// configuration.
+	// read at, and a commit the repository doesn't have refuses the start with
+	// repository_commit_not_found. Without it, git_branch_name reads that
+	// branch's head, or the default branch head when Git doesn't have the
+	// branch, as a test run's files do; a computer create refuses that branch
+	// with repository_branch_not_found instead. Without either, the commit
+	// defaults to the one the stored configuration came from, or the default
+	// branch head for a pushed configuration.
 	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
 
 	// Sku macOS only: place the computer only on a host of this SKU, one GET /api/v1/computer-skus lists. Its guest gets that SKU's memory and vCPU. Refused with sku_unsupported, whose skus lists the ones served, when no host serves it, and with sku_unavailable when none that could run this computer is up and free. A persistent computer keeps its SKU on every later start. Omit to place it on any host.
@@ -12214,7 +12216,7 @@ type ComputerScreenChannelFailureStage string
 type ComputerSessionProfile struct {
 	FailureReason *string `json:"failure_reason,omitempty"`
 
-	// MissingGitBranchName Only in the create response: the requested Git branch that Git doesn't have, so the profile reads the default branch instead.
+	// MissingGitBranchName Never set by this backend, which refuses a create whose Git branch the repository doesn't have with repository_branch_not_found. An earlier backend set it in the create response to the branch it replaced with the default branch.
 	MissingGitBranchName *string `json:"missing_git_branch_name,omitempty"`
 	Name                 string  `json:"name"`
 
@@ -15910,7 +15912,7 @@ type SessionProfileOutputs struct {
 type SessionProfileReport struct {
 	FailureReason *string `json:"failure_reason,omitempty"`
 
-	// MissingGitBranchName Start response only: the requested Git branch Git didn't have, so the profile was read from the default branch.
+	// MissingGitBranchName Device and web start response only: the requested Git branch Git didn't have, so the profile was read from the default branch. A computer create refuses such a branch instead.
 	MissingGitBranchName *string `json:"missing_git_branch_name,omitempty"`
 	Name                 string  `json:"name"`
 
@@ -15932,15 +15934,18 @@ type SessionProfileReportStatus string
 //
 // The profiles are those the project stores from its default branch or its
 // last `revyl config push`. commit_sha picks the commit a repository script is
-// read at. Without it, git_branch_name reads that branch's head, or the
-// default branch head when Git doesn't have the branch, as a test run's
-// files do. Without either, the commit defaults to the one the stored
-// configuration came from, or the default branch head for a pushed
-// configuration.
+// read at, and a commit the repository doesn't have refuses the start with
+// repository_commit_not_found. Without it, git_branch_name reads that
+// branch's head, or the default branch head when Git doesn't have the
+// branch, as a test run's files do; a computer create refuses that branch
+// with repository_branch_not_found instead. Without either, the commit
+// defaults to the one the stored configuration came from, or the default
+// branch head for a pushed configuration.
 type SessionProfileSource struct {
+	// CommitSha The full commit the profile reads, and checks the repository out at. A commit the repository doesn't have refuses the start with repository_commit_not_found.
 	CommitSha *string `json:"commit_sha,omitempty"`
 
-	// GitBranchName The Git branch whose head the profile reads when commit_sha is absent, falling back to the default branch when Git doesn't have it.
+	// GitBranchName The Git branch whose head the profile reads when commit_sha is absent. A device or web start falls back to the default branch when Git doesn't have it; a computer create refuses it with repository_branch_not_found.
 	GitBranchName *string            `json:"git_branch_name,omitempty"`
 	ProjectId     openapi_types.UUID `json:"project_id"`
 }
@@ -16102,11 +16107,13 @@ type StartDeviceInfo struct {
 	//
 	// The profiles are those the project stores from its default branch or its
 	// last `revyl config push`. commit_sha picks the commit a repository script is
-	// read at. Without it, git_branch_name reads that branch's head, or the
-	// default branch head when Git doesn't have the branch, as a test run's
-	// files do. Without either, the commit defaults to the one the stored
-	// configuration came from, or the default branch head for a pushed
-	// configuration.
+	// read at, and a commit the repository doesn't have refuses the start with
+	// repository_commit_not_found. Without it, git_branch_name reads that
+	// branch's head, or the default branch head when Git doesn't have the
+	// branch, as a test run's files do; a computer create refuses that branch
+	// with repository_branch_not_found instead. Without either, the commit
+	// defaults to the one the stored configuration came from, or the default
+	// branch head for a pushed configuration.
 	SessionProfileSource         *SessionProfileSource `json:"session_profile_source,omitempty"`
 	StartupSessionStartMonotonic *float32              `json:"startup_session_start_monotonic,omitempty"`
 

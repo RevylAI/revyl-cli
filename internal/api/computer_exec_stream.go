@@ -77,6 +77,9 @@ func (c *Client) StreamComputerExec(ctx context.Context, request ComputerCommand
 		if errors.As(err, &refusal) && (refusal.Code == "exec_stream_unsupported" || refusal.Code == "" && (refusal.StatusCode == http.StatusNotFound || refusal.StatusCode == http.StatusMethodNotAllowed)) {
 			return nil, fmt.Errorf("%w: %w", ErrComputerExecStreamUnsupported, err)
 		}
+		if refusal != nil && refusal.Code == "" && refusal.StatusCode >= http.StatusInternalServerError {
+			refusal.Hint = fmt.Sprintf("The command may have started; read its outcome with revyl computer operation get %s %s before you retry.", request.ComputerSessionId, ComputerOperationID(request.ComputerSessionId, request.RequestId))
+		}
 		if err == nil {
 			err = errComputerResponse
 		}

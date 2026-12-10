@@ -70,6 +70,8 @@ type StartOptions struct {
 	FromCheckout bool
 	// GitBranchName overrides branch detection from the checkout and CI.
 	GitBranchName string
+	// CommitSHA is the full commit Revyl reads instead of a Git branch.
+	CommitSHA string
 	// Asked selects the explicit-request error when project.id cannot be read.
 	Asked bool
 }
@@ -117,6 +119,10 @@ func ResolveStart(ctx context.Context, options StartOptions) (Start, error) {
 		return Start{}, &defaultProfileNeedsProjectIDError{name: start.Name()}
 	}
 	start.Source = &api.SessionProfileSource{ProjectId: projectID}
+	if options.CommitSHA != "" {
+		start.Source.CommitSha = &options.CommitSHA
+		return start, nil
+	}
 	branch := strings.TrimSpace(options.GitBranchName)
 	if branch == "" {
 		if detected, err := buildselection.DetectGitBranch(ctx, buildselection.GitBranchOptions{WorkDir: options.ProjectRoot}); err == nil {

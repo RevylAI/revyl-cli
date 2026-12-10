@@ -228,13 +228,26 @@ read the profile, or the project's default, from the configuration it stores
 for the project and the script from Git. Outside a checkout, or in one without
 a default, create runs no profile. The flags need `--os macos`.
 
-The profile's Git branch is `--branch`, else the checkout's Git branch, else
-the repository's default branch. When Git doesn't have the branch, Revyl reads
-the default branch and create prints `Git has no branch "BRANCH", so session
-profile NAME reads the repository's default branch instead`. When Revyl can't
-read the branch right now (a provider rate limit or lost access), create starts
-nothing, never falls back to another branch, and prints which repository and
-branch it couldn't read; retry it.
+The computer checks the repository out for `requires_repository_checkout`,
+and reads a script that comes from Git, at the commit `--commit` names, else
+at the head of `--branch`, else of the checkout's Git branch, else of the
+repository's default branch; `--commit` and `--branch` can't be combined.
+`--commit` sends a full commit SHA as is. A short SHA or a tag, annotated or
+not, is resolved by the checkout's Git to the commit it names, and create
+prints `--commit COMMIT is commit SHA`.
+A short SHA or tag the checkout's Git doesn't have fails the create before it
+starts anything: `--commit COMMIT isn't a commit or tag in this checkout's
+Git; fetch it into the checkout, or pass the full commit SHA`.
+
+A computer never swaps the requested commit or branch for another. When the
+repository doesn't have the commit, create starts nothing and prints Revyl's
+`repository_commit_not_found` refusal, `Commit SHA is not in REPOSITORY on
+github; push it, or start from a commit the repository has`; a branch it
+doesn't have gets `repository_branch_not_found`, `Branch "BRANCH" is not in
+REPOSITORY on github; ...`, the checkout's own Git branch included. When
+Revyl can't read the commit or branch right now (a provider rate limit or lost
+access), create starts nothing and prints which repository it couldn't read;
+retry it.
 
 A profile implies `--wait`, with `--wait-timeout` defaulting to 10m. Create
 returns once the profile has succeeded, and the human output adds
@@ -418,9 +431,11 @@ the command keeps running: the CLI reads its result by operation ID until it
 ends, then reports it as above with `output_truncated` `true`, since output
 after the break is not delivered. If that read can't confirm the outcome either,
 the CLI exits with an error naming the `operation get` command that reads it. A
-stream that ends with an `error` event exits 1 with that code. A backend or computer that can't stream yet makes
-the CLI run the exec buffered instead, printing its usual output (with `--json`,
-the single operation result); when `--stdin` is larger than buffered exec accepts,
+stream that ends with an `error` event exits 1 with that code. A stream refused
+at its start with an HTTP 5xx status and no error code also names that
+`operation get` command, since the command may have started. A backend or
+computer that can't stream yet makes the CLI run the exec buffered instead,
+printing its usual output (with `--json`, the single operation result); when `--stdin` is larger than buffered exec accepts,
 the CLI stops with an error instead and nothing runs.
 
 Run long work as one long `exec`. Don't rely on a process you start in the
@@ -1471,8 +1486,9 @@ within the same overall wait.
 A submit answered `outcome_unknown` reached the computer, so the CLI reads that
 step the same way instead of reporting a refusal; so does one answered
 `runtime_unavailable` without `reason`, which an older backend also sends after
-the step started. When the computer has no such step, nothing ran and the
-refusal stands, with a hint to retry under the same `--request-id`. When it has
+the step started, and one answered with an HTTP 5xx status and no error code,
+since Revyl's API can fail after the step reached the computer. When the
+computer has no such step, nothing ran and the refusal stands, with a hint to retry under the same `--request-id`. When it has
 one, the CLI first resubmits the identical request, which the computer answers
 with that step, or `request_conflict` if the step is another input sent under
 the same request ID, and never starts twice. Reads
@@ -1488,6 +1504,14 @@ To wait for it without running it twice, rerun the same command with --request-i
 
 Rerunning with the same `--request-id` and input reads that step's result
 instead of starting it again.
+
+Any other answer without an error code names its HTTP status, says when Revyl
+gave no reason, and says whether a retry can help. A server error (5xx) is
+Revyl's failure: a read says to retry after the `Retry-After` wait, or about 5
+seconds without one, but a change may already have taken effect, so check the
+computer before you retry it. A 408 or 429 can be retried after that wait, a 401 says how to sign in
+again, a 402 links to Billing, and any other status says retrying the same
+request won't help.
 
 On a lost response use `operation get C1 O1`, `get C1` or `report C1`, not a fresh
 submission. A running result reports `status: pending`. An unavailable original

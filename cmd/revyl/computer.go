@@ -17,6 +17,7 @@ import (
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/checkoutdefinitions"
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/ui"
@@ -116,7 +117,9 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().Duration("wait-timeout", 2*time.Minute, "How long --wait waits, counted from the create request (1s-30m); 10m by default with --session-profile")
 	create.Flags().String("session-profile", "", computerSessionProfileFlagUsage)
 	create.Flags().Bool(fromCheckoutFlagName, true, "Send the session profile's definition and script from this checkout, uncommitted changes included; false lets Revyl read them, and the project's default profile, from Git")
-	create.Flags().String("branch", "", "Git branch the session profile reads from Git (default: this checkout's Git branch, else the repository's default branch)")
+	create.Flags().String("branch", "", "Git branch the session profile reads from Git, at its head; a branch the repository doesn't have fails the create (default: this checkout's Git branch, else the repository's default branch)")
+	create.Flags().String("commit", "", "Exact commit the session profile reads from Git and checks out instead of a branch: a full or short SHA, or a tag, which this checkout's Git resolves; a commit the repository doesn't have fails the create")
+	create.MarkFlagsMutuallyExclusive("branch", "commit")
 	create.Flags().Bool("persistent", false, "Keep the whole disk when it stops or reaches its lifetime end, so it can start again under the same ID (macOS only)")
 	create.Flags().String("from-snapshot", "", "Create a persistent macOS computer whose disk starts as this snapshot's (ID or name); it does not take the snapshot's computer's --inference, so pass --inference again for that")
 	create.Flags().Bool("inference", false, "Place the computer on a host with its own vision model loaded, so instruction, validation and extract run on it (macOS only)")
@@ -269,6 +272,9 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			var refusal *api.APIError
 			if request.SessionProfile != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" && refusal.Hint == "" {
 				refusal.Hint = computerSessionProfileUnsupportedHint
+			}
+			if errors.As(err, &refusal) && refusal.Code == "repository_branch_not_found" && refusal.Hint == "" && !cmd.Flags().Changed("branch") {
+				refusal.Hint = "create reads this checkout's Git branch; pass --branch or --commit to read another"
 			}
 			if request.Sku != nil && errors.As(err, &refusal) && refusal.Code == "invalid_request" && refusal.Hint == "" {
 				refusal.Hint = "This Revyl backend may not accept --sku yet; create the computer without --sku."
@@ -1492,25 +1498,27 @@ func computerDisplayAnalytics(display *api.ComputerDisplaySize) (preset string, 
 // by name with its definition and script as this checkout has them.
 // --from-checkout=false sends --session-profile, else the project's default,
 // for Revyl to read from Git. Both send the project in .revyl/config.yaml and
-// the Git branch: --branch, else the checkout's.
+// the commit --commit names, else the Git branch: --branch, else the
+// checkout's.
 func computerSessionProfileRequest(cmd *cobra.Command, osName string) (sessionprofile.Start, error) {
 	pick, _ := cmd.Flags().GetString("session-profile")
 	pick = strings.TrimSpace(pick)
 	fromCheckout, _ := cmd.Flags().GetBool(fromCheckoutFlagName)
 	explicit := pick != "" && pick != config.NoSessionProfile
-	asked := explicit || cmd.Flags().Changed(fromCheckoutFlagName) || cmd.Flags().Changed("branch")
+	gitRefFlagChanged := cmd.Flags().Changed("branch") || cmd.Flags().Changed("commit")
+	asked := explicit || cmd.Flags().Changed(fromCheckoutFlagName) || gitRefFlagChanged
 	if explicit && !config.ValidSessionProfileName(pick) {
 		return sessionprofile.Start{}, fmt.Errorf("--session-profile %q isn't a session profile name: use 1-64 lowercase letters, digits or hyphens, or none", pick)
 	}
 	if pick == config.NoSessionProfile {
-		if cmd.Flags().Changed(fromCheckoutFlagName) || cmd.Flags().Changed("branch") {
-			return sessionprofile.Start{}, errors.New("--from-checkout and --branch need a session profile, not none")
+		if cmd.Flags().Changed(fromCheckoutFlagName) || gitRefFlagChanged {
+			return sessionprofile.Start{}, errors.New("--from-checkout, --branch and --commit need a session profile, not none")
 		}
 		return sessionprofile.Start{}, nil
 	}
 	if osName != "macos" {
 		if asked {
-			return sessionprofile.Start{}, errors.New("--session-profile, --from-checkout and --branch run only on --os macos")
+			return sessionprofile.Start{}, errors.New("--session-profile, --from-checkout, --branch and --commit run only on --os macos")
 		}
 		return sessionprofile.Start{}, nil
 	}
@@ -1526,6 +1534,17 @@ func computerSessionProfileRequest(cmd *cobra.Command, osName string) (sessionpr
 		session = *project.Authored.Session
 	}
 	branch, _ := cmd.Flags().GetString("branch")
+	var commitSHA string
+	if cmd.Flags().Changed("commit") {
+		commit, _ := cmd.Flags().GetString("commit")
+		commitSHA, err = sessionProfileCommitSHA(cmd.Context(), project.ProjectRoot, commit)
+		if err != nil {
+			return sessionprofile.Start{}, err
+		}
+		if commitSHA != strings.ToLower(strings.TrimSpace(commit)) {
+			fmt.Fprintf(cmd.ErrOrStderr(), "--commit %s is commit %s\n", strings.TrimSpace(commit), commitSHA)
+		}
+	}
 	profile, err := sessionprofile.ResolveStart(cmd.Context(), sessionprofile.StartOptions{
 		Session:       session,
 		ProjectRoot:   project.ProjectRoot,
@@ -1533,6 +1552,7 @@ func computerSessionProfileRequest(cmd *cobra.Command, osName string) (sessionpr
 		Pick:          pick,
 		FromCheckout:  fromCheckout,
 		GitBranchName: branch,
+		CommitSHA:     commitSHA,
 		Asked:         asked,
 	})
 	if err != nil {
@@ -1541,10 +1561,32 @@ func computerSessionProfileRequest(cmd *cobra.Command, osName string) (sessionpr
 		}
 		return sessionprofile.Start{}, err
 	}
-	if profile.Instruction == nil && cmd.Flags().Changed("branch") {
-		return sessionprofile.Start{}, errors.New("--branch needs a session profile: pass --session-profile, set session.default_profile, or pass --from-checkout=false")
+	if profile.Instruction == nil && gitRefFlagChanged {
+		return sessionprofile.Start{}, errors.New("--branch and --commit need a session profile: pass --session-profile, set session.default_profile, or pass --from-checkout=false")
 	}
 	return profile, nil
+}
+
+// sessionProfileCommitSHA is the full commit --commit names: a full SHA as
+// given, else the commit this checkout's Git resolves a short SHA or tag to.
+// A full SHA skips the checkout, which may not have fetched it; Revyl checks
+// that the repository has it either way.
+func sessionProfileCommitSHA(ctx context.Context, projectRoot, commit string) (string, error) {
+	commit = strings.TrimSpace(commit)
+	if commit == "" || strings.HasPrefix(commit, "-") {
+		return "", fmt.Errorf("--commit %q isn't a commit SHA or tag", commit)
+	}
+	if lower := strings.ToLower(commit); fullGitCommitSHA.MatchString(lower) {
+		return lower, nil
+	}
+	resolved, err := checkoutdefinitions.RunGit(ctx, projectRoot, "rev-parse", "--verify", commit+"^{commit}")
+	if err != nil && strings.Contains(err.Error(), "ambiguous") {
+		return "", fmt.Errorf("--commit %s matches more than one commit in this checkout; pass more of its SHA", commit)
+	}
+	if err != nil {
+		return "", fmt.Errorf("--commit %s isn't a commit or tag in this checkout's Git; fetch it into the checkout, or pass the full commit SHA", commit)
+	}
+	return strings.TrimSpace(resolved), nil
 }
 
 func computerClient(cmd *cobra.Command) (*api.Client, error) {
