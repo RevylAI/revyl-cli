@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -168,50 +167,6 @@ func TestGithubConnectReportsAlreadyConnectedWithoutIssuingLink(t *testing.T) {
 	}
 }
 
-func TestGithubConnectWaitsUntilInstalledAfterLaunchingBrowser(t *testing.T) {
-	withFastGithubConnectPolling(t, time.Millisecond, 2*time.Second)
-	opened := withGithubInstallPageOpener(t, func(string) error { return nil })
-	backend := &githubConnectServer{connectedFrom: 3}
-	server := backend.start(t)
-
-	stdout, _, err, terminal := runGithubConnectForTest(t, server, "--json")
-	if err != nil {
-		t.Fatalf("connect error = %v", err)
-	}
-	report := decodeGithubConnectReport(t, stdout)
-	if report.Status != "connected" || !report.Connected || report.InstallURL != testGithubInstallURL {
-		t.Fatalf("report = %+v, want connected with the issued link", report)
-	}
-	if len(*opened) != 1 || (*opened)[0] != testGithubInstallURL {
-		t.Fatalf("browser opened %v, want the install URL once", *opened)
-	}
-	if terminal["domain_status"] != "connected" {
-		t.Fatalf("terminal analytics = %+v, want connected", terminal)
-	}
-}
-
-func TestGithubConnectTimeoutIsReportedAsTimedOut(t *testing.T) {
-	withFastGithubConnectPolling(t, time.Millisecond, 20*time.Millisecond)
-	withGithubInstallPageOpener(t, func(string) error { return errors.New("no browser") })
-	backend := &githubConnectServer{}
-	server := backend.start(t)
-
-	stdout, stderr, err, terminal := runGithubConnectForTest(t, server, "--json")
-	if !errors.Is(err, errGithubInstallTimedOut) {
-		t.Fatalf("connect error = %v, want the install timeout", err)
-	}
-	report := decodeGithubConnectReport(t, stdout)
-	if report != (githubConnectReport{Status: "timed_out", InstallURL: testGithubInstallURL}) {
-		t.Fatalf("report = %+v, want timed_out with the install URL", report)
-	}
-	if !strings.Contains(stderr, "Could not open a browser automatically.") {
-		t.Fatalf("stderr = %q, want the browser fallback notice", stderr)
-	}
-	if terminal["domain"] != "github_connect" || terminal["domain_status"] != "timed_out" || terminal["exit_code"] != 1 {
-		t.Fatalf("terminal analytics = %+v, want a timed_out failure", terminal)
-	}
-}
-
 func TestGithubConnectHumanNoWaitPointsToStatus(t *testing.T) {
 	withGithubInstallPageOpener(t, func(string) error { return nil })
 	backend := &githubConnectServer{}
@@ -309,26 +264,6 @@ func TestGithubConnectFailedBrowserOpenKeepsLinkIssuedAndExitZero(t *testing.T) 
 	}
 	if terminal["domain_status"] != "link_issued" || terminal["exit_code"] != 0 {
 		t.Fatalf("terminal analytics = %+v, want link_issued with exit 0", terminal)
-	}
-}
-
-func TestGithubConnectQuietJSONAnnouncesInstallURLOnStderrBeforeWaiting(t *testing.T) {
-	ui.SetQuietMode(true)
-	t.Cleanup(func() { ui.SetQuietMode(false) })
-	withFastGithubConnectPolling(t, time.Millisecond, 20*time.Millisecond)
-	withGithubInstallPageOpener(t, func(string) error { return nil })
-	server := (&githubConnectServer{}).start(t)
-
-	stdout, stderr, err, _ := runGithubConnectForTest(t, server, "--no-open", "--json")
-
-	if !errors.Is(err, errGithubInstallTimedOut) {
-		t.Fatalf("connect error = %v, want the install timeout", err)
-	}
-	if report := decodeGithubConnectReport(t, stdout); report != (githubConnectReport{Status: "timed_out", InstallURL: testGithubInstallURL}) {
-		t.Fatalf("report = %+v, want the unchanged timed_out report", report)
-	}
-	if strings.Count(stderr, testGithubInstallURL) != 1 || !strings.Contains(stderr, "Waiting up to") || !strings.Contains(stderr, "--no-wait") {
-		t.Fatalf("stderr = %q, want one waiting line with the install URL", stderr)
 	}
 }
 

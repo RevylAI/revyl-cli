@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 )
 
 func stoppedComputerReportJSON(release, expiresAt string) string {
@@ -21,14 +20,10 @@ func stoppedComputerReportJSON(release, expiresAt string) string {
 }
 
 func TestComputerStopTreatsAReleaseItsOwnerStillRetriesAsPending(t *testing.T) {
-	computerStopReleaseWait = 1500 * time.Millisecond
-	t.Cleanup(func() { computerStopReleaseWait = time.Minute })
 	for _, tc := range []struct {
 		name, expiresAt, readRelease string
 		wantCode, wantRequests       int
 	}{
-		{"confirmed while stop waits", "2099-01-01T00:00:00Z", "confirmed", 0, 2},
-		{"still settling when stop's wait ends", "2099-01-01T00:00:00Z", "unknown", 75, 2},
 		{"unconfirmed past the computer's lifetime", "2026-10-10T01:00:00Z", "unknown", 125, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

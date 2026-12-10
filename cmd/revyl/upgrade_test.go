@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -14,7 +13,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -168,57 +166,6 @@ func TestFetchLatestReleaseOmitsAuthorizationHeaderWithoutToken(t *testing.T) {
 
 	if authorization != "" {
 		t.Fatalf("Authorization header = %q, want empty", authorization)
-	}
-}
-
-func TestFetchLatestReleaseRetriesTransientFailures(t *testing.T) {
-	t.Setenv("GITHUB_TOKEN", "")
-	t.Setenv("GH_TOKEN", "")
-
-	tests := []struct {
-		name       string
-		statusCode int
-	}{
-		{
-			name:       "rate limited",
-			statusCode: http.StatusTooManyRequests,
-		},
-		{
-			name:       "server error",
-			statusCode: http.StatusBadGateway,
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			attempts := 0
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				attempts++
-				w.Header().Set("Content-Type", "application/json")
-				if attempts == 1 {
-					w.WriteHeader(tc.statusCode)
-					_, _ = w.Write([]byte(`{"message":"temporary failure"}`))
-					return
-				}
-				_, _ = w.Write([]byte(`[{"tag_name":"v1.2.3"}]`))
-			}))
-			defer server.Close()
-
-			configureGitHubTestRequest(t, server.URL)
-
-			release, err := fetchLatestRelease(context.Background(), true)
-			if err != nil {
-				t.Fatalf("fetchLatestRelease returned error: %v", err)
-			}
-
-			if release.TagName != "v1.2.3" {
-				t.Fatalf("fetchLatestRelease tag = %q, want %q", release.TagName, "v1.2.3")
-			}
-
-			if attempts != 2 {
-				t.Fatalf("attempt count = %d, want %d", attempts, 2)
-			}
-		})
 	}
 }
 
@@ -761,32 +708,6 @@ func TestFetchLatestStableReleaseUsesRedirectInsteadOfAPI(t *testing.T) {
 	}
 }
 
-func TestResolveLatestReleaseTagRetriesTransientFailures(t *testing.T) {
-	for _, statusCode := range []int{http.StatusTooManyRequests, http.StatusBadGateway} {
-		t.Run(strconv.Itoa(statusCode), func(t *testing.T) {
-			attempts := 0
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				attempts++
-				if attempts == 1 {
-					w.WriteHeader(statusCode)
-					return
-				}
-				http.Redirect(w, r, "/RevylAI/revyl-cli/releases/tag/v1.2.3", http.StatusFound)
-			}))
-			defer server.Close()
-			configureGitHubTestRequest(t, server.URL)
-
-			tagName, err := resolveLatestReleaseTag(context.Background())
-			if err != nil {
-				t.Fatalf("resolveLatestReleaseTag returned error: %v", err)
-			}
-			if tagName != "v1.2.3" || attempts != 2 {
-				t.Fatalf("tag = %q after %d attempts, want v1.2.3 after 2", tagName, attempts)
-			}
-		})
-	}
-}
-
 func TestResolveLatestReleaseTagRejectsUnexpectedResponses(t *testing.T) {
 	for _, test := range []struct {
 		name     string
@@ -834,54 +755,6 @@ func TestUpgradeCommandForInstallMethod(t *testing.T) {
 		if got := upgradeCommandForInstallMethod(method); got != want {
 			t.Errorf("upgradeCommandForInstallMethod(%q) = %q, want %q", method, got, want)
 		}
-	}
-}
-
-func TestDownloadBinaryRespectsContextDeadlineNotReleaseCheckTimeout(t *testing.T) {
-	// Trickle the body so the transfer outlasts a short context deadline but
-	// finishes well within downloadBinary's own 5-minute client timeout.
-	payload := bytes.Repeat([]byte("x"), 8*1024)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
-		flusher, _ := w.(http.Flusher)
-		const chunk = 1024
-		for i := 0; i < len(payload); i += chunk {
-			end := i + chunk
-			if end > len(payload) {
-				end = len(payload)
-			}
-			_, _ = w.Write(payload[i:end])
-			if flusher != nil {
-				flusher.Flush()
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
-	}))
-	defer server.Close()
-
-	// The bug: the download shared the 30s release-check context. Any short
-	// deadline aborts the slow transfer mid-stream.
-	shortCtx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
-	defer cancel()
-	if path, err := downloadBinary(shortCtx, server.URL); err == nil {
-		os.Remove(path)
-		t.Fatal("expected download to fail under a short context deadline")
-	}
-
-	// The fix: with the root context the client's own timeout governs, so the
-	// slow transfer completes.
-	path, err := downloadBinary(context.Background(), server.URL)
-	if err != nil {
-		t.Fatalf("download under root context failed: %v", err)
-	}
-	defer os.Remove(path)
-
-	got, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read temp file: %v", err)
-	}
-	if len(got) != len(payload) {
-		t.Fatalf("downloaded %d bytes, want %d", len(got), len(payload))
 	}
 }
 

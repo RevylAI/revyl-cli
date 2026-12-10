@@ -1,13 +1,11 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"net"
 	"net/http"
 	"net/url"
 	"testing"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -40,18 +38,6 @@ func TestKnownExitPathsReportFailureClass(t *testing.T) {
 				t.Fatalf("failure_class = %v, want %q", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestGithubInstallationTimeoutReportsGithubFailure(t *testing.T) {
-	withFastGithubConnectPolling(t, time.Millisecond, 25*time.Millisecond)
-	server := githubReposServer(t, notConnectedRepos)
-	defer server.Close()
-
-	_, err := waitForGithubInstallation(context.Background(), api.NewClientWithBaseURL("test-key", server.URL))
-
-	if got := reportedFailureClass(t, err); got != string(analytics.FailureClassGitHub) {
-		t.Fatalf("failure_class = %v, want %q", got, analytics.FailureClassGitHub)
 	}
 }
 

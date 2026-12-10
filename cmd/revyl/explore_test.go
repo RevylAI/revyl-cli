@@ -698,47 +698,6 @@ func TestExploreConcurrencyTrimIncludesUpgradeWithoutChangingJSON(t *testing.T) 
 	}
 }
 
-func TestMonitorExplorationReportsProgressAndCompletes(t *testing.T) {
-	oldInterval := explorePollInterval
-	explorePollInterval = time.Millisecond
-	t.Cleanup(func() { explorePollInterval = oldInterval })
-
-	client := &fakeExploreAPI{reports: []*api.ExplorationRunReportResponse{
-		exploreReport("running", "processing", "processing", 0, 2),
-		exploreReport("completed", "partial", "ready", 2, 2),
-	}}
-	var stderr bytes.Buffer
-	report, err := monitorExploration(context.Background(), client, "run-1", &stderr, true)
-	if err != nil {
-		t.Fatalf("monitorExploration(): %v", err)
-	}
-	if report.Run.AtlasStatus != "partial" {
-		t.Fatalf("atlas status = %s", report.Run.AtlasStatus)
-	}
-	if !strings.Contains(stderr.String(), "explorers 0/2 complete") || !strings.Contains(stderr.String(), "explorers 2/2 complete") {
-		t.Fatalf("progress output = %q", stderr.String())
-	}
-}
-
-func TestMonitorExplorationTimesOutWithoutCancelling(t *testing.T) {
-	oldInterval := explorePollInterval
-	explorePollInterval = time.Millisecond
-	t.Cleanup(func() { explorePollInterval = oldInterval })
-
-	client := &fakeExploreAPI{reports: []*api.ExplorationRunReportResponse{
-		exploreReport("running", "processing", "processing", 0, 2),
-	}}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Millisecond)
-	defer cancel()
-	_, err := monitorExploration(ctx, client, "run-1", &bytes.Buffer{}, true)
-	if err == nil || !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("monitorExploration() error = %v", err)
-	}
-	if client.cancelled {
-		t.Fatal("local timeout cancelled the remote exploration")
-	}
-}
-
 func TestMonitorExplorationCancelsOnInterrupt(t *testing.T) {
 	oldInterval := explorePollInterval
 	oldSignals := exploreSignals

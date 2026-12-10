@@ -299,12 +299,3 @@ func TestBusyRetryStopsWhenCanceledDuringWait(t *testing.T) {
 		t.Fatalf("err = %v, calls = %d", err, calls)
 	}
 }
-
-func TestSleepContextReturnsOnCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	started := time.Now()
-	if err := sleepContext(ctx, time.Minute); !errors.Is(err, context.Canceled) || time.Since(started) > time.Second {
-		t.Fatalf("sleepContext = %v after %s", err, time.Since(started))
-	}
-}

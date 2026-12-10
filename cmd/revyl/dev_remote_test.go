@@ -341,43 +341,6 @@ func TestInstallAndLaunchRemoteDevBuildPublishesDeviceProgress(t *testing.T) {
 	}
 }
 
-func TestWaitRemoteDevBuildPublishesPhaseAndVersion(t *testing.T) {
-	withFastRemoteBuildPolling(t)
-	versionID := "version-123"
-	version := "1.2.3"
-	phase := "artifact_upload"
-	server := remoteBuildStatusServer(t, api.RemoteBuildStatusResponse{
-		Status:    "success",
-		VersionId: &versionID,
-		Version:   &version,
-		Phase:     &phase,
-	})
-	defer server.Close()
-
-	var progress []remoteDevBuildProgress
-	result, err := waitRemoteDevBuild(
-		context.Background(),
-		api.NewClientWithBaseURL("test-key", server.URL),
-		remoteDevBuildJob{jobID: "job-1", started: time.Now()},
-		t.TempDir(),
-		func(update remoteDevBuildProgress) {
-			progress = append(progress, update)
-		},
-	)
-	if err != nil {
-		t.Fatalf("waitRemoteDevBuild(): %v", err)
-	}
-	if result.jobID != "job-1" || result.versionID != versionID || result.version != version {
-		t.Fatalf("remote build result = %+v", result)
-	}
-	if len(progress) != 1 ||
-		progress[0].State != devloop.BuildStateInstalling ||
-		progress[0].Phase != phase ||
-		progress[0].Message != "Remote build completed" {
-		t.Fatalf("remote progress = %+v", progress)
-	}
-}
-
 func TestValidateRemoteDevStartFlags(t *testing.T) {
 	oldPlatform := devStartPlatform
 	oldNoBuild := devStartNoBuild

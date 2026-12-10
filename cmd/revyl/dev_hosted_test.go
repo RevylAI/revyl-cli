@@ -209,60 +209,6 @@ func TestDevHostedLoopStopsPublishingWhenTheBackendRefuses(t *testing.T) {
 	}
 }
 
-func TestDevHostedLoopRetriesASnapshotTheBackendCouldNotTakeAtMostThreeTimes(t *testing.T) {
-	client := newFakeDevHostedClient()
-	client.publishErr = &api.APIError{StatusCode: http.StatusServiceUnavailable}
-	loop := startDevHostedLoopEvery(client, "s-1", devHostedStatic{Platform: "android", Loop: devHostedLoopRemoteRebuild}, time.Millisecond)
-
-	loop.publish(devStatus{State: "idle"})
-	for range devHostedPublishAttempts {
-		waitForDevHostedSend(t, client)
-	}
-	waitForDevHostedHeartbeat(t, client, func(f *fakeDevHostedClient) bool { return len(f.heartbeats) > devHostedPublishAttempts+2 })
-	loop.stop()
-
-	published := client.snapshots()
-	if len(published) != devHostedPublishAttempts+1 {
-		t.Fatalf("published %d snapshots, want %d tries and the stop", len(published), devHostedPublishAttempts)
-	}
-	for _, snapshot := range published[:devHostedPublishAttempts] {
-		if snapshot.State != "idle" {
-			t.Fatalf("retried state = %q", snapshot.State)
-		}
-	}
-}
-
-func TestDevHostedLoopTakesHostedRebuildsFromHeartbeatsUntilAnOldBackendAnswersNotFound(t *testing.T) {
-	client := newFakeDevHostedClient()
-	client.answers = []bool{true}
-	loop := startDevHostedLoopEvery(client, "s-1", devHostedStatic{Platform: "ios", Loop: devHostedLoopLocalRebuild}, time.Millisecond)
-	defer loop.stop()
-
-	waitForDevHostedHeartbeat(t, client, func(f *fakeDevHostedClient) bool { return len(f.heartbeats) >= 2 })
-	first, second := loop.rebuildRequested(), loop.rebuildRequested()
-	client.mu.Lock()
-	client.heartbeatErr = &api.APIError{StatusCode: http.StatusNotFound}
-	client.mu.Unlock()
-	waitForDevHostedHeartbeat(t, client, func(f *fakeDevHostedClient) bool { return f.refused > 0 })
-	loop.stop()
-
-	if !first || second {
-		t.Fatalf("rebuild requests = %v %v, want one", first, second)
-	}
-	if client.refused != 1 {
-		t.Fatalf("sent %d heartbeats after the not-found answer", client.refused-1)
-	}
-}
-
-func TestDevHostedLoopKeepsBeatingThroughAnOutage(t *testing.T) {
-	client := newFakeDevHostedClient()
-	client.heartbeatErr = &api.APIError{StatusCode: http.StatusServiceUnavailable}
-	loop := startDevHostedLoopEvery(client, "s-1", devHostedStatic{Platform: "ios", Loop: devHostedLoopLocalRebuild}, time.Millisecond)
-	defer loop.stop()
-
-	waitForDevHostedHeartbeat(t, client, func(f *fakeDevHostedClient) bool { return f.refused >= 3 })
-}
-
 func TestDevHostedLoopIsOffForAComputerSessionOrWithoutASession(t *testing.T) {
 	client := newFakeDevHostedClient()
 

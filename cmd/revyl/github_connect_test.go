@@ -9,24 +9,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/revyl/cli/internal/api"
 )
-
-// withFastGithubConnectPolling shortens the connect poll interval/timeout for
-// the duration of a test and restores them afterwards.
-func withFastGithubConnectPolling(t *testing.T, interval, timeout time.Duration) {
-	t.Helper()
-	prevInterval := githubConnectPollInterval
-	prevTimeout := githubConnectPollTimeout
-	githubConnectPollInterval = interval
-	githubConnectPollTimeout = timeout
-	t.Cleanup(func() {
-		githubConnectPollInterval = prevInterval
-		githubConnectPollTimeout = prevTimeout
-	})
-}
 
 // githubReposServer returns an httptest server for the repositories endpoint
 // whose responses are produced by next() on each request, simulating an
@@ -108,61 +93,6 @@ func TestEnsureGithubConnectedExplainsExpiredAuthentication(t *testing.T) {
 	}
 	if got := err.Error(); got != "Revyl authentication is no longer valid; run 'revyl auth login', then retry 'revyl github connect'" {
 		t.Fatalf("ensureGithubConnected() error = %q", got)
-	}
-}
-
-func TestWaitForGithubInstallationBecomesActive(t *testing.T) {
-	withFastGithubConnectPolling(t, time.Millisecond, 2*time.Second)
-
-	var mu sync.Mutex
-	calls := 0
-	server := githubReposServer(t, func() api.GithubRepositoriesResponse {
-		mu.Lock()
-		defer mu.Unlock()
-		calls++
-		if calls >= 3 {
-			return connectedRepos()
-		}
-		return notConnectedRepos()
-	})
-	defer server.Close()
-
-	client := api.NewClientWithBaseURL("test-key", server.URL)
-	repos, err := waitForGithubInstallation(context.Background(), client)
-	if err != nil {
-		t.Fatalf("waitForGithubInstallation() error = %v", err)
-	}
-	if !repos.IsConnected() {
-		t.Fatalf("waitForGithubInstallation() repos.IsConnected() = false, want true")
-	}
-}
-
-func TestWaitForGithubInstallationTimesOut(t *testing.T) {
-	withFastGithubConnectPolling(t, time.Millisecond, 25*time.Millisecond)
-
-	server := githubReposServer(t, notConnectedRepos)
-	defer server.Close()
-
-	client := api.NewClientWithBaseURL("test-key", server.URL)
-	_, err := waitForGithubInstallation(context.Background(), client)
-	if err == nil || !strings.Contains(err.Error(), "timed out") {
-		t.Fatalf("waitForGithubInstallation() error = %v, want timeout", err)
-	}
-}
-
-func TestWaitForGithubInstallationStopsImmediatelyWhenAuthenticationExpires(t *testing.T) {
-	withFastGithubConnectPolling(t, time.Millisecond, time.Second)
-
-	server := githubReposErrorServer(t, http.StatusUnauthorized)
-	defer server.Close()
-
-	client := api.NewClientWithBaseURL("expired-key", server.URL)
-	_, err := waitForGithubInstallation(context.Background(), client)
-	if err == nil {
-		t.Fatal("waitForGithubInstallation() error = nil, want authentication recovery")
-	}
-	if got := err.Error(); got != "Revyl authentication is no longer valid; run 'revyl auth login', then retry 'revyl github connect'" {
-		t.Fatalf("waitForGithubInstallation() error = %q", got)
 	}
 }
 

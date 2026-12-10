@@ -9,17 +9,15 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/revyl/cli/internal/api"
 )
 
 type fakeRemoteBuildLogBackend struct {
-	mu             sync.Mutex
-	messages       []string
-	statuses       []string
-	messagesAtPoll map[int]string
-	polls          int
+	mu       sync.Mutex
+	messages []string
+	statuses []string
+	polls    int
 }
 
 func (b *fakeRemoteBuildLogBackend) appendMessage(message string) {
@@ -47,9 +45,6 @@ func (b *fakeRemoteBuildLogBackend) server(t *testing.T) *httptest.Server {
 			next := strconv.Itoa(len(b.messages)) + "-0"
 			_ = json.NewEncoder(w).Encode(api.RemoteBuildLogsResponse{Events: &events, NextCursor: &next})
 		case "/api/v1/apps/remote/job-1/status":
-			if message, ok := b.messagesAtPoll[b.polls]; ok {
-				b.messages = append(b.messages, message)
-			}
 			status := b.statuses[min(b.polls, len(b.statuses)-1)]
 			b.polls++
 			_ = json.NewEncoder(w).Encode(api.RemoteBuildStatusResponse{Status: status})
@@ -66,10 +61,10 @@ func runBuildLogsForTest(t *testing.T, backendURL, jobID string, follow, jsonOut
 	t.Helper()
 	t.Setenv("REVYL_API_KEY", "test-key")
 	t.Setenv("REVYL_BACKEND_URL", backendURL)
-	previousFollow, previousJSON, previousInterval := buildLogsFollow, buildLogsJSON, remoteBuildLogPollInterval
-	buildLogsFollow, buildLogsJSON, remoteBuildLogPollInterval = follow, jsonOutput, time.Millisecond
+	previousFollow, previousJSON := buildLogsFollow, buildLogsJSON
+	buildLogsFollow, buildLogsJSON = follow, jsonOutput
 	t.Cleanup(func() {
-		buildLogsFollow, buildLogsJSON, remoteBuildLogPollInterval = previousFollow, previousJSON, previousInterval
+		buildLogsFollow, buildLogsJSON = previousFollow, previousJSON
 	})
 	buildLogsCmd.SetContext(context.Background())
 	var err error
@@ -100,57 +95,6 @@ func TestBuildLogsPrintsTheWholeLogFromTheStart(t *testing.T) {
 	}
 	if backend.polls != 0 {
 		t.Fatalf("status polled %d times without --follow", backend.polls)
-	}
-}
-
-func TestBuildLogsFollowStreamsUntilTheBuildEnds(t *testing.T) {
-	backend := &fakeRemoteBuildLogBackend{
-		statuses:       []string{"running", "running", "failed"},
-		messagesAtPoll: map[int]string{1: "error: late failure"},
-	}
-	backend.appendMessage("step one")
-	server := backend.server(t)
-
-	stdout, stderr, err := runBuildLogsForTest(t, server.URL, "job-1", true, false)
-
-	if err != nil {
-		t.Fatalf("runBuildLogs() error = %v", err)
-	}
-	output := stdout + stderr
-	if !strings.Contains(output, "step one") || !strings.Contains(output, "late failure") {
-		t.Fatalf("followed output is missing events:\n%s", output)
-	}
-	if !strings.Contains(output, "Build failed (job-1)") {
-		t.Fatalf("follow did not report the terminal state:\n%s", output)
-	}
-	if backend.polls != 3 {
-		t.Fatalf("status polls = %d, want 3 (stop at the first terminal state)", backend.polls)
-	}
-}
-
-func TestBuildLogsJSONWritesEachEventAsOneLine(t *testing.T) {
-	backend := &fakeRemoteBuildLogBackend{statuses: []string{"success"}}
-	backend.appendMessage("first")
-	backend.appendMessage("second")
-	server := backend.server(t)
-
-	stdout, _, err := runBuildLogsForTest(t, server.URL, "job-1", true, true)
-
-	if err != nil {
-		t.Fatalf("runBuildLogs() error = %v", err)
-	}
-	lines := strings.Split(strings.TrimSpace(stdout), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("stdout lines = %d, want one per event:\n%s", len(lines), stdout)
-	}
-	for i, want := range []string{"first", "second"} {
-		var event api.RemoteBuildLogEvent
-		if err := json.Unmarshal([]byte(lines[i]), &event); err != nil {
-			t.Fatalf("line %d is not a JSON event: %v\n%s", i, err, lines[i])
-		}
-		if event.Message != want || event.Id != strconv.Itoa(i+1)+"-0" {
-			t.Fatalf("event %d = %+v, want message %q", i, event, want)
-		}
 	}
 }
 

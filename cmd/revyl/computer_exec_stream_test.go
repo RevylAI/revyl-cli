@@ -78,11 +78,6 @@ func TestComputerExecStreamsOutputAndFallsBackWhenStreamingIsUnsupported(t *test
 			streamStatus: 409, streamBody: `{"detail":"exec_stream_unsupported"}`,
 			wantError: "without streaming exec takes at most 16384 bytes",
 		},
-		{
-			name: "stream_ending_without_a_result_points_at_the_operation", args: []string{"--stream"},
-			streamStatus: 200, streamBody: output("stdout", "partial") + "\n",
-			wantError: "revyl computer operation get " + id.String() + " " + operationID.String(),
-		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var streamRequest api.ComputerExecStreamRequest

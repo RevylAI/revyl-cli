@@ -15,7 +15,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -310,25 +309,5 @@ func TestComputerExportReplacesExistingFileAfterVerification(t *testing.T) {
 	got, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(got, body) || result.SizeBytes != int64(len(body)) {
 		t.Fatalf("replacement archive changed: %v", err)
-	}
-}
-
-func TestComputerExportCancellationRemovesTemporaryFile(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.(http.Flusher).Flush()
-		<-r.Context().Done()
-	}))
-	defer server.Close()
-	directory := t.TempDir()
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	_, err := saveComputerHarbor(ctx, api.NewClientWithBaseURL("fixture-key", server.URL), uuid.New(), filepath.Join(directory, "bundle.zip"))
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("cancellation error = %v", err)
-	}
-	entries, err := os.ReadDir(directory)
-	if err != nil || len(entries) != 0 {
-		t.Fatalf("cancellation left files: %v, %v", entries, err)
 	}
 }

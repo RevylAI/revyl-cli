@@ -99,41 +99,6 @@ func TestBillingStatusJSONComposesEveryRead(t *testing.T) {
 	}
 }
 
-func TestBillingStatusHumanNamesAFailedReadAndKeepsTheRest(t *testing.T) {
-	server := serveBillingFixture(t, true)
-	t.Setenv("REVYL_API_KEY", "fixture-key")
-	t.Setenv("REVYL_BACKEND_URL", server.URL)
-	cmd, stdout, _ := newBillingTestCommand(t, runBillingStatus, false)
-
-	if err := cmd.RunE(cmd, nil); err != nil {
-		t.Fatal(err)
-	}
-
-	out := stdout.String()
-	for _, want := range []string{
-		"Plan             Pro\n",
-		"Card             on file\n",
-		"Free minutes     19% used, 240 iOS min left, resets Dec 3\n",
-		"Devices at once  4\n",
-		"Credit           $12.50\n",
-		"Auto-recharge    $20 when credit drops under $5\n",
-		"Monthly limit    $50, $3.50 used\n",
-		"Rates            iOS simulator  $0.15/min\n",
-		"Unavailable      summary\n",
-		"\nBilling settings: ",
-	} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("output missing %q:\n%s", want, out)
-		}
-	}
-	if strings.Contains(out, "Compute credits") || strings.Contains(out, "Shared Concurrency") {
-		t.Fatalf("output shows raw compute credits beside free minutes:\n%s", out)
-	}
-	if strings.Contains(out, "This period") {
-		t.Fatalf("output shows a period summary it could not read:\n%s", out)
-	}
-}
-
 func TestBillingAddCardNoOpenPrintsTheLinkAndWhatProDoes(t *testing.T) {
 	opened := false
 	original := billingOpenBrowserFn

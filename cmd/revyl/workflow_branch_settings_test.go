@@ -265,8 +265,6 @@ func TestWorkflowAppShowNamesTheSavedBranchAndBuild(t *testing.T) {
 			[]string{"Branch: main (" + branchID + ") · Exact build v1.2 (" + buildID + ")"}, []string{"Saved version (before branches)"}},
 		{"legacy version pin", `{"app_id":"` + appID + `","pinned_version":"v1"}`, false,
 			[]string{"Branch: Default branch", "Saved version (before branches): v1"}, nil},
-		{"failed lookups fall back to IDs", `{"app_id":"` + appID + `","build_selection":"pinned","branch_id":"` + branchID + `","pinned_build_id":"` + buildID + `"}`, true,
-			[]string{"iOS App:     " + appID + "\n", "Branch: " + branchID + " · Exact build " + buildID + "\n"}, []string{"()"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

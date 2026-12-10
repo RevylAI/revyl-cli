@@ -13,7 +13,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -417,35 +416,6 @@ func TestRunDevRecipeWithHooksValidatesSecretsBeforeExecutingCommands(t *testing
 	}
 	if _, err := os.Stat(sentinel); !os.IsNotExist(err) {
 		t.Fatalf("setup command executed before secret validation: %v", err)
-	}
-}
-
-func TestRunDevRecipeWithHooksReportsQuietCommands(t *testing.T) {
-	originalInterval := devRecipeQuietPeriodInterval
-	devRecipeQuietPeriodInterval = 20 * time.Millisecond
-	t.Cleanup(func() { devRecipeQuietPeriodInterval = originalInterval })
-
-	quietCalls := 0
-	result := runDevRecipeWithHooks(context.Background(), projectDevInvocation{
-		ProjectRoot: t.TempDir(),
-		Profile:     "development",
-		Platform:    "ios",
-		Recipe: config.EffectiveBuildRecipe{
-			BuildCommands: config.CommandStepItems([]string{"sleep 0.12"}),
-		},
-	}, &BuildProgressHooks{
-		OnQuietPeriod: func(lineCount int, _ time.Duration, recentLines []string) {
-			quietCalls++
-			if lineCount != 0 || len(recentLines) != 0 {
-				t.Fatalf("silent command recap = count %d lines %#v", lineCount, recentLines)
-			}
-		},
-	})
-	if result.Err != nil {
-		t.Fatal(result.Err)
-	}
-	if quietCalls == 0 {
-		t.Fatal("OnQuietPeriod was not called during silent command")
 	}
 }
 

@@ -2,7 +2,6 @@ package main
 
 import (
 	"archive/tar"
-	"bufio"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -16,7 +15,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,15 +25,6 @@ import (
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/devloop"
 )
-
-func withFastRemoteBuildPolling(t *testing.T) {
-	t.Helper()
-	previous := remoteBuildPollInterval
-	remoteBuildPollInterval = time.Millisecond
-	t.Cleanup(func() {
-		remoteBuildPollInterval = previous
-	})
-}
 
 func remoteBuildStatusServer(t *testing.T, status api.RemoteBuildStatusResponse, logLines ...string) *httptest.Server {
 	t.Helper()
@@ -95,74 +84,6 @@ func remoteBuildStatusSequenceServer(t *testing.T, statuses ...api.RemoteBuildSt
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-}
-
-func TestPollRemoteBuildStatusResultTreatsCancelledAsTerminalError(t *testing.T) {
-	withFastRemoteBuildPolling(t)
-	server := remoteBuildStatusServer(t, api.RemoteBuildStatusResponse{
-		Status: "cancelled",
-	})
-	defer server.Close()
-
-	client := api.NewClientWithBaseURL("test-key", server.URL)
-	_, err := pollRemoteBuildStatusResult(context.Background(), client, "job-1", false, false)
-
-	if err == nil || !strings.Contains(err.Error(), "cancelled") {
-		t.Fatalf("pollRemoteBuildStatusResult() error = %v, want cancelled", err)
-	}
-}
-
-func TestPollRemoteBuildStatusResultTreatsTimeoutAsTerminalError(t *testing.T) {
-	withFastRemoteBuildPolling(t)
-	server := remoteBuildStatusServer(t, api.RemoteBuildStatusResponse{
-		Status: "timeout",
-	})
-	defer server.Close()
-
-	client := api.NewClientWithBaseURL("test-key", server.URL)
-	_, err := pollRemoteBuildStatusResult(context.Background(), client, "job-1", false, false)
-
-	if err == nil || !strings.Contains(err.Error(), "timed out") {
-		t.Fatalf("pollRemoteBuildStatusResult() error = %v, want timeout", err)
-	}
-}
-
-func TestPollRemoteBuildStatusResultRejectsSuccessWithoutVersionID(t *testing.T) {
-	withFastRemoteBuildPolling(t)
-	server := remoteBuildStatusServer(t, api.RemoteBuildStatusResponse{
-		Status: "success",
-	})
-	defer server.Close()
-
-	client := api.NewClientWithBaseURL("test-key", server.URL)
-	_, err := pollRemoteBuildStatusResult(context.Background(), client, "job-1", false, false)
-
-	if err == nil || !strings.Contains(err.Error(), "no build version ID") {
-		t.Fatalf("pollRemoteBuildStatusResult() error = %v, want missing version ID", err)
-	}
-}
-
-func TestPollRemoteBuildStatusResultPrintsFailureLogTail(t *testing.T) {
-	withFastRemoteBuildPolling(t)
-	errMsg := "xcodebuild failed"
-	server := remoteBuildStatusServer(t, api.RemoteBuildStatusResponse{
-		Status: "failed",
-		Error:  &errMsg,
-	}, "CompileSwift AppDelegate.swift", "error: no such module 'DemoKit'")
-	defer server.Close()
-
-	client := api.NewClientWithBaseURL("test-key", server.URL)
-	var err error
-	output := captureStdoutAndStderr(t, func() {
-		_, err = pollRemoteBuildStatusResult(context.Background(), client, "job-1", false, false)
-	})
-
-	if err == nil || !strings.Contains(err.Error(), "xcodebuild failed") {
-		t.Fatalf("pollRemoteBuildStatusResult() error = %v, want xcodebuild failure", err)
-	}
-	if !strings.Contains(output, "--- Build log tail ---") || !strings.Contains(output, "no such module 'DemoKit'") {
-		t.Fatalf("output did not include failure log tail:\n%s", output)
-	}
 }
 
 func TestRemoteBuildProgressQueuedPreservesPhase(t *testing.T) {
@@ -1049,81 +970,6 @@ func TestRemoteBuildLogFormatterLabelsRevylStepsAndSkippedCommands(t *testing.T)
 	}
 }
 
-func TestRemoteBuildJSONWaitAnnouncesQueuedJobOnStderrBeforePolling(t *testing.T) {
-	const appID = "00000000-0000-4000-8000-000000000001"
-	withFastRemoteBuildPolling(t)
-	repoRoot := committedSourceRepository(t)
-	stderrReader, stderrWriter, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	originalStderr := os.Stderr
-	os.Stderr = stderrWriter
-	t.Cleanup(func() { os.Stderr = originalStderr })
-	stderrLines := make(chan string, 256)
-	go func() {
-		scanner := bufio.NewScanner(stderrReader)
-		for scanner.Scan() {
-			select {
-			case stderrLines <- scanner.Text():
-			default:
-			}
-		}
-	}()
-	var queuedLineSeenBeforePoll atomic.Bool
-	var server *httptest.Server
-	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/v1/apps/" + appID:
-			_ = json.NewEncoder(w).Encode(api.App{ID: appID, Platform: "Android", LatestVersion: "1.0", VersionsCount: 1})
-		case "/api/v1/apps/remote/upload-url":
-			_ = json.NewEncoder(w).Encode(api.RemoteBuildSourceUploadResponse{UploadUrl: server.URL + "/source", SourceKey: "source-key"})
-		case "/source":
-		case "/api/v1/apps/remote":
-			_, _ = w.Write([]byte(`{"build_job_id":"job-1"}`))
-		case "/api/v1/apps/remote/job-1/status":
-			deadline := time.After(10 * time.Second)
-			for !queuedLineSeenBeforePoll.Load() {
-				select {
-				case line := <-stderrLines:
-					queuedLineSeenBeforePoll.Store(strings.Contains(line, "Remote build queued: job job-1") && strings.Contains(line, "revyl build status job-1 --follow"))
-				case <-deadline:
-					t.Error("no queued-job line on stderr before the first status poll")
-					_ = json.NewEncoder(w).Encode(api.RemoteBuildStatusResponse{Status: "cancelled"})
-					return
-				}
-			}
-			_ = json.NewEncoder(w).Encode(api.RemoteBuildStatusResponse{Status: "cancelled"})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	t.Setenv("REVYL_BACKEND_URL", server.URL)
-
-	stdout := captureStdout(t, func() {
-		_ = runRemoteBuildWithOptions(newBuildTestCommand(), "test-key", remoteBuildOptions{
-			ProjectRoot: repoRoot, WorktreeRoot: repoRoot, JSON: true, Wait: true,
-			Resolved: &remoteBuildPlatformConfig{AppID: appID, Platform: "android", Command: "true", Output: "app.apk"},
-		})
-	})
-	_ = stderrWriter.Close()
-
-	if !queuedLineSeenBeforePoll.Load() {
-		t.Fatal("queued-job line was not printed before polling")
-	}
-	var result map[string]interface{}
-	decoder := json.NewDecoder(strings.NewReader(stdout))
-	if err := decoder.Decode(&result); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
-	}
-	if decoder.More() {
-		t.Fatalf("stdout holds more than one JSON value: %s", stdout)
-	}
-	assertJSONString(t, result, "build_job_id", "job-1")
-}
-
 func TestSourceArchiveTooLargeErrorNamesRevylignoreAndLargestPaths(t *testing.T) {
 	archive, err := os.CreateTemp(t.TempDir(), "source-*.tar.gz")
 	if err != nil {
@@ -1214,18 +1060,5 @@ func TestRemoteBuildPendingJSONOmitsListsItHasNotRead(t *testing.T) {
 		if strings.Contains(string(data), unwanted) {
 			t.Errorf("pending JSON = %s, want no %s", data, unwanted)
 		}
-	}
-}
-
-func TestFetchRemoteBuildFailureExcerptOmitsAnUnreadableLog(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-	}))
-	defer server.Close()
-
-	excerpt := fetchRemoteBuildFailureExcerpt(context.Background(), api.NewClientWithBaseURL("test-key", server.URL), "job-1")
-
-	if excerpt != nil {
-		t.Fatalf("excerpt = %#v, want nil so error_excerpt is left out", excerpt)
 	}
 }

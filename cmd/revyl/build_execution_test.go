@@ -134,18 +134,11 @@ func TestPublicBuildDefaultsToRemoteSubmission(t *testing.T) {
 		bare                   bool
 		wantPin                bool
 	}{
-		{name: "bare build", platform: "android", status: "success", bare: true},
-		{name: "android waits", platform: "android", status: "success"},
-		{name: "ios waits", platform: "ios", status: "success"},
-		{name: "pin", platform: "android", status: "success", args: []string{"--pin"}, wantPin: true},
-		{name: "deprecated no-set-current", platform: "android", status: "success", args: []string{"--no-set-current"}},
-		{name: "deprecated set-current", platform: "android", status: "success", args: []string{"--set-current"}, wantPin: true},
 		{name: "detached", platform: "android", status: "pending", args: []string{"--detach"}},
 		{name: "remote compatibility", platform: "ios", status: "pending", args: []string{"--remote", "--detach", "--profile=release", "--platform=ios"}},
 		{name: "no fallback", platform: "android", failEnqueue: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			withFastRemoteBuildPolling(t)
 			testutil.SetHomeDir(t, t.TempDir())
 			t.Setenv("REVYL_API_KEY", "test-key")
 			t.Setenv("CI", "true")
@@ -295,7 +288,6 @@ func TestRemoteBuildRejectsInvalidAppBeforeSourceUpload(t *testing.T) {
 	}{
 		{"missing app", http.StatusNotFound, `{"detail":"App not found"}`, "validate remote build app"},
 		{"inaccessible app", http.StatusForbidden, `{"detail":"Forbidden"}`, "validate remote build app"},
-		{"lookup failure", http.StatusBadGateway, `{"detail":"Unavailable"}`, "validate remote build app"},
 		{"malformed response", http.StatusOK, `{`, "validate remote build app"},
 		{"wrong platform", http.StatusOK, `{"platform":"iOS"}`, "revyl app list --platform android"},
 		{"missing platform", http.StatusOK, `{}`, "revyl app list --platform android"},

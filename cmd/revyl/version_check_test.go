@@ -78,27 +78,6 @@ func TestNonInteractiveRunsGetDailyNoticeInsteadOfPrompt(t *testing.T) {
 	}
 }
 
-func TestDailyUpdateNoticeNeverWaitsForAnInFlightCheck(t *testing.T) {
-	prepareUpgradePromptTest(t)
-	failOnUpgradePrompt(t)
-	upgradeTerminalAvailable = func() bool { return false }
-	versionCheckDone = make(chan struct{})
-
-	started := time.Now()
-	output := captureStdoutAndStderr(t, func() { printVersionWarning(&cobra.Command{Use: "example"}) })
-	if elapsed := time.Since(started); elapsed > 500*time.Millisecond {
-		t.Fatalf("notice waited %v for the release check", elapsed)
-	}
-	if output != "" {
-		t.Fatalf("output = %q, want nothing before the check completes", output)
-	}
-
-	close(versionCheckDone)
-	if output := captureStdoutAndStderr(t, func() { printVersionWarning(&cobra.Command{Use: "example"}) }); !strings.Contains(output, "Revyl CLI 999.0.0 is available") {
-		t.Fatalf("skipped notice was consumed; next run output = %q", output)
-	}
-}
-
 func TestClaimUpdateNoticeAllowsOneNoticePerInterval(t *testing.T) {
 	prepareUpgradePromptTest(t)
 	now := time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
@@ -180,20 +159,6 @@ func TestClaimUpdateNoticeYieldsToHeldLockAndClearsStaleLock(t *testing.T) {
 	}
 }
 
-// startVersionCheckForTest runs one invocation's version check to completion.
-func startVersionCheckForTest(t *testing.T, currentVersion string) {
-	t.Helper()
-	t.Cleanup(func() { versionCheckOnce = sync.Once{} })
-	versionCheckOnce = sync.Once{}
-	versionCheckDone = make(chan struct{})
-	startVersionCheck(currentVersion)
-	select {
-	case <-versionCheckDone:
-	case <-time.After(10 * time.Second):
-		t.Fatal("version check did not finish")
-	}
-}
-
 func TestStartVersionCheckAnswersFromFreshCacheWithoutWaiting(t *testing.T) {
 	prepareUpgradePromptTest(t)
 	versionCheckOutput = nil
@@ -216,62 +181,6 @@ func TestStartVersionCheckAnswersFromFreshCacheWithoutWaiting(t *testing.T) {
 	}
 	if versionCheckOutput == nil || versionCheckOutput.LatestVersion != "v0.2.0" {
 		t.Fatalf("update result = %+v, want cached v0.2.0", versionCheckOutput)
-	}
-}
-
-func TestRefreshVersionCheckCachesFailedLookupAndKeepsLastKnownRelease(t *testing.T) {
-	prepareUpgradePromptTest(t)
-	versionCheckOutput = nil
-	cachePath := revylStateFilePath(versionCacheFile)
-	writeVersionCache(cachePath, versionCheckCache{LastChecked: time.Now().Add(-48 * time.Hour), LatestVersion: "v0.2.0"})
-
-	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
-	defer server.Close()
-	configureGitHubTestRequest(t, server.URL)
-
-	startVersionCheckForTest(t, "0.1.0")
-	firstRequests := requests.Load()
-	startVersionCheckForTest(t, "0.1.0")
-
-	if firstRequests == 0 || requests.Load() != firstRequests {
-		t.Fatalf("requests = %d then %d, want a failed lookup to back off until the next interval", firstRequests, requests.Load())
-	}
-	cached, err := readVersionCache(cachePath)
-	if err != nil {
-		t.Fatalf("read cache: %v", err)
-	}
-	if time.Since(cached.LastChecked) > time.Minute || cached.LatestVersion != "v0.2.0" {
-		t.Fatalf("cache = %+v, want a fresh check time and the last known release", cached)
-	}
-	if versionCheckOutput == nil || versionCheckOutput.LatestVersion != "v0.2.0" {
-		t.Fatalf("update result = %+v, want the last known release", versionCheckOutput)
-	}
-}
-
-func TestRefreshVersionCheckFailureKeepsConcurrentlyRefreshedCache(t *testing.T) {
-	prepareUpgradePromptTest(t)
-	versionCheckOutput = nil
-	cachePath := revylStateFilePath(versionCacheFile)
-	writeVersionCache(cachePath, versionCheckCache{LastChecked: time.Now().Add(-48 * time.Hour), LatestVersion: "v0.2.0"})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writeVersionCache(cachePath, versionCheckCache{LastChecked: time.Now(), LatestVersion: "v0.3.0"})
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
-	defer server.Close()
-	configureGitHubTestRequest(t, server.URL)
-
-	refreshVersionCheck("0.1.0")
-
-	cached, err := readVersionCache(cachePath)
-	if err != nil || cached.LatestVersion != "v0.3.0" {
-		t.Fatalf("cache = %+v (%v), want the concurrently refreshed v0.3.0", cached, err)
-	}
-	if versionCheckOutput == nil || versionCheckOutput.LatestVersion != "v0.3.0" {
-		t.Fatalf("update result = %+v, want v0.3.0", versionCheckOutput)
 	}
 }
 

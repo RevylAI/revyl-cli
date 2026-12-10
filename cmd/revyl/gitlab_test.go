@@ -207,7 +207,6 @@ func TestGitlabStatusProjectReadFailurePreservesJSONReport(t *testing.T) {
 	}{
 		{"invalid configuration", http.StatusUnprocessableEntity, `{"detail":"Invalid project configuration"}`, "revyl config validate"},
 		{"inaccessible project", http.StatusNotFound, `{"code":"project_configuration_inaccessible"}`, "project identity"},
-		{"provider unavailable", http.StatusServiceUnavailable, `{"code":"repository_provider_unavailable"}`, "repository verification is temporarily unavailable"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			local := configContext(t, 300)

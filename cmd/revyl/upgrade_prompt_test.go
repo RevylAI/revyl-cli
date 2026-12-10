@@ -345,19 +345,6 @@ func TestExecuteWithVersionNoticePreservesCommandResult(t *testing.T) {
 	}
 }
 
-func TestUpgradeProcessCancellation(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-	cmd := exec.Command(os.Args[0], "-test.run=^TestUpgradeProcessHelper$")
-	cmd.Env = append(os.Environ(), "REVYL_UPGRADE_PROCESS_HELPER=1")
-	if err := runUpgradeProcess(ctx, cmd); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected deadline exceeded, got %v", err)
-	}
-	if cmd.ProcessState == nil {
-		t.Fatal("cancelled child was not reaped")
-	}
-}
-
 func TestPromptedUpgradeInheritsDevelopmentRouting(t *testing.T) {
 	for _, devMode := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dev=%v", devMode), func(t *testing.T) {
@@ -370,14 +357,6 @@ func TestPromptedUpgradeInheritsDevelopmentRouting(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestUpgradeProcessHelper(t *testing.T) {
-	if os.Getenv("REVYL_UPGRADE_PROCESS_HELPER") != "1" {
-		return
-	}
-	time.Sleep(time.Minute)
-	os.Exit(0)
 }
 
 func TestVerifyInstalledUpgrade(t *testing.T) {

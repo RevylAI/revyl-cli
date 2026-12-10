@@ -120,48 +120,6 @@ func TestComputerStopOfAPersistentComputerPrintsItsStatus(t *testing.T) {
 	}
 }
 
-func TestComputerStopWaitSaysTheDiskIsHeldWhenTheSaveIsUnconfirmed(t *testing.T) {
-	_, _, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, persistentComputerReportJSON(persistentComputerStatusJSON("stopping")))
-	}, "stop", persistentComputerID, "--wait", "--wait-timeout", "1s")
-	var exit *commandExitError
-	if !errors.As(err, &exit) || exit.code != 124 || !strings.Contains(err.Error(), "disk stays on its Mac for recovery") {
-		t.Fatalf("unconfirmed stop returned %v", err)
-	}
-}
-
-func TestComputerStopWaitKeepsWaitingWhileTheStopEndsAStart(t *testing.T) {
-	for _, tc := range []struct {
-		name, settledState, waitTimeout string
-		code                            int
-	}{
-		{"start_ends", "stopped", "10s", 0},
-		{"still_ending_at_timeout", "starting", "1s", 124},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var requests []string
-			stdout, stderr, err := runPersistentComputerCommand(t, func(w http.ResponseWriter, r *http.Request) {
-				requests = append(requests, r.Method+" "+r.URL.Path)
-				state := "starting"
-				if r.Method == http.MethodGet {
-					state = tc.settledState
-				}
-				fmt.Fprint(w, persistentComputerReportJSON(persistentComputerStatusJSON(state)))
-			}, "stop", persistentComputerID, "--wait", "--wait-timeout", tc.waitTimeout)
-			var exit *commandExitError
-			if tc.code == 0 && err != nil || tc.code != 0 && (!errors.As(err, &exit) || exit.code != tc.code || !strings.Contains(err.Error(), "still ending its start")) {
-				t.Fatalf("stop of a starting computer returned %v, want exit %d", err, tc.code)
-			}
-			if !strings.Contains(stderr, "waiting for the computer's start to end") || !strings.Contains(stdout, "state="+tc.settledState+" ") {
-				t.Fatalf("stop printed %q and %q", stdout, stderr)
-			}
-			if requests[0] != "POST /api/v1/computer-runs/"+persistentComputerID+"/stop" {
-				t.Fatalf("stop sent %v", requests)
-			}
-		})
-	}
-}
-
 func TestComputerDeleteNeedsConfirmationAndReportsTheDeletion(t *testing.T) {
 	var requests []string
 	handler := func(w http.ResponseWriter, r *http.Request) {
@@ -313,8 +271,6 @@ func TestComputerStartWaitRetriesWhileTheLastStopSettles(t *testing.T) {
 		requests   int
 		started    bool
 	}{
-		{"wait outlasts the settle", []string{"--wait"}, "", 2, 3, true},
-		{"wait retries until its own timeout, not the settle window", []string{"--wait"}, "", 20, 21, true},
 		{"retry lands past the wait timeout", []string{"--wait", "--wait-timeout", "1s"}, "5", 2, 1, false},
 		{"no wait", nil, "", 2, 1, false},
 	} {

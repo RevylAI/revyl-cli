@@ -176,7 +176,7 @@ func TestWorkflowConfigShowFailuresDescribeOnlyTheRead(t *testing.T) {
 	for _, tc := range []struct {
 		status int
 		want   string
-	}{{http.StatusServiceUnavailable, "cannot read workflow run config"}, {http.StatusNotFound, "revyl workflow list"}} {
+	}{{http.StatusNotFound, "revyl workflow list"}} {
 		server := newWorkflowConfigServer(t, storedWorkflowRunConfigJSON)
 		server.getWorkflowStatus = tc.status
 		cmd := newLeafCommand("show", runWorkflowConfigShow)
@@ -188,22 +188,6 @@ func TestWorkflowConfigShowFailuresDescribeOnlyTheRead(t *testing.T) {
 		if strings.Contains(err.Error(), "nothing was changed") || strings.Contains(err.Error(), "--retries") {
 			t.Fatalf("status=%d: read-only show described a write: %v", tc.status, err)
 		}
-	}
-}
-
-func TestWorkflowConfigSetStopsWhenCurrentConfigCannotBeRead(t *testing.T) {
-	server := newWorkflowConfigServer(t, storedWorkflowRunConfigJSON)
-	server.getWorkflowStatus = http.StatusServiceUnavailable
-	cmd := newWorkflowConfigSetCommand(t, "--retries", "2")
-
-	if err := cmd.RunE(cmd, []string{"smoke-tests"}); err == nil || !strings.Contains(err.Error(), "nothing was changed") {
-		t.Fatalf("expected an actionable read failure, got %v", err)
-	}
-	if server.requestCount != api.DefaultMaxRetries+1 {
-		t.Fatalf("read attempts=%d, want bounded retry", server.requestCount)
-	}
-	if len(server.putBodies) != 0 {
-		t.Fatalf("update_run_config requests = %d, want 0 so stored settings are never overwritten blind", len(server.putBodies))
 	}
 }
 

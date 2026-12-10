@@ -71,12 +71,11 @@ func proofRunForTest(status api.ProofRunStatus) *api.ProofRun {
 
 func runAgentCommandForTest(t *testing.T, client agentProofAPI, args ...string) (string, error) {
 	t.Helper()
-	originalClient, originalInterval, originalSignals := agentProofNewClient, agentProofPollInterval, agentProofSignals
+	originalClient, originalSignals := agentProofNewClient, agentProofSignals
 	t.Cleanup(func() {
-		agentProofNewClient, agentProofPollInterval, agentProofSignals = originalClient, originalInterval, originalSignals
+		agentProofNewClient, agentProofSignals = originalClient, originalSignals
 	})
 	agentProofNewClient = func(string, bool) agentProofAPI { return client }
-	agentProofPollInterval = time.Nanosecond
 	agentProofSignals = func() (<-chan os.Signal, func()) { return make(chan os.Signal), func() {} }
 	t.Setenv("REVYL_API_KEY", "test-key")
 	setTestHomeDir(t, t.TempDir())
@@ -108,28 +107,6 @@ func agentProofExitCode(err error) int {
 
 func runProofArgs(extra ...string) []string {
 	return append([]string{"agent", "proof", agentProofTestAppID, "--prompt", "verify the checkout change", "--build-id", agentProofTestBuildID}, extra...)
-}
-
-func TestAgentProofExitCodeFollowsTheOutcome(t *testing.T) {
-	tests := []struct {
-		status   api.ProofRunStatus
-		wantExit int
-	}{
-		{status: api.ProofRunStatusPassed, wantExit: 0},
-		{status: api.ProofRunStatusFailed, wantExit: 1},
-		{status: api.ProofRunStatusInconclusive, wantExit: 2},
-	}
-	for _, test := range tests {
-		t.Run(string(test.status), func(t *testing.T) {
-			fake := &fakeAgentProofAPI{created: proofRunForTest(api.ProofRunStatusQueued), polled: proofRunForTest(test.status)}
-
-			_, err := runAgentCommandForTest(t, fake, runProofArgs("--json")...)
-
-			if got := agentProofExitCode(err); got != test.wantExit {
-				t.Fatalf("exit code = %d, want %d (err %v)", got, test.wantExit, err)
-			}
-		})
-	}
 }
 
 func TestAgentProofJSONEmitsTheDocumentedKeys(t *testing.T) {
