@@ -227,8 +227,8 @@ func TestDeviceStopSuggestsWaitOnlyWhenItDidNotWait(t *testing.T) {
 		wait     bool
 		wantNext string
 	}{
-		{false, "pass --wait to wait for the release."},
-		{true, "check 'revyl device list --json' or run the stop again."},
+		{false, "Pass --wait to wait for the release."},
+		{true, "Check 'revyl device list --json' or run the stop again."},
 	} {
 		t.Run(map[bool]string{false: "without wait", true: "with wait"}[tc.wait], func(t *testing.T) {
 			withWorkingDirectory(t, t.TempDir())
@@ -252,7 +252,7 @@ func TestDeviceStopSuggestsWaitOnlyWhenItDidNotWait(t *testing.T) {
 			if stopErr != nil {
 				t.Fatalf("stop error = %v, want an accepted pending stop", stopErr)
 			}
-			if !strings.Contains(stderr, "Session cleanup is still pending; "+tc.wantNext) {
+			if !strings.Contains(stderr, "this is not a failure") || !strings.Contains(stderr, tc.wantNext) {
 				t.Fatalf("stderr = %q, want the pending stop to say %q", stderr, tc.wantNext)
 			}
 		})

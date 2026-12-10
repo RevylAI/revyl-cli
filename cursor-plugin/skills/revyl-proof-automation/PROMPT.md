@@ -121,7 +121,7 @@ revyl session publish <file> --session <session id> --json
 
 ## Always stop sessions
 
-Cloud device sessions outlive this Automation run. Before you finish — success or failure — stop every session you started with `revyl device stop --json`. Do not leave devices running. A stop is finished only when it says `stopped: true`. Otherwise check `revyl device list --json`; while the session is still listed, wait about ten seconds and stop it once more. Retry once, never more.
+Cloud device sessions outlive this Automation run. Before you finish — success or failure — stop every session you started with `revyl device stop --json`. Do not leave devices running. A stop is finished when it says `stopped: true`. `status: stopping` (an older CLI says `stop_requested: true`) also counts: Revyl accepted the stop and is still releasing the device, which needs nothing more. After a failed stop (`status: failed`, or an `error`), check `revyl device list --json`; while the session is still listed, wait about ten seconds and stop it once more. Retry once, never more.
 
 ## PR comment (native Comment tool only)
 

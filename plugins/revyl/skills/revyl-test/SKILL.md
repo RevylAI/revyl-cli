@@ -192,8 +192,10 @@ The steps, wherever they run:
 4. **Clean up.** Stop only the session and dev context created for this check:
    hosted `stop_device_session`, `"$LAUNCHER" device stop -s <session-id> --json`,
    or `"$LAUNCHER" dev stop <context> --json`. Cleanup runs after a failure
-   too. A stop is finished only when its result says `stopped: true`.
-   Otherwise check `list_device_sessions` or `"$LAUNCHER" device list --json`;
+   too. A stop is finished when its result says `stopped: true`. From
+   `"$LAUNCHER" device stop --json`, `status: stopping` (an older CLI says
+   `stop_requested: true`) also counts: Revyl accepted the stop and is still
+   releasing the device, which needs nothing more. Otherwise check `list_device_sessions` or `"$LAUNCHER" device list --json`;
    while the session is still listed, wait about ten seconds and stop it once
    more, then report it as ended or still stopping. Retry once, never more.
 

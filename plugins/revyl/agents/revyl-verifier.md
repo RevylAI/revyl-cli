@@ -65,7 +65,10 @@ different accounts: report it instead of starting another device.
    every screenshot before
    describing it. A false or missing verdict fails that behavior.
 4. Stop the session and any dev context you created, also after a failure. A
-   stop is finished only when its result says `stopped: true`. Otherwise check
+   stop is finished when its result says `stopped: true`. From
+   `"$LAUNCHER" device stop --json`, `status: stopping` (an older CLI says
+   `stop_requested: true`) also counts: Revyl accepted the stop and is still
+   releasing the device, which needs nothing more. Otherwise check
    `list_device_sessions` or `"$LAUNCHER" device list --json`; while the
    session is still listed, wait about ten seconds and stop it once more. Note
    whether each ended or is still stopping.

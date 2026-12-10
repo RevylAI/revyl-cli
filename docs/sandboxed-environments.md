@@ -159,23 +159,33 @@ merely because an agent can reach the control plane. This guide documents the
 intended compatibility workflow; it does not claim that a Claude Cloud
 end-to-end run has been performed.
 
-With `device stop --json`, `stopped: true` confirms both session settlement and
-device release. A stop returns once Revyl accepts the request;
-`stop_requested: true` with `stopped: false` means cleanup was still pending
-then, so keep the session ID and check or retry the stop. Pass `--wait` to wait
-up to 30 seconds for cleanup instead, asking again every 2 seconds; a pending
-result then means cleanup was still pending when that wait ended. Rejected
-requests return a nonzero exit status. With `--all`, accepted pending requests
-return exit zero with `stop_requested: true` and `stopped_all: false`. A nonzero
-exit means at least one request failed. Batch acceptance, settlement, and release
+A `device stop` returns once Revyl accepts the request, and `--json` says how
+it went in `status`:
+
+| `status` | Meaning | Exit |
+| --- | --- | --- |
+| `stopped` | The session ended and its device is released. | 0 |
+| `stopping` | The stop was accepted and the device is still being released, usually within 10 seconds. This is not a failure and needs nothing more. | 0 |
+| `failed` | The stop request failed; `error` says why. Check or retry the stop. | 1 |
+| `already_stopped` | No live session to stop. | 0 |
+
+`stopped` and `stop_requested` keep their meaning: an accepted stop whose device
+is still being released reports `stopped: false` with `stop_requested: true` and
+`status: stopping`. Pass `--wait` to wait up to 30 seconds for the release
+instead, asking again every 2 seconds; `stopping` then means the device was
+still being released when that wait ended. With `--all`, `status` covers every
+targeted session, and it's `failed` when a request failed (nonzero exit) or when
+your session list couldn't be read from Revyl (exit zero). A live session it
+couldn't reach, such as one still starting, is left running and listed under
+`unreachable_session_ids` without failing the batch, since another agent sharing
+your API key may have started it. Batch acceptance, settlement, and release
 fields describe every targeted session; `results` lists each session’s identity,
-acceptance, settlement, release, and any request error. Pending and rejected
-sessions remain available to check or retry.
+acceptance, settlement, release, and any request error.
 
 Stopping is idempotent. When no session is running, or `-s <index>` names a
 session that already ended, `device stop` exits zero, prints one stderr line
 such as `No active device session to stop; nothing to do.`, and `--json` adds
-`already_stopped: true` to the usual keys. A session ID that your organization
+`already_stopped: true` and `status: already_stopped` to the usual keys. A session ID that your organization
 can't access still fails, and so does a stop whose session list could not be
 read from Revyl. A session that is still starting has no reachable worker yet:
 a single stop names it with a `revyl device stop -s <session-id>` command, and

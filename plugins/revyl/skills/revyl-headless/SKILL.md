@@ -85,7 +85,10 @@ report where things stand instead of waiting longer.
 - Record each `session_id` you start. Before the run ends, on success or
   failure, stop exactly those: `"$LAUNCHER" dev stop` or
   `"$LAUNCHER" device stop --session-id <id> --json`. Never `--all`.
-- A stop is finished only when its JSON says `stopped: true`. Otherwise, while
+- A stop is finished when its JSON says `stopped: true`. From
+  `"$LAUNCHER" device stop --json`, `status: stopping` (an older CLI says
+  `stop_requested: true`) also counts: Revyl accepted the stop and is still
+  releasing the device, which needs nothing more. Otherwise, while
   `"$LAUNCHER" device list --json` still lists the session, wait about ten
   seconds and stop it once more, then record whether it ended.
 

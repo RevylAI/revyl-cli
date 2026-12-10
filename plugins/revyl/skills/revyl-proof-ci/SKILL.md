@@ -116,9 +116,12 @@ file to get past the error.
    `-s <session-id>`, save concise screenshots, and open each screenshot before
    describing it. A false or missing semantic verdict is a failed proof, but
    still stop that exact session with `"$LAUNCHER" device stop -s <session-id> --json`.
-   Never use global cleanup. A stop is finished only when its JSON says
-   `stopped: true`; otherwise, while `"$LAUNCHER" device list --json` still
-   lists the session, wait about ten seconds and stop it once more.
+   Never use global cleanup. A stop is finished when its JSON says
+   `stopped: true`. `status: stopping` (an older CLI says
+   `stop_requested: true`) also counts: Revyl accepted the stop and is still
+   releasing the device, which needs nothing more. After a failed stop
+   (`status: failed`, or an `error`), while `"$LAUNCHER" device list --json`
+   still lists the session, wait about ten seconds and stop it once more.
 3. Obtain a report with `"$LAUNCHER" device report -s <session-id> --json` and
    report success only when a matching device session produced the evidence. A
    missing device session is never a passed proof.

@@ -1513,11 +1513,27 @@ var deviceStopCmd = &cobra.Command{
 	Short: "Stop a device session (-s <index or session ID> or --all)",
 	Long: `Stop a device session and release its device.
 
-The stop returns once Revyl accepts the request. If cleanup is still pending
-then, it reports stopped: false with stop_requested: true. With --wait it
-instead waits up to 30 seconds for the session to settle and release its
-device, asking again every 2 seconds, and reports stopped: false only if
-cleanup is still pending after that.
+The stop returns once Revyl accepts the request, and --json says how it went
+in status:
+
+  stopped          the session ended and its device is released
+  stopping         the stop was accepted and the device is still being
+                   released, usually within 10 seconds; this is not a
+                   failure and needs nothing more
+  failed           the stop request failed (exit 1)
+  already_stopped  there was no live session to stop
+
+stopped and stop_requested keep their meaning, so an accepted stop whose device
+is still being released reports stopped: false with stop_requested: true and
+status: stopping. With --wait it instead waits up to 30 seconds for the session
+to settle and release its device, asking again every 2 seconds, and reports
+stopping only if the device is still being released after that.
+
+--all reports one status for every session it stops. It is failed when a stop
+request failed, and also, with exit 0 as before, when your session list could
+not be read from Revyl. A live session it could not reach, such as one still
+starting, is left running and listed in unreachable_session_ids without failing
+the batch, since another agent sharing your API key may have started it.
 
 Without -s, --session-id, REVYL_SESSION_ID, or --all, it stops your only live
 session. When several sessions are live it stops the one this directory last
@@ -1539,9 +1555,9 @@ API key can own the rest, so stop one of those only by --session-id.`,
 		}
 
 		settleTimeout := deviceStopSettleTimeoutFromFlags(cmd)
-		pendingNextStep := "pass --wait to wait for the release"
+		stillReleasing := "usually within 10 seconds; this is not a failure and needs nothing more. Pass --wait to wait for the release."
 		if settleTimeout > 0 {
-			pendingNextStep = "check 'revyl device list --json' or run the stop again"
+			stillReleasing = "after 30 seconds; this is not a failure, and Revyl finishes the release on its own. Check 'revyl device list --json' or run the stop again."
 		}
 
 		all, _ := cmd.Flags().GetBool("all")
@@ -1564,15 +1580,22 @@ API key can own the rest, so stop one of those only by --session-id.`,
 				if len(result.NotStartedHereSessionIDs) > 0 {
 					message = "No device session started or selected in this directory to stop."
 				}
+				output["status"] = deviceStopStatusAlreadyStopped
 				reportNothingToStop(cmd, "device_session_stop", message, output)
 				return nil
 			}
 			message := "All sessions stopped."
+			status := deviceStopStatusStopped
 			if stopErr != nil {
 				output["error"] = stopErr.Error()
 				message = "Some device stop requests failed; check results and retry the remaining sessions."
+				status = deviceStopStatusFailed
+			} else if len(result.Results) == 0 && !mgr.InventoryConfirmed() {
+				message = "Could not read your device sessions from Revyl, so nothing was stopped; retry 'revyl device stop --all', or stop a session by ID with 'revyl device stop -s <session-id>'."
+				status = deviceStopStatusFailed
 			} else if !result.SessionSettled || !result.DeviceReleased {
-				message = "All device stops requested. Session cleanup is still pending; " + pendingNextStep + "."
+				message = "Every stop was accepted. Their devices are still being released, " + stillReleasing
+				status = deviceStopStatusStopping
 			}
 			if unreachable := mgr.UnreachableSessionIDs(); len(unreachable) > 0 {
 				output["stopped_all"] = false
@@ -1582,10 +1605,14 @@ API key can own the rest, so stop one of those only by --session-id.`,
 				switch {
 				case stopErr == nil && len(result.Results) == 0:
 					message = "No reachable device session to stop."
+					status = deviceStopStatusAlreadyStopped
 				case stopErr == nil && result.SessionSettled && result.DeviceReleased:
 					message = "Stopped every reachable session."
+				case stopErr == nil:
+					message = "Every reachable stop was accepted and its device is still being released, which needs nothing more; the sessions listed above were left running."
 				}
 			}
+			output["status"] = status
 			jsonOrPrint(cmd, output, message)
 			return stopErr
 		}
@@ -1619,7 +1646,7 @@ API key can own the rest, so stop one of those only by --session-id.`,
 				if lookupErr.Reason == devicesession.SessionLookupIndexNotFound {
 					notice = fmt.Sprintf("No active device session at index %d to stop; nothing to do.", lookupErr.Index)
 				}
-				reportNothingToStop(cmd, "device_session_stop", notice, map[string]interface{}{"stopped": false})
+				reportNothingToStop(cmd, "device_session_stop", notice, map[string]interface{}{"stopped": false, "status": deviceStopStatusAlreadyStopped})
 				return nil
 			}
 			if !mgr.StartedOrSelectedHere(session) {
@@ -1648,16 +1675,17 @@ API key can own the rest, so stop one of those only by --session-id.`,
 				jsonOrPrint(cmd, map[string]interface{}{
 					"stopped":         false,
 					"stop_requested":  true,
+					"status":          deviceStopStatusStopping,
 					"session_settled": pending.Response.SessionSettled != nil && *pending.Response.SessionSettled,
 					"device_released": pending.Response.DeviceReleased != nil && *pending.Response.DeviceReleased,
 					"session_id":      session.SessionID,
-				}, "Device stop requested. Session cleanup is still pending; "+pendingNextStep+".")
+				}, fmt.Sprintf("Stop accepted for session %s. Its device is still being released, %s", sessionDisplayLabel(session), stillReleasing))
 				return nil
 			}
-			jsonOrPrint(cmd, map[string]interface{}{"stopped": false, "error": cancelErr.Error(), "session_id": session.SessionID}, "Device stop request failed; the session remains available for retry.")
+			jsonOrPrint(cmd, map[string]interface{}{"stopped": false, "status": deviceStopStatusFailed, "error": cancelErr.Error(), "session_id": session.SessionID}, "Device stop request failed; the session remains available for retry.")
 			return cancelErr
 		}
-		jsonOrPrint(cmd, map[string]interface{}{"stopped": true, "session_id": session.SessionID}, "Device session stopped.")
+		jsonOrPrint(cmd, map[string]interface{}{"stopped": true, "status": deviceStopStatusStopped, "session_id": session.SessionID}, "Device session stopped.")
 		return nil
 	},
 }
@@ -1665,6 +1693,16 @@ API key can own the rest, so stop one of those only by --session-id.`,
 const (
 	deviceStopSettleTimeout      = 30 * time.Second
 	deviceStopSettlePollInterval = 2 * time.Second
+)
+
+// The status values `revyl device stop --json` reports. `stopped: false` covers
+// both a failed stop and an accepted one whose device is still being released,
+// so status is what tells them apart.
+const (
+	deviceStopStatusStopped        = "stopped"
+	deviceStopStatusStopping       = "stopping"
+	deviceStopStatusFailed         = "failed"
+	deviceStopStatusAlreadyStopped = "already_stopped"
 )
 
 // deviceStopSettleTimeoutFromFlags returns how long a device stop waits for

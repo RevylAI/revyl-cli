@@ -169,8 +169,11 @@ When verification is finished, stop the loop you started with
 `revyl dev stop <context> --json`, unless the user wants it left running.
 The stop is finished only when `revyl device list --json` no longer lists the
 loop's session. While it is still listed, wait about ten seconds and run
-`revyl device stop -s <session-id> --json` once; that stop is finished only
-when it says `stopped: true`. Retry once, never more.
+`revyl device stop -s <session-id> --json` once; that stop is finished when it
+says `stopped: true`. `status: stopping` (an older CLI says
+`stop_requested: true` instead) also counts: Revyl accepted the stop and is
+still releasing the device, which needs nothing more. Only a failed stop
+(`status: failed`, or an `error`) gets one retry, never more.
 
 ## Troubleshooting and other workflows
 

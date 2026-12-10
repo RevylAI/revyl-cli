@@ -65,11 +65,14 @@ Ask before cancelling it with `"$LAUNCHER" build cancel <job-id>`.
 
 ## Settle
 
-A stop is finished only when its result says `stopped: true` (hosted
-`stop_device_session` and `"$LAUNCHER" device stop --json` alike). Otherwise
-check `list_device_sessions` or `"$LAUNCHER" device list --json`; while the
-session is still listed, wait about ten seconds and stop it once more. Retry
-once, never more.
+A stop is finished when its result says `stopped: true` (hosted
+`stop_device_session` and `"$LAUNCHER" device stop --json` alike). From
+`"$LAUNCHER" device stop --json`, `status: stopping` (an older CLI says
+`stop_requested: true`) also counts: Revyl accepted the stop and is still
+releasing the device, which needs nothing more. Otherwise check
+`list_device_sessions` or `"$LAUNCHER" device list --json`; while the session
+is still listed, wait about ten seconds and stop it once more. Retry once,
+never more.
 
 ## Report
 

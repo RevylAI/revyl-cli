@@ -33,9 +33,12 @@ To **create** the scheduled Automation (CI upload + paste-ready prompt), use
   after a brief wait/retry, say so and stop.
 - Prefer `revyl device start --build-version-id <id>`.
 - Stop every session before finishing (`revyl device stop --json`). A stop is
-  finished only when it says `stopped: true`. Otherwise check
-  `revyl device list --json`; while the session is still listed, wait about
-  ten seconds and stop it once more. Retry once, never more.
+  finished when it says `stopped: true`. `status: stopping` (an older CLI
+  says `stop_requested: true`) also counts: Revyl accepted the stop and is
+  still releasing the device, which needs nothing more. After a failed stop
+  (`status: failed`, or an `error`), check `revyl device list --json`; while
+  the session is still listed, wait about ten seconds and stop it once more.
+  Retry once, never more.
 - Comment with Cursor's native **Comment on pull request** tool. Edit an
   existing `## Revyl device proof` comment when present; otherwise create one.
 - Never paste `REVYL_API_KEY`, launch-var values, or tokens into comments.
