@@ -15,6 +15,5 @@ jobs:
         uses: RevylAI/revyl-gh-action/run-workflow@main
         with:
           workflow-id: "your-regression-workflow-id" # <-- replace
-          retries: 3
         env:
           REVYL_API_KEY: ${{ secrets.REVYL_API_KEY }}
