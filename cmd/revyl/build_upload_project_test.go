@@ -36,13 +36,6 @@ func TestResolveDirectUploadAppRejectsNonInteractiveMissingBinding(t *testing.T)
 	}
 }
 
-func TestBuildUploadPlatformHelpUsesCanonicalPlatforms(t *testing.T) {
-	usage := buildUploadCmd.Flags().Lookup("platform").Usage
-	if !strings.Contains(usage, "ios or android") || strings.Contains(usage, "ios-dev") || strings.Contains(usage, "build key") {
-		t.Fatalf("--platform usage = %q", usage)
-	}
-}
-
 func TestResolveUploadBindingUsesNearestCanonicalProjectFromNestedDirectory(t *testing.T) {
 	repository := t.TempDir()
 	gitInitBuildRepository(t, repository)

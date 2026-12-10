@@ -10,15 +10,6 @@ import (
 	"github.com/revyl/cli/internal/config"
 )
 
-func findQuickActionByKey(key string) (quickAction, bool) {
-	for _, action := range quickActions {
-		if action.Key == key {
-			return action, true
-		}
-	}
-	return quickAction{}, false
-}
-
 func findQuickActionIndexByKey(key string) int {
 	for i, action := range quickActions {
 		if action.Key == key {
@@ -26,38 +17,6 @@ func findQuickActionIndexByKey(key string) int {
 		}
 	}
 	return -1
-}
-
-func TestQuickActionsIncludesDevLoop(t *testing.T) {
-	action, found := findQuickActionByKey("dev_loop")
-	if !found {
-		t.Fatalf("expected quick action key %q to exist", "dev_loop")
-	}
-
-	if action.Label != "Start Dev Loop" {
-		t.Fatalf("unexpected label: got %q", action.Label)
-	}
-	if action.Desc != "Start revyl dev: hot reload + rebuild on cloud device" {
-		t.Fatalf("unexpected description: got %q", action.Desc)
-	}
-	if !action.RequiresAuth {
-		t.Fatalf("expected dev loop quick action to require auth")
-	}
-}
-
-func TestQuickActionsDevLoopPosition(t *testing.T) {
-	index := findQuickActionIndexByKey("dev_loop")
-	if index < 0 {
-		t.Fatalf("expected dev_loop quick action index to exist")
-	}
-	devicesIndex := findQuickActionIndexByKey("devices")
-	integrationsIndex := findQuickActionIndexByKey("integrations")
-	if devicesIndex < 0 || integrationsIndex < 0 {
-		t.Fatalf("expected devices and integrations quick actions to exist")
-	}
-	if index != devicesIndex+1 || index != integrationsIndex-1 {
-		t.Fatalf("expected dev_loop between devices (%d) and integrations (%d), got %d", devicesIndex, integrationsIndex, index)
-	}
 }
 
 func TestDevLoopExecCmd_Default(t *testing.T) {

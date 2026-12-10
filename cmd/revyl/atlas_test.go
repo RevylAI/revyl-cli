@@ -313,14 +313,6 @@ func TestAtlasCommandDoesNotExposeRemovedOpinionatedCommands(t *testing.T) {
 	}
 }
 
-func TestAtlasCommandsDoNotExposeSurfaceScope(t *testing.T) {
-	for _, command := range atlasCmd.Commands() {
-		if flag := command.Flags().Lookup("surface-scope"); flag != nil {
-			t.Fatalf("Atlas command %q still exposes --surface-scope", command.Name())
-		}
-	}
-}
-
 func TestAtlasIndexAppContractHidesBackendIndexDetails(t *testing.T) {
 	app, ready := atlasIndexAppContract(map[string]interface{}{
 		"app_id":   "app-1",

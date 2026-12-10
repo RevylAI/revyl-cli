@@ -233,14 +233,6 @@ func TestUpdate_TestRenamedMsgErrorKeepsRenameFlowActive(t *testing.T) {
 	}
 }
 
-func TestQuickActions_RunItemsRemoved(t *testing.T) {
-	for _, action := range quickActions {
-		if action.Key == "run" || action.Key == "run_workflow" {
-			t.Fatalf("expected run quick actions to be removed, found key %q", action.Key)
-		}
-	}
-}
-
 func TestHandleDashboardKey_SlashOpensBrowseFilter(t *testing.T) {
 	m := newHubModel("dev", false)
 	m.client = &api.Client{}

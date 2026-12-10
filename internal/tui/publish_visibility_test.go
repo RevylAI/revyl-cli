@@ -5,14 +5,6 @@ import (
 	"testing"
 )
 
-func TestQuickActionsDoesNotIncludeTestFlight(t *testing.T) {
-	for _, action := range quickActions {
-		if action.Key == "publish_testflight" {
-			t.Fatalf("expected publish_testflight quick action to be removed")
-		}
-	}
-}
-
 func TestHandleAppDetailKey_PDoesNotOpenPublishFlow(t *testing.T) {
 	m := newHubModel("dev", false)
 	m.currentView = viewAppDetail

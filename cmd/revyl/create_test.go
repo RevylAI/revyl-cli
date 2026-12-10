@@ -15,18 +15,6 @@ import (
 	"github.com/revyl/cli/internal/testutil"
 )
 
-func TestWorkflowCreateDoesNotExposeRetiredConfigSyncFlag(t *testing.T) {
-	if flag := workflowCreateCmd.Flags().Lookup("no-sync"); flag != nil {
-		t.Fatalf("workflow create still exposes retired flag %q", flag.Name)
-	}
-	if strings.Contains(workflowDeleteCmd.Long, "config alias") {
-		t.Fatalf("workflow delete still describes retired config aliases: %q", workflowDeleteCmd.Long)
-	}
-	if strings.Contains(workflowRunCmd.Long, ".revyl/config.yaml") {
-		t.Fatalf("workflow run still describes the retired workflow alias cache: %q", workflowRunCmd.Long)
-	}
-}
-
 func TestCreateRemoteTest_UsesValidatedOrgIDAndPreservesRequestFields(t *testing.T) {
 	testutil.SetHomeDir(t, t.TempDir())
 

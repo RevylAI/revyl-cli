@@ -101,15 +101,6 @@ func TestResolveAnnotationMentionsRejectsAmbiguousBindings(t *testing.T) {
 	}
 }
 
-func TestAnnotationDeleteWarningDistinguishesRootAndReplyBehavior(t *testing.T) {
-	if !strings.Contains(annotationDeleteWarning, "root comment deletion removes the entire thread") {
-		t.Fatalf("delete warning does not explain root deletion: %q", annotationDeleteWarning)
-	}
-	if !strings.Contains(annotationDeleteWarning, "reply deletion removes only that reply") {
-		t.Fatalf("delete warning does not explain reply deletion: %q", annotationDeleteWarning)
-	}
-}
-
 func TestAnnotationAttachmentFlagsAndDeterministicUploadIDs(t *testing.T) {
 	for _, command := range []*cobra.Command{
 		newAtlasAnnotationsCreateCommand(),

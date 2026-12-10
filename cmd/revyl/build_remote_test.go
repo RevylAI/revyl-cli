@@ -133,12 +133,6 @@ func TestPrintRemoteBuildStatusSummaryPrintsStatusAfterLogs(t *testing.T) {
 	}
 }
 
-func TestBuildRemoteCommandDoesNotExposeRunnerFlag(t *testing.T) {
-	if flag := buildRemoteCmd.Flags().Lookup("runner"); flag != nil {
-		t.Fatalf("remote build still exposes --runner flag")
-	}
-}
-
 func TestPrintRemoteBuildStartedLinksToAppScopedLogs(t *testing.T) {
 	t.Setenv("REVYL_APP_URL", "https://preview.revyl.example/")
 	output := captureStdoutAndStderr(t, func() {

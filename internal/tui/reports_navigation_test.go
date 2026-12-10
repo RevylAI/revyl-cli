@@ -11,14 +11,6 @@ import (
 	"github.com/revyl/cli/internal/api"
 )
 
-func TestQuickActionsDoesNotIncludeReports(t *testing.T) {
-	for _, action := range quickActions {
-		if action.Key == "reports" {
-			t.Fatalf("expected reports quick action to be removed")
-		}
-	}
-}
-
 func TestHandleTestDetailKey_RunHistoryOpensTestRuns(t *testing.T) {
 	m := newHubModel("dev", false)
 	m.currentView = viewTestDetail

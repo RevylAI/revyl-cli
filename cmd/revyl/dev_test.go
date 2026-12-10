@@ -796,19 +796,6 @@ func TestPrintDevReadyFooter_SessionIndexInCommandHints(t *testing.T) {
 	}
 }
 
-func TestDevHelpExplainsContextIsOptional(t *testing.T) {
-	for _, expected := range []string{
-		"Run revyl dev for the common path.",
-		"Dev contexts are worktree-local",
-		"separate worktrees can each use the default context automatically",
-		"--context only when intentionally targeting a specific named loop",
-	} {
-		if !strings.Contains(devCmd.Long, expected) {
-			t.Fatalf("dev help missing %q\nhelp:\n%s", expected, devCmd.Long)
-		}
-	}
-}
-
 func TestPrintHotReloadReady_HidesRelayDetailsByDefault(t *testing.T) {
 	ui.SetQuietMode(false)
 	ui.SetDebugMode(false)

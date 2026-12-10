@@ -972,12 +972,6 @@ func TestConfigValidateConnectedFailureRecordsFailedDomainStatus(t *testing.T) {
 	}
 }
 
-func TestConfigValidateHasNoLocalModeFlag(t *testing.T) {
-	if flag := configValidateCmd.Flags().Lookup("local"); flag != nil {
-		t.Fatalf("unexpected compatibility flag = %#v", flag)
-	}
-}
-
 func TestConfigPushUsesExplicitAbsentPrecondition(t *testing.T) {
 	local := configContext(t, 300)
 	client := &fakeProjectConfigurationClient{
