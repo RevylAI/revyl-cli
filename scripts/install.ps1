@@ -223,6 +223,52 @@ function New-RevylInstallPlan {
 
 <#
 .SYNOPSIS
+Formats a download failure for display without URL query strings.
+.PARAMETER Exception
+Exception raised by the download.
+.OUTPUTS
+System.String. A single-line cause followed by a remediation hint.
+#>
+function Format-RevylDownloadFailure {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [Exception] $Exception
+    )
+
+    $cause = ""
+    $currentException = $Exception
+    while ($null -ne $currentException) {
+        $message = ($currentException.Message -replace "\s+", " ").Trim()
+        if ($message -and -not $cause.Contains($message)) {
+            $cause = if ($cause) { "$($cause.TrimEnd('.')): $message" } else { $message }
+        }
+        $currentException = $currentException.InnerException
+    }
+
+    $cause = $cause -replace "(https?://[^\s?#'`"]+)[?#][^\s'`"]*", '$1'
+    if ($cause.Length -gt 300) {
+        $cause = $cause.Substring(0, 300) + "..."
+    }
+
+    $statusCode = 0
+    $responseProperty = $Exception.PSObject.Properties["Response"]
+    if ($null -ne $responseProperty -and $null -ne $responseProperty.Value) {
+        $statusCode = [int] $responseProperty.Value.StatusCode
+    }
+
+    $hint = if ($statusCode -ge 400 -and $statusCode -lt 500 -and $statusCode -ne 408 -and $statusCode -ne 429) {
+        "Check that REVYL_VERSION names a published release, then run the installer again."
+    }
+    else {
+        "Check your connection and any proxy or firewall rules for github.com and *.githubusercontent.com, then run the installer again."
+    }
+
+    return "$($cause.TrimEnd('.')). $hint"
+}
+
+<#
+.SYNOPSIS
 Downloads one release artifact with a bounded request.
 .PARAMETER Uri
 Public release artifact URI.
@@ -242,6 +288,7 @@ function Invoke-RevylDownload {
         [string] $Destination
     )
 
+    $ProgressPreference = "SilentlyContinue"
     Invoke-WebRequest `
         -Uri $Uri `
         -OutFile $Destination `
@@ -648,14 +695,16 @@ function Invoke-RevylInstaller {
             & $DownloadFile ([uri] $plan.DownloadUrl) $temporaryBinary | Out-Null
         }
         catch {
-            throw "Failed to download '$($plan.AssetName)' for version '$resolvedVersion'."
+            $failure = Format-RevylDownloadFailure -Exception $_.Exception
+            throw "Failed to download '$($plan.AssetName)' for version '$resolvedVersion': $failure"
         }
 
         try {
             & $DownloadFile ([uri] $plan.ChecksumsUrl) $temporaryChecksums | Out-Null
         }
         catch {
-            throw "Could not download checksums.txt for version '$resolvedVersion'. Verification is required."
+            $failure = Format-RevylDownloadFailure -Exception $_.Exception
+            throw "Could not download checksums.txt for version '$resolvedVersion'; verification is required. $failure"
         }
 
         Confirm-RevylChecksum `
