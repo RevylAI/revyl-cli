@@ -3,10 +3,10 @@
 package artifactkit
 
 // KitVersion is the kit an artifact is authored against today.
-const KitVersion = 2
+const KitVersion = 3
 
 // ReleasedKitVersions lists every kit the renderer can load.
-var ReleasedKitVersions = []int{1, 2}
+var ReleasedKitVersions = []int{1, 2, 3}
 
 // Elements lists the kit's rv-* elements.
 var Elements = []string{

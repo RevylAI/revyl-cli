@@ -12,13 +12,13 @@
       {
         "id": "invalid-literal-number",
         "title": "invalid-literal-number",
-        "html": "<p>We found 3 bugs in checkout</p>",
+        "html": "<p>We found 3 bugs in checkout</p>\n<rv-action do=\"ask_follow_up\">Show the checkout bugs</rv-action>",
         "queries": {}
       }
     ]
   },
   "response": {
-    "kit_version": 2,
+    "kit_version": 3,
     "status": "rejected",
     "counts": {
       "error": 1,
@@ -29,7 +29,7 @@
       {
         "id": "invalid-literal-number",
         "status": "rejected",
-        "html": "<p>We found 3 bugs in checkout</p>",
+        "html": "<p>We found 3 bugs in checkout</p>\n<rv-action do=\"ask_follow_up\">Show the checkout bugs</rv-action>",
         "diagnostics": [
           {
             "code": "literal_number",

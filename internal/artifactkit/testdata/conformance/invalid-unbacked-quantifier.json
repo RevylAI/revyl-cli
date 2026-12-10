@@ -1,0 +1,60 @@
+{
+  "name": "invalid-unbacked-quantifier",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "unbacked_quantifier"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-unbacked-quantifier",
+        "title": "invalid-unbacked-quantifier",
+        "html": "<h1>Most screens hide the amount</h1>\n<p class=\"lede\">The amount shows on Transaction detail, and none of the dispute screens after it repeat it.</p>\n<rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" caption=\"Transaction detail\"></rv-screen>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "rejected",
+    "counts": {
+      "error": 2,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-unbacked-quantifier",
+        "status": "rejected",
+        "html": "<h1>Most screens hide the amount</h1>\n<p class=\"lede\">The amount shows on Transaction detail, and none of the dispute screens after it repeat it.</p>\n<rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" caption=\"Transaction detail\"></rv-screen>",
+        "diagnostics": [
+          {
+            "code": "unbacked_quantifier",
+            "severity": "error",
+            "element": "h1",
+            "line": 1,
+            "suggestion": "bind the share with rv-value fields that count screens (for example a part and a total), or drop the quantifier",
+            "message": "\"Most screens\" claims a share of screens, but nothing in that sentence counts screens"
+          },
+          {
+            "code": "unbacked_quantifier",
+            "severity": "error",
+            "element": "p.lede",
+            "line": 2,
+            "suggestion": "bind the share with rv-value fields that count screens (for example a part and a total), or drop the quantifier",
+            "message": "\"none of the dispute screens\" claims a share of screens, but nothing in that sentence counts screens"
+          }
+        ],
+        "evidence_used": [
+          "8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11"
+        ],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "2 problems to fix (2 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] unbacked_quantifier (line 1 h1): \"Most screens\" claims a share of screens, but nothing in that sentence counts screens Suggestion: bind the share with rv-value fields that count screens (for example a part and a total), or drop the quantifier.\n2. [error] unbacked_quantifier (line 2 p.lede): \"none of the dispute screens\" claims a share of screens, but nothing in that sentence counts screens Suggestion: bind the share with rv-value fields that count screens (for example a part and a total), or drop the quantifier."
+  }
+}

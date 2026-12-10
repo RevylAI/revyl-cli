@@ -5,7 +5,6 @@
     "codes": [
       "forbidden_tag",
       "author_script",
-      "event_handler",
       "external_url",
       "external_css"
     ]
@@ -15,16 +14,16 @@
       {
         "id": "invalid-security",
         "title": "invalid-security",
-        "html": "<h1>Checkout</h1>\n<img src=\"https://example.com/a.png\">\n<script>alert(1)</script>\n<div onclick=\"x()\" style=\"background:url(https://example.com/b.png)\"><a href=\"https://example.com\">out</a></div>\n<style>@import url(https://example.com/c.css);</style>",
+        "html": "<h1>Checkout</h1>\n<img src=\"https://example.com/a.png\">\n<script src=\"https://example.com/a.js\"></script>\n<iframe src=\"https://example.com\"></iframe>\n<div style=\"background:url(https://example.com/b.png)\"><a href=\"//example.com\">out</a></div>\n<style>@import url(https://example.com/c.css);</style>",
         "queries": {}
       }
     ]
   },
   "response": {
-    "kit_version": 2,
+    "kit_version": 3,
     "status": "rejected",
     "counts": {
-      "error": 8,
+      "error": 9,
       "warning": 0,
       "info": 0
     },
@@ -32,17 +31,8 @@
       {
         "id": "invalid-security",
         "status": "rejected",
-        "html": "<h1>Checkout</h1>\n<img src=\"https://example.com/a.png\">\n<script>alert(1)</script>\n<div onclick=\"x()\" style=\"background:url(https://example.com/b.png)\"><a href=\"https://example.com\">out</a></div>\n<style>@import url(https://example.com/c.css);</style>",
+        "html": "<h1>Checkout</h1>\n<img src=\"https://example.com/a.png\">\n<script src=\"https://example.com/a.js\"></script>\n<iframe src=\"https://example.com\"></iframe>\n<div style=\"background:url(https://example.com/b.png)\"><a href=\"//example.com\">out</a></div>\n<style>@import url(https://example.com/c.css);</style>",
         "diagnostics": [
-          {
-            "code": "forbidden_tag",
-            "severity": "error",
-            "element": "img",
-            "path": "img",
-            "line": 2,
-            "suggestion": "show captures with rv-screen, rv-compare or rv-flow",
-            "message": "<img> is not allowed in a page"
-          },
           {
             "code": "external_url",
             "severity": "error",
@@ -58,24 +48,41 @@
             "element": "script",
             "path": "script",
             "line": 3,
-            "message": "<script> is not allowed; kit elements carry interaction"
+            "message": "<script src> is not allowed; write the script inline"
           },
           {
-            "code": "event_handler",
+            "code": "external_url",
             "severity": "error",
-            "element": "div",
-            "path": "div",
+            "element": "script",
+            "path": "script",
+            "line": 3,
+            "attribute": "src",
+            "message": "src=\"https://example.com/a.js\" must be a #fragment or data:image"
+          },
+          {
+            "code": "forbidden_tag",
+            "severity": "error",
+            "element": "iframe",
+            "path": "iframe",
             "line": 4,
-            "attribute": "onclick",
-            "suggestion": "use rv-action or data-rv-action for interaction",
-            "message": "onclick handlers are not allowed"
+            "suggestion": "remove it; kit elements carry media and interaction",
+            "message": "<iframe> is not allowed in a page"
+          },
+          {
+            "code": "external_url",
+            "severity": "error",
+            "element": "iframe",
+            "path": "iframe",
+            "line": 4,
+            "attribute": "src",
+            "message": "src=\"https://example.com\" must be a #fragment or data:image"
           },
           {
             "code": "external_css",
             "severity": "error",
             "element": "div",
             "path": "div",
-            "line": 4,
+            "line": 5,
             "attribute": "style",
             "message": "url(https://example.com/b.png) reaches outside the frame"
           },
@@ -84,16 +91,16 @@
             "severity": "error",
             "element": "a",
             "path": "div > a",
-            "line": 4,
+            "line": 5,
             "attribute": "href",
-            "message": "href=\"https://example.com\" must be a #fragment"
+            "message": "href=\"//example.com\" must be a #fragment, an http(s) or mailto URL or a path starting with \"/\""
           },
           {
             "code": "external_css",
             "severity": "error",
             "element": "style",
             "path": "style",
-            "line": 5,
+            "line": 6,
             "message": "@import reaches outside the frame"
           },
           {
@@ -101,7 +108,7 @@
             "severity": "error",
             "element": "style",
             "path": "style",
-            "line": 5,
+            "line": 6,
             "message": "url(https://example.com/c.css) reaches outside the frame"
           }
         ],
@@ -111,6 +118,6 @@
         "captured_at": "2026-11-30T00:00:00.000Z"
       }
     ],
-    "repair": "8 problems to fix (8 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] forbidden_tag (line 2 img): <img> is not allowed in a page Suggestion: show captures with rv-screen, rv-compare or rv-flow.\n2. [error] external_url (line 2 img [src]): src=\"https://example.com/a.png\" must be a #fragment or data:image\n3. [error] author_script (line 3 script): <script> is not allowed; kit elements carry interaction\n4. [error] event_handler (line 4 div [onclick]): onclick handlers are not allowed Suggestion: use rv-action or data-rv-action for interaction.\n5. [error] external_css (line 4 div [style]): url(https://example.com/b.png) reaches outside the frame\n6. [error] external_url (line 4 div > a [href]): href=\"https://example.com\" must be a #fragment\n7. [error] external_css (line 5 style): @import reaches outside the frame\n8. [error] external_css (line 5 style): url(https://example.com/c.css) reaches outside the frame"
+    "repair": "9 problems to fix (9 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] external_url (line 2 img [src]): src=\"https://example.com/a.png\" must be a #fragment or data:image\n2. [error] author_script (line 3 script): <script src> is not allowed; write the script inline\n3. [error] external_url (line 3 script [src]): src=\"https://example.com/a.js\" must be a #fragment or data:image\n4. [error] forbidden_tag (line 4 iframe): <iframe> is not allowed in a page Suggestion: remove it; kit elements carry media and interaction.\n5. [error] external_url (line 4 iframe [src]): src=\"https://example.com\" must be a #fragment or data:image\n6. [error] external_css (line 5 div [style]): url(https://example.com/b.png) reaches outside the frame\n7. [error] external_url (line 5 div > a [href]): href=\"//example.com\" must be a #fragment, an http(s) or mailto URL or a path starting with \"/\"\n8. [error] external_css (line 6 style): @import reaches outside the frame\n9. [error] external_css (line 6 style): url(https://example.com/c.css) reaches outside the frame"
   }
 }

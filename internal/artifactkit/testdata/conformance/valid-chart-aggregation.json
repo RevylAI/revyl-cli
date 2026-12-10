@@ -1,0 +1,88 @@
+{
+  "name": "valid-chart-aggregation",
+  "expect": {
+    "status": "pass",
+    "codes": []
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "valid-chart-aggregation",
+        "title": "valid-chart-aggregation",
+        "html": "<h1>Failures cluster on the newest build</h1>\n<rv-chart type=\"stacked\" query=\"runs\" x=\"created_at\" bin=\"day\" agg=\"count\" series=\"status\" accent=\"failed\" focus=\"2\" title=\"Sessions per day\"></rv-chart>\n<rv-chart type=\"bar\" query=\"runs\" x=\"build_version\" agg=\"avg\" y=\"duration\" sort=\"x\" title=\"Average duration per build\"></rv-chart>",
+        "queries": {
+          "runs": {
+            "tool": "sessions.list",
+            "arguments": {
+              "limit": 100
+            },
+            "pick": "sessions"
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "pass",
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "valid-chart-aggregation",
+        "status": "pass",
+        "html": "<h1>Failures cluster on the newest build</h1>\n<rv-chart type=\"stacked\" query=\"runs\" x=\"created_at\" bin=\"day\" agg=\"count\" series=\"status\" accent=\"failed\" focus=\"2\" title=\"Sessions per day\"></rv-chart>\n<rv-chart type=\"bar\" query=\"runs\" x=\"build_version\" agg=\"avg\" y=\"duration\" sort=\"x\" title=\"Average duration per build\"></rv-chart>",
+        "diagnostics": [],
+        "evidence_used": [],
+        "queries": {
+          "runs": {
+            "tool": "sessions.list",
+            "arguments": {
+              "limit": 100
+            },
+            "pick": "sessions"
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "created_at": "2026-10-05T09:12:00Z",
+              "status": "completed",
+              "build_version": "1.4.0",
+              "duration": 42
+            },
+            {
+              "created_at": "2026-10-05T11:40:00Z",
+              "status": "failed",
+              "build_version": "1.4.0",
+              "duration": 17
+            },
+            {
+              "created_at": "2026-10-04T08:03:00Z",
+              "status": "failed",
+              "build_version": "1.3.9",
+              "duration": 9
+            },
+            {
+              "created_at": "2026-10-02T16:20:00Z",
+              "status": "completed",
+              "build_version": "1.3.9",
+              "duration": 30
+            },
+            {
+              "created_at": "2026-09-28T10:00:00Z",
+              "status": "completed",
+              "build_version": "1.3.8",
+              "duration": 25
+            }
+          ]
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "No problems to fix."
+  }
+}

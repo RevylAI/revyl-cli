@@ -1,0 +1,94 @@
+{
+  "name": "invalid-quantity-beside-date",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "literal_number"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-quantity-beside-date",
+        "title": "invalid-quantity-beside-date",
+        "html": "<h1><rv-value query=\"runs\" agg=\"count\" where=\"status=failed\"></rv-value> failed runs since Sep 13</h1>\n<p>Oct 5 had 7 failed runs, the last at 14:30.</p>\n<rv-action do=\"ask_follow_up\">Why did 2 runs fail on Oct 5?</rv-action>",
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "rejected",
+    "counts": {
+      "error": 2,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-quantity-beside-date",
+        "status": "rejected",
+        "html": "<h1><rv-value query=\"runs\" agg=\"count\" where=\"status=failed\"></rv-value> failed runs since Sep 13</h1>\n<p>Oct 5 had 7 failed runs, the last at 14:30.</p>\n<rv-action do=\"ask_follow_up\">Why did 2 runs fail on Oct 5?</rv-action>",
+        "diagnostics": [
+          {
+            "code": "literal_number",
+            "severity": "error",
+            "element": "p",
+            "path": "p",
+            "line": 2,
+            "suggestion": "bind it with <rv-value query=... field=...> or add inline-reason to the element",
+            "message": "literal 7 in \"Oct 5 had 7 failed runs, the last at 14:30.\""
+          },
+          {
+            "code": "literal_number",
+            "severity": "error",
+            "element": "rv-action",
+            "path": "rv-action",
+            "line": 3,
+            "suggestion": "bind it with <rv-value query=... field=...> or add inline-reason to the element",
+            "message": "literal 2 in \"Why did 2 runs fail on Oct 5?\""
+          }
+        ],
+        "evidence_used": [],
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "name": "Checkout",
+              "status": "failed",
+              "duration": 42
+            },
+            {
+              "name": "Login",
+              "status": "failed",
+              "duration": 17
+            },
+            {
+              "name": "Search",
+              "status": "passed",
+              "duration": 9
+            }
+          ]
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "2 problems to fix (2 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] literal_number (line 2 p): literal 7 in \"Oct 5 had 7 failed runs, the last at 14:30.\" Suggestion: bind it with <rv-value query=... field=...> or add inline-reason to the element.\n2. [error] literal_number (line 3 rv-action): literal 2 in \"Why did 2 runs fail on Oct 5?\" Suggestion: bind it with <rv-value query=... field=...> or add inline-reason to the element."
+  }
+}

@@ -17,7 +17,7 @@
     ]
   },
   "response": {
-    "kit_version": 2,
+    "kit_version": 3,
     "status": "repaired",
     "counts": {
       "error": 0,

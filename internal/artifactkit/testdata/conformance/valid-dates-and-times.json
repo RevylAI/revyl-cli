@@ -1,0 +1,73 @@
+{
+  "name": "valid-dates-and-times",
+  "expect": {
+    "status": "pass",
+    "codes": []
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "valid-dates-and-times",
+        "title": "valid-dates-and-times",
+        "html": "<h1><rv-value query=\"runs\" agg=\"count\" where=\"status=failed\"></rv-value> failed runs since Sep 13</h1>\n<p>The first failure landed on 13 September 2026 at 09:15 UTC, the latest on 2026-10-05 at 2:30 PM.</p>\n<rv-table query=\"runs\" columns=\"name,status,duration:duration\" labels=\"Test,Status,Duration\"></rv-table>\n<rv-action do=\"ask_follow_up\">Why did the Sep 13 runs fail?</rv-action>",
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "pass",
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "valid-dates-and-times",
+        "status": "pass",
+        "html": "<h1><rv-value query=\"runs\" agg=\"count\" where=\"status=failed\"></rv-value> failed runs since Sep 13</h1>\n<p>The first failure landed on 13 September 2026 at 09:15 UTC, the latest on 2026-10-05 at 2:30 PM.</p>\n<rv-table query=\"runs\" columns=\"name,status,duration:duration\" labels=\"Test,Status,Duration\"></rv-table>\n<rv-action do=\"ask_follow_up\">Why did the Sep 13 runs fail?</rv-action>",
+        "diagnostics": [],
+        "evidence_used": [],
+        "queries": {
+          "runs": {
+            "tool": "tests.history",
+            "arguments": {
+              "limit": 20
+            },
+            "pick": "items"
+          }
+        },
+        "results": {
+          "runs": [
+            {
+              "name": "Checkout",
+              "status": "failed",
+              "duration": 42
+            },
+            {
+              "name": "Login",
+              "status": "failed",
+              "duration": 17
+            },
+            {
+              "name": "Search",
+              "status": "passed",
+              "duration": 9
+            }
+          ]
+        },
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "No problems to fix."
+  }
+}

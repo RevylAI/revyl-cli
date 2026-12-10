@@ -1,0 +1,42 @@
+{
+  "name": "valid-scoped-quantifier-over-captures",
+  "expect": {
+    "status": "pass",
+    "codes": []
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "valid-scoped-quantifier-over-captures",
+        "title": "valid-scoped-quantifier-over-captures",
+        "html": "<h1>Every dispute screen hides the amount</h1>\n<p class=\"lede\">The amount shows on Transaction detail, and none of the dispute screens after it repeat it.</p>\n<div class=\"grid\"><rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" caption=\"Transaction detail\"></rv-screen><rv-screen ev=\"1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f\" caption=\"Dispute reason\"></rv-screen></div>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "pass",
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "valid-scoped-quantifier-over-captures",
+        "status": "pass",
+        "html": "<h1>Every dispute screen hides the amount</h1>\n<p class=\"lede\">The amount shows on Transaction detail, and none of the dispute screens after it repeat it.</p>\n<div class=\"grid\"><rv-screen ev=\"8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11\" caption=\"Transaction detail\"></rv-screen><rv-screen ev=\"1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f\" caption=\"Dispute reason\"></rv-screen></div>",
+        "diagnostics": [],
+        "evidence_used": [
+          "8f0c4c2e-7d3a-4b8e-9a51-2f6b1c0d9e11",
+          "1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+        ],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "No problems to fix."
+  }
+}

@@ -9,7 +9,11 @@
       "small_text",
       "all_caps",
       "emoji",
-      "chart_count"
+      "chart_count",
+      "shadow",
+      "pill",
+      "accent_border",
+      "centered"
     ]
   },
   "request": {
@@ -17,7 +21,7 @@
       {
         "id": "taste-warnings",
         "title": "taste-warnings",
-        "html": "<h1>Checkout passes on iOS 🎉</h1>\n<style>h1{color:#ff0000;background:linear-gradient(red,blue);text-transform:uppercase;font-size:10px}p{font-size:11px}h2{font-size:13px}h3{font-size:14px}li{font-size:15px}</style>\n<rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"hbar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart>",
+        "html": "<h1>Checkout passes on iOS 🎉</h1>\n<style>h1{color:#ff0000;background:linear-gradient(red,blue);text-transform:uppercase;font-size:10px}p{font-size:11px}h2{font-size:13px}h3{font-size:14px}li{font-size:15px}.card{box-shadow:0 8px 24px var(--rv-border);border-left:4px solid var(--rv-brand);text-align:center}.badge{border-radius:999px}h2{text-align:center}</style>\n<rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"hbar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart>",
         "queries": {
           "runs": {
             "tool": "tests.history",
@@ -31,18 +35,18 @@
     ]
   },
   "response": {
-    "kit_version": 2,
+    "kit_version": 3,
     "status": "pass",
     "counts": {
       "error": 0,
       "warning": 0,
-      "info": 7
+      "info": 11
     },
     "frames": [
       {
         "id": "taste-warnings",
         "status": "pass",
-        "html": "<h1>Checkout passes on iOS 🎉</h1>\n<style>h1{color:#ff0000;background:linear-gradient(red,blue);text-transform:uppercase;font-size:10px}p{font-size:11px}h2{font-size:13px}h3{font-size:14px}li{font-size:15px}</style>\n<rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"hbar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart>",
+        "html": "<h1>Checkout passes on iOS 🎉</h1>\n<style>h1{color:#ff0000;background:linear-gradient(red,blue);text-transform:uppercase;font-size:10px}p{font-size:11px}h2{font-size:13px}h3{font-size:14px}li{font-size:15px}.card{box-shadow:0 8px 24px var(--rv-border);border-left:4px solid var(--rv-brand);text-align:center}.badge{border-radius:999px}h2{text-align:center}</style>\n<rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"bar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart><rv-chart type=\"hbar\" query=\"runs\" x=\"name\" y=\"duration\"></rv-chart>",
         "diagnostics": [
           {
             "code": "literal_color",
@@ -68,6 +72,26 @@
             "code": "all_caps",
             "severity": "info",
             "message": "uppercase text-transform (all-caps eyebrow tell)"
+          },
+          {
+            "code": "shadow",
+            "severity": "info",
+            "message": "1 shadow(s) or glow(s); use one 1px var(--rv-border) line"
+          },
+          {
+            "code": "pill",
+            "severity": "info",
+            "message": "1 radius declaration(s) of 12px or more (pill badges); use quiet text for metadata and var(--rv-radius-sm) or var(--rv-radius-md)"
+          },
+          {
+            "code": "accent_border",
+            "severity": "info",
+            "message": "1 thick left border(s) (callout tell)"
+          },
+          {
+            "code": "centered",
+            "severity": "info",
+            "message": "2 rules centre text; align to one left edge"
           },
           {
             "code": "emoji",
