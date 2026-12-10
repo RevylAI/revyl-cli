@@ -3661,6 +3661,7 @@ func (m *DeviceSessionManager) pollStepUntilDone(
 
 	for {
 		if time.Now().After(deadline) {
+			m.cancelStepBestEffort(session, stepID)
 			return nil, fmt.Errorf("step %s did not complete within %v", stepID, timeout)
 		}
 		pause := max(delay, min(retryAfter, time.Until(deadline)))

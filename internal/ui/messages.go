@@ -133,6 +133,14 @@ func PrintDim(format string, args ...interface{}) {
 	fmt.Fprintln(stderrW, DimStyle.Render(msg))
 }
 
+// PrintProgressLine writes msg to stderr as one plain line even in quiet mode,
+// which --json turns on, so an agent waiting on a long command can see it is
+// alive. Callers decide when to print it (device instruction skips it under
+// --quiet). It stays out of the command's diagnostic output tail.
+func PrintProgressLine(msg string) {
+	fmt.Fprintln(stderrW, msg)
+}
+
 func PrintDebug(format string, args ...interface{}) {
 	if !debugMode {
 		return

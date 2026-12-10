@@ -745,7 +745,9 @@ func executeLiveStepCommand(cmd *cobra.Command, request devicesession.LiveStepRe
 	})
 	defer stopInterruptHandler()
 
+	stopHeartbeat := startLiveStepHeartbeatForCommand(cmd, request, stepLabel)
 	response, err := mgr.ExecuteLiveStepOnSession(ctx, session, request)
+	stopHeartbeat()
 
 	if interruptState.Cancelled() {
 		ui.Println()
@@ -767,6 +769,15 @@ func executeLiveStepCommand(cmd *cobra.Command, request devicesession.LiveStepRe
 	}
 	jsonOrPrint(cmd, compactLiveStepResponseForOutput(response), formatLiveStepFallback(stepLabel, request, response))
 	return outcomeErr
+}
+
+// startLiveStepHeartbeatForCommand reports progress only for instruction steps,
+// the one live step type that routinely runs for minutes, and not under --quiet.
+func startLiveStepHeartbeatForCommand(cmd *cobra.Command, request devicesession.LiveStepRequest, stepLabel string) (stop func()) {
+	if quiet, _ := cmd.Flags().GetBool("quiet"); quiet || request.StepType != "instruction" {
+		return func() {}
+	}
+	return startLiveStepHeartbeat(stepLabel)
 }
 
 // liveStepEngineStatus names who answered a step of a session started with

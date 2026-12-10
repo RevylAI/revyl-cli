@@ -2623,21 +2623,32 @@ func TestDeviceSessionManager_PollStepUntilDone_TimesOutWhileStepKeepsRunning(t 
 			timeout = 3 * time.Second
 		)
 		stepStatusPath := "/api/v1/execution/device-proxy/wf-poll/step_status/" + stepID
+		stepCancelPath := "/api/v1/execution/device-proxy/wf-poll/step_cancel/" + stepID
 
-		var polls int
+		var polls, cancels int
 		mgr := newStepPollTestManager(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != stepStatusPath {
+			w.Header().Set("Content-Type", "application/json")
+			switch {
+			case r.URL.Path == stepCancelPath && r.Method == http.MethodPost:
+				cancels++
+				_, _ = w.Write([]byte(`{"step_id":"` + stepID + `","status":"cancelling"}`))
+			case r.URL.Path == stepStatusPath && cancels > 0:
+				_, _ = w.Write([]byte(`{"step_id":"` + stepID + `","status":"cancelled"}`))
+			case r.URL.Path == stepStatusPath:
+				polls++
+				_, _ = w.Write([]byte(`{"step_id":"` + stepID + `","status":"running"}`))
+			default:
 				t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
 			}
-			polls++
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"step_id":"` + stepID + `","status":"running"}`))
 		}))
 
 		start := time.Now()
 		resp, err := mgr.pollStepUntilDone(context.Background(), mgr.sessions[0], stepID, timeout)
 		if err == nil || !strings.Contains(err.Error(), "did not complete within 3s") {
 			t.Fatalf("err = %v, resp = %+v, want a 3s timeout error", err, resp)
+		}
+		if cancels != 1 {
+			t.Fatalf("step_cancel calls = %d, want 1 so the worker stops the step", cancels)
 		}
 
 		elapsed := time.Since(start)
