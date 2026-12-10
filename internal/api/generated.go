@@ -12709,6 +12709,9 @@ type DeviceSessionDetailResponse struct {
 	ScreenHeight              *int                                       `json:"screen_height,omitempty"`
 	ScreenWidth               *int                                       `json:"screen_width,omitempty"`
 
+	// SessionAudio True when the live viewer stream also carries the computer's audio
+	SessionAudio *bool `json:"session_audio,omitempty"`
+
 	// SessionProfile A device or web session's profile as its start response and report show it.
 	//
 	// A session is ready once it is active and status is succeeded; on failed,
