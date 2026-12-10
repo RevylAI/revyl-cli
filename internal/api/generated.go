@@ -336,6 +336,7 @@ const (
 	AgentRunAgentRunErrorCodeDispatchOrDeadlineExhausted AgentRunAgentRunErrorCode = "dispatch_or_deadline_exhausted"
 	AgentRunAgentRunErrorCodeLaunchUnconfirmed           AgentRunAgentRunErrorCode = "launch_unconfirmed"
 	AgentRunAgentRunErrorCodeModelFailed                 AgentRunAgentRunErrorCode = "model_failed"
+	AgentRunAgentRunErrorCodeOutOfTime                   AgentRunAgentRunErrorCode = "out_of_time"
 	AgentRunAgentRunErrorCodeOutputInvalid               AgentRunAgentRunErrorCode = "output_invalid"
 	AgentRunAgentRunErrorCodeRepositoryCheckoutFailed    AgentRunAgentRunErrorCode = "repository_checkout_failed"
 	AgentRunAgentRunErrorCodeRunLimitReached             AgentRunAgentRunErrorCode = "run_limit_reached"
@@ -362,6 +363,8 @@ func (e AgentRunAgentRunErrorCode) Valid() bool {
 	case AgentRunAgentRunErrorCodeLaunchUnconfirmed:
 		return true
 	case AgentRunAgentRunErrorCodeModelFailed:
+		return true
+	case AgentRunAgentRunErrorCodeOutOfTime:
 		return true
 	case AgentRunAgentRunErrorCodeOutputInvalid:
 		return true
