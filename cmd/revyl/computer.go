@@ -1636,8 +1636,17 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 	exitCode := 0
 	exitMessage := "computer command did not confirm a successful recorded outcome; inspect the original run or operation"
 	switch result := value.(type) {
-	case *api.ComputerScreenshot, *api.ComputerScreenActionResult:
+	case *api.ComputerScreenshot:
 		completion.DomainStatus = "succeeded"
+		if err := writeComputerScreenOutput(cmd, result, jsonOutput); err != nil {
+			return analytics.WithSafeDiagnostic(err, "computer screen output failed")
+		}
+	case *api.ComputerScreenActionResult:
+		completion.DomainStatus = "succeeded"
+		if result.AX != nil && result.AX.Status != "passed" && result.AX.Reason != "pointer" {
+			completion.DomainStatus = result.AX.Status
+			exitCode, exitMessage = 1, "computer action "+result.AX.Status+": the accessibility tree did not show it, so it may or may not have happened; take a screenshot before acting again"
+		}
 		if err := writeComputerScreenOutput(cmd, result, jsonOutput); err != nil {
 			return analytics.WithSafeDiagnostic(err, "computer screen output failed")
 		}

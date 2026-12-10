@@ -810,11 +810,14 @@ physical Mac.
 revyl computer screenshot C1 --out shot.png
 revyl computer screenshot C1 --zoom 100,100,900,600 --out detail.png
 revyl computer click C1 --x 640 --y 360
-revyl computer click C1 --target "the Save button"
+revyl computer click C1 "the Save button"
+revyl computer click C1 12.7
 revyl computer move C1 --x 640 --y 360
 revyl computer drag C1 --start-x 100 --start-y 100 --end-x 600 --end-y 400
 revyl computer scroll C1 --x 640 --y 360 --direction down --amount 5
 revyl computer type C1 --text-env PASSWORD
+revyl computer type C1 12.20 "refund"
+revyl computer select C1 12.20 "refund"
 revyl computer key C1 --key cmd+space
 revyl computer view C1 --terminal
 ```
@@ -822,10 +825,21 @@ revyl computer view C1 --terminal
 `view --terminal` draws the live screen in your terminal pane and sends clicks,
 drags, scrolling and typing to it; see [terminal-viewer.md](terminal-viewer.md).
 
-`click` takes either `--x` and `--y` or `--target "the Save button"`, never both.
-With `--target`, Revyl takes a screenshot, finds the described element on it
-and clicks there through the same click; the result's `point` is where it
-clicked, in screenshot pixels. When the lookup reports no match, the click fails
+`click` takes one target: words such as `"the Save button"`, an element ref
+from [`ax`](#accessibility-elements) such as `12.7`, or `--x` and `--y`. The
+target can also be given as `--target`. A target that is a bare
+`<number>.<number>` token is always a ref; anything else is words.
+
+With words, a plain left click on a computer created with `--inference`, whose
+host runs the AX-first locate, picks the element from the window's
+accessibility list and presses it (`AXPress`) when it is a native app element
+that lists that action, or clicks the pointer there otherwise; it is never
+pressed and clicked twice. An element inside web content (any page in Safari or
+another app's web view) always takes the pointer, which is faster there than
+`AXPress`; a ref click presses it either way.
+Elsewhere, or when that finds nothing, Revyl takes a screenshot, finds the
+described element on it and clicks there through the same click. The
+result's `point` is where it clicked, in screenshot pixels. When the lookup reports no match, the click fails
 with `screen_target_not_found` and nothing is clicked; `screen_target_unavailable`
 means the lookup itself failed, and nothing is clicked either. The lookup can
 still return a point for a look-alike, or for a target that isn't on the screen
@@ -844,6 +858,12 @@ and 1,500 UTF-8 bytes. Newline types Return and tab types Tab; other control
 characters are refused. A refused text, or one the computer cannot type, fails
 with `screen_text_unsupported` and types nothing.
 
+`type C1 REF TEXT` types into the element a ref names: it is focused with the
+cursor at the end of its text, then typed, and nothing is typed when the tree
+does not show it focused (`screen_ax_not_focused`). `--replace` sets its
+whole value to the text through the accessibility tree instead. A lone
+argument that is a ref token is the ref, so type such text with `--text`.
+
 `type` is not idempotent: sending the same text twice types it twice. Never
 retry a failed `type` blindly; take a screenshot first to see what was typed.
 `screen_input_uncertain` means Revyl sent the action but its answer was lost,
@@ -852,8 +872,9 @@ printable ASCII types more slowly, up to about 28 seconds for long text.
 
 Use `--json` for a stable machine-readable
 result: screenshots return `width`, `height`, `observed_at`, `png` and `cursor`;
-actions return `screenshot` (null unless `--out` is set), `cursor`, and `point`
-and `engine` after a click with `--target`. The cursor
+actions return `screenshot` (null unless `--out` is set), `cursor`, `point`
+and `engine` after a click on words, and `ax` after a click, `--replace` or
+`select` by ref or a click Revyl pressed. The cursor
 is an `{ "x": ..., "y": ... }` point or null. PNG data uses padded URL-safe
 base64 in CLI JSON output.
 
@@ -881,6 +902,43 @@ few seconds; `screen_ax_unavailable` means retry. A Linux computer, or one on a
 host that predates the command, refuses with `screen_ax_unsupported`. The list
 shows only what the app exposes to accessibility: a canvas, a game or a web view
 without labels lists little or nothing, so take a screenshot then.
+
+On a host that runs AX actions, each element also has a `ref` such as `3.12`,
+naming it in this list, and `actions`, the named actions it lists, such as
+`AXPress` or `AXShowMenu`. Without `--json`, each line is just the ref, role,
+name and actions. Give a ref as the target of `click`, `type` or `select` to
+act on exactly that element, with no model:
+
+```bash
+revyl computer click C1 3.12
+revyl computer click C1 3.7 --action AXShowMenu
+revyl computer type C1 3.4 "refund"
+revyl computer type C1 3.4 "refund" --replace
+revyl computer select C1 3.4 "refund" --suffix " policy"
+revyl computer select C1 3.4 "refund" --cursor after
+```
+
+`click` presses the element (`AXPress`), or with `--action` runs a named
+action it lists; an element with no `AXPress` gets a left click at its
+centre, reported `uncertain` with reason `pointer` since the tree cannot
+confirm a pointer click. `type` focuses the element and types at the end of
+its text, and its answer carries no `ax`, since typed text is not read back;
+`--replace` sets its whole value, at most 500 characters. `select`
+selects the first occurrence of the text in an editable element's value, with
+`--prefix` and `--suffix` the text right before and after it, or with
+`--cursor before` or `after` puts the cursor there. A secure text field takes
+only a typed value.
+
+The answer's `ax` is read back from the accessibility tree. `passed` means the
+tree shows it: the value equal to what was set, letter case aside; the
+selection where it was asked; or, for a press or named
+action, the window's elements, focus, open menus, frontmost app or window
+changed. `uncertain` (other than `pointer`) exits 1 and is never a pass: the
+action was sent but the tree did not show it, so it may already have
+happened; list again or take a screenshot before acting again. A ref from a
+list read before the last input on the computer is refused with
+`screen_ax_ref_stale`, so list again after every action. What `ax` does not
+list, describe in words or use a plain-language step for.
 
 ## Plain-language steps
 
@@ -1041,9 +1099,9 @@ What uses the model on a computer created with `--inference`:
 - `instruction`, `validation` and `extract`, as described above: `validation`
   and `extract` need it, and an instruction with the default `auto` tries it
   before hosted grounding.
-- `click --target`, which always uses `auto`: the model first, then hosted
-  grounding. It works on any computer; without a model it uses hosted grounding
-  only.
+- `click` on words, which presses or clicks the element the AX-first locate
+  picks, then falls back to `auto`: the model first, then hosted grounding. It
+  works on any computer; without a model it uses hosted grounding only.
 - iOS and Web app sessions started inside the computer with
   `--inference local`; see [App sessions inside a computer](#app-sessions-inside-a-computer).
 - The hosted MCP's `device_instruction` and `device_validation` tools, given the
@@ -1105,12 +1163,21 @@ meter.
 | `screen_target_unavailable` | 503 | `click --target` or an instruction couldn't run its hosted lookup. Nothing is clicked. | Retry. |
 | `screen_ax_unsupported` | 409 | `ax` on a Linux computer, or on a host that predates it. | Take a screenshot instead. |
 | `screen_ax_unavailable` | 503 | `ax` before the computer's accessibility reader answered, such as on the first read while it starts. | Retry in a few seconds. |
+| `screen_ax_act_unsupported` | 409 | A `click`, `type` or `select` by ref on a Linux computer, or on a host that predates AX actions. Nothing is done. | Describe the target in words instead. |
+| `screen_ax_ref_stale` | 409 | The ref is from a list read before the last input, or one the computer no longer shows. Nothing is done. | List again with `ax` and use a ref from it. |
+| `screen_ax_ref_unknown` | 422 | The ref names no element of the computer's latest list. Nothing is done. | List again with `ax` and use a ref from it. |
+| `screen_ax_action_unsupported` | 422 | The element doesn't list that action, isn't editable, or is a secure text field. Nothing is done. | Check its `actions`, or use a plain-language step. |
+| `screen_ax_text_not_found` | 422 | `select` found no such text, with that prefix and suffix, in the element's value. Nothing is done. | Read its `value` with `ax --json`. |
+| `screen_ax_not_focused` | 409 | `type` by ref: the tree did not show the element focused. Nothing is typed. | Click it, then `type` with no ref, or use `--replace`. |
 
 The unreleased `computer`, `computer_step` and `computer_report` MCP tools
 require `revyl mcp serve --experimental-computer`. They remain absent from
 every profile unless that flag is enabled. `computer` clicks a described
-`target` as `click --target` does and lists elements with action `ax` as
-`revyl computer ax` does, and `computer_report` reads a report as
+`target` as `click` does and lists elements with action `ax` as
+`revyl computer ax` does. Its `left_click`, `type` and `select` take a
+`target` that is words or a ref, as `click`, `type` and `select` do, with
+`replace` and `ax_action` as `--replace` and `--action`, and return `ax_result`.
+`computer_report` reads a report as
 `report --format json`, `atif` or `performance` does, one page without
 `--watch`.
 

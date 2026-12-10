@@ -42,6 +42,12 @@ type ComputerScreenAction struct {
 	Keys        string   `json:"keys,omitempty"`
 	HoldSeconds float64  `json:"hold_seconds,omitempty"`
 	Target      string   `json:"target,omitempty"`
+	Ref         string   `json:"ref,omitempty"`
+	AXAction    string   `json:"ax_action,omitempty"`
+	Replace     bool     `json:"replace,omitempty"`
+	Prefix      string   `json:"prefix,omitempty"`
+	Suffix      string   `json:"suffix,omitempty"`
+	Selection   string   `json:"selection,omitempty"`
 }
 
 type ComputerScreenActionRequest struct {
@@ -74,10 +80,11 @@ func (s ComputerScreenshot) DecodePNG() ([]byte, error) {
 }
 
 type ComputerScreenActionResult struct {
-	Screenshot *ComputerScreenshot  `json:"screenshot"`
-	Cursor     *ComputerScreenPoint `json:"cursor"`
-	Point      *ComputerScreenPoint `json:"point,omitempty"`
-	Engine     string               `json:"engine,omitempty"`
+	Screenshot *ComputerScreenshot        `json:"screenshot"`
+	Cursor     *ComputerScreenPoint       `json:"cursor"`
+	Point      *ComputerScreenPoint       `json:"point,omitempty"`
+	Engine     string                     `json:"engine,omitempty"`
+	AX         *ComputerScreenAXActResult `json:"ax,omitempty"`
 }
 
 var computerScreenButtons = map[string]struct{}{"left": {}, "right": {}, "middle": {}}
@@ -115,6 +122,24 @@ func ValidateComputerScreenAction(action ComputerScreenAction) error {
 	switch action.Action {
 	case "click":
 		described := action.Target != "" && action.X == nil && action.Y == nil && strings.TrimSpace(action.Target) != "" && utf8.ValidString(action.Target) && utf8.RuneCountInString(action.Target) <= 1000
+		if action.Ref != "" {
+			if action.Target != "" || action.X != nil || action.Y != nil {
+				return errors.New("computer screen action is invalid")
+			}
+			if !computerScreenAXRefPattern.MatchString(action.Ref) {
+				return errComputerScreenAXRef
+			}
+			if action.Button != "" && action.Button != "left" || action.Count != nil && *action.Count != 1 || len(action.Modifiers) > 0 {
+				return errors.New("a click on a ref takes no button, count or modifiers; click its point instead")
+			}
+			if action.AXAction != "" && !computerScreenAXActionNamePattern.MatchString(action.AXAction) {
+				return errors.New("the action must be a named action the element lists in ax, such as AXShowMenu")
+			}
+			return nil
+		}
+		if action.AXAction != "" {
+			return errors.New("a named action needs an element ref from ax as the target")
+		}
 		if !validPoint && !described || validPoint && action.Target != "" || !validateScreenButton(action.Button) || !validateScreenModifiers(action.Modifiers) || action.Count != nil && (*action.Count < 1 || *action.Count > 3) {
 			return errors.New("computer screen action is invalid")
 		}
@@ -138,6 +163,27 @@ func ValidateComputerScreenAction(action ComputerScreenAction) error {
 		if !utf8.ValidString(action.Text) || utf8.RuneCountInString(action.Text) < 1 || utf8.RuneCountInString(action.Text) > 500 {
 			return errors.New("computer screen action is invalid")
 		}
+		if action.Ref != "" && !computerScreenAXRefPattern.MatchString(action.Ref) {
+			return errComputerScreenAXRef
+		}
+		if action.Replace && action.Ref == "" {
+			return errors.New("replace needs an element ref from ax as the target")
+		}
+	case "select":
+		if !computerScreenAXRefPattern.MatchString(action.Ref) {
+			return errComputerScreenAXRef
+		}
+		if !utf8.ValidString(action.Text) || action.Text == "" {
+			return errors.New("the text to select must not be empty")
+		}
+		for _, part := range []string{action.Text, action.Prefix, action.Suffix} {
+			if !utf8.ValidString(part) || utf8.RuneCountInString(part) > ComputerScreenAXValueMaxChars {
+				return fmt.Errorf("the text, prefix and suffix must each be at most %d characters", ComputerScreenAXValueMaxChars)
+			}
+		}
+		if action.Selection != "" && action.Selection != "text" && action.Selection != "cursor_before" && action.Selection != "cursor_after" {
+			return errors.New("the cursor must go before or after the text")
+		}
 	case "key":
 		if utf8.RuneCountInString(action.Keys) < 1 || utf8.RuneCountInString(action.Keys) > 200 || math.IsNaN(action.HoldSeconds) || math.IsInf(action.HoldSeconds, 0) || action.HoldSeconds < 0 || action.HoldSeconds > 5 {
 			return errors.New("computer screen action is invalid")
@@ -147,6 +193,8 @@ func ValidateComputerScreenAction(action ComputerScreenAction) error {
 	}
 	return nil
 }
+
+var errComputerScreenAXRef = errors.New("the ref must be one the latest ax list gave, such as 3.12")
 
 func validateScreenDirections(direction string) bool {
 	_, ok := computerScreenDirections[direction]
@@ -169,6 +217,9 @@ func (c *Client) PerformComputerScreenAction(ctx context.Context, id uuid.UUID, 
 	if request.Action.Target != "" {
 		timeout = computerScreenTargetClickTimeout
 	}
+	if request.Action.Ref != "" {
+		timeout = computerScreenAXActTimeout
+	}
 	if request.Action.Action == "type" {
 		timeout = computerScreenTypeTimeout
 	}
@@ -182,7 +233,7 @@ func (c *Client) PerformComputerScreenAction(ctx context.Context, id uuid.UUID, 
 	}
 	var result ComputerScreenActionResult
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(body, &fields) != nil || fields["screenshot"] == nil || fields["cursor"] == nil || json.Unmarshal(body, &result) != nil || !validComputerScreenActionResult(result) || request.Screenshot != (result.Screenshot != nil) {
+	if json.Unmarshal(body, &fields) != nil || fields["screenshot"] == nil || fields["cursor"] == nil || json.Unmarshal(body, &result) != nil || !validComputerScreenActionResult(result) || !request.Screenshot && result.Screenshot != nil {
 		return nil, errors.New("computer screen response is invalid")
 	}
 	return &result, nil
@@ -240,7 +291,7 @@ func validComputerScreenActionResult(result ComputerScreenActionResult) bool {
 	if result.Screenshot != nil && !validComputerScreenshot(*result.Screenshot) {
 		return false
 	}
-	return validComputerScreenCursor(result.Cursor) && validComputerScreenCursor(result.Point)
+	return validComputerScreenCursor(result.Cursor) && validComputerScreenCursor(result.Point) && validComputerScreenAXActResult(result.AX)
 }
 
 func validComputerScreenCursor(cursor *ComputerScreenPoint) bool {

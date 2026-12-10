@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -22,14 +24,16 @@ const computerScreenAXPath = "/api/v1/computer-runs/%s/screen/ax?via=%s"
 // ComputerScreenAXElement is one element of the frontmost window, its frame in
 // screenshot pixels.
 type ComputerScreenAXElement struct {
-	Role    string `json:"role"`
-	Name    string `json:"name"`
-	Value   string `json:"value"`
-	Context string `json:"context"`
-	X       int    `json:"x"`
-	Y       int    `json:"y"`
-	Width   int    `json:"width"`
-	Height  int    `json:"height"`
+	Role    string   `json:"role"`
+	Name    string   `json:"name"`
+	Value   string   `json:"value"`
+	Context string   `json:"context"`
+	X       int      `json:"x"`
+	Y       int      `json:"y"`
+	Width   int      `json:"width"`
+	Height  int      `json:"height"`
+	Ref     string   `json:"ref,omitempty"`
+	Actions []string `json:"actions,omitzero"`
 }
 
 // ComputerScreenAX is the frontmost window's element list.
@@ -73,4 +77,38 @@ func validComputerScreenAX(result ComputerScreenAX) bool {
 		}
 	}
 	return true
+}
+
+// ComputerScreenAXValueMaxChars is the longest text a select by ref takes,
+// and the longest prefix or suffix.
+const ComputerScreenAXValueMaxChars = 1000
+
+const computerScreenAXActTimeout = 30 * time.Second
+
+var (
+	computerScreenAXRefPattern        = regexp.MustCompile(`^[1-9][0-9]{0,8}\.[1-9][0-9]{0,2}$`)
+	computerScreenAXActionNamePattern = regexp.MustCompile(`^AX[A-Za-z]{1,30}$`)
+	computerScreenAXRefToken          = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+)
+
+// IsComputerScreenAXRef says whether target is an element ref: a bare
+// <int>.<int> token, the form an ax list gives refs. Any other target is words.
+func IsComputerScreenAXRef(target string) bool {
+	return computerScreenAXRefToken.MatchString(target)
+}
+
+// ComputerScreenAXActResult is what an action on an element by its ref did,
+// read back from the accessibility tree: passed, or uncertain, which is never
+// a pass. Reason pointer is a press on an element with no AXPress, clicked at
+// its centre instead.
+type ComputerScreenAXActResult struct {
+	Status  string  `json:"status"`
+	Reason  string  `json:"reason,omitempty"`
+	Seconds float64 `json:"seconds"`
+}
+
+func validComputerScreenAXActResult(result *ComputerScreenAXActResult) bool {
+	return result == nil || (result.Status == "passed" && result.Reason == "" ||
+		result.Status == "uncertain" && (result.Reason == "" || result.Reason == "not_shown" || result.Reason == "ax_error" || result.Reason == "pointer")) &&
+		result.Seconds >= 0
 }

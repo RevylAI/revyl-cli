@@ -24,22 +24,24 @@ const (
 var computerActions = []string{
 	"screenshot", "zoom", "left_click", "right_click", "middle_click",
 	"double_click", "triple_click", "mouse_move", "left_click_drag",
-	"left_mouse_down", "left_mouse_up", "scroll", "type", "key",
+	"left_mouse_down", "left_mouse_up", "scroll", "type", "select", "key",
 	"hold_key", "wait", "cursor_position", api.ComputerScreenAXName,
 }
 
 type ComputerToolInput struct {
 	ComputerSessionID string   `json:"computer_session_id,omitempty" jsonschema:"Computer run UUID to target exactly; give it or computer_name."`
 	ComputerName      string   `json:"computer_name,omitempty" jsonschema:"A persistent computer's name, in place of computer_session_id: its current run."`
-	Action            string   `json:"action" jsonschema:"required,Operation: screenshot zoom left_click right_click middle_click double_click triple_click mouse_move left_click_drag left_mouse_down left_mouse_up scroll type key hold_key wait cursor_position or ax."`
+	Action            string   `json:"action" jsonschema:"required,Operation: screenshot zoom left_click right_click middle_click double_click triple_click mouse_move left_click_drag left_mouse_down left_mouse_up scroll type select key hold_key wait cursor_position or ax."`
 	Coordinate        []int    `json:"coordinate,omitempty" jsonschema:"Screenshot-space [x,y] coordinate."`
 	StartCoordinate   []int    `json:"start_coordinate,omitempty" jsonschema:"Screenshot-space [x,y] drag start coordinate."`
-	Text              string   `json:"text,omitempty" jsonschema:"Text to type, key chord, or comma-separated click modifiers."`
+	Text              string   `json:"text,omitempty" jsonschema:"Text to type or select, key chord, or comma-separated click modifiers."`
 	ScrollDirection   string   `json:"scroll_direction,omitempty" jsonschema:"Scroll direction: up, down, left, or right."`
 	ScrollAmount      *int     `json:"scroll_amount,omitempty" jsonschema:"Scroll ticks, from 1 to 20."`
 	Duration          *float64 `json:"duration,omitempty" jsonschema:"Hold or wait duration in seconds."`
 	Region            []int    `json:"region,omitempty" jsonschema:"Zoom crop [x0,y0,x1,y1] in screenshot pixels."`
-	Target            string   `json:"target,omitempty" jsonschema:"Click actions: describe what to click, such as the Save button; Revyl finds it on the screen. Prefer it to coordinate, the fallback when it misses."`
+	Target            string   `json:"target,omitempty" jsonschema:"What left_click, type or select acts on: plain words, such as the Save button, which Revyl finds on the screen (click actions only); or an element ref from action ax, such as 12.7, for precision. A bare number.number is always a ref. Prefer it to coordinate, the fallback when it misses."`
+	Replace           bool     `json:"replace,omitempty" jsonschema:"type with a ref target: set the element's whole value to text instead of typing."`
+	AXAction          string   `json:"ax_action,omitempty" jsonschema:"left_click with a ref target: run this named action the element lists in ax, such as AXShowMenu, instead of pressing it."`
 }
 
 type ComputerToolOutput struct {
@@ -47,7 +49,10 @@ type ComputerToolOutput struct {
 	Height int                      `json:"height,omitempty"`
 	Cursor *api.ComputerScreenPoint `json:"cursor"`
 	AX     *api.ComputerScreenAX    `json:"ax,omitempty"`
-	Error  string                   `json:"error,omitempty"`
+	// AXResult is what an action on a ref, or a click Revyl pressed, did,
+	// read back from the accessibility tree.
+	AXResult *api.ComputerScreenAXActResult `json:"ax_result,omitempty"`
+	Error    string                         `json:"error,omitempty"`
 }
 
 func WithExperimentalComputer() ServerOption {
@@ -58,7 +63,7 @@ func (s *Server) registerComputerTool() {
 	tool := &mcp.Tool{
 		Meta:        screenshotAppToolMeta(),
 		Name:        "computer",
-		Description: "Anthropic-style desktop control on an exact computer_session_id, or a persistent computer named by computer_name. Prefer computer_step for what a sentence can name, since it checks the screen itself, and click a plain-language target before a coordinate, the fallback when a description fails. Coordinates use screenshot pixels (1280x720 for 1920x1080), unchanged by zoom. Returns PNG and cursor; ax returns the frontmost window's elements from its accessibility tree instead (role, name, value, context and frame in screenshot pixels, at most 400; a first read starts the reader, so screen_ax_unavailable means retry). Click/scroll text accepts Shift/Control/Option/Command; type accepts any Unicode text up to 500 chars/1500 UTF-8 bytes; newline/tab are the only control chars. hold_key clamps to 5s and accepts one chord; waits clamp to 10s. Never retry uncertain input; screenshot first.",
+		Description: "Anthropic-style desktop control on an exact computer_session_id, or a persistent computer named by computer_name. Prefer computer_step for what a sentence can name, since it checks the screen itself, and click a plain-language target before a coordinate, the fallback when a description fails. Coordinates use screenshot pixels (1280x720 for 1920x1080), unchanged by zoom. Returns PNG and cursor; ax returns the frontmost window's elements from its accessibility tree instead (ref, role, name, actions, value and frame in screenshot pixels, at most 400; a first read starts the reader, so screen_ax_unavailable means retry). For precision, read ax and give an element's ref (like 12.7) as target: left_click presses it, type types at the end of its text (replace sets its value), select selects text in it; ax_result says passed or uncertain. A ref is refused after any later input, so read ax again. Click/scroll text accepts Shift/Control/Option/Command; type accepts any Unicode text up to 500 chars/1500 UTF-8 bytes; newline/tab are the only control chars. hold_key clamps to 5s and accepts one chord; waits clamp to 10s. Never retry uncertain input; screenshot first.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:           "Control Computer Screen",
 			OpenWorldHint:   boolPtr(true),
@@ -136,6 +141,8 @@ func computerToolInputSchema() map[string]any {
 			"duration":            map[string]any{"type": "number", "minimum": 0},
 			"region":              region,
 			"target":              map[string]any{"type": "string", "minLength": 1, "maxLength": 1000},
+			"replace":             map[string]any{"type": "boolean"},
+			"ax_action":           map[string]any{"type": "string", "pattern": `^AX[A-Za-z]{1,30}$`},
 		},
 	}
 }
@@ -185,10 +192,17 @@ func (s *Server) handleComputer(
 		if err == nil && result != nil {
 			screenshot = result.Screenshot
 			output.Cursor = result.Cursor
+			output.AXResult = result.AX
 		}
 	}
 	if err != nil {
 		return computerToolFailure(err)
+	}
+	if output.AXResult != nil && output.AXResult.Status != "passed" {
+		output.Error = "the accessibility tree did not confirm this action, so it is not a pass; it may already have happened. Look at the screen before acting again."
+	}
+	if screenshot == nil && output.AXResult != nil {
+		return nil, output, nil
 	}
 	if screenshot == nil {
 		return computerToolFailure(errors.New("computer response did not include a screenshot"))
@@ -237,9 +251,13 @@ func validateComputerToolInput(input ComputerToolInput) error {
 	} else if input.Duration != nil {
 		return errors.New("duration is only valid for hold_key or wait")
 	}
+	ref := api.IsComputerScreenAXRef(input.Target)
 	if input.Target != "" {
-		if !isComputerClick(input.Action) {
-			return errors.New("target is only valid for click actions")
+		if !isComputerClick(input.Action) && !(ref && (input.Action == "type" || input.Action == "select")) {
+			return errors.New("target is valid for click actions, and as an element ref for type and select")
+		}
+		if ref && isComputerClick(input.Action) && input.Action != "left_click" {
+			return errors.New("an element ref takes left_click; use a coordinate for other clicks")
 		}
 		if input.Coordinate != nil {
 			return errors.New("give target or coordinate, not both")
@@ -277,8 +295,17 @@ func validateComputerToolInput(input ComputerToolInput) error {
 	} else if input.ScrollAmount != nil || input.ScrollDirection != "" {
 		return errors.New("scroll_direction and scroll_amount are only valid for scroll")
 	}
-	if input.Action == "type" && input.Text == "" {
-		return errors.New("text is required for type")
+	if (input.Action == "type" || input.Action == "select") && input.Text == "" {
+		return errors.New("text is required for type and select")
+	}
+	if input.Action == "select" && !ref {
+		return errors.New("select needs target as an element ref from action ax")
+	}
+	if input.Replace && (input.Action != "type" || !ref) {
+		return errors.New("replace is only valid for type with an element ref target")
+	}
+	if input.AXAction != "" && (input.Action != "left_click" || !ref) {
+		return errors.New("ax_action is only valid for left_click with an element ref target")
 	}
 	if input.Action == "key" || input.Action == "hold_key" {
 		if strings.TrimSpace(input.Text) == "" {
@@ -288,7 +315,7 @@ func validateComputerToolInput(input ComputerToolInput) error {
 			return errors.New("hold_key accepts one chord")
 		}
 	}
-	if input.Text != "" && !slices.Contains([]string{"left_click", "right_click", "middle_click", "double_click", "triple_click", "scroll", "type", "key", "hold_key"}, input.Action) {
+	if input.Text != "" && !slices.Contains([]string{"left_click", "right_click", "middle_click", "double_click", "triple_click", "scroll", "type", "select", "key", "hold_key"}, input.Action) {
 		return errors.New("text is not valid for this action")
 	}
 	return nil
@@ -335,6 +362,9 @@ func computerScreenAction(input ComputerToolInput) (api.ComputerScreenActionRequ
 		}
 		action.Count = &count
 		action.Target = input.Target
+		if api.IsComputerScreenAXRef(input.Target) {
+			action.Target, action.Ref, action.AXAction = "", input.Target, input.AXAction
+		}
 		action.Modifiers, err = parseComputerModifiers(input.Text)
 		if err != nil {
 			return api.ComputerScreenActionRequest{}, err
@@ -358,6 +388,11 @@ func computerScreenAction(input ComputerToolInput) (api.ComputerScreenActionRequ
 		}
 	case "type":
 		action.Action, action.Text = "type", input.Text
+		if api.IsComputerScreenAXRef(input.Target) {
+			action.Ref, action.Replace = input.Target, input.Replace
+		}
+	case "select":
+		action.Action, action.Ref, action.Text = "select", input.Target, input.Text
 	case "key", "hold_key":
 		action.Action, action.Keys = "key", input.Text
 		if input.Duration != nil {

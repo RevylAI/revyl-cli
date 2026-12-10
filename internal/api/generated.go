@@ -2627,48 +2627,54 @@ func (e ComputerAPIErrorCode) Valid() bool {
 
 // Defines values for ComputerAPIErrorDetail0.
 const (
-	ComputerAPIErrorDetail0ComputerNameTaken       ComputerAPIErrorDetail0 = "computer_name_taken"
-	ComputerAPIErrorDetail0ComputerNotPersistent   ComputerAPIErrorDetail0 = "computer_not_persistent"
-	ComputerAPIErrorDetail0ComputerNotStopped      ComputerAPIErrorDetail0 = "computer_not_stopped"
-	ComputerAPIErrorDetail0EvidenceConflict        ComputerAPIErrorDetail0 = "evidence_conflict"
-	ComputerAPIErrorDetail0EvidenceUnavailable     ComputerAPIErrorDetail0 = "evidence_unavailable"
-	ComputerAPIErrorDetail0ExecOptionsUnsupported  ComputerAPIErrorDetail0 = "exec_options_unsupported"
-	ComputerAPIErrorDetail0ExecStreamUnsupported   ComputerAPIErrorDetail0 = "exec_stream_unsupported"
-	ComputerAPIErrorDetail0ExtendUnsupported       ComputerAPIErrorDetail0 = "extend_unsupported"
-	ComputerAPIErrorDetail0HostUnavailable         ComputerAPIErrorDetail0 = "host_unavailable"
-	ComputerAPIErrorDetail0Inaccessible            ComputerAPIErrorDetail0 = "inaccessible"
-	ComputerAPIErrorDetail0InferenceUnavailable    ComputerAPIErrorDetail0 = "inference_unavailable"
-	ComputerAPIErrorDetail0InvalidHandle           ComputerAPIErrorDetail0 = "invalid_handle"
-	ComputerAPIErrorDetail0InvalidRequest          ComputerAPIErrorDetail0 = "invalid_request"
-	ComputerAPIErrorDetail0OperationLimit          ComputerAPIErrorDetail0 = "operation_limit"
-	ComputerAPIErrorDetail0OperationNotFound       ComputerAPIErrorDetail0 = "operation_not_found"
-	ComputerAPIErrorDetail0OwnerUnavailable        ComputerAPIErrorDetail0 = "owner_unavailable"
-	ComputerAPIErrorDetail0RequestConflict         ComputerAPIErrorDetail0 = "request_conflict"
-	ComputerAPIErrorDetail0RunClosed               ComputerAPIErrorDetail0 = "run_closed"
-	ComputerAPIErrorDetail0RunConflict             ComputerAPIErrorDetail0 = "run_conflict"
-	ComputerAPIErrorDetail0SavedDiskExpired        ComputerAPIErrorDetail0 = "saved_disk_expired"
-	ComputerAPIErrorDetail0SavedDiskNotDurable     ComputerAPIErrorDetail0 = "saved_disk_not_durable"
-	ComputerAPIErrorDetail0SavedDiskUnavailable    ComputerAPIErrorDetail0 = "saved_disk_unavailable"
-	ComputerAPIErrorDetail0ScreenAxUnavailable     ComputerAPIErrorDetail0 = "screen_ax_unavailable"
-	ComputerAPIErrorDetail0ScreenAxUnsupported     ComputerAPIErrorDetail0 = "screen_ax_unsupported"
-	ComputerAPIErrorDetail0ScreenControlHeld       ComputerAPIErrorDetail0 = "screen_control_held"
-	ComputerAPIErrorDetail0ScreenControlLost       ComputerAPIErrorDetail0 = "screen_control_lost"
-	ComputerAPIErrorDetail0ScreenInputUnavailable  ComputerAPIErrorDetail0 = "screen_input_unavailable"
-	ComputerAPIErrorDetail0ScreenInputUncertain    ComputerAPIErrorDetail0 = "screen_input_uncertain"
-	ComputerAPIErrorDetail0ScreenKeyUnsupported    ComputerAPIErrorDetail0 = "screen_key_unsupported"
-	ComputerAPIErrorDetail0ScreenPointOutside      ComputerAPIErrorDetail0 = "screen_point_outside"
-	ComputerAPIErrorDetail0ScreenTargetNotFound    ComputerAPIErrorDetail0 = "screen_target_not_found"
-	ComputerAPIErrorDetail0ScreenTargetUnavailable ComputerAPIErrorDetail0 = "screen_target_unavailable"
-	ComputerAPIErrorDetail0ScreenTextUnsupported   ComputerAPIErrorDetail0 = "screen_text_unsupported"
-	ComputerAPIErrorDetail0ScreenUnavailable       ComputerAPIErrorDetail0 = "screen_unavailable"
-	ComputerAPIErrorDetail0SessionProfileRunning   ComputerAPIErrorDetail0 = "session_profile_running"
-	ComputerAPIErrorDetail0SkuUnavailable          ComputerAPIErrorDetail0 = "sku_unavailable"
-	ComputerAPIErrorDetail0SnapshotExpired         ComputerAPIErrorDetail0 = "snapshot_expired"
-	ComputerAPIErrorDetail0SnapshotNameTaken       ComputerAPIErrorDetail0 = "snapshot_name_taken"
-	ComputerAPIErrorDetail0StartFailed             ComputerAPIErrorDetail0 = "start_failed"
-	ComputerAPIErrorDetail0StepEngineBusy          ComputerAPIErrorDetail0 = "step_engine_busy"
-	ComputerAPIErrorDetail0StepEngineUnavailable   ComputerAPIErrorDetail0 = "step_engine_unavailable"
-	ComputerAPIErrorDetail0TransferNotFound        ComputerAPIErrorDetail0 = "transfer_not_found"
+	ComputerAPIErrorDetail0ComputerNameTaken         ComputerAPIErrorDetail0 = "computer_name_taken"
+	ComputerAPIErrorDetail0ComputerNotPersistent     ComputerAPIErrorDetail0 = "computer_not_persistent"
+	ComputerAPIErrorDetail0ComputerNotStopped        ComputerAPIErrorDetail0 = "computer_not_stopped"
+	ComputerAPIErrorDetail0EvidenceConflict          ComputerAPIErrorDetail0 = "evidence_conflict"
+	ComputerAPIErrorDetail0EvidenceUnavailable       ComputerAPIErrorDetail0 = "evidence_unavailable"
+	ComputerAPIErrorDetail0ExecOptionsUnsupported    ComputerAPIErrorDetail0 = "exec_options_unsupported"
+	ComputerAPIErrorDetail0ExecStreamUnsupported     ComputerAPIErrorDetail0 = "exec_stream_unsupported"
+	ComputerAPIErrorDetail0ExtendUnsupported         ComputerAPIErrorDetail0 = "extend_unsupported"
+	ComputerAPIErrorDetail0HostUnavailable           ComputerAPIErrorDetail0 = "host_unavailable"
+	ComputerAPIErrorDetail0Inaccessible              ComputerAPIErrorDetail0 = "inaccessible"
+	ComputerAPIErrorDetail0InferenceUnavailable      ComputerAPIErrorDetail0 = "inference_unavailable"
+	ComputerAPIErrorDetail0InvalidHandle             ComputerAPIErrorDetail0 = "invalid_handle"
+	ComputerAPIErrorDetail0InvalidRequest            ComputerAPIErrorDetail0 = "invalid_request"
+	ComputerAPIErrorDetail0OperationLimit            ComputerAPIErrorDetail0 = "operation_limit"
+	ComputerAPIErrorDetail0OperationNotFound         ComputerAPIErrorDetail0 = "operation_not_found"
+	ComputerAPIErrorDetail0OwnerUnavailable          ComputerAPIErrorDetail0 = "owner_unavailable"
+	ComputerAPIErrorDetail0RequestConflict           ComputerAPIErrorDetail0 = "request_conflict"
+	ComputerAPIErrorDetail0RunClosed                 ComputerAPIErrorDetail0 = "run_closed"
+	ComputerAPIErrorDetail0RunConflict               ComputerAPIErrorDetail0 = "run_conflict"
+	ComputerAPIErrorDetail0SavedDiskExpired          ComputerAPIErrorDetail0 = "saved_disk_expired"
+	ComputerAPIErrorDetail0SavedDiskNotDurable       ComputerAPIErrorDetail0 = "saved_disk_not_durable"
+	ComputerAPIErrorDetail0SavedDiskUnavailable      ComputerAPIErrorDetail0 = "saved_disk_unavailable"
+	ComputerAPIErrorDetail0ScreenAxActUnsupported    ComputerAPIErrorDetail0 = "screen_ax_act_unsupported"
+	ComputerAPIErrorDetail0ScreenAxActionUnsupported ComputerAPIErrorDetail0 = "screen_ax_action_unsupported"
+	ComputerAPIErrorDetail0ScreenAxNotFocused        ComputerAPIErrorDetail0 = "screen_ax_not_focused"
+	ComputerAPIErrorDetail0ScreenAxRefStale          ComputerAPIErrorDetail0 = "screen_ax_ref_stale"
+	ComputerAPIErrorDetail0ScreenAxRefUnknown        ComputerAPIErrorDetail0 = "screen_ax_ref_unknown"
+	ComputerAPIErrorDetail0ScreenAxTextNotFound      ComputerAPIErrorDetail0 = "screen_ax_text_not_found"
+	ComputerAPIErrorDetail0ScreenAxUnavailable       ComputerAPIErrorDetail0 = "screen_ax_unavailable"
+	ComputerAPIErrorDetail0ScreenAxUnsupported       ComputerAPIErrorDetail0 = "screen_ax_unsupported"
+	ComputerAPIErrorDetail0ScreenControlHeld         ComputerAPIErrorDetail0 = "screen_control_held"
+	ComputerAPIErrorDetail0ScreenControlLost         ComputerAPIErrorDetail0 = "screen_control_lost"
+	ComputerAPIErrorDetail0ScreenInputUnavailable    ComputerAPIErrorDetail0 = "screen_input_unavailable"
+	ComputerAPIErrorDetail0ScreenInputUncertain      ComputerAPIErrorDetail0 = "screen_input_uncertain"
+	ComputerAPIErrorDetail0ScreenKeyUnsupported      ComputerAPIErrorDetail0 = "screen_key_unsupported"
+	ComputerAPIErrorDetail0ScreenPointOutside        ComputerAPIErrorDetail0 = "screen_point_outside"
+	ComputerAPIErrorDetail0ScreenTargetNotFound      ComputerAPIErrorDetail0 = "screen_target_not_found"
+	ComputerAPIErrorDetail0ScreenTargetUnavailable   ComputerAPIErrorDetail0 = "screen_target_unavailable"
+	ComputerAPIErrorDetail0ScreenTextUnsupported     ComputerAPIErrorDetail0 = "screen_text_unsupported"
+	ComputerAPIErrorDetail0ScreenUnavailable         ComputerAPIErrorDetail0 = "screen_unavailable"
+	ComputerAPIErrorDetail0SessionProfileRunning     ComputerAPIErrorDetail0 = "session_profile_running"
+	ComputerAPIErrorDetail0SkuUnavailable            ComputerAPIErrorDetail0 = "sku_unavailable"
+	ComputerAPIErrorDetail0SnapshotExpired           ComputerAPIErrorDetail0 = "snapshot_expired"
+	ComputerAPIErrorDetail0SnapshotNameTaken         ComputerAPIErrorDetail0 = "snapshot_name_taken"
+	ComputerAPIErrorDetail0StartFailed               ComputerAPIErrorDetail0 = "start_failed"
+	ComputerAPIErrorDetail0StepEngineBusy            ComputerAPIErrorDetail0 = "step_engine_busy"
+	ComputerAPIErrorDetail0StepEngineUnavailable     ComputerAPIErrorDetail0 = "step_engine_unavailable"
+	ComputerAPIErrorDetail0TransferNotFound          ComputerAPIErrorDetail0 = "transfer_not_found"
 )
 
 // Valid indicates whether the value is a known member of the ComputerAPIErrorDetail0 enum.
@@ -2717,6 +2723,18 @@ func (e ComputerAPIErrorDetail0) Valid() bool {
 	case ComputerAPIErrorDetail0SavedDiskNotDurable:
 		return true
 	case ComputerAPIErrorDetail0SavedDiskUnavailable:
+		return true
+	case ComputerAPIErrorDetail0ScreenAxActUnsupported:
+		return true
+	case ComputerAPIErrorDetail0ScreenAxActionUnsupported:
+		return true
+	case ComputerAPIErrorDetail0ScreenAxNotFocused:
+		return true
+	case ComputerAPIErrorDetail0ScreenAxRefStale:
+		return true
+	case ComputerAPIErrorDetail0ScreenAxRefUnknown:
+		return true
+	case ComputerAPIErrorDetail0ScreenAxTextNotFound:
 		return true
 	case ComputerAPIErrorDetail0ScreenAxUnavailable:
 		return true
@@ -3221,48 +3239,54 @@ func (e ComputerCommandResponseEvidence) Valid() bool {
 
 // Defines values for ComputerExecErrorEventDetail.
 const (
-	ComputerExecErrorEventDetailComputerNameTaken       ComputerExecErrorEventDetail = "computer_name_taken"
-	ComputerExecErrorEventDetailComputerNotPersistent   ComputerExecErrorEventDetail = "computer_not_persistent"
-	ComputerExecErrorEventDetailComputerNotStopped      ComputerExecErrorEventDetail = "computer_not_stopped"
-	ComputerExecErrorEventDetailEvidenceConflict        ComputerExecErrorEventDetail = "evidence_conflict"
-	ComputerExecErrorEventDetailEvidenceUnavailable     ComputerExecErrorEventDetail = "evidence_unavailable"
-	ComputerExecErrorEventDetailExecOptionsUnsupported  ComputerExecErrorEventDetail = "exec_options_unsupported"
-	ComputerExecErrorEventDetailExecStreamUnsupported   ComputerExecErrorEventDetail = "exec_stream_unsupported"
-	ComputerExecErrorEventDetailExtendUnsupported       ComputerExecErrorEventDetail = "extend_unsupported"
-	ComputerExecErrorEventDetailHostUnavailable         ComputerExecErrorEventDetail = "host_unavailable"
-	ComputerExecErrorEventDetailInaccessible            ComputerExecErrorEventDetail = "inaccessible"
-	ComputerExecErrorEventDetailInferenceUnavailable    ComputerExecErrorEventDetail = "inference_unavailable"
-	ComputerExecErrorEventDetailInvalidHandle           ComputerExecErrorEventDetail = "invalid_handle"
-	ComputerExecErrorEventDetailInvalidRequest          ComputerExecErrorEventDetail = "invalid_request"
-	ComputerExecErrorEventDetailOperationLimit          ComputerExecErrorEventDetail = "operation_limit"
-	ComputerExecErrorEventDetailOperationNotFound       ComputerExecErrorEventDetail = "operation_not_found"
-	ComputerExecErrorEventDetailOwnerUnavailable        ComputerExecErrorEventDetail = "owner_unavailable"
-	ComputerExecErrorEventDetailRequestConflict         ComputerExecErrorEventDetail = "request_conflict"
-	ComputerExecErrorEventDetailRunClosed               ComputerExecErrorEventDetail = "run_closed"
-	ComputerExecErrorEventDetailRunConflict             ComputerExecErrorEventDetail = "run_conflict"
-	ComputerExecErrorEventDetailSavedDiskExpired        ComputerExecErrorEventDetail = "saved_disk_expired"
-	ComputerExecErrorEventDetailSavedDiskNotDurable     ComputerExecErrorEventDetail = "saved_disk_not_durable"
-	ComputerExecErrorEventDetailSavedDiskUnavailable    ComputerExecErrorEventDetail = "saved_disk_unavailable"
-	ComputerExecErrorEventDetailScreenAxUnavailable     ComputerExecErrorEventDetail = "screen_ax_unavailable"
-	ComputerExecErrorEventDetailScreenAxUnsupported     ComputerExecErrorEventDetail = "screen_ax_unsupported"
-	ComputerExecErrorEventDetailScreenControlHeld       ComputerExecErrorEventDetail = "screen_control_held"
-	ComputerExecErrorEventDetailScreenControlLost       ComputerExecErrorEventDetail = "screen_control_lost"
-	ComputerExecErrorEventDetailScreenInputUnavailable  ComputerExecErrorEventDetail = "screen_input_unavailable"
-	ComputerExecErrorEventDetailScreenInputUncertain    ComputerExecErrorEventDetail = "screen_input_uncertain"
-	ComputerExecErrorEventDetailScreenKeyUnsupported    ComputerExecErrorEventDetail = "screen_key_unsupported"
-	ComputerExecErrorEventDetailScreenPointOutside      ComputerExecErrorEventDetail = "screen_point_outside"
-	ComputerExecErrorEventDetailScreenTargetNotFound    ComputerExecErrorEventDetail = "screen_target_not_found"
-	ComputerExecErrorEventDetailScreenTargetUnavailable ComputerExecErrorEventDetail = "screen_target_unavailable"
-	ComputerExecErrorEventDetailScreenTextUnsupported   ComputerExecErrorEventDetail = "screen_text_unsupported"
-	ComputerExecErrorEventDetailScreenUnavailable       ComputerExecErrorEventDetail = "screen_unavailable"
-	ComputerExecErrorEventDetailSessionProfileRunning   ComputerExecErrorEventDetail = "session_profile_running"
-	ComputerExecErrorEventDetailSkuUnavailable          ComputerExecErrorEventDetail = "sku_unavailable"
-	ComputerExecErrorEventDetailSnapshotExpired         ComputerExecErrorEventDetail = "snapshot_expired"
-	ComputerExecErrorEventDetailSnapshotNameTaken       ComputerExecErrorEventDetail = "snapshot_name_taken"
-	ComputerExecErrorEventDetailStartFailed             ComputerExecErrorEventDetail = "start_failed"
-	ComputerExecErrorEventDetailStepEngineBusy          ComputerExecErrorEventDetail = "step_engine_busy"
-	ComputerExecErrorEventDetailStepEngineUnavailable   ComputerExecErrorEventDetail = "step_engine_unavailable"
-	ComputerExecErrorEventDetailTransferNotFound        ComputerExecErrorEventDetail = "transfer_not_found"
+	ComputerExecErrorEventDetailComputerNameTaken         ComputerExecErrorEventDetail = "computer_name_taken"
+	ComputerExecErrorEventDetailComputerNotPersistent     ComputerExecErrorEventDetail = "computer_not_persistent"
+	ComputerExecErrorEventDetailComputerNotStopped        ComputerExecErrorEventDetail = "computer_not_stopped"
+	ComputerExecErrorEventDetailEvidenceConflict          ComputerExecErrorEventDetail = "evidence_conflict"
+	ComputerExecErrorEventDetailEvidenceUnavailable       ComputerExecErrorEventDetail = "evidence_unavailable"
+	ComputerExecErrorEventDetailExecOptionsUnsupported    ComputerExecErrorEventDetail = "exec_options_unsupported"
+	ComputerExecErrorEventDetailExecStreamUnsupported     ComputerExecErrorEventDetail = "exec_stream_unsupported"
+	ComputerExecErrorEventDetailExtendUnsupported         ComputerExecErrorEventDetail = "extend_unsupported"
+	ComputerExecErrorEventDetailHostUnavailable           ComputerExecErrorEventDetail = "host_unavailable"
+	ComputerExecErrorEventDetailInaccessible              ComputerExecErrorEventDetail = "inaccessible"
+	ComputerExecErrorEventDetailInferenceUnavailable      ComputerExecErrorEventDetail = "inference_unavailable"
+	ComputerExecErrorEventDetailInvalidHandle             ComputerExecErrorEventDetail = "invalid_handle"
+	ComputerExecErrorEventDetailInvalidRequest            ComputerExecErrorEventDetail = "invalid_request"
+	ComputerExecErrorEventDetailOperationLimit            ComputerExecErrorEventDetail = "operation_limit"
+	ComputerExecErrorEventDetailOperationNotFound         ComputerExecErrorEventDetail = "operation_not_found"
+	ComputerExecErrorEventDetailOwnerUnavailable          ComputerExecErrorEventDetail = "owner_unavailable"
+	ComputerExecErrorEventDetailRequestConflict           ComputerExecErrorEventDetail = "request_conflict"
+	ComputerExecErrorEventDetailRunClosed                 ComputerExecErrorEventDetail = "run_closed"
+	ComputerExecErrorEventDetailRunConflict               ComputerExecErrorEventDetail = "run_conflict"
+	ComputerExecErrorEventDetailSavedDiskExpired          ComputerExecErrorEventDetail = "saved_disk_expired"
+	ComputerExecErrorEventDetailSavedDiskNotDurable       ComputerExecErrorEventDetail = "saved_disk_not_durable"
+	ComputerExecErrorEventDetailSavedDiskUnavailable      ComputerExecErrorEventDetail = "saved_disk_unavailable"
+	ComputerExecErrorEventDetailScreenAxActUnsupported    ComputerExecErrorEventDetail = "screen_ax_act_unsupported"
+	ComputerExecErrorEventDetailScreenAxActionUnsupported ComputerExecErrorEventDetail = "screen_ax_action_unsupported"
+	ComputerExecErrorEventDetailScreenAxNotFocused        ComputerExecErrorEventDetail = "screen_ax_not_focused"
+	ComputerExecErrorEventDetailScreenAxRefStale          ComputerExecErrorEventDetail = "screen_ax_ref_stale"
+	ComputerExecErrorEventDetailScreenAxRefUnknown        ComputerExecErrorEventDetail = "screen_ax_ref_unknown"
+	ComputerExecErrorEventDetailScreenAxTextNotFound      ComputerExecErrorEventDetail = "screen_ax_text_not_found"
+	ComputerExecErrorEventDetailScreenAxUnavailable       ComputerExecErrorEventDetail = "screen_ax_unavailable"
+	ComputerExecErrorEventDetailScreenAxUnsupported       ComputerExecErrorEventDetail = "screen_ax_unsupported"
+	ComputerExecErrorEventDetailScreenControlHeld         ComputerExecErrorEventDetail = "screen_control_held"
+	ComputerExecErrorEventDetailScreenControlLost         ComputerExecErrorEventDetail = "screen_control_lost"
+	ComputerExecErrorEventDetailScreenInputUnavailable    ComputerExecErrorEventDetail = "screen_input_unavailable"
+	ComputerExecErrorEventDetailScreenInputUncertain      ComputerExecErrorEventDetail = "screen_input_uncertain"
+	ComputerExecErrorEventDetailScreenKeyUnsupported      ComputerExecErrorEventDetail = "screen_key_unsupported"
+	ComputerExecErrorEventDetailScreenPointOutside        ComputerExecErrorEventDetail = "screen_point_outside"
+	ComputerExecErrorEventDetailScreenTargetNotFound      ComputerExecErrorEventDetail = "screen_target_not_found"
+	ComputerExecErrorEventDetailScreenTargetUnavailable   ComputerExecErrorEventDetail = "screen_target_unavailable"
+	ComputerExecErrorEventDetailScreenTextUnsupported     ComputerExecErrorEventDetail = "screen_text_unsupported"
+	ComputerExecErrorEventDetailScreenUnavailable         ComputerExecErrorEventDetail = "screen_unavailable"
+	ComputerExecErrorEventDetailSessionProfileRunning     ComputerExecErrorEventDetail = "session_profile_running"
+	ComputerExecErrorEventDetailSkuUnavailable            ComputerExecErrorEventDetail = "sku_unavailable"
+	ComputerExecErrorEventDetailSnapshotExpired           ComputerExecErrorEventDetail = "snapshot_expired"
+	ComputerExecErrorEventDetailSnapshotNameTaken         ComputerExecErrorEventDetail = "snapshot_name_taken"
+	ComputerExecErrorEventDetailStartFailed               ComputerExecErrorEventDetail = "start_failed"
+	ComputerExecErrorEventDetailStepEngineBusy            ComputerExecErrorEventDetail = "step_engine_busy"
+	ComputerExecErrorEventDetailStepEngineUnavailable     ComputerExecErrorEventDetail = "step_engine_unavailable"
+	ComputerExecErrorEventDetailTransferNotFound          ComputerExecErrorEventDetail = "transfer_not_found"
 )
 
 // Valid indicates whether the value is a known member of the ComputerExecErrorEventDetail enum.
@@ -3311,6 +3335,18 @@ func (e ComputerExecErrorEventDetail) Valid() bool {
 	case ComputerExecErrorEventDetailSavedDiskNotDurable:
 		return true
 	case ComputerExecErrorEventDetailSavedDiskUnavailable:
+		return true
+	case ComputerExecErrorEventDetailScreenAxActUnsupported:
+		return true
+	case ComputerExecErrorEventDetailScreenAxActionUnsupported:
+		return true
+	case ComputerExecErrorEventDetailScreenAxNotFocused:
+		return true
+	case ComputerExecErrorEventDetailScreenAxRefStale:
+		return true
+	case ComputerExecErrorEventDetailScreenAxRefUnknown:
+		return true
+	case ComputerExecErrorEventDetailScreenAxTextNotFound:
 		return true
 	case ComputerExecErrorEventDetailScreenAxUnavailable:
 		return true
