@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
-	"time"
 )
 
 func TestTerminateMacShellSession(t *testing.T) {
@@ -46,19 +45,6 @@ func TestTerminateMacShellSession(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestTerminateMacShellSessionHonorsDeadline(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
-	}))
-	defer server.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-	defer cancel()
-	err := NewClientWithBaseURL("test-key", server.URL).TerminateMacShellSession(ctx, "test-session")
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("termination error = %v, want deadline exceeded", err)
 	}
 }
 

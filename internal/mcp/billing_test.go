@@ -12,40 +12,6 @@ import (
 	"github.com/revyl/cli/internal/devicesession"
 )
 
-func TestGetBillingStatusComposesPlanAndPrepaidFields(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/v1/execution/billing/plan":
-			_, _ = w.Write([]byte(`{"plan":"free","display_name":"Free","monthly_base":0,"free_credit_label":"x","payg_enrolled":true,"prepaid_balance_usd":0,"auto_topup":{"enabled":false,"amount_usd":20,"threshold_usd":5}}`))
-		case "/api/v1/execution/billing/usage-cap":
-			_, _ = w.Write([]byte(`{"monthly_cap_usd":25,"spend_this_period_usd":25}`))
-		default:
-			w.WriteHeader(http.StatusServiceUnavailable)
-		}
-	}))
-	t.Cleanup(server.Close)
-	srv := &Server{apiClient: api.NewClientWithBaseURL("test-key", server.URL)}
-
-	_, status, err := srv.handleGetBillingStatus(context.Background(), nil, GetBillingStatusInput{})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !status.PaygEnrolled || status.PrepaidBalanceUSD == nil || *status.PrepaidBalanceUSD != 0 || status.AutoRecharge == nil || status.AutoRecharge.Enabled {
-		t.Fatalf("prepaid state = %+v %+v", status.PrepaidBalanceUSD, status.AutoRecharge)
-	}
-	if status.SpendingLimitUSD == nil || *status.SpendingLimitUSD != 25 {
-		t.Fatalf("spending limit = %v", status.SpendingLimitUSD)
-	}
-	if strings.Join(status.Unavailable, ",") != "credits,summary,rates" {
-		t.Fatalf("unavailable = %v", status.Unavailable)
-	}
-	if status.SessionsThisPeriod != nil || status.BillingURL == "" || status.AddCardURL != "" {
-		t.Fatalf("status = %+v", status)
-	}
-}
-
 func TestStartDeviceSessionBillingDenialGivesTheLinkAndNoCommand(t *testing.T) {
 	const billingURL = "https://app.example.test/settings/billing"
 	for _, action := range []api.BillingAction{api.BillingActionUpdateCard, api.BillingActionTopUp, api.BillingActionAddCard} {

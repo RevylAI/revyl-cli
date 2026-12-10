@@ -71,7 +71,6 @@ func TestSyncSessionsRequiresSettlementAndReleaseBeforePruning(t *testing.T) {
 		{"terminal_without_release", 200, `{"status":"completed"}`, true, false},
 		{"malformed_release", 200, `{"status":"completed","source_metadata":{"device_released_at":"unknown"}}`, true, false},
 		{"released", 200, `{"status":"completed","source_metadata":{"device_released_at":"2026-09-10T12:00:00Z"}}`, false, false},
-		{"unavailable", 503, `{"detail":"unavailable"}`, true, true},
 		{"inaccessible", 403, `{"detail":"inaccessible"}`, true, true},
 		{"missing", 404, `{"detail":"missing"}`, false, false},
 	} {

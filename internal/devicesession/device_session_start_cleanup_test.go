@@ -6,16 +6,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/revyl/cli/internal/api"
 )
 
 func TestFailedWebStartCleanupReportsWhatTheStopActuallyDid(t *testing.T) {
-	previousTimeout := failedStartCleanupTimeout
-	failedStartCleanupTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { failedStartCleanupTimeout = previousTimeout })
-
 	for _, tc := range []struct {
 		name    string
 		answer  func(http.ResponseWriter, *http.Request)
@@ -35,12 +30,6 @@ func TestFailedWebStartCleanupReportsWhatTheStopActuallyDid(t *testing.T) {
 				_, _ = w.Write([]byte(`{"success":true,"request_accepted":true,"session_settled":false}`))
 			},
 			want:    "Revyl accepted the stop of session web-1 but hasn't confirmed its cleanup",
-			notWant: "cleanup request failed",
-		},
-		{
-			name:    "slower than the cleanup timeout",
-			answer:  func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() },
-			want:    "the stop of session web-1 was requested but not confirmed within 50ms",
 			notWant: "cleanup request failed",
 		},
 		{

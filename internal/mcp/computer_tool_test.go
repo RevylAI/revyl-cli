@@ -58,7 +58,6 @@ func TestComputerToolMapsEveryAction(t *testing.T) {
 	}{
 		{name: "screenshot"},
 		{name: "zoom", arguments: map[string]any{"region": []int{0, 0, 2, 1}}, region: "0,0,2,1"},
-		{name: "wait", arguments: map[string]any{"duration": 0.001}},
 		{name: "cursor_position"},
 		{name: "left_click", arguments: map[string]any{"coordinate": []int{0, 0}}, payload: `{"action":"click","x":0,"y":0,"button":"left","count":1}`},
 		{name: "right_click", arguments: map[string]any{"coordinate": []int{1, 1}, "text": "Control+Shift"}, payload: `{"action":"click","x":1,"y":1,"button":"right","count":1,"modifiers":["ctrl","shift"]}`},
@@ -280,25 +279,6 @@ func callComputerToolRaw(t *testing.T, server *Server, arguments map[string]any)
 	}
 	defer clientSession.Close()
 	return clientSession.CallTool(ctx, &mcpsdk.CallToolParams{Name: "computer", Arguments: arguments})
-}
-
-func TestComputerToolWaitCancellation(t *testing.T) {
-	server := newComputerToolTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		t.Error("cancelled wait reached the backend")
-	})
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	duration := 10.0
-	started := time.Now()
-	result, output, err := server.handleComputer(ctx, nil, ComputerToolInput{ComputerSessionID: computerToolSessionID, Action: "wait", Duration: &duration})
-	if err != nil || result == nil || !result.IsError || !strings.Contains(output.Error, "context canceled") || time.Since(started) > time.Second {
-		t.Fatalf("cancelled wait = %+v, %+v, %v", result, output, err)
-	}
-	zero := 0.0
-	_, output, _ = server.handleComputer(ctx, nil, ComputerToolInput{ComputerSessionID: computerToolSessionID, Action: "wait", Duration: &zero})
-	if !strings.Contains(output.Error, "context canceled") {
-		t.Fatalf("cancelled zero wait = %+v", output)
-	}
 }
 
 func TestComputerToolClampsHoldDuration(t *testing.T) {

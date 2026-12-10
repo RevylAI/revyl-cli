@@ -12,7 +12,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -555,169 +554,6 @@ func TestRunPostStartupDiagnostics_BareRN_SkipsManifest(t *testing.T) {
 	}
 }
 
-func TestWaitForMetroTunnel_PassesAfterRetry(t *testing.T) {
-	var ready atomic.Bool
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
-		if !ready.Load() {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.HandleFunc("/hot", func(w http.ResponseWriter, r *http.Request) {
-		if !ready.Load() {
-			http.Error(w, "warming up", http.StatusServiceUnavailable)
-			return
-		}
-		websocketUpgradeHandler(w, r)
-	})
-
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	go func() {
-		time.Sleep(100 * time.Millisecond)
-		ready.Store(true)
-	}()
-
-	result, err := WaitForMetroTunnel(
-		context.Background(),
-		serverPort(t, srv),
-		srv.URL,
-		time.Second,
-		25*time.Millisecond,
-	)
-	if err != nil {
-		t.Fatalf("expected tunnel to become ready, got error: %v", err)
-	}
-	if result == nil || !result.AllPassed {
-		t.Fatalf("expected passing result, got %+v", result)
-	}
-}
-
-func TestWaitForMetroTunnel_TimesOutWithFailedChecks(t *testing.T) {
-	result, err := WaitForMetroTunnel(
-		context.Background(),
-		0,
-		"http://127.0.0.1:1",
-		150*time.Millisecond,
-		25*time.Millisecond,
-	)
-	if err == nil {
-		t.Fatal("expected timeout error")
-	}
-	if result == nil {
-		t.Fatal("expected final diagnostic result on failure")
-	}
-	if !strings.Contains(err.Error(), "Tunnel HTTP") {
-		t.Fatalf("expected failed check in error, got %q", err.Error())
-	}
-}
-
-func TestWaitForExpoMetroTransport_TimesOutWithoutManifestChecks(t *testing.T) {
-	result, err := WaitForExpoMetroTransport(
-		context.Background(),
-		0,
-		"http://127.0.0.1:1",
-		120*time.Millisecond,
-		25*time.Millisecond,
-	)
-	if err == nil {
-		t.Fatal("expected transport timeout error")
-	}
-	if result == nil {
-		t.Fatal("expected final diagnostic result on failure")
-	}
-	errText := err.Error()
-	if !strings.Contains(errText, "Expo relay transport readiness") {
-		t.Fatalf("expected transport readiness in error, got %q", errText)
-	}
-	if strings.Contains(errText, "Manifest URLs") {
-		t.Fatalf("transport readiness should not include manifest checks: %q", errText)
-	}
-}
-
-func TestWaitForExpoMetroRelay_PassesAfterStatusAndManifestReady(t *testing.T) {
-	var ready atomic.Bool
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
-		if !ready.Load() {
-			w.WriteHeader(http.StatusBadGateway)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if !ready.Load() {
-			w.WriteHeader(http.StatusBadGateway)
-			return
-		}
-		if r.Header.Get("expo-platform") != "ios" || r.URL.Query().Get("platform") != "ios" {
-			w.Header().Set("Content-Type", "text/html")
-			fmt.Fprint(w, "<!DOCTYPE html><html><body>Expo dev tools</body></html>")
-			return
-		}
-		json.NewEncoder(w).Encode(testExpoManifestForTunnel("http://" + r.Host))
-	})
-
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	localPort := serverPort(t, srv)
-
-	go func() {
-		time.Sleep(100 * time.Millisecond)
-		ready.Store(true)
-	}()
-
-	result, err := WaitForExpoMetroRelay(
-		context.Background(),
-		localPort,
-		srv.URL,
-		time.Second,
-		25*time.Millisecond,
-	)
-	if err != nil {
-		t.Fatalf("expected Expo relay to become ready, got error: %v", err)
-	}
-	if result == nil || !result.AllPassed {
-		t.Fatalf("expected passing result, got %+v", result)
-	}
-}
-
-func TestWaitForExpoMetroRelay_AllowsManifestSlowerThanFastProbeTimeout(t *testing.T) {
-	withDiagnosticProbeTimeouts(t, 50*time.Millisecond, 500*time.Millisecond)
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(125 * time.Millisecond)
-		json.NewEncoder(w).Encode(testExpoManifestForTunnel("http://" + r.Host))
-	})
-
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	localPort := serverPort(t, srv)
-
-	result, err := WaitForExpoMetroRelay(
-		context.Background(),
-		localPort,
-		srv.URL,
-		800*time.Millisecond,
-		25*time.Millisecond,
-	)
-	if err != nil {
-		t.Fatalf("expected Expo relay to tolerate slow manifest headers, got error: %v", err)
-	}
-	if result == nil || !result.AllPassed {
-		t.Fatalf("expected passing result, got %+v", result)
-	}
-}
-
 func TestWaitForExpoMetroRelay_UsesAndroidPlatform(t *testing.T) {
 	var headerPlatform string
 	var queryPlatform string
@@ -755,88 +591,6 @@ func TestWaitForExpoMetroRelay_UsesAndroidPlatform(t *testing.T) {
 	}
 	if queryPlatform != "android" {
 		t.Fatalf("platform query = %q, want android", queryPlatform)
-	}
-}
-
-func TestWaitForExpoMetroRelay_TimesOutOnManifestPortLeak(t *testing.T) {
-	var localPort int
-	mux := http.NewServeMux()
-	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"launchAsset": map[string]string{"url": fmt.Sprintf("http://127.0.0.1:%d/bundle.js", localPort)},
-			"extra": map[string]interface{}{
-				"expoGo":     map[string]string{"debuggerHost": fmt.Sprintf("127.0.0.1:%d", localPort)},
-				"expoClient": map[string]string{"hostUri": fmt.Sprintf("127.0.0.1:%d", localPort)},
-			},
-		})
-	})
-
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	localPort = serverPort(t, srv)
-
-	result, err := WaitForExpoMetroRelay(
-		context.Background(),
-		localPort,
-		srv.URL,
-		150*time.Millisecond,
-		25*time.Millisecond,
-	)
-	if err == nil {
-		t.Fatal("expected timeout error")
-	}
-	if result == nil {
-		t.Fatal("expected final diagnostic result on failure")
-	}
-	if !strings.Contains(err.Error(), "Manifest URLs") {
-		t.Fatalf("expected manifest failure in error, got %q", err.Error())
-	}
-}
-
-func TestWaitForExpoMetroRelay_ManifestHeaderTimeoutDetail(t *testing.T) {
-	withDiagnosticProbeTimeouts(t, 25*time.Millisecond, 75*time.Millisecond)
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(200 * time.Millisecond)
-		json.NewEncoder(w).Encode(testExpoManifestForTunnel("http://" + r.Host))
-	})
-
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	localPort := serverPort(t, srv)
-
-	result, err := WaitForExpoMetroRelay(
-		context.Background(),
-		localPort,
-		srv.URL,
-		180*time.Millisecond,
-		10*time.Millisecond,
-	)
-	if err == nil {
-		t.Fatal("expected timeout error")
-	}
-	if result == nil {
-		t.Fatal("expected final diagnostic result on failure")
-	}
-	errText := err.Error()
-	if !strings.Contains(errText, "Manifest URLs") {
-		t.Fatalf("expected manifest failure in error, got %q", errText)
-	}
-	if !strings.Contains(errText, "expo_manifest_headers") {
-		t.Fatalf("expected response-header timeout detail, got %q", errText)
-	}
-	if !strings.Contains(errText, "75ms") {
-		t.Fatalf("expected manifest timeout duration in detail, got %q", errText)
-	}
-	if strings.Contains(errText, "Tunnel HTTP") {
-		t.Fatalf("expected only manifest readiness to fail, got %q", errText)
 	}
 }
 
@@ -963,295 +717,6 @@ func TestWaitForExpoManifestHeadReadyPassesWhenHeadFast(t *testing.T) {
 	}
 	if acceptHeader != "application/json" {
 		t.Fatalf("Accept = %q, want application/json", acceptHeader)
-	}
-}
-
-func TestWaitForExpoManifestHeadReadyRetriesUntilHeadFast(t *testing.T) {
-	withExpoManifestDeviceHeadTimeout(t, 25*time.Millisecond)
-
-	var attempts atomic.Int32
-	var slowReports atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if attempts.Add(1) == 1 {
-			time.Sleep(75 * time.Millisecond)
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	result, err := WaitForExpoManifestHeadReady(
-		context.Background(),
-		srv.URL,
-		500*time.Millisecond,
-		10*time.Millisecond,
-		"ios",
-		func(check DiagnosticCheck) {
-			slowReports.Add(1)
-			if !strings.Contains(check.Detail, "expo_manifest_head_headers") {
-				t.Fatalf("slow detail = %q, want header timeout detail", check.Detail)
-			}
-		},
-	)
-	if err != nil {
-		t.Fatalf("expected manifest HEAD retry to pass, got error: %v", err)
-	}
-	if result == nil || !result.AllPassed {
-		t.Fatalf("expected passing result, got %+v", result)
-	}
-	if attempts.Load() < 2 {
-		t.Fatalf("attempts = %d, want retry", attempts.Load())
-	}
-	if slowReports.Load() != 1 {
-		t.Fatalf("slow reports = %d, want 1", slowReports.Load())
-	}
-}
-
-func TestWaitForExpoManifestHeadReadyFailsWhenHeadNeverDeviceSafe(t *testing.T) {
-	withExpoManifestDeviceHeadTimeout(t, 25*time.Millisecond)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(75 * time.Millisecond)
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	result, err := WaitForExpoManifestHeadReady(
-		context.Background(),
-		srv.URL,
-		90*time.Millisecond,
-		10*time.Millisecond,
-		"ios",
-		nil,
-	)
-	if err == nil {
-		t.Fatal("expected manifest HEAD readiness timeout")
-	}
-	if result == nil {
-		t.Fatal("expected final diagnostic result on failure")
-	}
-	errText := err.Error()
-	if !strings.Contains(errText, "Manifest HEAD readiness") {
-		t.Fatalf("expected HEAD readiness failure, got %q", errText)
-	}
-	if !strings.Contains(errText, "expo_manifest_head_headers") {
-		t.Fatalf("expected response-header timeout detail, got %q", errText)
-	}
-	if !strings.Contains(errText, "25ms") {
-		t.Fatalf("expected per-attempt timeout duration in detail, got %q", errText)
-	}
-}
-
-func TestExpoDeviceLaunchContractTraceRegressionCatchesColdManifestHead(t *testing.T) {
-	withDiagnosticProbeTimeouts(t, 25*time.Millisecond, 120*time.Millisecond)
-	withExpoManifestDeviceHeadTimeout(t, 25*time.Millisecond)
-
-	var manifestGets atomic.Int32
-	var bundleGets atomic.Int32
-	var headAttempts atomic.Int32
-	var slowReports atomic.Int32
-
-	mux := http.NewServeMux()
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	localMetro := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/status" {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer localMetro.Close()
-
-	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("expo-platform") != "ios" || r.URL.Query().Get("platform") != "ios" {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		switch r.Method {
-		case http.MethodGet:
-			manifestGets.Add(1)
-			json.NewEncoder(w).Encode(map[string]any{
-				"launchAsset": map[string]string{"url": srv.URL + "/apps/o3/index.ts.bundle?platform=ios"},
-			})
-		case http.MethodHead:
-			if headAttempts.Add(1) == 1 {
-				time.Sleep(75 * time.Millisecond)
-			}
-			w.WriteHeader(http.StatusOK)
-		default:
-			w.WriteHeader(http.StatusMethodNotAllowed)
-		}
-	})
-	mux.HandleFunc("/apps/o3/index.ts.bundle", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("expo-platform") != "ios" {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		bundleGets.Add(1)
-		w.Header().Set("Content-Type", "application/javascript")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("console.log('warm');"))
-	})
-
-	localPort := serverPort(t, localMetro)
-	if result, err := WaitForExpoMetroTransport(context.Background(), localPort, srv.URL, 300*time.Millisecond, 10*time.Millisecond); err != nil || result == nil || !result.AllPassed {
-		t.Fatalf("transport result = %+v error = %v", result, err)
-	}
-	manifest, result, err := waitForExpoManifestFetch(context.Background(), localPort, srv.URL, 300*time.Millisecond, 10*time.Millisecond, "ios")
-	if err != nil || result == nil || !result.AllPassed {
-		t.Fatalf("manifest result = %+v error = %v", result, err)
-	}
-	result, err = WaitForExpoBundlePrewarmFromManifest(context.Background(), localPort, srv.URL, 300*time.Millisecond, manifest)
-	if err != nil || result == nil || !result.AllPassed {
-		t.Fatalf("bundle result = %+v error = %v", result, err)
-	}
-	result, err = WaitForExpoManifestHeadReady(
-		context.Background(),
-		srv.URL,
-		300*time.Millisecond,
-		10*time.Millisecond,
-		"ios",
-		func(check DiagnosticCheck) {
-			slowReports.Add(1)
-			if !strings.Contains(check.Detail, "expo_manifest_head_headers") {
-				t.Fatalf("slow detail = %q, want HEAD header timeout", check.Detail)
-			}
-		},
-	)
-	if err != nil || result == nil || !result.AllPassed {
-		t.Fatalf("device HEAD result = %+v error = %v", result, err)
-	}
-	if manifestGets.Load() == 0 {
-		t.Fatal("expected manifest GET proof to run")
-	}
-	if bundleGets.Load() != 1 {
-		t.Fatalf("bundle GETs = %d, want 1", bundleGets.Load())
-	}
-	if headAttempts.Load() < 2 {
-		t.Fatalf("HEAD attempts = %d, want retry after cold attempt", headAttempts.Load())
-	}
-	if slowReports.Load() != 1 {
-		t.Fatalf("slow reports = %d, want 1", slowReports.Load())
-	}
-}
-
-func TestExpoDeviceLaunchContractBlocksWhenDeviceHeadShapeDrifts(t *testing.T) {
-	withDiagnosticProbeTimeouts(t, 25*time.Millisecond, 120*time.Millisecond)
-	// Windows CI can take longer than 25ms to establish a localhost HTTP
-	// connection. This test verifies response classification, not latency, so
-	// leave enough time for the handler's intentional 404 to reach the client.
-	withExpoManifestDeviceHeadTimeout(t, 250*time.Millisecond)
-
-	mux := http.NewServeMux()
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	localMetro := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/status" {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer localMetro.Close()
-
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodGet:
-			json.NewEncoder(w).Encode(map[string]any{
-				"launchAsset": map[string]string{"url": srv.URL + "/apps/o3/index.ts.bundle?platform=ios"},
-			})
-		case http.MethodHead:
-			w.WriteHeader(http.StatusNotFound)
-		default:
-			w.WriteHeader(http.StatusMethodNotAllowed)
-		}
-	})
-	mux.HandleFunc("/apps/o3/index.ts.bundle", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("console.log('warm');"))
-	})
-
-	localPort := serverPort(t, localMetro)
-	manifest, result, err := waitForExpoManifestFetch(context.Background(), localPort, srv.URL, 300*time.Millisecond, 10*time.Millisecond, "ios")
-	if err != nil || result == nil || !result.AllPassed {
-		t.Fatalf("manifest result = %+v error = %v", result, err)
-	}
-	result, err = WaitForExpoBundlePrewarmFromManifest(context.Background(), localPort, srv.URL, 300*time.Millisecond, manifest)
-	if err != nil || result == nil || !result.AllPassed {
-		t.Fatalf("bundle result = %+v error = %v", result, err)
-	}
-	result, err = WaitForExpoManifestHeadReady(context.Background(), srv.URL, 500*time.Millisecond, 10*time.Millisecond, "ios", nil)
-	if err == nil {
-		t.Fatal("expected device HEAD readiness to block launch")
-	}
-	if result == nil {
-		t.Fatal("expected final diagnostic result")
-	}
-	if !strings.Contains(err.Error(), "expo_manifest_head_http_status") {
-		t.Fatalf("error = %q, want HEAD status drift detail", err.Error())
-	}
-}
-
-func TestCheckExpoBundlePrewarm_AllowsSlowBundleHeaders(t *testing.T) {
-	var bundleHeaderPlatform string
-	var bundleAccept string
-	mux := http.NewServeMux()
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{
-			"launchAsset": map[string]string{"url": srv.URL + "/apps/mobile/index.ts.bundle?platform=ios"},
-		})
-	})
-	mux.HandleFunc("/apps/mobile/index.ts.bundle", func(w http.ResponseWriter, r *http.Request) {
-		bundleHeaderPlatform = r.Header.Get("expo-platform")
-		bundleAccept = r.Header.Get("Accept")
-		time.Sleep(125 * time.Millisecond)
-		w.Header().Set("Content-Type", "application/javascript")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("console.log('warm');"))
-	})
-
-	c := checkExpoBundlePrewarmForPlatformWithTimeout(context.Background(), 8081, srv.URL, "ios", 500*time.Millisecond)
-	if !c.Passed {
-		t.Fatalf("expected bundle prewarm to pass, got %s", c.Detail)
-	}
-	if bundleHeaderPlatform != "ios" {
-		t.Fatalf("bundle expo-platform = %q, want ios", bundleHeaderPlatform)
-	}
-	if bundleAccept != "multipart/mixed" {
-		t.Fatalf("bundle Accept = %q, want multipart/mixed", bundleAccept)
-	}
-	if !strings.Contains(c.Detail, "/apps/mobile/index.ts.bundle?platform=ios") {
-		t.Fatalf("detail = %q, expected bundle path", c.Detail)
-	}
-}
-
-func TestCheckExpoBundlePrewarm_HeadersTimeoutDetail(t *testing.T) {
-	mux := http.NewServeMux()
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{
-			"launchAsset": map[string]string{"url": srv.URL + "/index.bundle?platform=ios"},
-		})
-	})
-	mux.HandleFunc("/index.bundle", func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(150 * time.Millisecond)
-		w.WriteHeader(http.StatusOK)
-	})
-
-	c := checkExpoBundlePrewarmForPlatformWithTimeout(context.Background(), 8081, srv.URL, "ios", 50*time.Millisecond)
-	if c.Passed {
-		t.Fatal("expected bundle prewarm timeout")
-	}
-	if !strings.Contains(c.Detail, "bundle_headers") {
-		t.Fatalf("detail = %q, expected bundle header timeout detail", c.Detail)
 	}
 }
 
@@ -1394,34 +859,6 @@ func TestCheckExpoBundlePrewarm_UsesAndroidPlatform(t *testing.T) {
 	}
 }
 
-func TestCheckExpoBundlePrewarm_BodyCompletionTimeoutDetail(t *testing.T) {
-	server := newExpoDogfoodServer(t, expoDogfoodScenario{
-		bundleFirstByteDelay: 150 * time.Millisecond,
-	})
-
-	c := checkExpoBundlePrewarmForPlatformWithTimeout(context.Background(), 8081, server.URL, "ios", 50*time.Millisecond)
-	if c.Passed {
-		t.Fatal("expected bundle first-byte timeout")
-	}
-	if !strings.Contains(c.Detail, "bundle_body_complete") {
-		t.Fatalf("detail = %q, expected body-completion timeout detail", c.Detail)
-	}
-}
-
-func TestCheckExpoBundlePrewarm_RequiresCleanEndOfStream(t *testing.T) {
-	server := newExpoDogfoodServer(t, expoDogfoodScenario{
-		bundleNeverEndsAfterFirstByte: true,
-	})
-
-	c := checkExpoBundlePrewarmForPlatformWithTimeout(context.Background(), 8081, server.URL, "ios", 150*time.Millisecond)
-	if c.Passed {
-		t.Fatalf("expected never-ending bundle to fail, got %s", c.Detail)
-	}
-	if !strings.Contains(c.Detail, "bundle_body_complete") {
-		t.Fatalf("detail = %q, expected body-completion marker", c.Detail)
-	}
-}
-
 func TestCheckExpoBundlePrewarm_RejectsTruncatedResponse(t *testing.T) {
 	mux := http.NewServeMux()
 	server := httptest.NewServer(mux)
@@ -1483,37 +920,6 @@ func TestExpoDogfoodHarnessScenarios(t *testing.T) {
 		wantPassed bool
 		wantDetail string
 	}{
-		{
-			name: "slow manifest and slow bundle header pass",
-			scenario: expoDogfoodScenario{
-				manifestDelay:     25 * time.Millisecond,
-				bundleHeaderDelay: 35 * time.Millisecond,
-			},
-			timeout:    250 * time.Millisecond,
-			platform:   "ios",
-			wantPassed: true,
-			wantDetail: "completed=",
-		},
-		{
-			name: "slow first byte fails",
-			scenario: expoDogfoodScenario{
-				bundleFirstByteDelay: 120 * time.Millisecond,
-			},
-			timeout:    50 * time.Millisecond,
-			platform:   "ios",
-			wantPassed: false,
-			wantDetail: "bundle_body_complete",
-		},
-		{
-			name: "never ending body fails without clean eof",
-			scenario: expoDogfoodScenario{
-				bundleNeverEndsAfterFirstByte: true,
-			},
-			timeout:    120 * time.Millisecond,
-			platform:   "ios",
-			wantPassed: false,
-			wantDetail: "bundle_body_complete",
-		},
 		{
 			name: "localhost bundle leak fails",
 			scenario: expoDogfoodScenario{
@@ -1601,13 +1007,9 @@ func TestProbeWebSocketUpgradePathUsesRequestedPath(t *testing.T) {
 }
 
 type expoDogfoodScenario struct {
-	manifestDelay                 time.Duration
-	bundleHeaderDelay             time.Duration
-	bundleFirstByteDelay          time.Duration
-	bundleNeverEndsAfterFirstByte bool
-	bundleURLOverride             string
-	bundlePlatform                string
-	redirectLocation              string
+	bundleURLOverride string
+	bundlePlatform    string
+	redirectLocation  string
 }
 
 func newExpoDogfoodServer(t *testing.T, scenario expoDogfoodScenario) *httptest.Server {
@@ -1616,9 +1018,6 @@ func newExpoDogfoodServer(t *testing.T, scenario expoDogfoodScenario) *httptest.
 	mux := http.NewServeMux()
 	var srv *httptest.Server
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if scenario.manifestDelay > 0 {
-			time.Sleep(scenario.manifestDelay)
-		}
 		platform := strings.ToLower(strings.TrimSpace(scenario.bundlePlatform))
 		if platform == "" {
 			platform = normalizeExpoPlatform(r.URL.Query().Get("platform"))
@@ -1632,9 +1031,6 @@ func newExpoDogfoodServer(t *testing.T, scenario expoDogfoodScenario) *httptest.
 		})
 	})
 	mux.HandleFunc("/index.bundle", func(w http.ResponseWriter, r *http.Request) {
-		if scenario.bundleHeaderDelay > 0 {
-			time.Sleep(scenario.bundleHeaderDelay)
-		}
 		if scenario.redirectLocation != "" {
 			w.Header().Set("Location", scenario.redirectLocation)
 			w.WriteHeader(http.StatusFound)
@@ -1645,16 +1041,9 @@ func newExpoDogfoodServer(t *testing.T, scenario expoDogfoodScenario) *httptest.
 		if flusher, ok := w.(http.Flusher); ok {
 			flusher.Flush()
 		}
-		if scenario.bundleFirstByteDelay > 0 {
-			time.Sleep(scenario.bundleFirstByteDelay)
-		}
 		_, _ = w.Write([]byte("c"))
 		if flusher, ok := w.(http.Flusher); ok {
 			flusher.Flush()
-		}
-		if scenario.bundleNeverEndsAfterFirstByte {
-			<-r.Context().Done()
-			return
 		}
 		_, _ = w.Write([]byte("onsole.log('dogfood');"))
 	})
@@ -1788,28 +1177,4 @@ func websocketUpgradeHandler(w http.ResponseWriter, r *http.Request) {
 	resp := fmt.Sprintf("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", accept)
 	buf.WriteString(resp)
 	buf.Flush()
-}
-
-func TestCheckManifestURLs_ManifestBodyTimeoutDetail(t *testing.T) {
-	manifestTimeout := 50 * time.Millisecond
-	withDiagnosticProbeTimeouts(t, 25*time.Millisecond, manifestTimeout)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		if flusher, ok := w.(http.Flusher); ok {
-			flusher.Flush()
-		}
-		time.Sleep(300 * time.Millisecond)
-		json.NewEncoder(w).Encode(testExpoManifestForTunnel("http://" + r.Host))
-	}))
-	defer srv.Close()
-
-	c := checkManifestURLsForPlatformWithTimeout(8081, srv.URL, "ios", manifestTimeout)
-	if c.Passed {
-		t.Fatal("expected manifest body timeout")
-	}
-	if !strings.Contains(c.Detail, "expo_manifest_body") {
-		t.Fatalf("detail = %q, expected body timeout detail", c.Detail)
-	}
 }

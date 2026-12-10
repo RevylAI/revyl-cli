@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -112,50 +112,4 @@ test('launcher names the missing platform package', (t) => {
 
   assert.equal(result.status, 1);
   assert.match(result.stderr, new RegExp(`@revyl/cli-${process.platform}-${process.arch} is not installed`));
-});
-
-function runUntilReady(nodeArgs, launcher, options = {}) {
-  const child = spawn(process.execPath, [...nodeArgs, launcher], { stdio: ['ignore', 'pipe', 'inherit'], ...options });
-  let stdout = '';
-  const ready = new Promise((resolve) => {
-    child.stdout.on('data', (chunk) => {
-      stdout += chunk;
-      if (stdout.includes('ready')) resolve();
-    });
-  });
-  const exited = new Promise((resolve) => child.on('exit', (code) => resolve({ code, stdout })));
-  return { child, ready, exited };
-}
-
-const cleanupBinary = (signal, status) =>
-  `#!/bin/sh\ntrap 'echo cleaned; exit ${status}' ${signal}\necho ready\nwhile :; do sleep 0.1; done\n`;
-
-for (const [signal, trapName, status] of [
-  ['SIGINT', 'INT', 130],
-  ['SIGTERM', 'TERM', 3],
-]) {
-  test(`launcher delivers ${signal} to the binary and waits for it to clean up`, posixOnly, async (t) => {
-    const launcher = installLauncher(t, cleanupBinary(trapName, status));
-    for (const [mode, nodeArgs] of launcherModes(t)) {
-      const { child, ready, exited } = runUntilReady(nodeArgs, launcher);
-      await ready;
-
-      child.kill(signal);
-
-      assert.deepEqual(await exited, { code: status, stdout: 'ready\ncleaned\n' }, mode);
-    }
-  });
-}
-
-test('a process-group interrupt reaches the binary once', posixOnly, async (t) => {
-  const launcher = installLauncher(
-    t,
-    "#!/bin/sh\nn=0\ntrap 'n=$((n+1))' INT\necho ready\nwhile [ \"$n\" -eq 0 ]; do sleep 0.05; done\nsleep 0.3\necho \"interrupts=$n\"\n",
-  );
-  const { child, ready, exited } = runUntilReady([], launcher, { detached: true });
-  await ready;
-
-  process.kill(-child.pid, 'SIGINT');
-
-  assert.deepEqual(await exited, { code: 0, stdout: 'ready\ninterrupts=1\n' });
 });

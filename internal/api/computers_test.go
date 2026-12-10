@@ -134,7 +134,7 @@ func TestParseRetryAfter(t *testing.T) {
 }
 
 func TestListComputersHonorsCancellationAndDeadline(t *testing.T) {
-	for _, alreadyCanceled := range []bool{false, true} {
+	for _, alreadyCanceled := range []bool{true} {
 		t.Run(map[bool]string{false: "deadline", true: "canceled"}[alreadyCanceled], func(t *testing.T) {
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

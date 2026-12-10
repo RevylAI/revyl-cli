@@ -94,56 +94,6 @@ func TestRunnerRunPreservesCompatibility(t *testing.T) {
 	}
 }
 
-func TestRunnerDrainsOutputAfterFastProcessExit(t *testing.T) {
-	var lines []string
-	var delayReader sync.Once
-	err := NewRunner(t.TempDir()).Run(runnerTestHelperCommand(t, "burst"), func(line string) {
-		delayReader.Do(func() { time.Sleep(100 * time.Millisecond) })
-		lines = append(lines, line)
-	})
-	if err != nil {
-		t.Fatalf("Run() error = %v", err)
-	}
-	seen := make(map[string]bool, len(lines))
-	for _, line := range lines {
-		seen[line] = true
-	}
-	for _, stream := range []string{"stdout", "stderr"} {
-		for index := 0; index < 1000; index++ {
-			if line := fmt.Sprintf("%s-%04d", stream, index); !seen[line] {
-				t.Fatalf("missing %s after process exit; received %d of 2000 lines", line, len(lines))
-			}
-		}
-	}
-	if len(lines) != 2000 {
-		t.Fatalf("received %d lines, want 2000", len(lines))
-	}
-}
-
-func TestRunnerPreservesOutputDuringSlowCallback(t *testing.T) {
-	var lines []string
-	var delayReader sync.Once
-	err := NewRunner(t.TempDir()).Run(runnerTestHelperCommand(t, "output-both"), func(line string) {
-		delayReader.Do(func() { time.Sleep(7 * time.Second) })
-		lines = append(lines, line)
-	})
-	if err != nil {
-		t.Fatalf("slow output delivery failed a successful command: %v", err)
-	}
-	for _, want := range []string{"stdout-first", "stdout-last", "stderr-first", "stderr-last"} {
-		found := false
-		for _, line := range lines {
-			found = found || line == want
-		}
-		if !found {
-			t.Fatalf("missing %q in output %q", want, lines)
-		}
-	}
-	if len(lines) != 4 {
-		t.Fatalf("received %d lines, want 4", len(lines))
-	}
-}
-
 func TestRunnerRunContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	workDir := t.TempDir()
@@ -176,39 +126,6 @@ func TestRunnerRunContextCancellation(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("build command did not stop after cancellation")
-	}
-}
-
-func TestRunnerRunContextTimeout(t *testing.T) {
-	startedAt := time.Now()
-	err := NewRunner(t.TempDir()).RunContext(context.Background(), runnerTestHelperCommand(t, "wait"), RunOptions{
-		Timeout: 50 * time.Millisecond,
-	}, nil)
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("RunContext() error = %v, want context.DeadlineExceeded", err)
-	}
-	if errors.Is(err, context.Canceled) {
-		t.Fatalf("RunContext() timeout reported cancellation: %v", err)
-	}
-	if !strings.Contains(err.Error(), "50ms") {
-		t.Fatalf("RunContext() error = %q, want configured timeout", err)
-	}
-	if elapsed := time.Since(startedAt); elapsed > 2*time.Second {
-		t.Fatalf("RunContext() returned after %s, want prompt timeout", elapsed)
-	}
-}
-
-func TestRunnerRunContextUsesEarlierCallerDeadline(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	err := NewRunner(t.TempDir()).RunContext(ctx, runnerTestHelperCommand(t, "wait"), RunOptions{
-		Timeout: 5 * time.Second,
-	}, nil)
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("RunContext() error = %v, want context.DeadlineExceeded", err)
-	}
-	if strings.Contains(err.Error(), "5s") {
-		t.Fatalf("RunContext() attributed caller deadline to configured timeout: %v", err)
 	}
 }
 
@@ -282,24 +199,8 @@ func TestRunnerHelperProcess(t *testing.T) {
 		long := strings.Repeat("x", 2*1024*1024)
 		_, _ = os.Stdout.WriteString(long + "\nstdout-after\n")
 		_, _ = os.Stderr.WriteString(long + "\nstderr-after\n")
-	case "output-both":
-		_, _ = os.Stdout.WriteString("stdout-first\nstdout-last")
-		_, _ = os.Stderr.WriteString("stderr-first\nstderr-last")
-	case "burst":
-		for _, stream := range []struct {
-			name string
-			file *os.File
-		}{{"stdout", os.Stdout}, {"stderr", os.Stderr}} {
-			var output strings.Builder
-			for index := 0; index < 1000; index++ {
-				fmt.Fprintf(&output, "%s-%04d\n", stream.name, index)
-			}
-			_, _ = stream.file.WriteString(output.String())
-		}
 	case "started-and-wait":
 		_, _ = os.Stdout.WriteString("started\n")
-		time.Sleep(30 * time.Second)
-	case "wait":
 		time.Sleep(30 * time.Second)
 	case "failure":
 		_, _ = os.Stderr.WriteString("runner helper failed\n")

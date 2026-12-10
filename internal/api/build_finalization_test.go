@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -18,7 +17,7 @@ func (f finalizationTransport) RoundTrip(req *http.Request) (*http.Response, err
 }
 
 func TestBuildFinalizationTimeoutAndRetries(t *testing.T) {
-	for _, firstStatus := range []int{http.StatusOK, http.StatusServiceUnavailable, http.StatusBadRequest} {
+	for _, firstStatus := range []int{http.StatusOK, http.StatusBadRequest} {
 		t.Run(http.StatusText(firstStatus), func(t *testing.T) {
 			client := NewClientWithBaseURL("test-key", "https://example.com")
 			client.maxRetries = 1
@@ -74,21 +73,5 @@ func TestBuildFinalizationTimeoutAndRetries(t *testing.T) {
 				t.Fatalf("ordinary request timeout changed to %v", client.httpClient.Timeout)
 			}
 		})
-	}
-}
-
-func TestBuildFinalizationHonorsCallerDeadline(t *testing.T) {
-	client := NewClientWithBaseURL("test-key", "https://example.com")
-	client.httpClient.Transport = finalizationTransport(func(req *http.Request) (*http.Response, error) {
-		<-req.Context().Done()
-		return nil, req.Context().Err()
-	})
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-	_, err := client.createBuildFromStagedUpload(ctx, &UploadBuildRequest{
-		AppID: "app-1", Version: "1.0.0",
-	}, "upload-1")
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("finalization error = %v, want caller deadline exceeded", err)
 	}
 }

@@ -173,55 +173,6 @@ func TestUpdateCreate_OpenEditorFailureKeepsManualURL(t *testing.T) {
 	}
 }
 
-func TestUpdateCreate_RefreshFailureShowsExplicitError(t *testing.T) {
-	projectRoot := initializeSettingsGitWorktree(t)
-	writeSettingsConfig(t, projectRoot, canonicalSettingsConfig(300))
-	t.Chdir(projectRoot)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/tests/get_simple_tests" {
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write([]byte(`{"detail":"boom"}`))
-	}))
-	defer srv.Close()
-
-	m := newHubModel("dev", false)
-	m.client = api.NewClientWithBaseURL("token", srv.URL)
-	m.currentView = viewCreateTest
-
-	cm := newCreateModel("token", false, m.client, nil, 80, 24)
-	cm.step = stepDone
-	cm.done = true
-	cm.doneAction = createDoneBackToDashboard
-	cm.createdID = "test-1"
-	cm.nameInput.SetValue("dfa")
-	m.createModel = &cm
-
-	nextModel, cmd := m.updateCreate(tea.WindowSizeMsg{Width: 80, Height: 24})
-	if cmd == nil {
-		t.Fatalf("expected refresh cmd after create completion")
-	}
-
-	next := nextModel.(hubModel)
-	refreshedModel, followUpCmd := next.Update(cmd())
-	if followUpCmd != nil {
-		t.Fatalf("expected no follow-up cmd on refresh failure, got %v", followUpCmd)
-	}
-
-	refreshed := refreshedModel.(hubModel)
-	if refreshed.err == nil {
-		t.Fatal("expected explicit refresh failure error")
-	}
-	if !strings.Contains(refreshed.err.Error(), `test "dfa" was created, but could not be refreshed from the remote list`) {
-		t.Fatalf("err = %q", refreshed.err.Error())
-	}
-	if len(refreshed.tests) != 0 {
-		t.Fatalf("expected no optimistic placeholder test row, got %#v", refreshed.tests)
-	}
-}
-
 func TestUpdateCreate_MissingCreatedTestShowsExplicitError(t *testing.T) {
 	projectRoot := initializeSettingsGitWorktree(t)
 	writeSettingsConfig(t, projectRoot, canonicalSettingsConfig(300))

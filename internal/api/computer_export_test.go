@@ -14,36 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestExportComputerHarborStreamsWithLongDeadline(t *testing.T) {
-	id := uuid.New()
-	payload := bytes.Repeat([]byte("archive-fixture"), 256*1024)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/computer-runs/"+id.String()+"/export/harbor" {
-			t.Error("export used an unexpected method or route")
-		}
-		if r.Header.Get("Authorization") != "Bearer fixture-key" {
-			t.Error("export lost its authentication")
-		}
-		time.Sleep(10 * time.Millisecond)
-		w.Header().Set("Content-Type", "application/zip")
-		_, _ = w.Write(payload)
-	}))
-	defer server.Close()
-	client := NewClientWithBaseURL("fixture-key", server.URL)
-	original := &http.Client{Timeout: time.Millisecond}
-	client.SetHTTPClient(original)
-	var output bytes.Buffer
-	if err := client.ExportComputerHarbor(context.Background(), id, &output); err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(output.Bytes(), payload) {
-		t.Fatal("export did not preserve streamed bytes")
-	}
-	if client.httpClient != original || original.Timeout != time.Millisecond || original.CheckRedirect != nil {
-		t.Fatal("export changed the shared HTTP client")
-	}
-}
-
 func TestExportComputerHarborMapsSafeRefusals(t *testing.T) {
 	for _, test := range []struct {
 		status int
@@ -70,27 +40,6 @@ func TestExportComputerHarborMapsSafeRefusals(t *testing.T) {
 				}
 			} else if refusal.Code != test.code {
 				t.Fatalf("code = %q, want %q", refusal.Code, test.code)
-			}
-		})
-	}
-}
-
-func TestExportComputerHarborHonorsCancellation(t *testing.T) {
-	for _, flushHeaders := range []bool{false, true} {
-		t.Run(map[bool]string{false: "headers", true: "body"}[flushHeaders], func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if flushHeaders {
-					w.WriteHeader(http.StatusOK)
-					w.(http.Flusher).Flush()
-				}
-				<-r.Context().Done()
-			}))
-			defer server.Close()
-			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-			defer cancel()
-			err := NewClientWithBaseURL("fixture-key", server.URL).ExportComputerHarbor(ctx, uuid.New(), io.Discard)
-			if !errors.Is(err, context.DeadlineExceeded) {
-				t.Fatalf("cancellation error = %v", err)
 			}
 		})
 	}

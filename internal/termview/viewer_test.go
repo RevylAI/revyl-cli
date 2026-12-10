@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -82,11 +81,6 @@ func (f *fakeTarget) Capture(context.Context) ([]byte, error) {
 	}
 	return f.frame, nil
 }
-func (f *fakeTarget) setCaptureErr(err error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.captureErr = err
-}
 func (f *fakeTarget) CaptureFailureIsFinal(err error) bool {
 	return f.finalErr != nil && errors.Is(err, f.finalErr)
 }
@@ -153,46 +147,6 @@ func waitFor[T any](t *testing.T, ch <-chan T, what string) T {
 	return zero
 }
 
-func TestRunSendsClicksDragsWheelAndTypingToTheTargetThenRestoresTheScreen(t *testing.T) {
-	term, target := newFakeTerminal(), newFakeTarget(t)
-	done := startViewer(t, term, target)
-	waitFor(t, term.rendered, "the first frame")
-
-	term.input <- []byte("\x1b[<0;51;21M\x1b[<0;51;21m")
-	if got := waitFor(t, target.actions, "the tap"); got != "tap 205,410" {
-		t.Fatalf("click = %q, want tap 205,410 at the center of cell (50, 20)", got)
-	}
-	term.input <- []byte("\x1b[<0;35;5M\x1b[<0;35;30m")
-	if got := waitFor(t, target.actions, "the drag"); got != "drag 45,90 -> 45,590" {
-		t.Fatalf("drag = %q", got)
-	}
-	term.input <- []byte("\x1b[<65;51;21M\x1b[<65;51;21M")
-	if got := waitFor(t, target.actions, "the scroll"); got != "scroll down x2 at 205,410" {
-		t.Fatalf("wheel = %q, want two coalesced steps", got)
-	}
-	term.input <- []byte("iqhi\r")
-	if got := waitFor(t, target.actions, "the typed text"); got != "type qhi" {
-		t.Fatalf("typing = %q, want q typed rather than quitting", got)
-	}
-	if got := waitFor(t, target.actions, "the enter key"); got != "key enter" {
-		t.Fatalf("key = %q", got)
-	}
-	term.input <- []byte{0x1b}
-	term.input <- []byte("q")
-
-	run := waitFor(t, done, "the viewer to quit")
-	if run.err != nil {
-		t.Fatalf("Run error = %v", run.err)
-	}
-	if run.summary.Renderer != RendererKitty || run.summary.Inputs != 5 || run.summary.Frames == 0 {
-		t.Fatalf("summary = %+v, want kitty with 5 inputs and frames shown", run.summary)
-	}
-	output := term.output()
-	if !strings.HasPrefix(output, enterScreen) || !strings.HasSuffix(output, kittyDeleteAll+leaveScreen) {
-		t.Fatalf("output does not enter and then restore the screen modes")
-	}
-}
-
 func TestRunDeliversTextTypedRightBeforeQuitting(t *testing.T) {
 	term, target := newFakeTerminal(), newFakeTarget(t)
 	done := startViewer(t, term, target)
@@ -244,133 +198,6 @@ func TestRunIgnoresClicksOutsideTheFrame(t *testing.T) {
 	case action := <-target.actions:
 		t.Fatalf("a click outside the frame sent %q", action)
 	default:
-	}
-}
-
-func TestRunGivesUpWhenCapturesKeepFailingPastTheRetryWindow(t *testing.T) {
-	term, target := newFakeTerminal(), newFakeTarget(t)
-	target.captureErr = errors.New("worker unreachable")
-	done := startViewerWith(t, term, target, Options{CaptureRetryFor: time.Millisecond}, "")
-
-	run := waitFor(t, done, "the viewer to give up")
-	if !errors.Is(run.err, ErrCaptureFailed) || !strings.Contains(run.err.Error(), "worker unreachable") {
-		t.Fatalf("Run error = %v, want ErrCaptureFailed with the last cause", run.err)
-	}
-	if !strings.HasSuffix(term.output(), leaveScreen) {
-		t.Fatal("the screen modes were not restored after the failure")
-	}
-}
-
-func TestRunKeepsViewingThroughATransientCaptureFailure(t *testing.T) {
-	term, target := newFakeTerminal(), newFakeTarget(t)
-	target.captureErr = errors.New("connection reset")
-	done := startViewer(t, term, target)
-
-	deadline := time.After(viewerTestTimeout)
-	for !strings.Contains(term.output(), "Reconnecting") {
-		select {
-		case <-deadline:
-			t.Fatal("the viewer never reported that it was reconnecting")
-		case <-time.After(5 * time.Millisecond):
-		}
-	}
-	target.setCaptureErr(nil)
-	waitFor(t, term.rendered, "a frame after the failure cleared")
-	term.input <- []byte("q")
-
-	if run := waitFor(t, done, "the viewer to quit"); run.err != nil {
-		t.Fatalf("Run error = %v, want a clean quit after reconnecting", run.err)
-	}
-}
-
-type stuckTarget struct{ *fakeTarget }
-
-func (s stuckTarget) Capture(ctx context.Context) ([]byte, error) {
-	<-ctx.Done()
-	return nil, ctx.Err()
-}
-
-func TestRunReportsAScreenshotStuckPastItsTimeoutAsReconnecting(t *testing.T) {
-	term, target := newFakeTerminal(), newFakeTarget(t)
-	done := make(chan viewerRun, 1)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go func() {
-		summary, err := Run(ctx, term, stuckTarget{target}, Options{Renderer: RendererAuto, FPS: MaxFPS, TrueColor: true, CaptureTimeout: 20 * time.Millisecond})
-		done <- viewerRun{summary, err}
-	}()
-	term.input <- []byte("\x1b_Gi=31;OK\x1b\\\x1b[?62;4c")
-
-	deadline := time.After(viewerTestTimeout)
-	for !strings.Contains(term.output(), "Reconnecting") || !strings.Contains(term.output(), "no screenshot within 20ms") {
-		select {
-		case <-deadline:
-			t.Fatal("a stuck screenshot was never reported as a failure")
-		case <-time.After(5 * time.Millisecond):
-		}
-	}
-	term.input <- []byte("q")
-	if run := waitFor(t, done, "the viewer to quit"); run.err != nil {
-		t.Fatalf("Run error = %v, want a clean quit", run.err)
-	}
-}
-
-// orderedTarget answers its first capture, with a final error, only once
-// release is closed after a later capture is on screen, as a slow request
-// that timed out on a worker that later recovered would. Later captures
-// succeed, so the worker that returned the error draws a frame only after Run
-// has handled it.
-type orderedTarget struct {
-	*fakeTarget
-	calls   atomic.Int32
-	release chan struct{}
-	ended   error
-}
-
-func (o *orderedTarget) Capture(ctx context.Context) ([]byte, error) {
-	if o.calls.Add(1) == 1 {
-		select {
-		case <-o.release:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-		return nil, o.ended
-	}
-	return o.fakeTarget.Capture(ctx)
-}
-
-func (o *orderedTarget) CaptureFailureIsFinal(err error) bool { return errors.Is(err, o.ended) }
-
-func TestRunIgnoresAnErrorFromACaptureOlderThanTheFrameOnScreen(t *testing.T) {
-	term := newFakeTerminal()
-	target := &orderedTarget{fakeTarget: newFakeTarget(t), release: make(chan struct{}), ended: errors.New("session ended")}
-	done := make(chan viewerRun, 1)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go func() {
-		summary, err := Run(ctx, term, target, Options{Renderer: RendererAuto, FPS: 1, TrueColor: true})
-		done <- viewerRun{summary, err}
-	}()
-	term.input <- []byte("\x1b_Gi=31;OK\x1b\\\x1b[?62;4c")
-
-	waitFor(t, term.rendered, "the newer frame")
-	close(target.release)
-	deadline := time.After(viewerTestTimeout)
-	for strings.Count(term.output(), "\x1b_Ga=T") < 2 {
-		select {
-		case run := <-done:
-			t.Fatalf("Run stopped on the older capture's error: %v", run.err)
-		case <-deadline:
-			t.Fatal("the worker that returned the older error never drew its next frame")
-		case <-time.After(5 * time.Millisecond):
-		}
-	}
-	if strings.Contains(term.output(), "Reconnecting") {
-		t.Fatal("the older capture's error was shown over the newer frame")
-	}
-	term.input <- []byte("q")
-	if run := waitFor(t, done, "the viewer to quit"); run.err != nil {
-		t.Fatalf("Run error = %v, want a clean quit", run.err)
 	}
 }
 

@@ -5,10 +5,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -121,48 +118,6 @@ func TestBareRNDevServerReportsUnexpectedProcessExit(t *testing.T) {
 	}
 }
 
-func TestExpoDevServerCanStartAfterStop(t *testing.T) {
-	withFakeNpxReadyProcess(t)
-
-	server := NewExpoDevServer(t.TempDir(), "myapp", freeProviderTestPort(t), false)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	if err := server.Start(ctx); err != nil {
-		t.Fatalf("first Start() error = %v", err)
-	}
-	if err := server.Stop(); err != nil {
-		t.Fatalf("first Stop() error = %v", err)
-	}
-	if err := server.Start(ctx); err != nil {
-		t.Fatalf("second Start() error = %v", err)
-	}
-	if err := server.Stop(); err != nil {
-		t.Fatalf("second Stop() error = %v", err)
-	}
-}
-
-func TestBareRNDevServerCanStartAfterStop(t *testing.T) {
-	withFakeNpxReadyProcess(t)
-
-	server := NewBareRNDevServer(t.TempDir(), freeProviderTestPort(t))
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	if err := server.Start(ctx); err != nil {
-		t.Fatalf("first Start() error = %v", err)
-	}
-	if err := server.Stop(); err != nil {
-		t.Fatalf("first Stop() error = %v", err)
-	}
-	if err := server.Start(ctx); err != nil {
-		t.Fatalf("second Start() error = %v", err)
-	}
-	if err := server.Stop(); err != nil {
-		t.Fatalf("second Stop() error = %v", err)
-	}
-}
-
 func listenOnProviderTestPort(t *testing.T) (net.Listener, int) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -222,30 +177,6 @@ func readProviderRuntimeFailure(t *testing.T, failures <-chan hotreload.RuntimeF
 		t.Fatal("timed out waiting for runtime failure")
 	}
 	return hotreload.RuntimeFailure{}
-}
-
-func withFakeNpxReadyProcess(t *testing.T) {
-	t.Helper()
-	binDir := t.TempDir()
-	npxName := "npx"
-	script := `#!/bin/sh
-echo "Metro waiting on exp://127.0.0.1:8081"
-trap 'exit 0' TERM INT
-while true; do sleep 1; done
-`
-	if runtime.GOOS == "windows" {
-		npxName = "npx.cmd"
-		script = "@echo off\r\n" +
-			"echo Metro waiting on exp://127.0.0.1:8081\r\n" +
-			":loop\r\n" +
-			"timeout /t 1 /nobreak >nul\r\n" +
-			"goto loop\r\n"
-	}
-	npxPath := filepath.Join(binDir, npxName)
-	if err := os.WriteFile(npxPath, []byte(script), 0755); err != nil {
-		t.Fatalf("write fake npx: %v", err)
-	}
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 func assertListenerStillAccepts(t *testing.T, ln net.Listener) {

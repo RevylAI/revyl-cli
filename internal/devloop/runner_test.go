@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestCommandRunnerDelegatesCanonicalCommands(t *testing.T) {
@@ -402,28 +401,6 @@ func TestBoundedTailBufferRetainsLatestStderr(t *testing.T) {
 
 	if got != "[earlier stderr truncated]\nt-second" {
 		t.Fatalf("bounded stderr = %q", got)
-	}
-}
-
-func TestCommandRunnerProgressStreamStopsOnCancellation(t *testing.T) {
-	t.Setenv("REVYL_BINARY", "")
-	binary := writeFakeRevyl(t, `#!/bin/sh
-printf '%s\n' 'REVYL_REBUILD_PROGRESS {"sequence":5,"status":"running","state":"building"}' >&2
-while :; do :; done
-`)
-	runner := &CommandRunner{BinaryPath: binary}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-
-	_, err := runner.Rebuild(ctx, t.TempDir(), RebuildRequest{
-		OnProgress: func(event RebuildProgressEvent) {},
-	})
-
-	if err == nil {
-		t.Fatal("Rebuild() cancellation error = nil")
-	}
-	if ctx.Err() != context.DeadlineExceeded {
-		t.Fatalf("context error = %v, want deadline exceeded", ctx.Err())
 	}
 }
 

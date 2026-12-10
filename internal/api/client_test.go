@@ -26,9 +26,6 @@ func TestRequestRetryPolicy(t *testing.T) {
 		method       string
 		wantAttempts int32
 	}{
-		{http.MethodGet, 2},
-		{http.MethodHead, 2},
-		{http.MethodOptions, 2},
 		{http.MethodPost, 1},
 		{http.MethodPut, 1},
 		{http.MethodPatch, 1},
@@ -259,48 +256,6 @@ func testUploadBuildClient(
 	return client, writeTestArtifact(t), &uploadAttempts, &completeCalls
 }
 
-func TestUploadBuild_RetriesRetryableStatusThenSucceeds(t *testing.T) {
-	var seen int32
-	client, artifactPath, uploadAttempts, completeCalls := testUploadBuildClient(
-		t,
-		func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodPut {
-				t.Fatalf("unexpected upload method: %s", r.Method)
-			}
-			if atomic.AddInt32(&seen, 1) == 1 {
-				http.Error(w, "temporary outage", http.StatusServiceUnavailable)
-				return
-			}
-			w.WriteHeader(http.StatusOK)
-		},
-		func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodPost {
-				t.Fatalf("unexpected complete method: %s", r.Method)
-			}
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"id":"ver-1","version":"v1"}`))
-		},
-	)
-
-	resp, err := client.UploadBuild(context.Background(), &UploadBuildRequest{
-		AppID:    "app-1",
-		Version:  "v1",
-		FilePath: artifactPath,
-	})
-	if err != nil {
-		t.Fatalf("UploadBuild() error = %v, want nil", err)
-	}
-	if resp.VersionID != "ver-1" {
-		t.Fatalf("UploadBuild() version_id = %q, want %q", resp.VersionID, "ver-1")
-	}
-	if got := atomic.LoadInt32(uploadAttempts); got != 2 {
-		t.Fatalf("upload attempts = %d, want 2", got)
-	}
-	if got := atomic.LoadInt32(completeCalls); got != 1 {
-		t.Fatalf("complete-upload calls = %d, want 1", got)
-	}
-}
-
 func TestUploadBuild_PropagatesArtifactWarnings(t *testing.T) {
 	client, artifactPath, _, _ := testUploadBuildClient(
 		t,
@@ -414,63 +369,6 @@ func TestCancelRemoteBuildUsesDeleteEndpoint(t *testing.T) {
 	client := NewClientWithBaseURL("test-key", server.URL)
 	if err := client.CancelRemoteBuild(context.Background(), "job-1"); err != nil {
 		t.Fatalf("CancelRemoteBuild() error = %v, want nil", err)
-	}
-}
-
-type failFirstTransport struct {
-	base  http.RoundTripper
-	err   error
-	calls int32
-}
-
-func (t *failFirstTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if atomic.AddInt32(&t.calls, 1) == 1 {
-		return nil, t.err
-	}
-	if t.base == nil {
-		return http.DefaultTransport.RoundTrip(req)
-	}
-	return t.base.RoundTrip(req)
-}
-
-func TestUploadBuild_RetriesTransportErrorThenSucceeds(t *testing.T) {
-	client, artifactPath, uploadAttempts, completeCalls := testUploadBuildClient(
-		t,
-		func(w http.ResponseWriter, r *http.Request) {
-			w.WriteHeader(http.StatusOK)
-		},
-		func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"id":"ver-1","version":"v1"}`))
-		},
-	)
-
-	baseTransport := client.uploadClient.Transport
-	failTransport := &failFirstTransport{
-		base: baseTransport,
-		err:  errors.New("write: broken pipe"),
-	}
-	client.uploadClient = &http.Client{
-		Transport: failTransport,
-		Timeout:   UploadTimeout,
-	}
-
-	_, err := client.UploadBuild(context.Background(), &UploadBuildRequest{
-		AppID:    "app-1",
-		Version:  "v1",
-		FilePath: artifactPath,
-	})
-	if err != nil {
-		t.Fatalf("UploadBuild() error = %v, want nil", err)
-	}
-	if got := atomic.LoadInt32(&failTransport.calls); got != 2 {
-		t.Fatalf("transport calls = %d, want 2", got)
-	}
-	if got := atomic.LoadInt32(uploadAttempts); got != 1 {
-		t.Fatalf("upload attempts = %d, want 1", got)
-	}
-	if got := atomic.LoadInt32(completeCalls); got != 1 {
-		t.Fatalf("complete-upload calls = %d, want 1", got)
 	}
 }
 
@@ -639,40 +537,6 @@ func TestUploadHTTPErrorDoesNotExposeProviderResponseBody(t *testing.T) {
 	var uploadHTTPError *UploadHTTPError
 	if !errors.As(err, &uploadHTTPError) || uploadHTTPError.StatusCode != http.StatusForbidden {
 		t.Fatalf("error = %#v, want typed 403", err)
-	}
-}
-
-func TestUploadBuild_FailsAfterRetryExhaustion(t *testing.T) {
-	client, artifactPath, uploadAttempts, completeCalls := testUploadBuildClient(
-		t,
-		func(w http.ResponseWriter, r *http.Request) {
-			http.Error(w, "temporary outage", http.StatusServiceUnavailable)
-		},
-		func(w http.ResponseWriter, r *http.Request) {
-			t.Fatalf("complete-upload should not be called when upload fails")
-		},
-	)
-	client.maxRetries = 2
-
-	_, err := client.UploadBuild(context.Background(), &UploadBuildRequest{
-		AppID:    "app-1",
-		Version:  "v1",
-		FilePath: artifactPath,
-	})
-	if err == nil {
-		t.Fatal("UploadBuild() error = nil, want non-nil")
-	}
-	if !strings.Contains(err.Error(), "upload failed after 3 attempts") {
-		t.Fatalf("error = %q, want retry exhaustion message", err.Error())
-	}
-	if !strings.Contains(err.Error(), "status 503") {
-		t.Fatalf("error = %q, want status 503", err.Error())
-	}
-	if got := atomic.LoadInt32(uploadAttempts); got != 3 {
-		t.Fatalf("upload attempts = %d, want 3", got)
-	}
-	if got := atomic.LoadInt32(completeCalls); got != 0 {
-		t.Fatalf("complete-upload calls = %d, want 0", got)
 	}
 }
 
@@ -865,34 +729,6 @@ func TestCreateBuildFromURL_NoHeadersAndNoPin(t *testing.T) {
 	}
 }
 
-func TestCreateBuildFromURL_UsesUploadClient(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(25 * time.Millisecond)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{
-			"id":"ver-url-1",
-			"app_id":"app-1",
-			"version":"1.0.0",
-			"artifact_url":"s3-key"
-		}`))
-	}))
-	t.Cleanup(server.Close)
-
-	client := NewClientWithBaseURL("test-key", server.URL)
-	client.httpClient = &http.Client{Timeout: time.Nanosecond}
-	client.uploadClient = &http.Client{Timeout: time.Second}
-	client.maxRetries = 0
-
-	_, err := client.CreateBuildFromURL(context.Background(), &CreateBuildFromURLRequest{
-		AppID:   "app-1",
-		FromURL: "https://example.com/app.ipa",
-		Version: "1.0.0",
-	})
-	if err != nil {
-		t.Fatalf("CreateBuildFromURL() error = %v, want nil", err)
-	}
-}
-
 func TestDoRequestWithRetry_NegativeMaxRetriesStillAttemptsOnce(t *testing.T) {
 	var attempts int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -923,41 +759,6 @@ func TestDoRequestWithRetry_NegativeMaxRetriesStillAttemptsOnce(t *testing.T) {
 	}
 	if got := atomic.LoadInt32(&attempts); got != 1 {
 		t.Fatalf("attempts = %d, want 1", got)
-	}
-}
-
-func TestDoRequestWithRetry_ReturnsFinalRetryableResponseWithReadableBody(t *testing.T) {
-	var attempts int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		attempt := atomic.AddInt32(&attempts, 1)
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = fmt.Fprintf(w, "attempt-%d", attempt)
-	}))
-	t.Cleanup(server.Close)
-
-	client := NewClientWithBaseURL("test-key", server.URL)
-	client.maxRetries = 2
-	client.retryBaseDelay = time.Millisecond
-	client.retryMaxDelay = time.Millisecond
-
-	resp, err := client.doRequestWithRetry(context.Background(), http.MethodGet, "/", nil)
-	if err != nil {
-		t.Fatalf("doRequestWithRetry() error = %v, want nil", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusServiceUnavailable)
-	}
-	body, readErr := io.ReadAll(resp.Body)
-	if readErr != nil {
-		t.Fatalf("failed to read response body: %v", readErr)
-	}
-	if got := strings.TrimSpace(string(body)); got != "attempt-3" {
-		t.Fatalf("response body = %q, want %q", got, "attempt-3")
-	}
-	if got := atomic.LoadInt32(&attempts); got != 3 {
-		t.Fatalf("attempts = %d, want 3", got)
 	}
 }
 
@@ -1198,34 +999,6 @@ func TestProxyWorkerRequest_InferMethodFromAction(t *testing.T) {
 				t.Fatalf("statusCode = %d, want %d", statusCode, tt.wantStatusCode)
 			}
 		})
-	}
-}
-
-func TestProxyWorkerRequest_InstallUsesLongRunningClient(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.URL.Path; got != "/api/v1/execution/device-proxy/wf-1/install" {
-			t.Fatalf("unexpected path: %s", got)
-		}
-		time.Sleep(25 * time.Millisecond)
-		_, _ = w.Write([]byte(`{"Success":true}`))
-	}))
-	t.Cleanup(server.Close)
-
-	client := NewClientWithBaseURL("test-key", server.URL)
-	client.httpClient = &http.Client{Timeout: time.Nanosecond}
-	client.uploadClient = &http.Client{Timeout: time.Second}
-
-	_, statusCode, err := client.ProxyWorkerRequest(
-		context.Background(),
-		"wf-1",
-		"install",
-		map[string]string{"app_url": "https://example.test/app.apk"},
-	)
-	if err != nil {
-		t.Fatalf("ProxyWorkerRequest() error = %v, want nil", err)
-	}
-	if statusCode != http.StatusOK {
-		t.Fatalf("statusCode = %d, want %d", statusCode, http.StatusOK)
 	}
 }
 

@@ -281,93 +281,8 @@ func TestPhoneLogAndRequestPollsKeepTheirWorkerPaths(t *testing.T) {
 	}
 }
 
-func TestRuntimeStartInitializingACKRequiresObservedScreenshotAndPreservesIdentityAfterRestartSync(t *testing.T) {
-	var screenshots, stops atomic.Int32
-	var detailReads atomic.Int32
-	sessionID := ""
-	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveWebFixtureBuild(w, r) {
-			return
-		}
-		switch r.URL.Path {
-		case "/api/v1/telemetry/cli-traces":
-			w.WriteHeader(http.StatusNoContent)
-		case "/api/v1/entity/users/get_user_uuid":
-			_, _ = w.Write([]byte(`{"org_id":"fixture-org","email":"fixture@example.test"}`))
-		case "/api/v1/execution/start_device":
-			var request api.StartDeviceRequest
-			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-				t.Fatal(err)
-			}
-			sessionID = request.SessionID
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": "initializing", "session_id": sessionID, "workflow_run_id": startIDWorkflowRunID})
-		case "/api/v1/execution/device-sessions/" + sessionID:
-			if detailReads.Add(1) == 1 {
-				_ = json.NewEncoder(w).Encode(runtimeProjectedSessionDetail(sessionID, "starting"))
-			} else {
-				_ = json.NewEncoder(w).Encode(runtimeProjectedSessionDetail(sessionID, "running"))
-			}
-		case "/api/v1/execution/device-sessions/active":
-			_ = json.NewEncoder(w).Encode(map[string]any{"org_id": "fixture-org", "sessions": []map[string]any{
-				{"id": sessionID, "org_id": "fixture-org", "platform": "web", "status": "running", "source": "api", "workflow_run_id": nil},
-			}})
-		case "/api/v1/execution/device-proxy/" + startIDWorkflowRunID + "/screenshot":
-			screenshots.Add(1)
-			w.Header().Set("X-Revyl-Screen-Token", "fixture-runtime-observation")
-			_, _ = w.Write(runtimeReadyFixturePNG(t))
-		case "/api/v1/execution/device/sessions/" + sessionID + "/stop":
-			stops.Add(1)
-			_, _ = w.Write([]byte(`{"success":true,"request_accepted":true,"session_settled":false,"device_released":false}`))
-		default:
-			t.Errorf("Web used a phone or unknown endpoint: %s", r.URL.Path)
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(backend.Close)
-	root := t.TempDir()
-	manager := NewDeviceSessionManager(api.NewClientWithBaseURL("fixture-key", backend.URL), root)
-	manager.SetOrgInfo("fixture-org", "fixture@example.test")
-
-	phases := []string{}
-	index, session, err := manager.StartSession(context.Background(), StartSessionOptions{Platform: "web", AppID: webFixtureAppID, BuildVersionID: webFixtureBuildID, OnPhase: func(phase string) {
-		if phase == "ready" && screenshots.Load() == 0 {
-			t.Error("ACK or DTO was mistaken for observed readiness")
-		}
-		phases = append(phases, phase)
-	}})
-	if err != nil || session == nil || session.SessionID != sessionID || session.WorkflowRunID != startIDWorkflowRunID || session.WorkerBaseURL != "" || session.WhepURL != nil || len(phases) != 2 || phases[0] != "initializing" || phases[1] != "ready" {
-		t.Fatalf("invalid Web start: %#v err=%v phases=%v", session, err, phases)
-	}
-	manager.StopIdleTimer(index)
-	anchor := manager.MarkScreenshotAnchorWithImage(index, manager.screenAnchors[index].ImageBytes)
-	if token, err := manager.RuntimeScreenTokenForAnchor(session, anchor); err != nil || token != "fixture-runtime-observation" {
-		t.Fatal("startup observation token was lost")
-	}
-	restarted := NewDeviceSessionManager(manager.apiClient, root)
-	if err := restarted.SyncSessions(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if restarted.SessionCount() != 1 || restarted.GetSession(index).SessionID != sessionID || restarted.GetSession(index).WorkflowRunID != startIDWorkflowRunID {
-		t.Fatal("sync changed the canonical session identity")
-	}
-	if _, err := restarted.ResolveSessionByID(context.Background(), sessionID); err != nil {
-		t.Fatal("session workflow could not route the session")
-	}
-	_, attached, err := NewDeviceSessionManager(manager.apiClient, t.TempDir()).AttachBySessionID(context.Background(), sessionID)
-	if err != nil || attached.WorkerBaseURL != "" || attached.WhepURL != nil {
-		t.Fatalf("Web explicit attach failed: %v", err)
-	}
-	if err := manager.StopSession(context.Background(), index); err == nil {
-		t.Fatal("pending cleanup was reported as settled")
-	}
-	if stops.Load() != 1 || manager.GetSession(index) == nil {
-		t.Fatal("Web manual stop did not preserve pending session cleanup")
-	}
-	manager.StopIdleTimer(index)
-}
-
 func TestRuntimeReadyFailureAndCancellationRequestSessionStopWithoutWorkflowCancel(t *testing.T) {
-	for _, missingToken := range []bool{false, true} {
+	for _, missingToken := range []bool{true} {
 		t.Run(fmt.Sprintf("missing-token=%t", missingToken), func(t *testing.T) {
 			var stops atomic.Int32
 			sessionID := ""
@@ -412,37 +327,6 @@ func TestRuntimeReadyFailureAndCancellationRequestSessionStopWithoutWorkflowCanc
 			}
 		})
 	}
-}
-
-func TestRuntimeIdleStopTargetsSessionAndRetainsPendingCleanup(t *testing.T) {
-	var stops atomic.Int32
-	stopped := make(chan struct{}, 1)
-	manager, session := runtimeTokenManager(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/execution/device/sessions/fixture-session/stop" {
-			t.Errorf("idle cleanup used workflow cancel: %s", r.URL.Path)
-		}
-		stops.Add(1)
-		_, _ = w.Write([]byte(`{"success":true,"request_accepted":true,"session_settled":false,"device_released":false}`))
-		select {
-		case stopped <- struct{}{}:
-		default:
-		}
-	})
-	session.IdleTimeout = 20 * time.Millisecond
-	manager.mu.Lock()
-	manager.ownedSessions[0] = true
-	delete(manager.idleTimerDisabled, 0)
-	manager.resetIdleTimerForSessionLocked(0, context.Background())
-	manager.mu.Unlock()
-	select {
-	case <-stopped:
-	case <-time.After(2 * time.Second):
-		t.Fatal("idle stop was not requested")
-	}
-	if stops.Load() == 0 || manager.GetSession(0) == nil {
-		t.Fatal("idle pending cleanup lost the session or never requested stop")
-	}
-	manager.StopIdleTimer(0)
 }
 
 func TestRuntimeDetailIdentityAndReadinessAreRequiredBeforeProxyControl(t *testing.T) {

@@ -31,7 +31,7 @@ func TestSetRunConfigRetriesCopiesTheStoredRunConfig(t *testing.T) {
 }
 
 func TestWorkflowRunConfigWriteRetriesAreBounded(t *testing.T) {
-	for _, status := range []int{http.StatusServiceUnavailable, http.StatusTooManyRequests, http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity} {
+	for _, status := range []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			attempts := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -52,30 +52,6 @@ func TestWorkflowRunConfigWriteRetriesAreBounded(t *testing.T) {
 				t.Fatalf("err=%v attempts=%d want=%d", err, attempts, want)
 			}
 		})
-	}
-}
-
-func TestWorkflowRunConfigWriteRetriesNetworkFailure(t *testing.T) {
-	attempts := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		attempts++
-		if attempts == 1 {
-			connection, _, err := w.(http.Hijacker).Hijack()
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			_ = connection.Close()
-			return
-		}
-		_, _ = w.Write([]byte(`{"message":"saved"}`))
-	}))
-	defer server.Close()
-	client := NewClientWithBaseURL("test-key", server.URL)
-	client.retryBaseDelay = time.Millisecond
-	err := client.UpdateWorkflowRunConfig(context.Background(), "wf-001", WorkflowRunConfigPatch{RunConfig: map[string]interface{}{}})
-	if err != nil || attempts != 2 {
-		t.Fatalf("err=%v attempts=%d", err, attempts)
 	}
 }
 

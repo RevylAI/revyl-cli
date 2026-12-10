@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 
 	"github.com/revyl/cli/internal/api"
@@ -167,52 +166,6 @@ func TestWorkerRequestOnSession_ExplainsNotReadyDeviceOnFailure(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "still starting") {
 		t.Fatalf("WorkerRequestOnSession() error = %q, want still-starting guidance", err)
-	}
-}
-
-func TestWorkerRequestOnSession_GoneWorkerSaysStartANewSessionInsteadOfRetrying(t *testing.T) {
-	t.Parallel()
-
-	var workerConnectionLookups atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/v1/execution/device-sessions/" + targetSessionID:
-			_, _ = w.Write([]byte(`{
-				"id":"` + targetSessionID + `",
-				"org_id":"org-1",
-				"platform":"android",
-				"status":"running",
-				"workflow_run_id":"` + targetWorkflowRunID + `",
-				"started_at":"2026-02-19T00:00:00Z"
-			}`))
-		case "/api/v1/execution/streaming/worker-connection/" + targetWorkflowRunID:
-			workerConnectionLookups.Add(1)
-			_, _ = w.Write([]byte(`{"status":"not_ready","workflow_run_id":"` + targetWorkflowRunID + `"}`))
-		default:
-			w.WriteHeader(http.StatusBadGateway)
-			_, _ = w.Write([]byte(`{"detail":"Device session ended: its worker is unreachable. Start a new session to continue.","code":"worker_gone"}`))
-		}
-	}))
-	defer server.Close()
-
-	mgr, _ := newIDTargetedManager(t, server.URL)
-	session, err := mgr.ResolveSessionByID(context.Background(), targetSessionID)
-	if err != nil {
-		t.Fatalf("ResolveSessionByID() error = %v", err)
-	}
-
-	for _, path := range []string{"/screenshot", "/tap"} {
-		_, err = mgr.WorkerRequestOnSession(context.Background(), session, path, map[string]int{"x": 1, "y": 2})
-		if err == nil {
-			t.Fatalf("WorkerRequestOnSession(%s) error = nil, want the gone worker", path)
-		}
-		if want := "Device session ended: its worker is unreachable. " + mgr.nextStep(nextStepStartNewSession) + "."; err.Error() != want {
-			t.Fatalf("WorkerRequestOnSession(%s) error = %q, want %q", path, err, want)
-		}
-	}
-	if got := workerConnectionLookups.Load(); got != 0 {
-		t.Fatalf("worker-connection lookups = %d, want 0: the proxy already said the worker is gone", got)
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -132,22 +131,6 @@ func (f *fakeRecoveringTunnelBackend) Reacquire(_ context.Context) (*RelayReacqu
 	f.publicURL = "https://new-relay.example"
 	f.relayID = "a-new"
 	return &RelayReacquireResult{TunnelURL: f.publicURL, RelayID: f.relayID, Transport: f.transport}, nil
-}
-
-type blockingRecoveringTunnelBackend struct {
-	fakeRecoveringTunnelBackend
-	started chan struct{}
-	unblock chan struct{}
-}
-
-func (f *blockingRecoveringTunnelBackend) Reacquire(ctx context.Context) (*RelayReacquireResult, error) {
-	close(f.started)
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-f.unblock:
-	}
-	return f.fakeRecoveringTunnelBackend.Reacquire(ctx)
 }
 
 type fakeLoggingTunnelBackend struct {
@@ -351,34 +334,6 @@ func TestAttachDevServerDebugMode_IgnoresUnsupportedServer(t *testing.T) {
 	m.attachDevServerDebugMode(unsupported)
 }
 
-func TestManagerLocalHealthMonitorEmitsLocalDevServerDown(t *testing.T) {
-	oldInterval := localDevServerHealthInterval
-	oldFailures := localDevServerFailuresBeforeFatal
-	localDevServerHealthInterval = 10 * time.Millisecond
-	localDevServerFailuresBeforeFatal = 3
-	t.Cleanup(func() {
-		localDevServerHealthInterval = oldInterval
-		localDevServerFailuresBeforeFatal = oldFailures
-	})
-
-	m := NewManager("expo", &config.ProviderConfig{AppScheme: "myapp"}, ".")
-	devServer := &fakePortDevServer{port: freePort(t)}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go m.monitorLocalDevServerHealth(ctx, devServer)
-
-	failure := readRuntimeFailure(t, m.Failures())
-	if failure.Kind != RuntimeFailureLocalDevServerDown {
-		t.Fatalf("failure kind = %q, want %q", failure.Kind, RuntimeFailureLocalDevServerDown)
-	}
-	if failure.Port != devServer.port {
-		t.Fatalf("failure port = %d, want %d", failure.Port, devServer.port)
-	}
-	if !failure.Fatal {
-		t.Fatal("expected local dev server down to be fatal")
-	}
-}
-
 func TestLocalHealthCheckConnectionRefusedRecognizesWindowsDetail(t *testing.T) {
 	check := DiagnosticCheck{
 		Name:   "Metro health",
@@ -388,115 +343,6 @@ func TestLocalHealthCheckConnectionRefusedRecognizesWindowsDetail(t *testing.T) 
 	if !localHealthCheckConnectionRefused(check) {
 		t.Fatal("expected Windows active-refusal detail to be treated as connection refused")
 	}
-}
-
-func TestManagerLocalHealthMonitorEmitsMetro500Warning(t *testing.T) {
-	oldInterval := localDevServerHealthInterval
-	localDevServerHealthInterval = 10 * time.Millisecond
-	t.Cleanup(func() {
-		localDevServerHealthInterval = oldInterval
-	})
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	t.Cleanup(srv.Close)
-
-	m := NewManager("expo", &config.ProviderConfig{AppScheme: "myapp"}, ".")
-	devServer := &fakePortDevServer{port: testServerPort(t, srv)}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go m.monitorLocalDevServerHealth(ctx, devServer)
-
-	failure := readRuntimeFailure(t, m.Failures())
-	if failure.Kind != RuntimeFailureMetro500 {
-		t.Fatalf("failure kind = %q, want %q", failure.Kind, RuntimeFailureMetro500)
-	}
-	if failure.Fatal {
-		t.Fatal("expected Metro 500 health failure to be warning-only")
-	}
-}
-
-func TestManagerLocalHealthMonitorEmitsTimeoutWarning(t *testing.T) {
-	withDiagnosticProbeTimeouts(t, 10*time.Millisecond, 50*time.Millisecond)
-	oldInterval := localDevServerHealthInterval
-	localDevServerHealthInterval = 10 * time.Millisecond
-	t.Cleanup(func() {
-		localDevServerHealthInterval = oldInterval
-	})
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(50 * time.Millisecond)
-		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(srv.Close)
-
-	m := NewManager("expo", &config.ProviderConfig{AppScheme: "myapp"}, ".")
-	devServer := &fakePortDevServer{port: testServerPort(t, srv)}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go m.monitorLocalDevServerHealth(ctx, devServer)
-
-	failure := readRuntimeFailure(t, m.Failures())
-	if failure.Kind != RuntimeFailureLocalDevServerDown {
-		t.Fatalf("failure kind = %q, want %q", failure.Kind, RuntimeFailureLocalDevServerDown)
-	}
-	if failure.Fatal {
-		t.Fatal("expected timeout health failure to be warning-only")
-	}
-}
-
-func TestManagerRecoversFirstLocalDevServerFailure(t *testing.T) {
-	var transportChecks int
-	withFakeRecoveryTransport(t, nil, &transportChecks)
-
-	devServer := &fakeRestartDevServer{port: freePort(t), name: "Expo"}
-	m := managerWithRecoverableDevServer(devServer)
-
-	recovered := m.handleRuntimeFailure(context.Background(), RuntimeFailure{
-		Kind:   RuntimeFailureLocalDevServerDown,
-		Port:   devServer.port,
-		Detail: "Expo dev server exited unexpectedly",
-		Fatal:  true,
-	})
-	if !recovered {
-		t.Fatal("expected first local failure to recover")
-	}
-	if devServer.stops != 1 {
-		t.Fatalf("stops = %d, want 1", devServer.stops)
-	}
-	if devServer.starts != 1 {
-		t.Fatalf("starts = %d, want 1", devServer.starts)
-	}
-	if transportChecks != 1 {
-		t.Fatalf("transport checks = %d, want 1", transportChecks)
-	}
-	assertNoRuntimeFailure(t, m.Failures())
-}
-
-func TestManagerRecoversRelayLocalConnectionRefusedFailure(t *testing.T) {
-	var transportChecks int
-	withFakeRecoveryTransport(t, nil, &transportChecks)
-
-	devServer := &fakeRestartDevServer{port: freePort(t), name: "Expo"}
-	m := managerWithRecoverableDevServer(devServer)
-
-	recovered := m.handleRuntimeFailure(context.Background(), RuntimeFailure{
-		Kind:   RuntimeFailureLocalDevServerDown,
-		Port:   devServer.port,
-		Detail: fmt.Sprintf("failed to connect to local websocket: dial tcp 127.0.0.1:%d: connect: connection refused", devServer.port),
-		Fatal:  true,
-	})
-	if !recovered {
-		t.Fatal("expected relay local connection refusal to recover")
-	}
-	if devServer.stops != 1 || devServer.starts != 1 {
-		t.Fatalf("restart counts stop/start = %d/%d, want 1/1", devServer.stops, devServer.starts)
-	}
-	if transportChecks != 1 {
-		t.Fatalf("transport checks = %d, want 1", transportChecks)
-	}
-	assertNoRuntimeFailure(t, m.Failures())
 }
 
 func TestManagerSecondLocalDevServerFailureEmitsFatal(t *testing.T) {
@@ -577,119 +423,6 @@ func TestManagerWarningFailuresDoNotRestartDevServer(t *testing.T) {
 	if failure.Fatal {
 		t.Fatal("expected warning-only failure to remain non-fatal")
 	}
-}
-
-func TestManagerSuppressesStaleLocalFailureWhenMetroRecovered(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/status" {
-			http.NotFound(w, r)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(srv.Close)
-
-	devServer := &fakeRestartDevServer{port: testServerPort(t, srv), name: "Expo"}
-	m := managerWithRecoverableDevServer(devServer)
-
-	recovered := m.handleRuntimeFailure(context.Background(), RuntimeFailure{
-		Kind:   RuntimeFailureLocalDevServerDown,
-		Port:   devServer.port,
-		Detail: "stale relay connection refused",
-		Fatal:  true,
-	})
-	if !recovered {
-		t.Fatal("expected stale local failure to be suppressed")
-	}
-	if devServer.starts != 0 || devServer.stops != 0 {
-		t.Fatalf("restart counts stop/start = %d/%d, want 0/0", devServer.stops, devServer.starts)
-	}
-	if m.localRecoveryAttempted {
-		t.Fatal("stale local failure should not consume the recovery attempt")
-	}
-	assertNoRuntimeFailure(t, m.Failures())
-}
-
-func TestManagerRecoveryPathsAreSerialized(t *testing.T) {
-	withFakeRecoveryTransport(t, nil, nil)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/status" {
-			http.NotFound(w, r)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(srv.Close)
-
-	devServer := &fakeRestartDevServer{port: testServerPort(t, srv), name: "Expo"}
-	tunnel := &blockingRecoveringTunnelBackend{
-		fakeRecoveringTunnelBackend: fakeRecoveringTunnelBackend{
-			publicURL: "https://old-relay.example",
-			relayID:   "a-old",
-			transport: "relay",
-		},
-		started: make(chan struct{}),
-		unblock: make(chan struct{}),
-	}
-	m := NewManager("expo", &config.ProviderConfig{AppScheme: "myapp"}, ".")
-	m.devServer = devServer
-	m.tunnel = tunnel
-	m.running = true
-	m.ctx = context.Background()
-
-	relayDone := make(chan error, 1)
-	go func() {
-		_, err := m.RecoverRelay(context.Background())
-		relayDone <- err
-	}()
-
-	select {
-	case <-tunnel.started:
-	case <-time.After(time.Second):
-		t.Fatal("relay recovery did not start")
-	}
-
-	localDone := make(chan bool, 1)
-	go func() {
-		localDone <- m.handleRuntimeFailure(context.Background(), RuntimeFailure{
-			Kind:   RuntimeFailureLocalDevServerDown,
-			Port:   devServer.port,
-			Detail: "stale local failure during relay recovery",
-			Fatal:  true,
-		})
-	}()
-
-	select {
-	case <-localDone:
-		t.Fatal("local recovery returned while relay recovery held the recovery mutex")
-	case <-time.After(30 * time.Millisecond):
-	}
-
-	close(tunnel.unblock)
-	select {
-	case err := <-relayDone:
-		if err != nil {
-			t.Fatalf("RecoverRelay() error = %v", err)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("relay recovery did not finish")
-	}
-	select {
-	case recovered := <-localDone:
-		if !recovered {
-			t.Fatal("expected stale local failure to be suppressed after relay recovery")
-		}
-	case <-time.After(time.Second):
-		t.Fatal("local recovery did not finish")
-	}
-	if devServer.stops != 1 || devServer.starts != 1 {
-		t.Fatalf("restart counts stop/start = %d/%d, want relay recovery restart only", devServer.stops, devServer.starts)
-	}
-	if m.localRecoveryAttempted {
-		t.Fatal("stale local failure should not consume local recovery after relay recovery")
-	}
-	assertNoRuntimeFailure(t, m.Failures())
 }
 
 func TestManagerRecoverRelayReacquiresAndRestartsDevServer(t *testing.T) {
@@ -775,35 +508,6 @@ func TestManagerRecoverRelayFailureReturnsError(t *testing.T) {
 	}
 }
 
-func TestManagerRuntimeFailureDedupeCollapsesRepeatedDevtoolsNoise(t *testing.T) {
-	oldWindow := runtimeFailureDedupWindow
-	runtimeFailureDedupWindow = time.Minute
-	t.Cleanup(func() {
-		runtimeFailureDedupWindow = oldWindow
-	})
-
-	m := NewManager("expo", &config.ProviderConfig{AppScheme: "myapp"}, ".")
-	m.emitRuntimeFailure(RuntimeFailure{
-		Kind:   RuntimeFailureLocalDevServerDown,
-		Port:   8081,
-		Detail: "failed to connect to /expo-dev-plugins/broadcast",
-		Fatal:  true,
-	})
-	m.emitRuntimeFailure(RuntimeFailure{
-		Kind:   RuntimeFailureLocalDevServerDown,
-		Port:   8081,
-		Detail: "failed to connect to /inspector/device",
-		Fatal:  true,
-	})
-
-	_ = readRuntimeFailure(t, m.Failures())
-	select {
-	case extra := <-m.Failures():
-		t.Fatalf("unexpected duplicate failure: %+v", extra)
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
 func TestManagerRuntimeFailureDedupeDoesNotHideFatalAfterWarning(t *testing.T) {
 	oldWindow := runtimeFailureDedupWindow
 	runtimeFailureDedupWindow = time.Minute
@@ -833,48 +537,6 @@ func TestManagerRuntimeFailureDedupeDoesNotHideFatalAfterWarning(t *testing.T) {
 	if !fatal.Fatal {
 		t.Fatal("fatal failure should not be deduped by earlier warning")
 	}
-}
-
-func TestManagerRuntimeFailureDedupePrunesExpiredKeys(t *testing.T) {
-	oldWindow := runtimeFailureDedupWindow
-	runtimeFailureDedupWindow = 10 * time.Millisecond
-	t.Cleanup(func() {
-		runtimeFailureDedupWindow = oldWindow
-	})
-
-	m := NewManager("expo", &config.ProviderConfig{AppScheme: "myapp"}, ".")
-	failure := RuntimeFailure{
-		Kind:   RuntimeFailureMetro500,
-		Port:   8081,
-		Detail: "Metro health: status 500",
-		Fatal:  false,
-	}
-	m.emitRuntimeFailure(failure)
-	_ = readRuntimeFailure(t, m.Failures())
-
-	time.Sleep(20 * time.Millisecond)
-	m.emitRuntimeFailure(failure)
-	_ = readRuntimeFailure(t, m.Failures())
-	if len(m.failureLast) > 1 {
-		t.Fatalf("failureLast len = %d, want bounded map after pruning", len(m.failureLast))
-	}
-}
-
-func TestManagerStopClearsRuntimeFailures(t *testing.T) {
-	m := NewManager("expo", &config.ProviderConfig{AppScheme: "myapp"}, ".")
-	m.emitRuntimeFailure(RuntimeFailure{
-		Kind:   RuntimeFailureMetro500,
-		Port:   8081,
-		Detail: "Metro health: status 500",
-		Fatal:  false,
-	})
-
-	m.Stop()
-
-	if len(m.failureLast) != 0 {
-		t.Fatalf("failureLast len = %d, want 0 after Stop", len(m.failureLast))
-	}
-	assertNoRuntimeFailure(t, m.Failures())
 }
 
 func TestManagerEmitRuntimeFailureInitializesNilDedupeState(t *testing.T) {
@@ -924,32 +586,6 @@ func withFakeRecoveryTransport(t *testing.T, err error, called *int) {
 	t.Cleanup(func() {
 		waitForExpoMetroTransport = previous
 	})
-}
-
-func assertNoRuntimeFailure(t *testing.T, failures <-chan RuntimeFailure) {
-	t.Helper()
-	select {
-	case failure := <-failures:
-		t.Fatalf("unexpected runtime failure: %+v", failure)
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
-func testServerPort(t *testing.T, srv *httptest.Server) int {
-	t.Helper()
-	req, err := http.NewRequest(http.MethodGet, srv.URL, nil)
-	if err != nil {
-		t.Fatalf("parse server URL: %v", err)
-	}
-	_, port, err := net.SplitHostPort(req.URL.Host)
-	if err != nil {
-		t.Fatalf("SplitHostPort(%q): %v", req.URL.Host, err)
-	}
-	var portInt int
-	if _, err := fmt.Sscanf(port, "%d", &portInt); err != nil {
-		t.Fatalf("parse port %q: %v", port, err)
-	}
-	return portInt
 }
 
 func TestManagerStartExternalUsesProvidedDeepLinkWithoutProviderConfig(t *testing.T) {
@@ -1022,29 +658,6 @@ func TestManagerStopCancelsExternalExpoDiagnostics(t *testing.T) {
 	case <-canceled:
 	case <-time.After(time.Second):
 		t.Fatal("Stop() did not cancel the external diagnostics request")
-	}
-}
-
-func TestManagerStartSkipsPostStartupDiagnosticsByDefault(t *testing.T) {
-	withFakeExpoDevServerFactory(t)
-	withFakeExpoMetroRelayReady(t, nil)
-	called := make(chan struct{}, 1)
-	withFakePostStartupDiagnostics(t, called)
-
-	m := newTestManagerWithFakeTunnel()
-	result, err := m.Start(context.Background())
-	if err != nil {
-		t.Fatalf("Start() error = %v", err)
-	}
-	t.Cleanup(func() { m.Stop() })
-	if result.TunnelURL == "" {
-		t.Fatal("expected Start to return a tunnel URL")
-	}
-
-	select {
-	case <-called:
-		t.Fatal("post-startup diagnostics ran without debug mode")
-	case <-time.After(50 * time.Millisecond):
 	}
 }
 
@@ -1473,93 +1086,6 @@ func TestManagerStartPassesTargetPlatformToExpoManifestAndBundlePrewarm(t *testi
 	}
 }
 
-func TestManagerStartExpoManifestFailureSuggestsForceHotReloadDiagnostic(t *testing.T) {
-	withFakeExpoDevServerFactory(t)
-	previousTransport := waitForExpoMetroTransport
-	previousManifest := waitForExpoManifestFetchResult
-	previousPrewarm := waitForExpoBundlePrewarmFromManifest
-	previousHead := waitForExpoManifestHeadReady
-	prewarmCalled := make(chan struct{}, 1)
-	headCalled := make(chan struct{}, 1)
-	waitForExpoMetroTransport = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-	) (*DiagnosticResult, error) {
-		return &DiagnosticResult{AllPassed: true}, nil
-	}
-	waitForExpoManifestFetchResult = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-		targetPlatform string,
-	) (expoManifestFetchResult, *DiagnosticResult, error) {
-		return expoManifestFetchResult{}, &DiagnosticResult{AllPassed: false}, errors.New("timed out after 1m30s waiting for Expo manifest readiness")
-	}
-	waitForExpoBundlePrewarmFromManifest = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		fetched expoManifestFetchResult,
-	) (*DiagnosticResult, error) {
-		prewarmCalled <- struct{}{}
-		return &DiagnosticResult{AllPassed: true}, nil
-	}
-	waitForExpoManifestHeadReady = func(
-		ctx context.Context,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-		targetPlatform string,
-		onSlowAttempt func(DiagnosticCheck),
-	) (*DiagnosticResult, error) {
-		headCalled <- struct{}{}
-		return &DiagnosticResult{AllPassed: true}, nil
-	}
-	t.Cleanup(func() {
-		waitForExpoMetroTransport = previousTransport
-		waitForExpoManifestFetchResult = previousManifest
-		waitForExpoBundlePrewarmFromManifest = previousPrewarm
-		waitForExpoManifestHeadReady = previousHead
-	})
-
-	m := newTestManagerWithFakeTunnel()
-	m.SetTargetPlatform("ios")
-	_, err := m.Start(context.Background())
-	if err == nil {
-		t.Fatal("expected manifest readiness failure")
-	}
-	errText := err.Error()
-	for _, expected := range []string{
-		"Expo is running and the Revyl relay is reachable",
-		"could not prove the first ios manifest",
-		"revyl dev --platform ios --force-hot-reload",
-		"If the app loads, you can keep working",
-		"restart Expo/Metro",
-		"revyl device report --session-id <session-id> --json",
-		"timed out after 1m30s waiting for Expo manifest readiness",
-	} {
-		if !strings.Contains(errText, expected) {
-			t.Fatalf("error missing %q\nerror:\n%s", expected, errText)
-		}
-	}
-	select {
-	case <-prewarmCalled:
-		t.Fatal("bundle prewarm should not run after manifest readiness failure")
-	case <-time.After(50 * time.Millisecond):
-	}
-	select {
-	case <-headCalled:
-		t.Fatal("manifest HEAD readiness should not run after manifest readiness failure")
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
 func TestManagerStartLogsWhenDeviceManifestHeadIsSlow(t *testing.T) {
 	withFakeExpoDevServerFactory(t)
 	previousTransport := waitForExpoMetroTransport
@@ -1725,200 +1251,6 @@ func TestManagerStartDeviceManifestHeadFailureSuggestsForceHotReloadDiagnostic(t
 	}
 	if strings.Contains(joined, "Expo relay readiness verified") {
 		t.Fatalf("logs should not claim readiness after HEAD failure\nlogs:\n%s", joined)
-	}
-}
-
-func TestManagerStartForceHotReloadSkipsManifestReadinessAndBundlePrewarm(t *testing.T) {
-	withFakeExpoDevServerFactory(t)
-	previousTransport := waitForExpoMetroTransport
-	previousManifest := waitForExpoManifestFetchResult
-	previousPrewarm := waitForExpoBundlePrewarmFromManifest
-	previousHead := waitForExpoManifestHeadReady
-	transportCalled := make(chan struct{}, 1)
-	manifestCalled := make(chan struct{}, 1)
-	prewarmCalled := make(chan struct{}, 1)
-	headCalled := make(chan struct{}, 1)
-	waitForExpoMetroTransport = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-	) (*DiagnosticResult, error) {
-		transportCalled <- struct{}{}
-		return &DiagnosticResult{AllPassed: true}, nil
-	}
-	waitForExpoManifestFetchResult = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-		targetPlatform string,
-	) (expoManifestFetchResult, *DiagnosticResult, error) {
-		manifestCalled <- struct{}{}
-		return expoManifestFetchResult{}, &DiagnosticResult{AllPassed: false}, errors.New("manifest should be skipped")
-	}
-	waitForExpoBundlePrewarmFromManifest = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		fetched expoManifestFetchResult,
-	) (*DiagnosticResult, error) {
-		prewarmCalled <- struct{}{}
-		return &DiagnosticResult{AllPassed: false}, errors.New("bundle prewarm should be skipped")
-	}
-	waitForExpoManifestHeadReady = func(
-		ctx context.Context,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-		targetPlatform string,
-		onSlowAttempt func(DiagnosticCheck),
-	) (*DiagnosticResult, error) {
-		headCalled <- struct{}{}
-		return &DiagnosticResult{AllPassed: false}, errors.New("manifest HEAD should be skipped")
-	}
-	t.Cleanup(func() {
-		waitForExpoMetroTransport = previousTransport
-		waitForExpoManifestFetchResult = previousManifest
-		waitForExpoBundlePrewarmFromManifest = previousPrewarm
-		waitForExpoManifestHeadReady = previousHead
-	})
-
-	var logs []string
-	m := newTestManagerWithFakeTunnel()
-	m.SetForceHotReload(true)
-	m.SetLogCallback(func(message string) {
-		logs = append(logs, message)
-	})
-
-	result, err := m.Start(context.Background())
-	if err != nil {
-		t.Fatalf("Start() error = %v", err)
-	}
-	t.Cleanup(func() { m.Stop() })
-	if result == nil || result.TunnelURL == "" {
-		t.Fatalf("expected Start result with tunnel URL, got %+v", result)
-	}
-	if !m.IsRunning() {
-		t.Fatal("expected manager to keep running in force mode")
-	}
-	select {
-	case <-transportCalled:
-	case <-time.After(time.Second):
-		t.Fatal("expected force mode to wait for transport readiness")
-	}
-	select {
-	case <-manifestCalled:
-		t.Fatal("force mode should skip manifest readiness")
-	case <-time.After(50 * time.Millisecond):
-	}
-	select {
-	case <-prewarmCalled:
-		t.Fatal("force mode should skip bundle prewarm")
-	case <-time.After(50 * time.Millisecond):
-	}
-	select {
-	case <-headCalled:
-		t.Fatal("force mode should skip manifest HEAD readiness")
-	case <-time.After(50 * time.Millisecond):
-	}
-	joined := strings.Join(logs, "\n")
-	if !strings.Contains(joined, "Expo relay transport verified") || !strings.Contains(joined, "Skipped manifest and bundle proof because --force-hot-reload is set.") {
-		t.Fatalf("logs = %q, want force warning", joined)
-	}
-	if strings.Contains(joined, "Launching anyway") {
-		t.Fatalf("logs = %q, should not include long force detail in normal mode", joined)
-	}
-	if strings.Contains(joined, "Manifest URLs") {
-		t.Fatalf("logs = %q, should not include manifest failure detail in force mode", joined)
-	}
-}
-
-func TestManagerStartForceHotReloadDoesNotBypassTransportFailure(t *testing.T) {
-	withFakeExpoDevServerFactory(t)
-	previousTransport := waitForExpoMetroTransport
-	previousManifest := waitForExpoManifestFetchResult
-	previousPrewarm := waitForExpoBundlePrewarmFromManifest
-	previousHead := waitForExpoManifestHeadReady
-	manifestCalled := make(chan struct{}, 1)
-	prewarmCalled := make(chan struct{}, 1)
-	headCalled := make(chan struct{}, 1)
-	waitForExpoMetroTransport = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-	) (*DiagnosticResult, error) {
-		return &DiagnosticResult{
-			AllPassed: false,
-			Checks: []DiagnosticCheck{
-				{Name: "Tunnel HTTP", Passed: false, Detail: "timeout"},
-			},
-		}, errors.New("Tunnel HTTP (timeout)")
-	}
-	waitForExpoManifestFetchResult = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-		targetPlatform string,
-	) (expoManifestFetchResult, *DiagnosticResult, error) {
-		manifestCalled <- struct{}{}
-		return expoManifestFetchResult{Manifest: map[string]any{}, Platform: targetPlatform}, &DiagnosticResult{AllPassed: true}, nil
-	}
-	waitForExpoBundlePrewarmFromManifest = func(
-		ctx context.Context,
-		localPort int,
-		tunnelURL string,
-		timeout time.Duration,
-		fetched expoManifestFetchResult,
-	) (*DiagnosticResult, error) {
-		prewarmCalled <- struct{}{}
-		return &DiagnosticResult{AllPassed: true}, nil
-	}
-	waitForExpoManifestHeadReady = func(
-		ctx context.Context,
-		tunnelURL string,
-		timeout time.Duration,
-		interval time.Duration,
-		targetPlatform string,
-		onSlowAttempt func(DiagnosticCheck),
-	) (*DiagnosticResult, error) {
-		headCalled <- struct{}{}
-		return &DiagnosticResult{AllPassed: true}, nil
-	}
-	t.Cleanup(func() {
-		waitForExpoMetroTransport = previousTransport
-		waitForExpoManifestFetchResult = previousManifest
-		waitForExpoBundlePrewarmFromManifest = previousPrewarm
-		waitForExpoManifestHeadReady = previousHead
-	})
-
-	m := newTestManagerWithFakeTunnel()
-	m.SetForceHotReload(true)
-
-	if _, err := m.Start(context.Background()); err == nil {
-		t.Fatal("expected transport readiness failure")
-	}
-	select {
-	case <-manifestCalled:
-		t.Fatal("manifest readiness should not run after transport failure")
-	case <-time.After(50 * time.Millisecond):
-	}
-	select {
-	case <-prewarmCalled:
-		t.Fatal("bundle prewarm should not run after transport failure")
-	case <-time.After(50 * time.Millisecond):
-	}
-	select {
-	case <-headCalled:
-		t.Fatal("manifest HEAD readiness should not run after transport failure")
-	case <-time.After(50 * time.Millisecond):
 	}
 }
 

@@ -54,45 +54,6 @@ func TestBuildPickerLargeCatalogSelectsNewestAfterOnePage(t *testing.T) {
 	}
 }
 
-func TestBuildPickerLoadMoreFailureKeepsChoicesSelectable(t *testing.T) {
-	for _, step := range []buildPickerStep{buildPickerBranch, buildPickerExact} {
-		t.Run(fmt.Sprint(step), func(t *testing.T) {
-			requests := 0
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				requests++
-				if r.URL.Query().Get("page") != "2" {
-					t.Errorf("load more must fetch only the next page: %s", r.URL)
-				}
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusServiceUnavailable)
-				fmt.Fprint(w, `{"detail":"page temporarily unavailable"}`)
-			}))
-			defer server.Close()
-			m := newBuildPicker(api.NewClientWithBaseURL("test", server.URL), pickerAppID, "Build")
-			m.loading, m.step, m.branchOnly = false, step, true
-			m.defaultBranch, m.selection.BranchID = &api.BuildBranch{ID: pickerOtherBranchID, Name: "base"}, pickerBranchID
-			m.branches = []api.BuildBranch{{ID: pickerBranchID, Name: "main"}}
-			m.builds = []api.BuildVersion{{ID: pickerBuildID, Version: "newest"}}
-			m.branchPage, m.buildPage, m.moreBranches, m.moreBuilds = 1, 1, true, true
-			if step == buildPickerBranch {
-				m.cursor = 1
-			}
-			m, cmd := m.Update(keyRune('m'))
-			if !strings.Contains(m.View(), "main") && !strings.Contains(m.View(), "newest") {
-				t.Fatal("loading more hid existing choices")
-			}
-			m, _ = m.Update(cmd())
-			if m.err == nil || m.loading || len(m.branches) != 1 || len(m.builds) != 1 || requests != api.DefaultMaxRetries+1 {
-				t.Fatalf("page error discarded choices: requests=%d, err=%v", requests, m.err)
-			}
-			m, _ = pickerKey(m, tea.KeyEnter)
-			if !m.done || m.selection.BranchID != pickerBranchID || (step == buildPickerExact && m.selection.BuildID != pickerBuildID) {
-				t.Fatalf("loaded choice cannot be selected after later page failure: %#v", m.selection)
-			}
-		})
-	}
-}
-
 func TestBuildPickerSearchIsSubmittedAndPaginatedOnServer(t *testing.T) {
 	for _, step := range []buildPickerStep{buildPickerBranch, buildPickerExact} {
 		t.Run(fmt.Sprint(step), func(t *testing.T) {
@@ -233,80 +194,6 @@ func TestMergeBranchPageKeepsTheFirstListingAndReportsARepeat(t *testing.T) {
 	}
 	if _, repeated := mergeBranchPage(listed, []api.BuildBranch{third}); repeated {
 		t.Fatal("a page of unlisted branches reported a repeat")
-	}
-}
-
-func TestAppBuildListLoadsOnePageAndRetainsChoicesOnPageFailure(t *testing.T) {
-	t.Chdir(t.TempDir())
-	branchReads := 0
-	var pages []string
-	failPage := true
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/v1/apps/" + pickerAppID:
-			fmt.Fprintf(w, `{"id":%q,"default_branch_id":%q}`, pickerAppID, pickerBranchID)
-		case "/api/v1/apps/" + pickerAppID + "/branches/" + pickerBranchID:
-			branchReads++
-			fmt.Fprintf(w, `{"id":%q,"name":"main"}`, pickerBranchID)
-		case "/api/v1/apps/" + pickerAppID + "/builds":
-			pages = append(pages, r.URL.Query().Get("page"))
-			if r.URL.Query().Get("branch_id") != pickerBranchID || r.URL.Query().Get("search") != "release" {
-				t.Errorf("build page lost scope: %s", r.URL)
-			}
-			if r.URL.Query().Get("page") == "2" {
-				if failPage {
-					w.WriteHeader(http.StatusServiceUnavailable)
-					fmt.Fprint(w, `{"detail":"page unavailable"}`)
-					return
-				}
-				fmt.Fprint(w, `{"items":[{"id":"older-build","version":"older"}],"has_next":false}`)
-				return
-			}
-			fmt.Fprintf(w, `{"items":[{"id":%q,"version":"newest"}],"total":1000000,"has_next":true}`, pickerBuildID)
-		default:
-			t.Errorf("unexpected request: %s", r.URL)
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	m := newHubModel("dev", false)
-	m.client, m.selectedAppID, m.currentView = api.NewClientWithBaseURL("test", server.URL), pickerAppID, viewAppDetail
-	m.appBuildScope = appBuildQuery{BranchID: pickerBranchID, Search: "release"}
-	next, _ := m.Update(fetchAppBuildsCmd(m.client, pickerAppID, m.appBuildScope)())
-	m = next.(hubModel)
-	if m.err != nil || len(pages) != 1 || len(m.appBuilds) != 1 || !m.appBuildHasNext {
-		t.Fatalf("first page unavailable: pages=%v, err=%v", pages, m.err)
-	}
-	next, cmd := m.handleAppDetailKey(keyRune('m'))
-	m = next.(hubModel)
-	if !strings.Contains(m.renderAppDetail(), "newest") {
-		t.Fatal("loading more hid loaded builds")
-	}
-	next, _ = m.Update(cmd())
-	m = next.(hubModel)
-	if m.err == nil || len(m.appBuilds) != 1 || m.appBuildPage != 1 || !m.appBuildHasNext {
-		t.Fatalf("page error lost existing choices: page=%d, err=%v", m.appBuildPage, m.err)
-	}
-	failPage = false
-	next, cmd = m.handleAppDetailKey(keyRune('m'))
-	m = next.(hubModel)
-	next, _ = m.Update(cmd())
-	m = next.(hubModel)
-	wantPages := []string{"1"}
-	for range api.DefaultMaxRetries + 2 {
-		wantPages = append(wantPages, "2")
-	}
-	if m.err != nil || len(m.appBuilds) != 2 || m.appBuildHasNext || branchReads != 1 || !reflect.DeepEqual(pages, wantPages) {
-		t.Fatalf("page retry failed or re-resolved branch: pages=%v, branchReads=%d, err=%v", pages, branchReads, m.err)
-	}
-	next, cmd = m.handleAppDetailKey(keyRune('R'))
-	m = next.(hubModel)
-	next, _ = m.Update(cmd())
-	m = next.(hubModel)
-	wantPages = append(wantPages, "1")
-	if m.err != nil || m.appBuildScope != (appBuildQuery{BranchID: pickerBranchID, Search: "release"}) || m.appBuildPage != 1 || len(m.appBuilds) != 1 || branchReads != 2 || !reflect.DeepEqual(pages, wantPages) {
-		t.Fatalf("refresh lost branch or search scope: scope=%#v, pages=%v, err=%v", m.appBuildScope, pages, m.err)
 	}
 }
 

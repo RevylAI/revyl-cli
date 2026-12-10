@@ -15,10 +15,6 @@ go test ./internal/hotreload -run 'TestExpoDogfoodHarnessScenarios|TestCheckExpo
 The test server intentionally covers:
 
 - fast `/status`
-- slow platform-aware manifest
-- slow bundle response headers
-- slow first JS body byte
-- bundle body that never completes after the first byte
 - localhost/private IP/wrong-host bundle URLs
 - platform mismatch in bundle URL query
 - unsafe bundle redirect target

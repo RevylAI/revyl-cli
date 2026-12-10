@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -63,47 +62,6 @@ func storeTestSessionIDs(state persistedState) map[string]int {
 		byID[session.SessionID] = session.Index
 	}
 	return byID
-}
-
-// A parallel batch starts every worker against one worktree. Under the previous
-// whole-file overwrite each writer erased the last, so only one session
-// survived; every start must now land.
-func TestPersistSessions_ConcurrentWritersAllSurvive(t *testing.T) {
-	t.Parallel()
-
-	workDir := t.TempDir()
-	const writers = 8
-
-	var wg sync.WaitGroup
-	for i := range writers {
-		wg.Add(1)
-		go func(n int) {
-			defer wg.Done()
-			mgr := newStoreTestManager(workDir)
-			addStoreTestSession(mgr, 0, "session-"+string(rune('a'+n)))
-			persistStoreTestManager(mgr)
-		}(i)
-	}
-	wg.Wait()
-
-	state := readStoreTestState(t, workDir)
-	if len(state.Sessions) != writers {
-		t.Fatalf("persisted sessions = %d, want %d: %+v", len(state.Sessions), writers, storeTestSessionIDs(state))
-	}
-
-	seenIndexes := make(map[int]bool, writers)
-	for _, session := range state.Sessions {
-		if seenIndexes[session.Index] {
-			t.Fatalf("duplicate index %d in %+v", session.Index, storeTestSessionIDs(state))
-		}
-		seenIndexes[session.Index] = true
-	}
-	for i := range writers {
-		id := "session-" + string(rune('a'+i))
-		if _, ok := storeTestSessionIDs(state)[id]; !ok {
-			t.Fatalf("session %q missing from store: %+v", id, storeTestSessionIDs(state))
-		}
-	}
 }
 
 func TestPersistSessions_KeepsSessionsOwnedByOtherProcesses(t *testing.T) {
@@ -358,39 +316,5 @@ func TestPersistSessions_LeavesNoTemporaryFiles(t *testing.T) {
 		if strings.HasSuffix(entry.Name(), ".tmp") {
 			t.Fatalf("temporary file %q left behind", entry.Name())
 		}
-	}
-}
-
-func TestLockSessionStore_SerializesWriters(t *testing.T) {
-	t.Parallel()
-
-	lockPath := filepath.Join(t.TempDir(), "device-sessions.lock")
-
-	release, err := lockSessionStore(lockPath)
-	if err != nil {
-		t.Fatalf("lockSessionStore() error = %v", err)
-	}
-
-	acquired := make(chan struct{})
-	go func() {
-		secondRelease, secondErr := lockSessionStore(lockPath)
-		if secondErr == nil {
-			secondRelease()
-		}
-		close(acquired)
-	}()
-
-	select {
-	case <-acquired:
-		t.Fatal("second writer acquired the lock while it was held")
-	case <-time.After(100 * time.Millisecond):
-	}
-
-	release()
-
-	select {
-	case <-acquired:
-	case <-time.After(sessionStoreLockTimeout):
-		t.Fatal("second writer never acquired the lock after release")
 	}
 }

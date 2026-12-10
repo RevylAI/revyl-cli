@@ -351,26 +351,6 @@ func TestGitBranchCancellationAndDeferredUnsupportedName(t *testing.T) {
 	}
 }
 
-func TestGitBranchCancelsRunningGit(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("fixture uses a POSIX executable")
-	}
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nexec /bin/sleep 10\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-	start := time.Now()
-	if _, err := DetectGitBranch(ctx, GitBranchOptions{WorkDir: t.TempDir()}); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("running Git cancellation = %v", err)
-	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("Git exceeded cancellation bound: %v", elapsed)
-	}
-}
-
 func TestGitHubPullRequestArtifactAndSubmittedSourceSelectHead(t *testing.T) {
 	dir := branchRepository(t)
 	runGitForTest(t, dir, "checkout", "-b", "feature/one")

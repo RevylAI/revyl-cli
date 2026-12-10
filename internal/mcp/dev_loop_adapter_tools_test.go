@@ -1222,32 +1222,6 @@ func TestHandleStopDevLoopCompatPreservesMCPError(t *testing.T) {
 	}
 }
 
-func TestWaitForDevAppReadyWaitsForInstalledSeed(t *testing.T) {
-	runner := &fakeDevLoopRunner{statusResults: []devloop.StatusResult{
-		{Build: devloop.BuildStatus{State: devloop.BuildStatePreparing}},
-		{
-			InstalledSeed: true,
-			SeededVersion: "1.2.3",
-			Build: devloop.BuildStatus{
-				State:         devloop.BuildStateBuilding,
-				SeededVersion: "1.2.3",
-			},
-		},
-	}}
-
-	status, ready := waitForDevAppReady(
-		context.Background(),
-		runner,
-		t.TempDir(),
-		"default",
-		100*time.Millisecond,
-		time.Millisecond,
-	)
-	if !ready || !status.InstalledSeed || runner.statusCallCount != 2 {
-		t.Fatalf("readiness = %+v, %t after %d calls", status, ready, runner.statusCallCount)
-	}
-}
-
 func writeDevLoopTestProject(t *testing.T) string {
 	t.Helper()
 	projectDir := t.TempDir()

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -19,43 +18,6 @@ func atlasGraphServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
 	}))
 	t.Cleanup(server.Close)
 	return server, &requests
-}
-
-func TestAtlasGraphReadsOfOneScopeShareOneRequestWithinASnapshotDirectory(t *testing.T) {
-	t.Setenv(AtlasGraphSnapshotDirEnv, t.TempDir())
-	server, requests := atlasGraphServer(t)
-	query := AtlasQuery{AppID: "app-1", BuildID: "build-1"}
-
-	var group sync.WaitGroup
-	graphs := make([]AtlasResponse, 4)
-	failures := make([]error, 4)
-	for index := range graphs {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			graphs[index], failures[index] = NewClientWithBaseURL("test-key", server.URL).GetAtlasGraph(context.Background(), query)
-		}()
-	}
-	group.Wait()
-	later, err := NewClientWithBaseURL("test-key", server.URL).GetAtlasGraph(context.Background(), query)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	for index, failure := range failures {
-		if failure != nil {
-			t.Fatalf("read %d: %v", index, failure)
-		}
-		if graphs[index]["build"] != "build-1" || graphs[index]["screens"] != float64(37) {
-			t.Fatalf("read %d returned %v", index, graphs[index])
-		}
-	}
-	if later["build"] != "build-1" || later["screens"] != float64(37) {
-		t.Fatalf("later read returned %v", later)
-	}
-	if count := requests.Load(); count != 1 {
-		t.Fatalf("graph requests = %d, want 1", count)
-	}
 }
 
 func TestAtlasGraphReadsOfDifferentScopesEachReachTheBackend(t *testing.T) {

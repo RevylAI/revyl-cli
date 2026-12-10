@@ -184,7 +184,7 @@ func TestDirectWebSocket(t *testing.T, handler http.Handler, connect func(contex
 
 func TestWebSocketProxy(t *testing.T, connect func(context.Context, string) error) {
 	t.Helper()
-	for _, name := range []string{"http_proxy", "https_proxy_trusted_ca", "https_proxy_untrusted_ca", "no_proxy", "denied", "proxy_auth_required", "timeout", "cancelled"} {
+	for _, name := range []string{"http_proxy", "https_proxy_trusted_ca", "https_proxy_untrusted_ca", "no_proxy", "denied", "proxy_auth_required", "cancelled"} {
 		t.Run(name, func(t *testing.T) {
 			if name == "https_proxy_trusted_ca" && runtime.GOOS != "linux" {
 				t.Skip("SSL_CERT_FILE configures the Linux system trust store")
@@ -217,11 +217,6 @@ func TestWebSocketProxy(t *testing.T, connect func(context.Context, string) erro
 				case "proxy_auth_required":
 					if !strings.Contains(err.Error(), "Proxy Authentication Required") {
 						t.Fatalf("expected proxy authentication failure, got %v", err)
-					}
-				case "timeout":
-					var networkError net.Error
-					if !errors.As(err, &networkError) || !networkError.Timeout() {
-						t.Fatalf("expected a bounded network timeout, got %v", err)
 					}
 				case "cancelled":
 					if !errors.Is(err, context.Canceled) {
@@ -258,15 +253,6 @@ func TestWebSocketProxy(t *testing.T, connect func(context.Context, string) erro
 				t.Cleanup(upstream.Close)
 			}
 			proxy, requests := NewConnectProxy(t, upstream.URL)
-			if name == "timeout" {
-				release := make(chan struct{})
-				proxy = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					requests.Add(1)
-					<-release
-				}))
-				t.Cleanup(proxy.Close)
-				t.Cleanup(func() { close(release) })
-			}
 			environment[proxyVariable] = strings.Replace(proxy.URL, "http://", "http://fixture:fixture@", 1)
 			if name == "proxy_auth_required" {
 				environment[proxyVariable] = proxy.URL

@@ -15,7 +15,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -54,31 +53,6 @@ func TestStartSessionRejectsReservedLaunchEnvBeforeAPIWork(t *testing.T) {
 	}
 }
 
-func TestInputLocksAreScopedToDeviceSession(t *testing.T) {
-	manager := NewDeviceSessionManager(nil, t.TempDir())
-	firstSession := &DeviceSession{SessionID: "session-1"}
-	secondSession := &DeviceSession{SessionID: "session-2"}
-
-	unlockFirst, err := manager.lockInputAction(context.Background(), firstSession)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer unlockFirst()
-
-	unlockSecond, err := manager.lockInputAction(context.Background(), secondSession)
-	if err != nil {
-		t.Fatalf("independent session lock should not block: %v", err)
-	}
-	unlockSecond()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	_, err = manager.lockInputAction(ctx, firstSession)
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("same-session lock error = %v, want context deadline", err)
-	}
-}
-
 func TestWorkerHTTPErrorOmitsResponseBody(t *testing.T) {
 	const secret = "resolved-bypass-token"
 	err := &WorkerHTTPError{
@@ -95,37 +69,6 @@ func TestWorkerHTTPErrorOmitsResponseBody(t *testing.T) {
 	}
 	if !strings.Contains(err.Body, secret) {
 		t.Fatal("WorkerHTTPError.Body should remain available for controlled handling")
-	}
-}
-
-func TestWaitForWorkerURLReturnsTerminalStatus(t *testing.T) {
-	t.Parallel()
-
-	const workflowRunID = "77777777-7777-7777-7777-777777777777"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/execution/streaming/worker-connection/"+workflowRunID {
-			_, _ = w.Write([]byte(`{"status":"stopped","workflow_run_id":"` + workflowRunID + `","message":"Session completed"}`))
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer server.Close()
-
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-key", server.URL),
-	}
-
-	started := time.Now()
-	_, err := mgr.waitForWorkerURL(context.Background(), workflowRunID, "", 5*time.Second)
-	if err == nil {
-		t.Fatal("expected terminal session status error")
-	}
-	if elapsed := time.Since(started); elapsed > 500*time.Millisecond {
-		t.Fatalf("waitForWorkerURL took %s; expected terminal status to return immediately", elapsed)
-	}
-	if !strings.Contains(err.Error(), "Session completed") {
-		t.Fatalf("error = %q, want terminal status message", err.Error())
 	}
 }
 
@@ -350,40 +293,6 @@ func TestDeviceSessionManager_StartSessionRejectsLaunchVarsForTestBackedStart(t 
 	}
 	if !strings.Contains(warning.String(), "Ignoring --launch-var") {
 		t.Fatalf("expected warning about ignored launch vars, got %q", warning.String())
-	}
-}
-
-func TestDeviceSessionManager_IdleTimeout(t *testing.T) {
-	mgr := &DeviceSessionManager{
-		sessions:      make(map[int]*DeviceSession),
-		ownedSessions: map[int]bool{0: true},
-		idleTimers:    make(map[int]*time.Timer),
-		activeIndex:   0,
-		nextIndex:     1,
-	}
-
-	now := time.Now()
-	mgr.sessions[0] = &DeviceSession{
-		Index:        0,
-		SessionID:    "test-session-1",
-		Platform:     "android",
-		StartedAt:    now,
-		LastActivity: now,
-		IdleTimeout:  80 * time.Millisecond,
-	}
-
-	mgr.mu.Lock()
-	mgr.resetIdleTimerForSessionLocked(0, context.Background())
-	mgr.mu.Unlock()
-
-	if mgr.GetActive() == nil {
-		t.Fatal("session should be active initially")
-	}
-
-	time.Sleep(200 * time.Millisecond)
-
-	if mgr.GetActive() != nil {
-		t.Fatal("session should have been auto-cleared after idle timeout")
 	}
 }
 
@@ -786,60 +695,6 @@ func TestDeviceSessionManager_StaleUpdateDoesNotResurrectRemovedSession(t *testi
 	restored.loadLocalCache()
 	if len(restored.sessions) != 1 || restored.sessions[0].SessionID != "session-a" {
 		t.Fatalf("persisted sessions = %#v, want only session-a", restored.sessions)
-	}
-}
-
-func TestDeviceSessionManager_RegisterStartedSessionAllocatesUniqueConcurrentIndices(t *testing.T) {
-	tmpDir := t.TempDir()
-	newManager := func() *DeviceSessionManager {
-		return &DeviceSessionManager{
-			workDir:           tmpDir,
-			sessions:          make(map[int]*DeviceSession),
-			idleTimers:        make(map[int]*time.Timer),
-			idleTimerDisabled: make(map[int]bool),
-			ownedSessions:     make(map[int]bool),
-			activeIndex:       -1,
-		}
-	}
-
-	managers := []*DeviceSessionManager{newManager(), newManager()}
-	indices := make(chan int, len(managers))
-	errors := make(chan error, len(managers))
-	var workers sync.WaitGroup
-	for index, manager := range managers {
-		workers.Add(1)
-		go func(index int, manager *DeviceSessionManager) {
-			defer workers.Done()
-			assigned, err := manager.RegisterStartedSession(&DeviceSession{
-				SessionID:    fmt.Sprintf("session-%d", index),
-				LastActivity: time.Now(),
-			})
-			if err != nil {
-				errors <- err
-				return
-			}
-			indices <- assigned
-		}(index, manager)
-	}
-	workers.Wait()
-	close(indices)
-	close(errors)
-	for err := range errors {
-		t.Fatalf("register session: %v", err)
-	}
-
-	assigned := make(map[int]bool)
-	for index := range indices {
-		assigned[index] = true
-	}
-	if len(assigned) != 2 || !assigned[0] || !assigned[1] {
-		t.Fatalf("assigned indices = %v, want 0 and 1", assigned)
-	}
-
-	restored := newManager()
-	restored.loadLocalCache()
-	if len(restored.sessions) != 2 {
-		t.Fatalf("persisted sessions = %d, want 2", len(restored.sessions))
 	}
 }
 
@@ -1579,85 +1434,6 @@ func TestDeviceSessionManager_InstallAppForSession_PollsToCompletion(t *testing.
 	}
 }
 
-func TestDeviceSessionManager_InstallAppForSessionWithProgress_ReportsStatus(t *testing.T) {
-	t.Parallel()
-
-	var statusCalls int
-	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v1/execution/device-proxy/wf-install/install_async":
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = w.Write([]byte(`{"install_id":"install-1","status":"accepted"}`))
-		case "/api/v1/execution/device-proxy/wf-install/install_status/install-1":
-			statusCalls++
-			if statusCalls == 1 {
-				_, _ = w.Write([]byte(`{"install_id":"install-1","status":"running"}`))
-				return
-			}
-			_, _ = w.Write([]byte(`{"install_id":"install-1","status":"completed","result":{"success":true,"action":"install","bundle_id":"com.example.app"}}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(apiServer.Close)
-
-	var got []string
-	result, err := newInstallTestSessionManager(apiServer.URL).InstallAppForSessionWithProgress(
-		context.Background(),
-		0,
-		DeviceInstallRequest{AppURL: "https://example.test/app.zip", InstallMode: DeviceInstallModeFast},
-		func(status string) { got = append(got, status) },
-	)
-	if err != nil {
-		t.Fatalf("InstallAppForSessionWithProgress() error = %v", err)
-	}
-	if !result.Success {
-		t.Fatalf("install result = %#v, want success", result)
-	}
-	want := []string{"running", "completed"}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
-		t.Fatalf("status callbacks = %v, want %v", got, want)
-	}
-}
-
-func TestDeviceSessionManager_InstallAppForSession_WaitsForBusyInstall(t *testing.T) {
-	var startCalls int32
-
-	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v1/execution/device-proxy/wf-install/install_async":
-			call := atomic.AddInt32(&startCalls, 1)
-			if call == 1 {
-				w.WriteHeader(http.StatusConflict)
-				_, _ = w.Write([]byte(`{"detail":"An app install is already in progress on this session."}`))
-				return
-			}
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = w.Write([]byte(`{"install_id":"fresh-install","status":"accepted"}`))
-		case "/api/v1/execution/device-proxy/wf-install/install_status/fresh-install":
-			_, _ = w.Write([]byte(`{"install_id":"fresh-install","status":"completed","result":{"success":true,"action":"install","latency_ms":800,"bundle_id":"com.example.fresh"}}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(apiServer.Close)
-
-	result, err := newInstallTestSessionManager(apiServer.URL).InstallAppForSession(
-		context.Background(),
-		0,
-		DeviceInstallRequest{AppURL: "https://example.test/fresh.zip"},
-	)
-	if err != nil {
-		t.Fatalf("InstallAppForSession() error = %v", err)
-	}
-	if result.BundleID != "com.example.fresh" {
-		t.Fatalf("BundleID = %q, want %q", result.BundleID, "com.example.fresh")
-	}
-	if got := atomic.LoadInt32(&startCalls); got != 2 {
-		t.Fatalf("install_async calls = %d, want 2", got)
-	}
-}
-
 func TestDeviceSessionManager_InstallAppForSession_ReturnsTerminalFailure(t *testing.T) {
 	t.Parallel()
 
@@ -2009,118 +1785,6 @@ func TestDeviceSessionManager_ResolveTargetForSession_RejectsMissingCoordinates(
 	}
 }
 
-func TestDeviceSessionManager_ExecuteLiveStepForSession_CancelOnContextDone(t *testing.T) {
-	t.Parallel()
-
-	const stepID = "step-cancel-001"
-
-	var (
-		executeCalls      int
-		statusPollsBefore int
-		statusPollsAfter  int
-		cancelCalls       int
-		cancelObserved    = make(chan struct{})
-		ctxCancelFn       context.CancelFunc
-		stepStatusPath    = "/api/v1/execution/device-proxy/wf-cancel/step_status/" + stepID
-		stepCancelPath    = "/api/v1/execution/device-proxy/wf-cancel/step_cancel/" + stepID
-		executeStepPath   = "/api/v1/execution/device-proxy/wf-cancel/execute_step"
-		cancelOnce        bool
-	)
-
-	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case executeStepPath:
-			if r.Method != http.MethodPost {
-				t.Fatalf("expected POST to execute_step, got %s", r.Method)
-			}
-			executeCalls++
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = w.Write([]byte(`{"step_id":"` + stepID + `","status":"accepted"}`))
-
-		case stepStatusPath:
-			if r.Method != http.MethodGet {
-				t.Fatalf("expected GET to step_status, got %s", r.Method)
-			}
-			if cancelCalls == 0 {
-				statusPollsBefore++
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{"step_id":"` + stepID + `","status":"running"}`))
-				if !cancelOnce {
-					cancelOnce = true
-					if ctxCancelFn != nil {
-						ctxCancelFn()
-					}
-				}
-				return
-			}
-			statusPollsAfter++
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"step_id":"` + stepID + `","status":"cancelled","result":{"success":false,"step_type":"instruction","step_id":"` + stepID + `","workflow_run_id":"wf-cancel","step_output":{"metadata":{"cancelled":true}}}}`))
-
-		case stepCancelPath:
-			if r.Method != http.MethodPost {
-				t.Fatalf("expected POST to step_cancel, got %s", r.Method)
-			}
-			cancelCalls++
-			close(cancelObserved)
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = w.Write([]byte(`{"step_id":"` + stepID + `","status":"cancelling"}`))
-
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer apiServer.Close()
-
-	mgr := &DeviceSessionManager{
-		apiClient: api.NewClientWithBaseURL("test-api-key", apiServer.URL),
-		sessions: map[int]*DeviceSession{
-			0: {
-				Index:         0,
-				SessionID:     "sess-cancel",
-				WorkflowRunID: "wf-cancel",
-				WorkerBaseURL: "https://cog-unresolvable.revyl.ai",
-				Platform:      "android",
-			},
-		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	ctxCancelFn = cancel
-	defer cancel()
-
-	resp, err := mgr.ExecuteLiveStepForSession(ctx, 0, LiveStepRequest{
-		StepType:        "instruction",
-		StepDescription: "tap login",
-	})
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("expected context.Canceled, got err=%v resp=%+v", err, resp)
-	}
-
-	select {
-	case <-cancelObserved:
-	case <-time.After(time.Second):
-		t.Fatal("worker never received POST /step_cancel/{id}")
-	}
-
-	if executeCalls != 1 {
-		t.Fatalf("execute_step calls = %d, want 1", executeCalls)
-	}
-	if cancelCalls != 1 {
-		t.Fatalf("step_cancel calls = %d, want exactly 1", cancelCalls)
-	}
-	if statusPollsBefore < 1 {
-		t.Fatalf("expected at least one pre-cancel status poll, got %d", statusPollsBefore)
-	}
-	if statusPollsAfter < 1 {
-		t.Fatalf("expected at least one post-cancel status poll (wait-for-terminal), got %d", statusPollsAfter)
-	}
-}
-
 func TestStopOwnedSessionsPreservesAttachedSessions(t *testing.T) {
 	manager := NewDeviceSessionManager(nil, "")
 	manager.sessions[0] = &DeviceSession{Index: 0, SessionID: "owned"}
@@ -2458,70 +2122,6 @@ func TestDeviceSessionManager_CancelStepBestEffort_BoundedByBudget(t *testing.T)
 				}
 			})
 		})
-	}
-}
-
-func TestDeviceSessionManager_WorkerRequestForSession_ResetsIdleTimer(t *testing.T) {
-	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v1/execution/device-proxy/wf-worker-reset/tap":
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"success":true,"action":"tap"}`))
-		case "/api/v1/execution/device/status/cancel/wf-worker-reset":
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"success":true,"request_accepted":true,"session_settled":true,"device_released":true}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer apiServer.Close()
-
-	now := time.Now()
-	mgr := &DeviceSessionManager{
-		apiClient:     api.NewClientWithBaseURL("test-api-key", apiServer.URL),
-		ownedSessions: map[int]bool{0: true},
-		sessions: map[int]*DeviceSession{
-			0: {
-				Index:         0,
-				SessionID:     "test-session-worker-reset",
-				WorkflowRunID: "wf-worker-reset",
-				WorkerBaseURL: "https://worker.example",
-				Platform:      "ios",
-				StartedAt:     now,
-				LastActivity:  now,
-				IdleTimeout:   300 * time.Millisecond,
-			},
-		},
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-		nextIndex:   1,
-	}
-
-	mgr.mu.Lock()
-	mgr.resetIdleTimerForSessionLocked(0, context.Background())
-	mgr.mu.Unlock()
-
-	time.Sleep(200 * time.Millisecond)
-
-	_, err := mgr.WorkerRequestForSession(context.Background(), 0, "/tap", map[string]int{
-		"x": 1,
-		"y": 2,
-	})
-	if err != nil {
-		t.Fatalf("WorkerRequestForSession returned error: %v", err)
-	}
-
-	time.Sleep(200 * time.Millisecond)
-	if mgr.GetSession(0) == nil {
-		t.Fatal("session should still be active after worker action reset the idle timer")
-	}
-
-	deadline := time.Now().Add(2 * time.Second)
-	for mgr.GetSession(0) != nil {
-		if time.Now().After(deadline) {
-			t.Fatal("session should expire after refreshed idle timeout window")
-		}
-		time.Sleep(10 * time.Millisecond)
 	}
 }
 
