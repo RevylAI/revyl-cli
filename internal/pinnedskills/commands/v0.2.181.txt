@@ -38,10 +38,10 @@ command atlas map --all-branches --app= --branch= --branch-id= --build= --device
 command atlas area --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --from= --include-variants --json --launch= --launch-stdin --limit= --os= --os-version= --range= --recent-build-limit= --report-id= --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility= --workflow-execution-id=
 command atlas graph --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --flows --from= --include-variants --json --launch= --launch-stdin --limit= --os= --os-version= --range= --recent-build-limit= --report-id= --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility= --with-filters --workflow-execution-id=
 command atlas open --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --include-variants --launch= --launch-stdin --os= --os-version= --range= --report-id= --runtime= --since= --test-id= --workflow-execution-id=
-command atlas screen --all-branches --app= --branch= --branch-id= --build= --details --device= --device-model= --from= --include-variants --json --launch= --launch-stdin --limit= --os= --os-version= --range= --recent-build-limit= --report-id= --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility= --workflow-execution-id=
+command atlas screen --all-branches --app= --branch= --branch-id= --build= --details --details-summary --device= --device-model= --from= --include-variants --json --launch= --launch-stdin --limit= --os= --os-version= --range= --recent-build-limit= --report-id= --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility= --workflow-execution-id=
 command atlas observations --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --from= --include-variants --json --limit= --os= --os-version= --range= --recent-build-limit= --report-id= --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility= --workflow-execution-id=
 command atlas observation --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --from= --include-variants --json --limit= --os= --os-version= --range= --report-id= --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility=
-command atlas report --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --from= --include-variants --json --limit= --os= --os-version= --range= --report-id= --runtime= --since= --source-kind= --test-id= --to= --visibility= --workflow-execution-id=
+command atlas report --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --from= --include-variants --json --limit= --os= --os-version= --range= --report-id= --runtime= --since= --source-kind= --summary --test-id= --to= --visibility= --workflow-execution-id=
 command atlas neighbors --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --direction= --from= --include-variants --json --launch= --launch-stdin --limit= --os= --os-version= --range= --recent-build-limit= --report-id= --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility= --workflow-execution-id=
 command atlas edge --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --from= --include-variants --json --launch= --launch-stdin --limit= --os= --os-version= --range= --recent-build-limit= --report-id= --runs --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility= --workflow-execution-id=
 command atlas search --all-branches --app= --branch= --branch-id= --build= --device= --device-model= --from= --include-variants --json --launch= --launch-stdin --limit= --os= --os-version= --range= --recent-build-limit= --report-id= --runtime= --screenshot-dir= --screenshots --since= --source-kind= --test-id= --to= --visibility= --workflow-execution-id=
@@ -66,6 +66,18 @@ command atlas share revoke --all-branches --app= --branch= --branch-id= --build=
 command atlas from-reports --app= --json --limit= --reports=
 command atlas compare --app= --base-build= --head-build= --json --limit=
 command atlas diff --a= --a-launch= --all-branches --app= --b= --b-launch= --branch= --branch-id= --build= --device-model= --from= --include-variants --json --launch= --launch-stdin --limit= --partition-by= --partition-values= --range= --recent-build-limit= --report-id= --runtime= --since= --test-id= --to= --workflow-execution-id=
+command artifact
+command artifact list --conversation= --cursor= --json --kind= --limit=
+command artifact revisions --cursor= --json --limit=
+command artifact get --json
+command artifact open --json --no-open --revision=
+command artifact link --json --revision=
+command artifact download --json --output= --pdf --revision=
+command artifact pull --force --json
+command artifact check --json --strict --write
+command artifact preview --json --offline --open
+command artifact push --json --summary=
+command artifact upload --artifact= --json --summary= --title=
 command build --branch= --build-profile= --platform= --image= --remote --local --env= --secret= --timeout= --version= --detach --no-cache --pin --json
 command build status --json --follow
 command build list --all-branches --app= --branch= --json --limit= --page= --page-size= --platform=
@@ -348,7 +360,7 @@ command device targets --json --platform=
 command device history --app= --app-id= --branch= --build= --from= --git-commit-sha= --json --limit= --offset= --platform= --source= --status= --to=
 command device perf --follow --interval= --json --no-follow --s= --session-id=
 command device requests --follow --interval= --json --no-follow --s= --session-id=
-command device logs --follow --interval= --json --no-follow --s= --session-id=
+command device logs --follow --interval= --json --no-follow --s= --session-id= --since=
 command device push --badge= --body= --bundle-id= --json --s= --session-id= --title=
 command device push apns --s= --session-id=
 command device a11y
@@ -378,6 +390,7 @@ command device tab close --json --s= --session-id=
 command device scroll --amount= --direction= --json --s= --session-id= --target= --x= --y=
 command device select --json --s= --session-id= --target= --x= --y=
 command device upload-file --file= --json --s= --session-id= --target= --x= --y=
+command device view --fps= --json --max-cols= --max-rows= --renderer= --s= --session-id= --terminal
 command device tunnel --json --s= --selector= --session-id=
 command computer --json
 command computer create --branch= --display= --from-checkout --from-snapshot= --id= --inference --label= --name= --os= --persistent --session-profile= --sku= --timeout= --wait --wait-timeout=
@@ -419,6 +432,7 @@ command computer drag --end-x= --end-y= --out= --start-x= --start-y=
 command computer scroll --amount= --direction= --mods= --out= --x= --y=
 command computer type --out= --text= --text-env=
 command computer key --hold= --key= --out=
+command computer view --fps= --max-cols= --max-rows= --renderer= --terminal
 command computer instruction --engine=
 command computer validation --engine=
 command computer extract --engine=
@@ -472,6 +486,8 @@ command skill revyl-cli-cross-platform-review
 command skill revyl-cli-cross-platform-review install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill revyl-cli-auth-bypass
 command skill revyl-cli-auth-bypass install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
+command skill revyl-artifacts
+command skill revyl-artifacts install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill revyl-mcp
 command skill revyl-mcp install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill revyl-mcp-create
@@ -480,4 +496,6 @@ command skill revyl-mcp-analyze
 command skill revyl-mcp-analyze install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill revyl-mcp-dev-loop
 command skill revyl-mcp-dev-loop install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
+command skill revstack
+command skill revstack install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill update --consolidate --global --json --no-agents-md
