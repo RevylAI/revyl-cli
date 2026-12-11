@@ -101,7 +101,7 @@ const fullOnlyToolCategories = `### Workflows, Modules, Scripts, Tags, Files & V
 
 const agentRunToolCategories = `### Agent Runs
 - **Hand off work**: run_agent returns as soon as Revyl accepts the run; repeat wait_for_agent_runs until every run has finished
-- **Read & stop**: get_agent_run, list_agent_runs, list_agent_resources, list_agent_templates, stop_agent_run`
+- **Read & stop**: get_agent_run, list_agent_runs, list_agent_resources, list_agent_templates, list_agent_models, stop_agent_run`
 
 const flatTestAuthoring = `1. get_schema() -- get the YAML format reference
 2. create_test(name="...", platform="...", yaml_content="...", module_names_or_ids=[...]) -- create a runnable test

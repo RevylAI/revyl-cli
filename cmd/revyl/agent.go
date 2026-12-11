@@ -26,7 +26,8 @@ run starts a turn of Revyl's agent, in a new conversation or as a follow-up,
 and waits for it. wait waits for agent runs, or with --children for
 everything the calling run started. get reads one agent run, list lists them,
 and stop stops a run and everything under it. resources lists what runs
-created, and templates lists the agent templates a run can use.
+created, templates lists the agent templates a run can use, and models lists
+the models, efforts and speeds it can run on.
 
 proof starts a proof run and prints its run ID. status reads a proof run by
 its run ID, including a proof that a pull request started. cancel stops a

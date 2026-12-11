@@ -2,10 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,7 +29,8 @@ func newAgentGetCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get <agent-run-id>",
 		Short: "Read an agent run",
-		Long: `Read one agent run: its status, prompt, final message, output and deadline.
+		Long: `Read one agent run: its status, prompt, the model, effort and speed it ran
+on, its final message, output and deadline.
 
 It exits 0 whenever the read worked, whatever the run's outcome. To turn a run's
 outcome into an exit code, use 'revyl agent wait <agent-run-id> --wait-timeout 0s'.`,
@@ -385,6 +389,71 @@ template's whole input and output JSON schemas.`,
 	}
 }
 
+func newAgentModelsCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "models",
+		Short: "List the models, efforts and speeds a run can use",
+		Long: `List the models 'revyl agent run --model <model>' can run a turn on: each
+one's efforts for --effort and its default effort, whether it offers --fast and
+has it on by default, and the model, effort and speed a turn takes when it
+names none. --json also has each model's provider and context window.`,
+		Example: `  revyl agent models
+  revyl agent models --json`,
+		RunE: agentRunsRunE(func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return usageErrorf("revyl agent models takes no arguments")
+			}
+			client, err := agentRunsClient(cmd)
+			if err != nil {
+				return err
+			}
+			catalog, err := client.ListAgentModels(cmd.Context())
+			var apiErr *api.APIError
+			if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound && apiErr.Code == "" {
+				return &agentRunsCommandError{
+					message:  "list agent models: this Revyl server doesn't offer a choice of agent model (HTTP 404)",
+					cause:    err,
+					nextStep: "Run without --model, --effort, --fast and --no-fast, and the run uses the server's default model",
+				}
+			}
+			if err != nil {
+				return agentRunsRequestError("list agent models", err)
+			}
+			if jsonOutput, _ := cmd.Flags().GetBool("json"); jsonOutput {
+				return writeIndentedJSON(cmd.OutOrStdout(), catalog)
+			}
+			rows := make([][]string, 0, len(catalog.AgentModels))
+			fallback := ""
+			for _, model := range catalog.AgentModels {
+				efforts := make([]string, 0, len(model.ReasoningEfforts))
+				for _, effort := range model.ReasoningEfforts {
+					efforts = append(efforts, string(effort))
+				}
+				fast := "not offered"
+				if model.DefaultSpeed == api.AgentModelCatalogEntryDefaultSpeedFast {
+					fast = "on by default"
+				} else if slices.Contains(model.Speeds, api.AgentModelCatalogEntrySpeedsFast) {
+					fast = "off by default"
+				}
+				rows = append(rows, []string{model.Model, model.ModelDisplayName, strings.Join(efforts, ", "), string(model.DefaultReasoningEffort), fast})
+				if model.IsRevylDefault {
+					fallback = fmt.Sprintf("Revyl's default, %s at %s effort and %s speed", model.Model, model.DefaultReasoningEffort, model.DefaultSpeed)
+				}
+			}
+			printAutomationTable(cmd.OutOrStdout(), []string{"MODEL", "NAME", "EFFORTS", "DEFAULT EFFORT", "FAST"}, rows)
+			if organizationDefault := catalog.OrganizationAgentModelDefault; organizationDefault.DefaultModel != "" {
+				speed := "the model's default speed"
+				if organizationDefault.DefaultSpeed != nil {
+					speed = string(*organizationDefault.DefaultSpeed) + " speed"
+				}
+				fallback = fmt.Sprintf("your organization's default, %s at %s effort and %s", organizationDefault.DefaultModel, organizationDefault.DefaultReasoningEffort, speed)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "\nA turn that names no model, effort or speed keeps its conversation's previous turn's, else runs on %s.\n", fallback)
+			return nil
+		}),
+	}
+}
+
 // agentTemplateSchemaProperties names a JSON schema's top-level properties for
 // the templates table, marking the required ones; --json has the whole schema.
 func agentTemplateSchemaProperties(schema *map[string]api.JsonValue, withoutProperties string) string {
@@ -469,6 +538,13 @@ func printAgentRunSummary(w io.Writer, run *api.AgentRunObject, describeMember f
 	}
 	line("Root", run.RootAgentRunId.String())
 	line("Template", agentRunsTextOrDash(stringValue(run.AgentTemplateName)))
+	if run.Model != nil && run.Speed != nil {
+		model := *run.Model + " at "
+		if run.ReasoningEffort != nil {
+			model += string(*run.ReasoningEffort) + " effort and "
+		}
+		line("Model", model+string(*run.Speed)+" speed")
+	}
 	if run.AgentRunRequestedByUserId != nil {
 		line("Requested by", describeMember(run.AgentRunRequestedByUserId.String()))
 	}

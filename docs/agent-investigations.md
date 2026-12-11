@@ -91,7 +91,9 @@ target and scope before invoking them. `explorations.launch`, `tests.run` and
 one explorer and a ten-minute maximum; inspect its schema for explicit overrides.
 Called inside an agent run, `agents.run` starts a subagent: a run that another
 run started, which works in parallel with it and whose `parent_agent_run_id`
-names that run. Inside an agent run, wait for the explorations, tests and
+names that run. A subagent runs on the model, effort and speed of the run that
+started it, so `agents.run` inside an agent run takes no `model`, `effort` or
+`fast`. Inside an agent run, wait for the explorations, tests and
 subagents it launched with `agents.wait` and `children: true` rather than
 polling, then read the outcomes with `explorations.status`, test history and
 reports; outside an agent run, check those directly. `explorations.status`
@@ -120,7 +122,7 @@ an agent has permission from the user.
 | `reports` | Read a report/summary and drill into device logs, network, CPU/memory, or captured device state |
 | `sessions` | Discover Explore and test sessions for an app, build, Git branch or commit, read their reports, and inspect performance, logs, network or device state without a test execution |
 | `annotations` | Read threads, create a grounded annotation, reply with an idempotency key |
-| `agents` | Start a turn of Revyl's agent when authorized, wait for runs, read and list runs and what they created, list agent templates, stop a run and everything under it |
+| `agents` | Start a turn of Revyl's agent when authorized, wait for runs, read and list runs and what they created, list agent templates and the models, efforts and speeds a run can choose, stop a run and everything under it |
 | `artifacts` | List the organization's artifacts and pull one into `./<artifact_id>` ([Work with artifacts](artifacts.md)) |
 
 `revyl tools search` is the current executable inventory. Its schema is derived

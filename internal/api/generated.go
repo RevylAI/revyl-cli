@@ -139,18 +139,28 @@ const (
 	AgentApiErrorCodeAutomationRunAsChanged                       AgentApiErrorCode = "automation_run_as_changed"
 	AgentApiErrorCodeAutomationRunAsUserNotMember                 AgentApiErrorCode = "automation_run_as_user_not_member"
 	AgentApiErrorCodeBillingDenied                                AgentApiErrorCode = "billing_denied"
+	AgentApiErrorCodeChatDisabled                                 AgentApiErrorCode = "chat_disabled"
+	AgentApiErrorCodeChatImageUnavailable                         AgentApiErrorCode = "chat_image_unavailable"
+	AgentApiErrorCodeChatUnconfigured                             AgentApiErrorCode = "chat_unconfigured"
 	AgentApiErrorCodeCreditCheckUnavailable                       AgentApiErrorCode = "credit_check_unavailable"
 	AgentApiErrorCodeIdempotencyKeyReusedWithDifferentInput       AgentApiErrorCode = "idempotency_key_reused_with_different_input"
 	AgentApiErrorCodeInvalidAgentConversationCursor               AgentApiErrorCode = "invalid_agent_conversation_cursor"
 	AgentApiErrorCodeInvalidAgentRunCursor                        AgentApiErrorCode = "invalid_agent_run_cursor"
+	AgentApiErrorCodeInvalidAgentUsagePeriod                      AgentApiErrorCode = "invalid_agent_usage_period"
 	AgentApiErrorCodeInvalidResourceCursor                        AgentApiErrorCode = "invalid_resource_cursor"
+	AgentApiErrorCodeInvalidRuntimeConfiguration                  AgentApiErrorCode = "invalid_runtime_configuration"
+	AgentApiErrorCodeModelNotOffered                              AgentApiErrorCode = "model_not_offered"
+	AgentApiErrorCodeModelSelectionFixedByParentRun               AgentApiErrorCode = "model_selection_fixed_by_parent_run"
+	AgentApiErrorCodeOrganizationAgentModelDefaultWriteForbidden  AgentApiErrorCode = "organization_agent_model_default_write_forbidden"
 	AgentApiErrorCodeOrganizationRolesUnavailable                 AgentApiErrorCode = "organization_roles_unavailable"
+	AgentApiErrorCodeReasoningEffortNotAccepted                   AgentApiErrorCode = "reasoning_effort_not_accepted"
 	AgentApiErrorCodeRepositoryBranchNotFound                     AgentApiErrorCode = "repository_branch_not_found"
 	AgentApiErrorCodeRepositoryCheckoutFixedForConversation       AgentApiErrorCode = "repository_checkout_fixed_for_conversation"
 	AgentApiErrorCodeRepositoryCommitNotFound                     AgentApiErrorCode = "repository_commit_not_found"
 	AgentApiErrorCodeRepositoryNotConnected                       AgentApiErrorCode = "repository_not_connected"
 	AgentApiErrorCodeRepositoryProviderUnavailable                AgentApiErrorCode = "repository_provider_unavailable"
 	AgentApiErrorCodeRootAgentRunNotActive                        AgentApiErrorCode = "root_agent_run_not_active"
+	AgentApiErrorCodeSpeedNotOffered                              AgentApiErrorCode = "speed_not_offered"
 )
 
 // Valid indicates whether the value is a known member of the AgentApiErrorCode enum.
@@ -196,6 +206,12 @@ func (e AgentApiErrorCode) Valid() bool {
 		return true
 	case AgentApiErrorCodeBillingDenied:
 		return true
+	case AgentApiErrorCodeChatDisabled:
+		return true
+	case AgentApiErrorCodeChatImageUnavailable:
+		return true
+	case AgentApiErrorCodeChatUnconfigured:
+		return true
 	case AgentApiErrorCodeCreditCheckUnavailable:
 		return true
 	case AgentApiErrorCodeIdempotencyKeyReusedWithDifferentInput:
@@ -204,9 +220,21 @@ func (e AgentApiErrorCode) Valid() bool {
 		return true
 	case AgentApiErrorCodeInvalidAgentRunCursor:
 		return true
+	case AgentApiErrorCodeInvalidAgentUsagePeriod:
+		return true
 	case AgentApiErrorCodeInvalidResourceCursor:
 		return true
+	case AgentApiErrorCodeInvalidRuntimeConfiguration:
+		return true
+	case AgentApiErrorCodeModelNotOffered:
+		return true
+	case AgentApiErrorCodeModelSelectionFixedByParentRun:
+		return true
+	case AgentApiErrorCodeOrganizationAgentModelDefaultWriteForbidden:
+		return true
 	case AgentApiErrorCodeOrganizationRolesUnavailable:
+		return true
+	case AgentApiErrorCodeReasoningEffortNotAccepted:
 		return true
 	case AgentApiErrorCodeRepositoryBranchNotFound:
 		return true
@@ -219,6 +247,8 @@ func (e AgentApiErrorCode) Valid() bool {
 	case AgentApiErrorCodeRepositoryProviderUnavailable:
 		return true
 	case AgentApiErrorCodeRootAgentRunNotActive:
+		return true
+	case AgentApiErrorCodeSpeedNotOffered:
 		return true
 	default:
 		return false
@@ -237,6 +267,144 @@ func (e AgentEvidenceKind) Valid() bool {
 	case AgentEvidenceKindObservation:
 		return true
 	case AgentEvidenceKindReportAction:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentModelCatalogEntryAtlasChatDefaultSpeed.
+const (
+	AgentModelCatalogEntryAtlasChatDefaultSpeedFast     AgentModelCatalogEntryAtlasChatDefaultSpeed = "fast"
+	AgentModelCatalogEntryAtlasChatDefaultSpeedStandard AgentModelCatalogEntryAtlasChatDefaultSpeed = "standard"
+)
+
+// Valid indicates whether the value is a known member of the AgentModelCatalogEntryAtlasChatDefaultSpeed enum.
+func (e AgentModelCatalogEntryAtlasChatDefaultSpeed) Valid() bool {
+	switch e {
+	case AgentModelCatalogEntryAtlasChatDefaultSpeedFast:
+		return true
+	case AgentModelCatalogEntryAtlasChatDefaultSpeedStandard:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentModelCatalogEntryDefaultReasoningEffort.
+const (
+	AgentModelCatalogEntryDefaultReasoningEffortHigh    AgentModelCatalogEntryDefaultReasoningEffort = "high"
+	AgentModelCatalogEntryDefaultReasoningEffortLow     AgentModelCatalogEntryDefaultReasoningEffort = "low"
+	AgentModelCatalogEntryDefaultReasoningEffortMax     AgentModelCatalogEntryDefaultReasoningEffort = "max"
+	AgentModelCatalogEntryDefaultReasoningEffortMedium  AgentModelCatalogEntryDefaultReasoningEffort = "medium"
+	AgentModelCatalogEntryDefaultReasoningEffortMinimal AgentModelCatalogEntryDefaultReasoningEffort = "minimal"
+	AgentModelCatalogEntryDefaultReasoningEffortNone    AgentModelCatalogEntryDefaultReasoningEffort = "none"
+	AgentModelCatalogEntryDefaultReasoningEffortXhigh   AgentModelCatalogEntryDefaultReasoningEffort = "xhigh"
+)
+
+// Valid indicates whether the value is a known member of the AgentModelCatalogEntryDefaultReasoningEffort enum.
+func (e AgentModelCatalogEntryDefaultReasoningEffort) Valid() bool {
+	switch e {
+	case AgentModelCatalogEntryDefaultReasoningEffortHigh:
+		return true
+	case AgentModelCatalogEntryDefaultReasoningEffortLow:
+		return true
+	case AgentModelCatalogEntryDefaultReasoningEffortMax:
+		return true
+	case AgentModelCatalogEntryDefaultReasoningEffortMedium:
+		return true
+	case AgentModelCatalogEntryDefaultReasoningEffortMinimal:
+		return true
+	case AgentModelCatalogEntryDefaultReasoningEffortNone:
+		return true
+	case AgentModelCatalogEntryDefaultReasoningEffortXhigh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentModelCatalogEntryDefaultSpeed.
+const (
+	AgentModelCatalogEntryDefaultSpeedFast     AgentModelCatalogEntryDefaultSpeed = "fast"
+	AgentModelCatalogEntryDefaultSpeedStandard AgentModelCatalogEntryDefaultSpeed = "standard"
+)
+
+// Valid indicates whether the value is a known member of the AgentModelCatalogEntryDefaultSpeed enum.
+func (e AgentModelCatalogEntryDefaultSpeed) Valid() bool {
+	switch e {
+	case AgentModelCatalogEntryDefaultSpeedFast:
+		return true
+	case AgentModelCatalogEntryDefaultSpeedStandard:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentModelCatalogEntryModelProvider.
+const (
+	AgentModelCatalogEntryModelProviderAnthropic AgentModelCatalogEntryModelProvider = "anthropic"
+	AgentModelCatalogEntryModelProviderOpenai    AgentModelCatalogEntryModelProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the AgentModelCatalogEntryModelProvider enum.
+func (e AgentModelCatalogEntryModelProvider) Valid() bool {
+	switch e {
+	case AgentModelCatalogEntryModelProviderAnthropic:
+		return true
+	case AgentModelCatalogEntryModelProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentModelCatalogEntryReasoningEfforts.
+const (
+	AgentModelCatalogEntryReasoningEffortsHigh    AgentModelCatalogEntryReasoningEfforts = "high"
+	AgentModelCatalogEntryReasoningEffortsLow     AgentModelCatalogEntryReasoningEfforts = "low"
+	AgentModelCatalogEntryReasoningEffortsMax     AgentModelCatalogEntryReasoningEfforts = "max"
+	AgentModelCatalogEntryReasoningEffortsMedium  AgentModelCatalogEntryReasoningEfforts = "medium"
+	AgentModelCatalogEntryReasoningEffortsMinimal AgentModelCatalogEntryReasoningEfforts = "minimal"
+	AgentModelCatalogEntryReasoningEffortsNone    AgentModelCatalogEntryReasoningEfforts = "none"
+	AgentModelCatalogEntryReasoningEffortsXhigh   AgentModelCatalogEntryReasoningEfforts = "xhigh"
+)
+
+// Valid indicates whether the value is a known member of the AgentModelCatalogEntryReasoningEfforts enum.
+func (e AgentModelCatalogEntryReasoningEfforts) Valid() bool {
+	switch e {
+	case AgentModelCatalogEntryReasoningEffortsHigh:
+		return true
+	case AgentModelCatalogEntryReasoningEffortsLow:
+		return true
+	case AgentModelCatalogEntryReasoningEffortsMax:
+		return true
+	case AgentModelCatalogEntryReasoningEffortsMedium:
+		return true
+	case AgentModelCatalogEntryReasoningEffortsMinimal:
+		return true
+	case AgentModelCatalogEntryReasoningEffortsNone:
+		return true
+	case AgentModelCatalogEntryReasoningEffortsXhigh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentModelCatalogEntrySpeeds.
+const (
+	AgentModelCatalogEntrySpeedsFast     AgentModelCatalogEntrySpeeds = "fast"
+	AgentModelCatalogEntrySpeedsStandard AgentModelCatalogEntrySpeeds = "standard"
+)
+
+// Valid indicates whether the value is a known member of the AgentModelCatalogEntrySpeeds enum.
+func (e AgentModelCatalogEntrySpeeds) Valid() bool {
+	switch e {
+	case AgentModelCatalogEntrySpeedsFast:
+		return true
+	case AgentModelCatalogEntrySpeedsStandard:
 		return true
 	default:
 		return false
@@ -441,6 +609,111 @@ func (e AgentRunAgentRunStatus) Valid() bool {
 	case AgentRunAgentRunStatusStopped:
 		return true
 	case AgentRunAgentRunStatusStopping:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunReasoningEffort.
+const (
+	AgentRunReasoningEffortHigh    AgentRunReasoningEffort = "high"
+	AgentRunReasoningEffortLow     AgentRunReasoningEffort = "low"
+	AgentRunReasoningEffortMax     AgentRunReasoningEffort = "max"
+	AgentRunReasoningEffortMedium  AgentRunReasoningEffort = "medium"
+	AgentRunReasoningEffortMinimal AgentRunReasoningEffort = "minimal"
+	AgentRunReasoningEffortNone    AgentRunReasoningEffort = "none"
+	AgentRunReasoningEffortXhigh   AgentRunReasoningEffort = "xhigh"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunReasoningEffort enum.
+func (e AgentRunReasoningEffort) Valid() bool {
+	switch e {
+	case AgentRunReasoningEffortHigh:
+		return true
+	case AgentRunReasoningEffortLow:
+		return true
+	case AgentRunReasoningEffortMax:
+		return true
+	case AgentRunReasoningEffortMedium:
+		return true
+	case AgentRunReasoningEffortMinimal:
+		return true
+	case AgentRunReasoningEffortNone:
+		return true
+	case AgentRunReasoningEffortXhigh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunSpeed.
+const (
+	AgentRunSpeedFast     AgentRunSpeed = "fast"
+	AgentRunSpeedFlex     AgentRunSpeed = "flex"
+	AgentRunSpeedStandard AgentRunSpeed = "standard"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunSpeed enum.
+func (e AgentRunSpeed) Valid() bool {
+	switch e {
+	case AgentRunSpeedFast:
+		return true
+	case AgentRunSpeedFlex:
+		return true
+	case AgentRunSpeedStandard:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunCreateRequestReasoningEffort.
+const (
+	AgentRunCreateRequestReasoningEffortHigh    AgentRunCreateRequestReasoningEffort = "high"
+	AgentRunCreateRequestReasoningEffortLow     AgentRunCreateRequestReasoningEffort = "low"
+	AgentRunCreateRequestReasoningEffortMax     AgentRunCreateRequestReasoningEffort = "max"
+	AgentRunCreateRequestReasoningEffortMedium  AgentRunCreateRequestReasoningEffort = "medium"
+	AgentRunCreateRequestReasoningEffortMinimal AgentRunCreateRequestReasoningEffort = "minimal"
+	AgentRunCreateRequestReasoningEffortNone    AgentRunCreateRequestReasoningEffort = "none"
+	AgentRunCreateRequestReasoningEffortXhigh   AgentRunCreateRequestReasoningEffort = "xhigh"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunCreateRequestReasoningEffort enum.
+func (e AgentRunCreateRequestReasoningEffort) Valid() bool {
+	switch e {
+	case AgentRunCreateRequestReasoningEffortHigh:
+		return true
+	case AgentRunCreateRequestReasoningEffortLow:
+		return true
+	case AgentRunCreateRequestReasoningEffortMax:
+		return true
+	case AgentRunCreateRequestReasoningEffortMedium:
+		return true
+	case AgentRunCreateRequestReasoningEffortMinimal:
+		return true
+	case AgentRunCreateRequestReasoningEffortNone:
+		return true
+	case AgentRunCreateRequestReasoningEffortXhigh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunCreateRequestSpeed.
+const (
+	AgentRunCreateRequestSpeedFast     AgentRunCreateRequestSpeed = "fast"
+	AgentRunCreateRequestSpeedStandard AgentRunCreateRequestSpeed = "standard"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunCreateRequestSpeed enum.
+func (e AgentRunCreateRequestSpeed) Valid() bool {
+	switch e {
+	case AgentRunCreateRequestSpeedFast:
+		return true
+	case AgentRunCreateRequestSpeedStandard:
 		return true
 	default:
 		return false
@@ -5517,6 +5790,57 @@ func (e MaskedGithubPullRequestTriggerEventTriggerType) Valid() bool {
 	}
 }
 
+// Defines values for OrganizationAgentModelDefaultDefaultReasoningEffort.
+const (
+	OrganizationAgentModelDefaultDefaultReasoningEffortHigh    OrganizationAgentModelDefaultDefaultReasoningEffort = "high"
+	OrganizationAgentModelDefaultDefaultReasoningEffortLow     OrganizationAgentModelDefaultDefaultReasoningEffort = "low"
+	OrganizationAgentModelDefaultDefaultReasoningEffortMax     OrganizationAgentModelDefaultDefaultReasoningEffort = "max"
+	OrganizationAgentModelDefaultDefaultReasoningEffortMedium  OrganizationAgentModelDefaultDefaultReasoningEffort = "medium"
+	OrganizationAgentModelDefaultDefaultReasoningEffortMinimal OrganizationAgentModelDefaultDefaultReasoningEffort = "minimal"
+	OrganizationAgentModelDefaultDefaultReasoningEffortNone    OrganizationAgentModelDefaultDefaultReasoningEffort = "none"
+	OrganizationAgentModelDefaultDefaultReasoningEffortXhigh   OrganizationAgentModelDefaultDefaultReasoningEffort = "xhigh"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationAgentModelDefaultDefaultReasoningEffort enum.
+func (e OrganizationAgentModelDefaultDefaultReasoningEffort) Valid() bool {
+	switch e {
+	case OrganizationAgentModelDefaultDefaultReasoningEffortHigh:
+		return true
+	case OrganizationAgentModelDefaultDefaultReasoningEffortLow:
+		return true
+	case OrganizationAgentModelDefaultDefaultReasoningEffortMax:
+		return true
+	case OrganizationAgentModelDefaultDefaultReasoningEffortMedium:
+		return true
+	case OrganizationAgentModelDefaultDefaultReasoningEffortMinimal:
+		return true
+	case OrganizationAgentModelDefaultDefaultReasoningEffortNone:
+		return true
+	case OrganizationAgentModelDefaultDefaultReasoningEffortXhigh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationAgentModelDefaultDefaultSpeed.
+const (
+	OrganizationAgentModelDefaultDefaultSpeedFast     OrganizationAgentModelDefaultDefaultSpeed = "fast"
+	OrganizationAgentModelDefaultDefaultSpeedStandard OrganizationAgentModelDefaultDefaultSpeed = "standard"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationAgentModelDefaultDefaultSpeed enum.
+func (e OrganizationAgentModelDefaultDefaultSpeed) Valid() bool {
+	switch e {
+	case OrganizationAgentModelDefaultDefaultSpeedFast:
+		return true
+	case OrganizationAgentModelDefaultDefaultSpeedStandard:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PersistentComputerStatusState.
 const (
 	PersistentComputerStatusStateRunning  PersistentComputerStatusState = "running"
@@ -7429,6 +7753,57 @@ type AgentInputError struct {
 	Message     string `json:"message"`
 }
 
+// AgentModelCatalog defines model for AgentModelCatalog.
+type AgentModelCatalog struct {
+	AgentModels                   []AgentModelCatalogEntry      `json:"agent_models"`
+	OrganizationAgentModelDefault OrganizationAgentModelDefault `json:"organization_agent_model_default"`
+}
+
+// AgentModelCatalogEntry defines model for AgentModelCatalogEntry.
+type AgentModelCatalogEntry struct {
+	// AtlasChatDefaultSpeed The speed an Atlas Chat turn on the model takes when neither the turn, its conversation nor the organization names one it offers: fast where the model offers it, else standard.
+	AtlasChatDefaultSpeed AgentModelCatalogEntryAtlasChatDefaultSpeed `json:"atlas_chat_default_speed"`
+
+	// ContextWindowTokens How many tokens of conversation a run on the model keeps in context; Revyl gives every model the same window, which can be smaller than its provider's maximum.
+	ContextWindowTokens    int                                          `json:"context_window_tokens"`
+	DefaultReasoningEffort AgentModelCatalogEntryDefaultReasoningEffort `json:"default_reasoning_effort"`
+
+	// DefaultSpeed The speed a run on the model takes when neither the turn, its conversation nor the organization names one it offers: standard.
+	DefaultSpeed AgentModelCatalogEntryDefaultSpeed `json:"default_speed"`
+
+	// IsRevylDefault Whether a turn runs on it when neither the turn, its conversation nor the organization names a model.
+	IsRevylDefault bool `json:"is_revyl_default"`
+
+	// Model The id a run's model field takes.
+	Model            string                              `json:"model"`
+	ModelDisplayName string                              `json:"model_display_name"`
+	ModelProvider    AgentModelCatalogEntryModelProvider `json:"model_provider"`
+
+	// ReasoningEfforts The efforts the model accepts, least to most.
+	ReasoningEfforts []AgentModelCatalogEntryReasoningEfforts `json:"reasoning_efforts"`
+
+	// Speeds The speeds its provider serves the model at, standard first.
+	Speeds []AgentModelCatalogEntrySpeeds `json:"speeds"`
+}
+
+// AgentModelCatalogEntryAtlasChatDefaultSpeed The speed an Atlas Chat turn on the model takes when neither the turn, its conversation nor the organization names one it offers: fast where the model offers it, else standard.
+type AgentModelCatalogEntryAtlasChatDefaultSpeed string
+
+// AgentModelCatalogEntryDefaultReasoningEffort defines model for AgentModelCatalogEntry.DefaultReasoningEffort.
+type AgentModelCatalogEntryDefaultReasoningEffort string
+
+// AgentModelCatalogEntryDefaultSpeed The speed a run on the model takes when neither the turn, its conversation nor the organization names one it offers: standard.
+type AgentModelCatalogEntryDefaultSpeed string
+
+// AgentModelCatalogEntryModelProvider defines model for AgentModelCatalogEntry.ModelProvider.
+type AgentModelCatalogEntryModelProvider string
+
+// AgentModelCatalogEntryReasoningEfforts defines model for AgentModelCatalogEntry.ReasoningEfforts.
+type AgentModelCatalogEntryReasoningEfforts string
+
+// AgentModelCatalogEntrySpeeds defines model for AgentModelCatalogEntry.Speeds.
+type AgentModelCatalogEntrySpeeds string
+
 // AgentResource defines model for AgentResource.
 type AgentResource struct {
 	// AgentConversationRunId On a read by agent_conversation_id, the conversation's own run that made the resource, itself or through its subagents, or the run itself for one of the conversation's runs; null on a read by agent_run_id.
@@ -7492,13 +7867,22 @@ type AgentRun struct {
 	DeadlineAt          time.Time                    `json:"deadline_at"`
 	FinalMessage        *string                      `json:"final_message"`
 	FinishedAt          *time.Time                   `json:"finished_at"`
-	ParentAgentRunId    *openapi_types.UUID          `json:"parent_agent_run_id"`
-	Prompt              string                       `json:"prompt"`
-	RepositoryBranch    *string                      `json:"repository_branch"`
-	RepositoryCommitSha *string                      `json:"repository_commit_sha"`
-	RepositoryUrl       *string                      `json:"repository_url"`
-	RootAgentRunId      openapi_types.UUID           `json:"root_agent_run_id"`
-	StartedAt           *time.Time                   `json:"started_at"`
+
+	// Model The model the run runs on; absent only from a server that predates it.
+	Model            *string             `json:"model,omitempty"`
+	ParentAgentRunId *openapi_types.UUID `json:"parent_agent_run_id"`
+	Prompt           string              `json:"prompt"`
+
+	// ReasoningEffort How hard its model reasons; null for a run started before Revyl recorded it.
+	ReasoningEffort     *AgentRunReasoningEffort `json:"reasoning_effort,omitempty"`
+	RepositoryBranch    *string                  `json:"repository_branch"`
+	RepositoryCommitSha *string                  `json:"repository_commit_sha"`
+	RepositoryUrl       *string                  `json:"repository_url"`
+	RootAgentRunId      openapi_types.UUID       `json:"root_agent_run_id"`
+
+	// Speed The speed the run asks its model's provider for, standard or fast; absent only from a server that predates it. OpenAI may serve a fast call at standard speed when it is busy. flex is OpenAI's slower tier, which a run could ask for before Revyl offered a choice of speed; no turn can choose it now.
+	Speed     *AgentRunSpeed `json:"speed,omitempty"`
+	StartedAt *time.Time     `json:"started_at"`
 }
 
 // AgentRunAgentRunCredentialPrincipalKind defines model for AgentRun.AgentRunCredentialPrincipalKind.
@@ -7513,17 +7897,38 @@ type AgentRunAgentRunStartedFrom string
 // AgentRunAgentRunStatus defines model for AgentRun.AgentRunStatus.
 type AgentRunAgentRunStatus string
 
+// AgentRunReasoningEffort How hard its model reasons; null for a run started before Revyl recorded it.
+type AgentRunReasoningEffort string
+
+// AgentRunSpeed The speed the run asks its model's provider for, standard or fast; absent only from a server that predates it. OpenAI may serve a fast call at standard speed when it is busy. flex is OpenAI's slower tier, which a run could ask for before Revyl offered a choice of speed; no turn can choose it now.
+type AgentRunSpeed string
+
 // AgentRunCreateRequest defines model for AgentRunCreateRequest.
 type AgentRunCreateRequest struct {
 	AgentConversationId *openapi_types.UUID   `json:"agent_conversation_id,omitempty"`
 	AgentTemplateInputs *map[string]JsonValue `json:"agent_template_inputs,omitempty"`
 	AgentTemplateName   *string               `json:"agent_template_name,omitempty"`
 	MaxDurationSeconds  *int                  `json:"max_duration_seconds,omitempty"`
-	Prompt              *string               `json:"prompt,omitempty"`
-	RepositoryBranch    *string               `json:"repository_branch,omitempty"`
-	RepositoryCommitSha *string               `json:"repository_commit_sha,omitempty"`
-	RepositoryUrl       *string               `json:"repository_url,omitempty"`
+
+	// Model The model this turn runs on, one of GET /api/v1/agent-models. When omitted, the turn takes its conversation's previous turn's model, else the organization's default, else Revyl's.
+	Model  *string `json:"model,omitempty"`
+	Prompt *string `json:"prompt,omitempty"`
+
+	// ReasoningEffort How hard the model reasons on this turn, one of its reasoning_efforts. When omitted, the turn takes its conversation's previous turn's effort, else the organization's default, when the model accepts it, else the model's default_reasoning_effort.
+	ReasoningEffort     *AgentRunCreateRequestReasoningEffort `json:"reasoning_effort,omitempty"`
+	RepositoryBranch    *string                               `json:"repository_branch,omitempty"`
+	RepositoryCommitSha *string                               `json:"repository_commit_sha,omitempty"`
+	RepositoryUrl       *string                               `json:"repository_url,omitempty"`
+
+	// Speed How fast the model's provider serves this turn, one of its speeds; fast uses 2x compute credits. When omitted, the turn takes its conversation's previous turn's speed, else the organization's default, when it has one the model offers, else the model's default_speed, which is standard.
+	Speed *AgentRunCreateRequestSpeed `json:"speed,omitempty"`
 }
+
+// AgentRunCreateRequestReasoningEffort How hard the model reasons on this turn, one of its reasoning_efforts. When omitted, the turn takes its conversation's previous turn's effort, else the organization's default, when the model accepts it, else the model's default_reasoning_effort.
+type AgentRunCreateRequestReasoningEffort string
+
+// AgentRunCreateRequestSpeed How fast the model's provider serves this turn, one of its speeds; fast uses 2x compute credits. When omitted, the turn takes its conversation's previous turn's speed, else the organization's default, when it has one the model offers, else the model's default_speed, which is standard.
+type AgentRunCreateRequestSpeed string
 
 // AgentRunPage defines model for AgentRunPage.
 type AgentRunPage struct {
@@ -14575,6 +14980,24 @@ type OrgRepository struct {
 	PushedAt       *time.Time `json:"pushed_at,omitempty"`
 	Repo           string     `json:"repo"`
 }
+
+// OrganizationAgentModelDefault defines model for OrganizationAgentModelDefault.
+type OrganizationAgentModelDefault struct {
+	// DefaultModel The model a new conversation's first turn, and every automation's run, takes when it names none.
+	DefaultModel string `json:"default_model"`
+
+	// DefaultReasoningEffort The effort a turn takes when it names none and its conversation has no previous turn whose effort its model accepts.
+	DefaultReasoningEffort OrganizationAgentModelDefaultDefaultReasoningEffort `json:"default_reasoning_effort"`
+
+	// DefaultSpeed The speed a turn takes when it names none and its conversation has no previous turn whose speed its model offers; null leaves each turn at its model's default_speed, or atlas_chat_default_speed in Atlas Chat.
+	DefaultSpeed *OrganizationAgentModelDefaultDefaultSpeed `json:"default_speed,omitempty"`
+}
+
+// OrganizationAgentModelDefaultDefaultReasoningEffort The effort a turn takes when it names none and its conversation has no previous turn whose effort its model accepts.
+type OrganizationAgentModelDefaultDefaultReasoningEffort string
+
+// OrganizationAgentModelDefaultDefaultSpeed The speed a turn takes when it names none and its conversation has no previous turn whose speed its model offers; null leaves each turn at its model's default_speed, or atlas_chat_default_speed in Atlas Chat.
+type OrganizationAgentModelDefaultDefaultSpeed string
 
 // OrganizationMemberSummary defines model for OrganizationMemberSummary.
 type OrganizationMemberSummary struct {

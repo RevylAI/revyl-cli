@@ -26,6 +26,7 @@ DELETE /api/v1/variables/ios_storekit/refs
 DELETE /api/v1/variables/org_launch_env/{env_var_id}
 DELETE /api/v1/workflows/delete/{workflow_id}
 GET /api/v1/agent-evidence/{evidence_kind}/{evidence_id}
+GET /api/v1/agent-models
 GET /api/v1/agent-resources
 GET /api/v1/agent-runs
 GET /api/v1/agent-runs/{agent_run_id}

@@ -32,7 +32,7 @@ func (s *Server) registerAgentRunTools() {
 		Name: "run_agent",
 		Description: `Hand Revyl's agent a turn of work. It returns the run as soon as Revyl accepts it and never waits: wait for it with wait_for_agent_runs, read it with get_agent_run, stop it with stop_agent_run.
 
-Without agent_conversation_id it starts a new conversation; with one it adds a follow-up turn, which needs a prompt and keeps the conversation's template and repository checkout. A run with no template needs a prompt. A template from list_agent_templates can write the first turn's message from agent_template_inputs, and a prompt sent with it is direction on top of the template's task. repository_url clones a repository the organization connected to Revyl into the sandbox before the agent starts.
+Without agent_conversation_id it starts a new conversation; with one it adds a follow-up turn, which needs a prompt and keeps the conversation's template and repository checkout. A run with no template needs a prompt. A template from list_agent_templates can write the first turn's message from agent_template_inputs, and a prompt sent with it is direction on top of the template's task. repository_url clones a repository the organization connected to Revyl into the sandbox before the agent starts. model, reasoning_effort and speed choose the turn's model, effort and speed from list_agent_models. A turn that leaves one out keeps its conversation's previous turn's, else the organization's default, else the model's.
 
 The same idempotency_key with the same request returns the run already accepted instead of starting another.`,
 		InputSchema: agentRunsInputSchema(nil, map[string]any{
@@ -43,6 +43,9 @@ The same idempotency_key with the same request returns the run already accepted 
 			"repository_url":        map[string]any{"type": "string", "minLength": 1, "maxLength": 2048, "description": "Clone this repository into the sandbox before the agent starts, for example https://github.com/acme/notes. It must be a repository the organization connected to Revyl. Accepted only when a conversation starts, and not with a template that picks its own checkout, such as proof."},
 			"repository_branch":     map[string]any{"type": "string", "minLength": 1, "maxLength": 255, "description": "Check out this branch's newest commit, resolved once when Revyl accepts the run. Needs repository_url. With neither this nor repository_commit_sha, the repository's default branch."},
 			"repository_commit_sha": map[string]any{"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "Check out exactly this commit, 40 lowercase hexadecimal characters. Needs repository_url, and can't be combined with repository_branch."},
+			"model":                 agentRunsStringProperty("Run the turn on this model, one that list_agent_models returns, for example claude-opus-5-5. A subagent can't name one: it runs on the model of the run that started it."),
+			"reasoning_effort":      agentRunsStringProperty("How hard the model reasons on the turn, one of its reasoning_efforts in list_agent_models, for example high. A subagent can't name one: it runs on the effort of the run that started it."),
+			"speed":                 map[string]any{"type": "string", "enum": []string{"standard", "fast"}, "description": "How fast the model's provider serves the turn, one of its speeds in list_agent_models; fast uses 2x compute credits. A subagent can't name one: it runs at the speed of the run that started it."},
 			"max_duration_seconds":  map[string]any{"type": "integer", "description": "End the run after this many seconds. It can only shorten the template's limit or the root run's deadline."},
 			"idempotency_key":       map[string]any{"type": "string", "minLength": 1, "maxLength": 255, "description": "Makes a retry safe: the same key with the same request returns the run already accepted instead of starting another. Without one, every call starts a new run."},
 		}),
@@ -76,7 +79,7 @@ The same idempotency_key with the same request returns the run already accepted 
 
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "get_agent_run",
-		Description: "Read one agent run: its status, prompt, final message, output, limits and link. A run has finished exactly when finished_at is set.",
+		Description: "Read one agent run: its status, prompt, the model, reasoning effort and speed it ran on, its final message, output, limits and link. A run has finished exactly when finished_at is set.",
 		InputSchema: agentRunsInputSchema([]string{"agent_run_id"}, map[string]any{
 			"agent_run_id": agentRunsStringProperty("The agent_run_id of the run to read."),
 		}),
@@ -153,6 +156,17 @@ The same idempotency_key with the same request returns the run already accepted 
 			OpenWorldHint: boolPtr(true),
 		},
 	}, s.handleListAgentTemplates)
+
+	mcp.AddTool(s.mcpServer, &mcp.Tool{
+		Name:        "list_agent_models",
+		Description: "List the models run_agent's model can name: each one's reasoning efforts and default effort, speeds and default speed, provider and context window. Returns { agent_models, organization_agent_model_default }, the organization's default model, effort and speed, null when it has none. A turn that names no model keeps its conversation's previous turn's, else takes the organization's default, else the model with is_revyl_default.",
+		InputSchema: agentRunsInputSchema(nil, map[string]any{}),
+		Annotations: &mcp.ToolAnnotations{
+			Title:         "List Agent Models",
+			ReadOnlyHint:  true,
+			OpenWorldHint: boolPtr(true),
+		},
+	}, s.handleListAgentModels)
 }
 
 func agentRunsInputSchema(required []string, properties map[string]any) map[string]any {
@@ -184,6 +198,9 @@ type RunAgentInput struct {
 	RepositoryURL       *string                   `json:"repository_url,omitempty"`
 	RepositoryBranch    *string                   `json:"repository_branch,omitempty"`
 	RepositoryCommitSHA *string                   `json:"repository_commit_sha,omitempty"`
+	Model               *string                   `json:"model,omitempty"`
+	ReasoningEffort     *string                   `json:"reasoning_effort,omitempty"`
+	Speed               *string                   `json:"speed,omitempty"`
 	MaxDurationSeconds  *int                      `json:"max_duration_seconds,omitempty"`
 	IdempotencyKey      string                    `json:"idempotency_key,omitempty"`
 }
@@ -196,7 +213,16 @@ func (s *Server) handleRunAgent(ctx context.Context, _ *mcp.CallToolRequest, inp
 		RepositoryUrl:       input.RepositoryURL,
 		RepositoryBranch:    input.RepositoryBranch,
 		RepositoryCommitSha: input.RepositoryCommitSHA,
+		Model:               input.Model,
 		MaxDurationSeconds:  input.MaxDurationSeconds,
+	}
+	if input.ReasoningEffort != nil {
+		reasoningEffort := api.AgentRunCreateRequestReasoningEffort(*input.ReasoningEffort)
+		request.ReasoningEffort = &reasoningEffort
+	}
+	if input.Speed != nil {
+		speed := api.AgentRunCreateRequestSpeed(*input.Speed)
+		request.Speed = &speed
 	}
 	if input.AgentConversationID != nil {
 		conversationID, err := uuid.Parse(strings.TrimSpace(*input.AgentConversationID))
@@ -421,6 +447,16 @@ func (s *Server) handleListAgentTemplates(ctx context.Context, _ *mcp.CallToolRe
 	}
 	if catalog.AgentTemplates == nil {
 		catalog.AgentTemplates = []api.AgentTemplateCatalogEntry{}
+	}
+	return nil, catalog, nil
+}
+
+type ListAgentModelsInput struct{}
+
+func (s *Server) handleListAgentModels(ctx context.Context, _ *mcp.CallToolRequest, _ ListAgentModelsInput) (*mcp.CallToolResult, any, error) {
+	catalog, err := s.apiClient.ListAgentModels(ctx)
+	if err != nil {
+		return agentRunsFailure(err, nil)
 	}
 	return nil, catalog, nil
 }

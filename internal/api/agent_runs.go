@@ -17,6 +17,7 @@ const (
 	agentRunStopPathTemplate  = "/api/v1/agent-runs/%s/stop"
 	agentResourcesPath        = "/api/v1/agent-resources"
 	agentTemplatesPath        = "/api/v1/agent-templates"
+	agentModelsPath           = "/api/v1/agent-models"
 	agentEvidencePathTemplate = "/api/v1/agent-evidence/%s/%s"
 )
 
@@ -63,6 +64,29 @@ func (row AgentResourceRow) MarshalJSON() ([]byte, error) {
 		return row.raw, nil
 	}
 	return json.Marshal(row.AgentResource)
+}
+
+// AgentModelCatalogObject is the model catalog as the backend sent it,
+// marshalled back the same way as AgentRunObject, so an organization without
+// a default model reads as null rather than as empty strings.
+type AgentModelCatalogObject struct {
+	AgentModelCatalog
+	raw json.RawMessage
+}
+
+func (catalog *AgentModelCatalogObject) UnmarshalJSON(data []byte) error {
+	if err := json.Unmarshal(data, &catalog.AgentModelCatalog); err != nil {
+		return err
+	}
+	catalog.raw = append(json.RawMessage(nil), data...)
+	return nil
+}
+
+func (catalog AgentModelCatalogObject) MarshalJSON() ([]byte, error) {
+	if catalog.raw != nil {
+		return catalog.raw, nil
+	}
+	return json.Marshal(catalog.AgentModelCatalog)
 }
 
 type AgentRunObjectPage struct {
@@ -287,6 +311,18 @@ func (c *Client) ListAgentTemplates(ctx context.Context) (*AgentTemplateCatalog,
 		return nil, err
 	}
 	var catalog AgentTemplateCatalog
+	if err := parseAgentRunsResponse(resp, &catalog); err != nil {
+		return nil, err
+	}
+	return &catalog, nil
+}
+
+func (c *Client) ListAgentModels(ctx context.Context) (*AgentModelCatalogObject, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, agentModelsPath, nil)
+	if err != nil {
+		return nil, err
+	}
+	var catalog AgentModelCatalogObject
 	if err := parseAgentRunsResponse(resp, &catalog); err != nil {
 		return nil, err
 	}

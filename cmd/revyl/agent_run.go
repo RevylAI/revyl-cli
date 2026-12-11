@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -29,6 +30,7 @@ func newAgentRunCommands() []*cobra.Command {
 		newAgentResourcesCommand(),
 		newAgentEvidenceCommand(),
 		newAgentTemplatesCommand(),
+		newAgentModelsCommand(),
 	}
 	for _, command := range commands {
 		command.SetFlagErrorFunc(agentRunsFlagError)
@@ -47,6 +49,13 @@ turn to it.
 A run with no template needs a prompt, and so does a follow-up. A template can
 write the first turn's message from its inputs; a prompt you send with it is
 direction on top of the template's task.
+
+--model, --effort and --fast or --no-fast choose the turn's model, how hard it
+reasons and whether its provider serves it fast;
+'revyl agent models' lists what each model offers. A turn that leaves one out
+keeps its conversation's previous turn's, else takes your organization's
+default, else the model's. A subagent always runs on the model, effort and
+speed of the run that started it.
 
 The new run's IDs go to stderr as soon as Revyl accepts it. Waiting, stdout has
 only the agent's final message, or the run object with --json. With --no-wait,
@@ -69,6 +78,7 @@ Exit codes when it waits:
   130  interrupted; the run keeps going`,
 		Example: `  revyl agent run --prompt "Which tests failed on last night's staging build, and why?"
   revyl agent run --prompt-file prompt.md --json
+  revyl agent run --model claude-opus-5-5 --effort high --fast --prompt "Why did checkout fail on Android last night?"
   git diff | revyl agent run --prompt-file - --no-wait
   revyl agent run --repository-url https://github.com/acme/notes --repository-branch fix/note-title --prompt "Why does the note title test fail on this branch?"
   revyl agent run --conversation-id <agent-conversation-id> --prompt "Now check it on iOS."`,
@@ -84,9 +94,14 @@ Exit codes when it waits:
 	flags.String("repository-url", "", "Clones this repository into the sandbox before the agent starts, for example https://github.com/acme/notes. It must be a repository the organization connected to Revyl. Accepted only when a conversation starts, and not with a template that picks its own checkout, such as proof.")
 	flags.String("repository-branch", "", "Checks out this branch's newest commit, resolved once when Revyl accepts the run. A branch name such as fix/note-title. Needs --repository-url. With neither this nor --repository-commit-sha, the repository's default branch.")
 	flags.String("repository-commit-sha", "", "Checks out exactly this commit, 40 hex characters. Needs --repository-url, and can't be combined with --repository-branch.")
+	flags.String("model", "", "Run the turn on this model, one that 'revyl agent models' lists, for example claude-opus-5-5 (default: the conversation's previous turn's model, else your organization's default, else Revyl's)")
+	flags.String("effort", "", "How hard the model reasons on the turn, one of its efforts in 'revyl agent models', for example high (default: the previous turn's effort, else your organization's default, when the model accepts it, else the model's default)")
+	flags.Bool("fast", false, "Have the model's provider serve the turn fast, using 2x compute credits, on a model 'revyl agent models' shows offers it; --fast=false serves it at standard speed, as --no-fast does (default: the previous turn's speed, else your organization's default, when the model offers it, else standard)")
+	flags.Bool("no-fast", false, "Serve the turn at standard speed")
 	flags.Duration("max-duration", 0, "End the run after this long, for example 45m; it can only shorten the template's limit or, for a subagent, the limit of the run that started it")
 	flags.String("idempotency-key", "", "Makes a retry safe: the same key and request return the run already accepted")
 	flags.Bool("no-wait", false, "Return as soon as Revyl accepts the run")
+	command.MarkFlagsMutuallyExclusive("fast", "no-fast")
 	flags.Duration("wait-timeout", 0, "Stop waiting after this long, counted from when Revyl accepts the run, and exit 124, cutting off a read still going; the first read and the one when it runs out get up to 30s, so 0s checks once, and the run keeps going (default: until it ends, or 110m inside an agent sandbox)")
 	return command
 }
@@ -128,6 +143,17 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 		completion := analytics.CommandCompletion{Domain: agentRunAnalyticsDomain, DomainStatus: string(agentRunsWaitInterrupted), ExitCode: agentRunExitInterrupted}
 		interrupted := agentRunCreateError(errors.New("interrupted before Revyl answered"), idempotencyKey, keyGiven)
 		return &commandExitError{code: agentRunExitInterrupted, err: analytics.CompletedWithExitCode(interrupted, completion)}
+	}
+	if err != nil && agentRunModelChoiceUnsupported(err) {
+		retry := "run the command again with the same --idempotency-key"
+		if !keyGiven {
+			retry = "run the command again with --idempotency-key " + idempotencyKey
+		}
+		return &agentRunsCommandError{
+			message:  "start agent run: this Revyl server can't choose a turn's model, effort or speed yet",
+			cause:    err,
+			nextStep: "Leave out --model, --effort, --fast and --no-fast and " + retry + ". The turn runs on the server's default model, and if an earlier attempt already started the run, Revyl refuses the key instead of starting a second one",
+		}
 	}
 	if err != nil {
 		return agentRunCreateError(err, idempotencyKey, keyGiven)
@@ -261,6 +287,35 @@ func readAgentRunCreateRequest(cmd *cobra.Command) (*api.AgentRunCreateRequest, 
 		templateName, _ := flags.GetString("template")
 		request.AgentTemplateName = &templateName
 	}
+	if flags.Changed("model") {
+		model, _ := flags.GetString("model")
+		if strings.TrimSpace(model) == "" {
+			return nil, usageErrorf("--model can't be empty; list the models with: revyl agent models")
+		}
+		request.Model = &model
+	}
+	if flags.Changed("effort") {
+		effort, _ := flags.GetString("effort")
+		if strings.TrimSpace(effort) == "" {
+			return nil, usageErrorf("--effort can't be empty; list each model's efforts with: revyl agent models")
+		}
+		reasoningEffort := api.AgentRunCreateRequestReasoningEffort(effort)
+		request.ReasoningEffort = &reasoningEffort
+	}
+	if flags.Changed("fast") {
+		speed := api.AgentRunCreateRequestSpeedStandard
+		if fast, _ := flags.GetBool("fast"); fast {
+			speed = api.AgentRunCreateRequestSpeedFast
+		}
+		request.Speed = &speed
+	}
+	if flags.Changed("no-fast") {
+		if noFast, _ := flags.GetBool("no-fast"); !noFast {
+			return nil, usageErrorf("--no-fast=false is ambiguous; pass --fast to serve the turn fast, --no-fast for standard speed, or neither to keep the previous turn's speed")
+		}
+		speed := api.AgentRunCreateRequestSpeedStandard
+		request.Speed = &speed
+	}
 	inputs, err := readAgentRunTemplateInputs(cmd)
 	if err != nil {
 		return nil, err
@@ -272,6 +327,27 @@ func readAgentRunCreateRequest(cmd *cobra.Command) (*api.AgentRunCreateRequest, 
 		request.MaxDurationSeconds = &seconds
 	}
 	return request, nil
+}
+
+// agentRunModelChoiceUnsupported reports a server from before a turn could
+// choose its model, which refuses the model, reasoning_effort and speed fields
+// as unknown.
+func agentRunModelChoiceUnsupported(err error) bool {
+	var refusal *api.AgentRunsAPIError
+	if !errors.As(err, &refusal) || refusal.StatusCode != http.StatusUnprocessableEntity {
+		return false
+	}
+	var fieldErrors []struct {
+		Field string `json:"field"`
+		Type  string `json:"type"`
+	}
+	_ = json.Unmarshal(refusal.Body["errors"], &fieldErrors)
+	for _, fieldError := range fieldErrors {
+		if fieldError.Type == "extra_forbidden" && (fieldError.Field == "body.model" || fieldError.Field == "body.reasoning_effort" || fieldError.Field == "body.speed") {
+			return true
+		}
+	}
+	return false
 }
 
 func isLowerHexSHA(value string) bool {
