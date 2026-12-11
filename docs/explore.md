@@ -254,6 +254,7 @@ was blocked, such as when its device couldn't start. A usable partial map or
 setup blocker can still succeed. A run that no explorer could explore, such as
 one stopped at a sign-in wall, ends with outcome `blocked` and `.blocked_reason`
 (`auth_wall`, `bot_challenge`, `setup_blocked` or `stopped_without_exploring`).
-Blocked, failed, cancelled, locally timed-out and no-map outcomes exit nonzero
-after printing the result. Inspect the report:
+The command prints the result and exits nonzero when a finished or locally
+timed-out run's `.success` is `false`.
+Inspect the report:
 Explore proves execution and map generation; tests prove behavioral assertions.

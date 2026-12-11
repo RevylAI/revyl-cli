@@ -128,8 +128,8 @@ local index from `revyl device list` or the server-issued `session_id`; use
 `--session-id <uuid>` as the explicit spelling. `REVYL_SESSION_ID` scopes a
 shell for commands that accept `-s`. Prefer server IDs when multiple sessions
 are live: indexes are project-local and can change. `revyl device stop --all`
-ignores `REVYL_SESSION_ID` but stops only sessions owned by this CLI or started
-or explicitly selected here; it does not stop an unowned session. `revyl dev`
+ignores `REVYL_SESSION_ID` but stops only sessions started or explicitly
+selected here; it does not stop an unowned session. `revyl dev`
 commands target their dev context instead.
 
 ## Iterate and verify

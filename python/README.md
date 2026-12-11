@@ -12,7 +12,7 @@ uv tool install revyl
 
 You can also use `pipx install revyl` or `pip install revyl`. Each package
 manager selects the wheel containing the native binary for your operating
-system and architecture.
+system and architecture (macOS, glibc Linux or Windows x64).
 
 ## Authenticate
 

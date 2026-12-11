@@ -3,7 +3,7 @@
 Every build belongs to one branch of its app, and each app has a default branch:
 `base` at first, then the branch of the app's first upload. A run on a branch
 uses its default build: its Latest build, or a build you pin. With automatic
-Git branch detection on, uploads without `--branch` go to your Git branch,
+Git branch detection on, artifact uploads without `--branch` go to your Git branch,
 created if needed, and runs try it first when it has a usable build, then the
 app's default branch. Turn detection off in **App settings** > **Build branches**
 to use the app's default branch for automatic uploads and runs instead. The
@@ -47,7 +47,7 @@ revyl build list --app "My App" --branch HEAD
 ```
 
 - `--branch` chooses the upload's branch and creates it if it doesn't exist.
-  Without it, the upload goes to your Git branch, created if needed, when
+  Without it, an artifact upload goes to your Git branch, created if needed, when
   automatic detection is on. With detection off or no Git branch available,
   it uses the app's default branch. When `--repo` and `--commit` name another
   repository or commit, the checkout doesn't choose the branch. Pass `--branch` when the artifact wasn't built from this

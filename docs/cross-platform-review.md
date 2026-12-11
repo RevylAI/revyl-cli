@@ -54,7 +54,7 @@ Keep findings private unless I choose publication. Do not start device runs.
 
 This is a local Claude Code handoff. Other capable agents can follow the skill
 using their supported installation directory. For CLI setup see the
-[CLI README](../README.md#installation), and for client configuration see
+[CLI README](../README.md#install), and for client configuration see
 [MCP Setup](https://docs.revyl.com/cli/mcp-setup).
 
 ## Install from a CLI that contains the skill

@@ -35,7 +35,7 @@ func TestComputerCommandLifecycleFactsAndPrivacy(t *testing.T) {
 					return
 				}
 				if outcome == "http_failure" {
-					w.WriteHeader(503)
+					w.WriteHeader(400)
 					fmt.Fprint(w, `{"detail":"private-error-canary"}`)
 					return
 				}

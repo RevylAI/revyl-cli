@@ -191,7 +191,7 @@ read from Revyl. A session that is still starting has no reachable worker yet:
 a single stop names it with a `revyl device stop -s <session-id>` command, and
 `--all` lists it under `unreachable_session_ids` with `stopped_all: false`.
 A `device stop` without `-s`, `--session-id`, `REVYL_SESSION_ID`, or `--all`
-stops nothing when several sessions are live; it lists each one with its
+stops nothing unless this directory selected a live session or started only one of them; it lists each one with its
 `revyl device stop -s <session-id>` command instead.
 
 ## Evaluate the rollout

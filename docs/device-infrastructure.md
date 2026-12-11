@@ -77,8 +77,8 @@ no platform, and no app, build or device that sets one, is an iOS start.
 it starts a device. Revyl applies both before it
 launches the app, so the app's first screen renders with them, and they last
 for that session only. A physical iPhone starts with its own settings: Revyl
-skips these flags there and the report records none of them. Web sessions and
-sessions inside a computer refuse both flags. The session report
+skips these flags there and the report records none of them. Web sessions
+refuse `--font-size`, and sessions inside a computer refuse both flags. The session report
 shows the values a session started with under **Info**, in **Start Settings**,
 and records changes made during the session. `revyl device report --json` lists
 the same values in `launch_start_settings`, each with its `kind`, `key`, `label`,
@@ -106,7 +106,7 @@ screen's own density, so `large` is the first step above the default and
 `largest` the biggest one that screen allows. These flags follow the same rules
 as `--font-size`: the CLI refuses a bad value before it starts a device, they
 last for that session only, a physical iPhone skips them and the report records
-none of them, and Web sessions and sessions inside a computer refuse them.
+none of them, Web sessions refuse all but `--reduce-motion`, and sessions inside a computer refuse them.
 
 Android offers `large` and `largest` only on a screen big enough for a larger
 step, so a small screen can have neither. Every other setting still applies
@@ -197,10 +197,11 @@ behavior above.
 CLI identity, sessions started in this directory, and the session last selected
 with `revyl device attach` or `revyl device use`. Other sessions, including those
 with an unknown owner email, are hidden and cannot become default targets.
-`revyl device stop --all` stops the ready sessions in that set, not every session
-in the organization; it names any listed sessions that are not ready and were
-not stopped. `--session-id` and `REVYL_SESSION_ID` still target any session the
-backend authorizes without adding it to local discovery.
+`revyl device stop --all` stops the ready sessions in that set that were started
+in this directory or selected here, not every session in the organization; it
+names any listed sessions that are not ready and were not stopped. `--session-id`
+and `REVYL_SESSION_ID` still target any session the backend authorizes without
+adding it to local discovery.
 
 If a device start fails after the backend assigns its session ID, the error
 names that ID and includes the backend failure reason when available. Reasons
@@ -350,8 +351,8 @@ doesn't complete, startup stops and the session records one of these reasons:
 For the first three, the session's error shows that reason as its
 `runtime_code` (sessions from older workers show
 `runtime_code=sign_in_navigation_failed`), and for `sign_in_secret_unavailable`
-it shows `runtime_code=sign_in_failed`, each followed by a message that names
-the case.
+it shows `runtime_code=sign_in_secret_unavailable`, each followed by a message
+that names the case.
 
 The signing secret and code stay out of workflow inputs, CLI output, and
 reports; recording starts after the redirect. Only the selected variable ID is

@@ -88,7 +88,7 @@ pipx install revyl
 uv tool install revyl
 ```
 
-The PyPI package is CLI-only and contains the native binary for your platform,
+The PyPI package (macOS, glibc Linux, Windows x64) is CLI-only and contains the native binary for your platform,
 so `uv`, `pipx`, and `pip` do not download executable code at first run.
 
 See [Local runtime files](docs/local-runtime-files.md) for managed storage paths,

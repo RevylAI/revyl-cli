@@ -73,7 +73,7 @@ revyl skill install --name revyl-cli-figma-review --agent claude-code --global -
 
 Then ask the agent to use `revyl-cli-figma-review` and share a Figma link. The
 skill checks the remaining prerequisites. For CLI installation, see the
-[CLI README](../README.md#installation); for agent and optional Revyl MCP setup,
+[CLI README](../README.md#install); for agent and optional Revyl MCP setup,
 see [MCP Setup](https://docs.revyl.com/cli/mcp-setup). Figma authentication is
 separate; the skill points to Figma's official instructions for the active client.
 
