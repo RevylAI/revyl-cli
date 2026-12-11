@@ -164,6 +164,7 @@ type exploreOutput struct {
 	AtlasStatus          string                   `json:"atlas_status"`
 	CustomerStatus       string                   `json:"customer_status"`
 	Outcome              string                   `json:"outcome"`
+	BlockedReason        string                   `json:"blocked_reason,omitempty"`
 	FailureReason        string                   `json:"failure_reason,omitempty"`
 	ReportURL            string                   `json:"report_url"`
 	ExplorersRequested   int                      `json:"explorers_requested"`
@@ -789,6 +790,7 @@ func exploreOutputFromRun(
 		AtlasStatus:          run.AtlasStatus,
 		CustomerStatus:       run.CustomerStatus,
 		Outcome:              outcome,
+		BlockedReason:        exploreBlockedReason(run),
 		FailureReason:        failureReason,
 		ReportURL:            reportURL,
 		ExplorersRequested:   requested,
@@ -833,6 +835,9 @@ func exploreOutcome(run api.ExplorationRunResponse) (string, bool) {
 	atlasStatus := strings.ToLower(strings.TrimSpace(run.AtlasStatus))
 	mapReady := strings.EqualFold(strings.TrimSpace(run.CustomerStatus), "ready")
 
+	if !mapReady && exploreBlockedReason(run) != "" && isExploreTerminal(run) {
+		return "blocked", false
+	}
 	if executionStatus == "cancelled" {
 		return "cancelled", false
 	}
@@ -855,6 +860,13 @@ func exploreOutcome(run api.ExplorationRunResponse) (string, bool) {
 		return "no-map", false
 	}
 	return executionStatus, false
+}
+
+func exploreBlockedReason(run api.ExplorationRunResponse) string {
+	if run.BlockedReason == nil {
+		return ""
+	}
+	return string(*run.BlockedReason)
 }
 
 func exploreConcurrencyWasTrimmed(output exploreOutput) bool {
@@ -953,9 +965,14 @@ func writeExploreOutput(cmd *cobra.Command, output exploreOutput, jsonOutput boo
 	}
 
 	statusLine := fmt.Sprintf("Exploration %s", output.Outcome)
-	if output.Success {
+	switch {
+	case output.Success:
 		fmt.Fprintf(cmd.OutOrStdout(), "%s: usable Atlas map ready.\n", statusLine)
-	} else {
+	case output.BlockedReason == string(api.ExplorationBlockedReasonAuthWall):
+		fmt.Fprintf(cmd.OutOrStdout(), "%s: the app needs sign-in details.\n", statusLine)
+	case output.BlockedReason == string(api.ExplorationBlockedReasonBotChallenge):
+		fmt.Fprintf(cmd.OutOrStdout(), "%s: a bot challenge stopped the explorers.\n", statusLine)
+	default:
 		fmt.Fprintf(cmd.OutOrStdout(), "%s.\n", statusLine)
 	}
 	if output.FailureReason != "" {
@@ -989,7 +1006,7 @@ func writeExploreOutput(cmd *cobra.Command, output exploreOutput, jsonOutput boo
 	if output.Outcome == "partial" {
 		fmt.Fprintln(cmd.ErrOrStderr(), "Warning: Explore produced a usable partial map; some explorers did not finish mapping.")
 	}
-	if output.Outcome == "blocked" {
+	if output.Outcome == "blocked" && output.Success {
 		fmt.Fprintln(cmd.ErrOrStderr(), "Warning: Explore produced a usable map and reported a setup blocker.")
 	}
 	return nil

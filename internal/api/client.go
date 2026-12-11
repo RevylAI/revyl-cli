@@ -4159,16 +4159,30 @@ type DeviceSessionDetail struct {
 }
 
 var webAppFailurePattern = regexp.MustCompile(`; app_failure=([a-z_]{1,64}); (.+)$`)
+var webSessionFailurePattern = regexp.MustCompile(`(?s)^web_session_failed: Failed during [^;]+; (?:runtime_stop=[^;]+; runtime_code=[^;]+; )?(.+)$`)
 
-// FailureReason extracts the trailing sentence after an "app_failure=<code>; " marker when present,
-// otherwise returns the trimmed ErrorMessage (or "").
+// FailureReason extracts the trailing sentence after an "app_failure=<code>; " marker, or after a
+// Web session's "web_session_failed: Failed during <stage>; runtime_stop=...; runtime_code=...; "
+// prefix, when present; otherwise returns the trimmed ErrorMessage (or "").
 func (s DeviceSessionDetail) FailureReason() string {
-	if s.ErrorMessage == nil {
+	return sessionFailureReason(s.ErrorMessage)
+}
+
+// FailureReason is the readable part of the session's error, as DeviceSessionDetail.FailureReason.
+func (s CLIDeviceSessionHistoryItem) FailureReason() string {
+	return sessionFailureReason(s.ErrorMessage)
+}
+
+func sessionFailureReason(errorMessage *string) string {
+	if errorMessage == nil {
 		return ""
 	}
-	message := strings.TrimSpace(*s.ErrorMessage)
+	message := strings.TrimSpace(*errorMessage)
 	if match := webAppFailurePattern.FindStringSubmatch(message); match != nil {
 		return strings.TrimSpace(match[2])
+	}
+	if match := webSessionFailurePattern.FindStringSubmatch(message); match != nil {
+		return strings.TrimSpace(match[1])
 	}
 	return message
 }
@@ -5060,6 +5074,7 @@ type CLIWorkflowStatusResponse struct {
 	TotalTests          int                         `json:"total_tests"`
 	PassedTests         int                         `json:"passed_tests"`
 	FailedTests         int                         `json:"failed_tests"`
+	CancelledTests      int                         `json:"cancelled_tests,omitempty"`
 	StartedAt           string                      `json:"started_at,omitempty"`
 	EstimatedCompletion string                      `json:"estimated_completion,omitempty"`
 	Duration            string                      `json:"duration,omitempty"`
@@ -5311,6 +5326,7 @@ type CLIDeviceSessionHistoryItem struct {
 	StepCount                          int                     `json:"step_count"`
 	Platform                           string                  `json:"platform"`
 	Status                             string                  `json:"status"`
+	ErrorMessage                       *string                 `json:"error_message,omitempty"`
 	CreatedAt                          string                  `json:"created_at"`
 	Duration                           float64                 `json:"duration_seconds,omitempty"`
 	BranchID                           string                  `json:"branch_id,omitempty"`

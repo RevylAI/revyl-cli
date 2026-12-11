@@ -25,6 +25,8 @@ func TestMCPWorkflowFallbackResults(t *testing.T) {
 				case "/api/v1/monitor/stream/unified":
 					w.Header().Set("Content-Type", "text/event-stream")
 					fmt.Fprint(w, "event: workflow_completed\ndata: {\"task_id\":\"workflow-task\"}\n\n")
+				case "/api/v1/workflows/status/workflow-task":
+					respondBranchToolJSON(t, w, map[string]any{"execution_id": "workflow-task", "status": "completed", "total_tests": 1, "completed_tests": 1, "passed_tests": 1})
 				case "/api/v1/workflows/share/unified-report":
 					respondBranchToolJSON(t, w, map[string]any{"child_tasks": []any{map[string]any{"task_id": "child", "app_id": branchToolAppID, "app_name": "Example", "branch_id": branchToolBranchID, "branch_name": "base", "build_id": branchToolBuildID, "branch_source": workflowChildBranchSource(fallback), "git_branch_name": "feature-login"}}})
 				default:

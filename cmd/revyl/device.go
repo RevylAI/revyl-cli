@@ -3052,6 +3052,18 @@ trace.
 		noSteps, _ := cmd.Flags().GetBool("no-steps")
 		noActions, _ := cmd.Flags().GetBool("no-actions")
 		envelope, err := client.GetReportBySession(cmd.Context(), targetSessionID, !noSteps, !noSteps && !noActions, false)
+		if isNotFoundResponse(err) && artifactKind == "" {
+			if detail, detailErr := client.GetDeviceSessionByID(cmd.Context(), targetSessionID); detailErr == nil {
+				payload := map[string]string{"session_id": targetSessionID, "status": "no_report", "session_status": detail.Status}
+				message := fmt.Sprintf("No report available for this session (%s).", detail.Status)
+				if reason := detail.FailureReason(); reason != "" {
+					payload["error"] = reason
+					message += " " + reason
+				}
+				jsonOrPrint(cmd, payload, message)
+				return nil
+			}
+		}
 		if err != nil {
 			return fmt.Errorf("failed to fetch session report: %w", err)
 		}
@@ -3350,6 +3362,13 @@ var deviceHistoryCmd = &cobra.Command{
 			table.AddRow(idShort, s.Platform, s.BranchName, s.GitBranchName, commitSHA, buildID, s.Status, s.CreatedAt, duration)
 		}
 		table.Render()
+		failureLines := []string{}
+		for _, s := range result.Sessions {
+			if reason := s.FailureReason(); reason != "" {
+				failureLines = append(failureLines, fmt.Sprintf("Session %s %s: %s", truncatePrefix(s.ID, 8), s.Status, reason))
+			}
+		}
+		printRunNoteLines(failureLines)
 		printRunNoteLines(runListNoteLines(len(result.Sessions), func(index int) string {
 			return "Session " + truncatePrefix(result.Sessions[index].ID, 8)
 		}, "Every session", func(index int, runLabel string) []string {

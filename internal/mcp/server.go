@@ -997,6 +997,7 @@ type RunWorkflowOutput struct {
 	TotalTests                          int                            `json:"total_tests"`
 	PassedTests                         int                            `json:"passed_tests"`
 	FailedTests                         int                            `json:"failed_tests"`
+	CancelledTests                      int                            `json:"cancelled_tests,omitempty"`
 	Duration                            string                         `json:"duration"`
 	ReportURL                           string                         `json:"report_url"`
 	ViewerURL                           string                         `json:"viewer_url,omitempty"`
@@ -1139,18 +1140,19 @@ func (s *Server) handleRunWorkflow(ctx context.Context, req *mcp.CallToolRequest
 	)
 
 	out := RunWorkflowOutput{
-		Success:      result.Success,
-		TaskID:       result.TaskID,
-		WorkflowID:   result.WorkflowID,
-		Status:       result.Status,
-		TotalTests:   result.TotalTests,
-		PassedTests:  result.PassedTests,
-		FailedTests:  result.FailedTests,
-		Duration:     result.Duration,
-		ReportURL:    result.ReportURL,
-		ViewerURL:    viewerURL,
-		ErrorMessage: result.ErrorMessage,
-		Tests:        result.Tests,
+		Success:        result.Success,
+		TaskID:         result.TaskID,
+		WorkflowID:     result.WorkflowID,
+		Status:         result.Status,
+		TotalTests:     result.TotalTests,
+		PassedTests:    result.PassedTests,
+		FailedTests:    result.FailedTests,
+		CancelledTests: result.CancelledTests,
+		Duration:       result.Duration,
+		ReportURL:      result.ReportURL,
+		ViewerURL:      viewerURL,
+		ErrorMessage:   result.ErrorMessage,
+		Tests:          result.Tests,
 
 		TestCountByDefinitionSource:         testCountsByName(result.TestCountByDefinitionSource),
 		TestCountByDefinitionFallbackReason: testCountsByName(result.TestCountByDefinitionFallbackReason),

@@ -19,6 +19,7 @@ type Summary struct {
 	TestName               string                                `json:"test_name,omitempty"`
 	Platform               string                                `json:"platform,omitempty"`
 	RunSuccess             *bool                                 `json:"run_success,omitempty"`
+	SessionStatus          string                                `json:"session_status,omitempty"`
 	DurationSeconds        *float64                              `json:"duration_seconds,omitempty"`
 	TotalSteps             int                                   `json:"total_steps,omitempty"`
 	FailedSteps            int                                   `json:"failed_steps,omitempty"`
@@ -63,6 +64,7 @@ func BuildSummary(report *Report, identity []IdentityField) Summary {
 		TestName:        report.TestName,
 		Platform:        report.Platform,
 		RunSuccess:      report.Success,
+		SessionStatus:   report.SessionStatus,
 		DurationSeconds: report.DurationSeconds,
 		TotalSteps:      report.TotalSteps,
 		FailedSteps:     report.FailedSteps,

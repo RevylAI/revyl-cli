@@ -200,6 +200,7 @@ func outputWorkflowStatusJSON(
 		"total_tests":     status.TotalTests,
 		"passed_tests":    status.PassedTests,
 		"failed_tests":    status.FailedTests,
+		"cancelled_tests": status.CancelledTests,
 	}
 	if len(status.ChildTasks) > 0 {
 		output["tests"] = status.ChildTasks
@@ -262,12 +263,15 @@ func printWorkflowStatusSummary(
 	ui.Println()
 
 	testsValue := fmt.Sprintf("%d/%d completed", status.CompletedTests, status.TotalTests)
-	if status.PassedTests > 0 || status.FailedTests > 0 {
+	if status.PassedTests > 0 || status.FailedTests > 0 || status.CancelledTests > 0 {
 		testsValue = fmt.Sprintf("%s/%d passed",
 			ui.AccentStyle.Render(fmt.Sprintf("%d", status.PassedTests)),
 			status.TotalTests)
 		if status.FailedTests > 0 {
 			testsValue += ui.ErrorStyle.Render(fmt.Sprintf(", %d failed", status.FailedTests))
+		}
+		if status.CancelledTests > 0 {
+			testsValue += ui.DimStyle.Render(fmt.Sprintf(", %d cancelled", status.CancelledTests))
 		}
 	}
 	ui.PrintKeyValue("Tests:", testsValue)
@@ -701,31 +705,35 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 	// Display formatted report
 	ui.Println()
 
-	// Count passed/failed
 	passedTests := 0
 	failedTests := 0
+	cancelledTests := 0
 	for _, ct := range report.ChildTasks {
-		if ct.Success != nil {
-			if *ct.Success {
-				passedTests++
-			} else {
-				failedTests++
-			}
+		switch {
+		case ct.Success != nil && *ct.Success:
+			passedTests++
+		case isCancelledWorkflowChild(ct.Status):
+			cancelledTests++
+		case ct.Success != nil:
+			failedTests++
 		}
 	}
 
-	// Result header
 	statusIcon := ui.SuccessStyle.Render("✓")
 	resultText := "Passed"
-	if failedTests > 0 {
-		statusIcon = ui.ErrorStyle.Render("✗")
-		resultText = "Failed"
-	} else if report.WorkflowTask.Status == "running" || report.WorkflowTask.Status == "queued" {
+	switch workflowStatus := strings.ToLower(report.WorkflowTask.Status); {
+	case workflowStatus == "running" || workflowStatus == "queued" || workflowStatus == "setup":
 		statusIcon = ui.AccentStyle.Render("●")
-		resultText = capitalizeFirst(report.WorkflowTask.Status)
-	} else if report.WorkflowTask.Status == "cancelled" {
+		resultText = capitalizeFirst(workflowStatus)
+	case isCancelledWorkflowChild(workflowStatus):
 		statusIcon = ui.DimStyle.Render("○")
 		resultText = "Cancelled"
+	case workflowStatus == "timeout":
+		statusIcon = ui.ErrorStyle.Render("✗")
+		resultText = "Timed out"
+	case failedTests > 0 || workflowStatus == "failed":
+		statusIcon = ui.ErrorStyle.Render("✗")
+		resultText = "Failed"
 	}
 
 	fmt.Printf("  %s %s  %s\n", statusIcon,
@@ -749,6 +757,9 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 	}
 	if failedTests > 0 {
 		testsValue += fmt.Sprintf(", %s", ui.ErrorStyle.Render(fmt.Sprintf("%d failed", failedTests)))
+	}
+	if cancelledTests > 0 {
+		testsValue += fmt.Sprintf(", %s", ui.DimStyle.Render(fmt.Sprintf("%d cancelled", cancelledTests)))
 	}
 	ui.PrintKeyValue("Tests:", testsValue)
 
@@ -795,6 +806,8 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 			switch {
 			case ct.Success != nil && *ct.Success:
 				icon = ui.SuccessStyle.Render("✓")
+			case isCancelledWorkflowChild(status):
+				icon = ui.DimStyle.Render("⊘")
 			case ct.Success != nil && !*ct.Success:
 				icon = ui.ErrorStyle.Render("✗")
 			case status == "running":
@@ -845,7 +858,7 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 			}
 
 			// Error message for failed tests
-			if ct.ErrorMessage != "" && ct.Success != nil && !*ct.Success {
+			if ct.ErrorMessage != "" && ct.Success != nil && !*ct.Success && !isCancelledWorkflowChild(status) {
 				indent := numWidth + 2
 				reason := truncateStep(ct.ErrorMessage, 60)
 				fmt.Printf("  %s%s\n",
@@ -865,10 +878,15 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 	}
 
 	ui.PrintNextSteps([]ui.NextStep{
-		{Label: "Run again:", Command: fmt.Sprintf("revyl workflow run %s", nameOrID)},
+		{Label: "Run again:", Command: fmt.Sprintf("revyl workflow run %s", cmp.Or(report.WorkflowTask.WorkflowID, nameOrID))},
 	})
 
 	return nil
+}
+
+func isCancelledWorkflowChild(status string) bool {
+	status = strings.ToLower(status)
+	return status == "cancelled" || status == "canceled"
 }
 
 func runWorkflowShare(cmd *cobra.Command, args []string) error {

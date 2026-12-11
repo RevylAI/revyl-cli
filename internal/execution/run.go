@@ -459,6 +459,7 @@ type RunWorkflowResult struct {
 	CompletedTests  int                  `json:"completed_tests"`
 	PassedTests     int                  `json:"passed_tests"`
 	FailedTests     int                  `json:"failed_tests"`
+	CancelledTests  int                  `json:"cancelled_tests"`
 	Duration        string               `json:"duration"`
 	ReportURL       string               `json:"report_url"`
 	ErrorMessage    string               `json:"error_message,omitempty"`
@@ -642,6 +643,7 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 				CompletedTests: resolveCompletedTests(finalStatus),
 				PassedTests:    finalStatus.PassedTests,
 				FailedTests:    finalStatus.FailedTests,
+				CancelledTests: finalStatus.CancelledTests,
 				Duration:       finalStatus.Duration,
 				ReportURL:      reportURL,
 				ErrorMessage:   finalStatus.ErrorMessage,
@@ -667,6 +669,7 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 				CompletedTests: resolveCompletedTests(finalStatus),
 				PassedTests:    finalStatus.PassedTests,
 				FailedTests:    finalStatus.FailedTests,
+				CancelledTests: finalStatus.CancelledTests,
 				Duration:       finalStatus.Duration,
 				ReportURL:      reportURL,
 				ErrorMessage:   err.Error(),
@@ -705,6 +708,7 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 		CompletedTests: resolveCompletedTests(finalStatus),
 		PassedTests:    finalStatus.PassedTests,
 		FailedTests:    finalStatus.FailedTests,
+		CancelledTests: finalStatus.CancelledTests,
 		Duration:       finalStatus.Duration,
 		ReportURL:      reportURL,
 		ErrorMessage:   finalStatus.ErrorMessage,
@@ -743,7 +747,7 @@ func resolveCompletedTests(ws *sse.WorkflowStatus) int {
 	if ws.CompletedTests > 0 {
 		return ws.CompletedTests
 	}
-	return ws.PassedTests + ws.FailedTests
+	return ws.PassedTests + ws.FailedTests + ws.CancelledTests
 }
 
 func enrichWithTestResults(ctx context.Context, client *api.Client, result *RunWorkflowResult) {

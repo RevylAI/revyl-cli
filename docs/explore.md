@@ -246,6 +246,9 @@ one, and the human output prints it on a `Reason:` line. Once explorers start,
 `.device_session_id`, `.session_status` and the session's
 `.report_url`, plus `.error_message` with the reason when the session failed or
 was blocked, such as when its device couldn't start. A usable partial map or
-setup blocker can still succeed. Failed, cancelled, locally timed-out and no-map
-outcomes exit nonzero after printing the result. Inspect the report:
+setup blocker can still succeed. A run that no explorer could explore, such as
+one stopped at a sign-in wall, ends with outcome `blocked` and `.blocked_reason`
+(`auth_wall`, `bot_challenge`, `setup_blocked` or `stopped_without_exploring`).
+Blocked, failed, cancelled, locally timed-out and no-map outcomes exit nonzero
+after printing the result. Inspect the report:
 Explore proves execution and map generation; tests prove behavioral assertions.

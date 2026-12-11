@@ -22,6 +22,8 @@ const (
 	sseStreamPath = "/api/v1/monitor/stream/unified"
 
 	defaultPollInterval = 2 * time.Second
+
+	workflowCountsRefreshTimeout = 15 * time.Second
 )
 
 type MonitoringMode string
@@ -128,6 +130,8 @@ type WorkflowStatus struct {
 	PassedTests int
 
 	FailedTests int
+
+	CancelledTests int
 
 	Duration string
 
@@ -557,7 +561,25 @@ func (m *Monitor) MonitorWorkflowWithMode(ctx context.Context, taskID, workflowI
 	if err != nil {
 		return m.pollWorkflowStatus(ctx, taskID, workflowID, onProgress)
 	}
+	m.refreshWorkflowTestCounts(ctx, taskID, workflowID, status)
 	return status, nil
+}
+
+// refreshWorkflowTestCounts replaces the stream's test counts with the status
+// endpoint's, since the stream's workflow row carries no cancelled count and a
+// flat completion event carries no counts at all.
+func (m *Monitor) refreshWorkflowTestCounts(ctx context.Context, taskID, workflowID string, status *WorkflowStatus) {
+	countsCtx, cancel := context.WithTimeout(ctx, workflowCountsRefreshTimeout)
+	defer cancel()
+	polled, err := m.pollWorkflowStatus(countsCtx, taskID, workflowID, nil)
+	if err != nil || polled == nil || !statusutil.IsTerminal(polled.Status) {
+		return
+	}
+	status.TotalTests = polled.TotalTests
+	status.CompletedTests = polled.CompletedTests
+	status.PassedTests = polled.PassedTests
+	status.FailedTests = polled.FailedTests
+	status.CancelledTests = polled.CancelledTests
 }
 
 // monitorWorkflowSSE monitors a workflow execution using Server-Sent Events.
@@ -824,6 +846,7 @@ func (m *Monitor) pollWorkflowStatus(ctx context.Context, taskID, workflowID str
 			CompletedTests: statusResp.CompletedTests,
 			PassedTests:    statusResp.PassedTests,
 			FailedTests:    statusResp.FailedTests,
+			CancelledTests: statusResp.CancelledTests,
 			Duration:       statusResp.Duration,
 			ErrorMessage:   statusResp.ErrorMessage,
 			ChildTests:     workflowChildProgress(statusResp.ChildTasks, childLabels),

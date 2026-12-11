@@ -341,8 +341,9 @@ doesn't complete, startup stops and the session records one of these reasons:
 | `sign_in_secret_unavailable` | Revyl couldn't read the sign-in secret, for example because its backend answered with an error. | Infrastructure (Revyl) |
 | `sign_in_failed` | The session's sign-in launch variable was deleted or is no longer a sign-in secret, or any other failure after the browser started opening the link. | Customer (your app) |
 
-For the first three, the session's error shows
-`runtime_code=sign_in_navigation_failed`, and for `sign_in_secret_unavailable`
+For the first three, the session's error shows that reason as its
+`runtime_code` (sessions from older workers show
+`runtime_code=sign_in_navigation_failed`), and for `sign_in_secret_unavailable`
 it shows `runtime_code=sign_in_failed`, each followed by a message that names
 the case.
 

@@ -4965,6 +4965,30 @@ func (e ExecutionModeConfigInitialDisplaySize) Valid() bool {
 	}
 }
 
+// Defines values for ExplorationBlockedReason.
+const (
+	ExplorationBlockedReasonAuthWall                ExplorationBlockedReason = "auth_wall"
+	ExplorationBlockedReasonBotChallenge            ExplorationBlockedReason = "bot_challenge"
+	ExplorationBlockedReasonSetupBlocked            ExplorationBlockedReason = "setup_blocked"
+	ExplorationBlockedReasonStoppedWithoutExploring ExplorationBlockedReason = "stopped_without_exploring"
+)
+
+// Valid indicates whether the value is a known member of the ExplorationBlockedReason enum.
+func (e ExplorationBlockedReason) Valid() bool {
+	switch e {
+	case ExplorationBlockedReasonAuthWall:
+		return true
+	case ExplorationBlockedReasonBotChallenge:
+		return true
+	case ExplorationBlockedReasonSetupBlocked:
+		return true
+	case ExplorationBlockedReasonStoppedWithoutExploring:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExplorationLaneStatus.
 const (
 	ExplorationLaneStatusBlocked   ExplorationLaneStatus = "blocked"
@@ -6603,6 +6627,24 @@ func (e WebAccessibilitySettingsAppearance) Valid() bool {
 	case WebAccessibilitySettingsAppearanceDark:
 		return true
 	case WebAccessibilitySettingsAppearanceLight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebFailureClass.
+const (
+	WebFailureClassCustomer WebFailureClass = "customer"
+	WebFailureClassInfra    WebFailureClass = "infra"
+)
+
+// Valid indicates whether the value is a known member of the WebFailureClass enum.
+func (e WebFailureClass) Valid() bool {
+	switch e {
+	case WebFailureClassCustomer:
+		return true
+	case WebFailureClassInfra:
 		return true
 	default:
 		return false
@@ -12762,6 +12804,7 @@ type DeviceSessionDetailResponse struct {
 	DurationSeconds           *float32                                   `json:"duration_seconds,omitempty"`
 	EndedAt                   *string                                    `json:"ended_at,omitempty"`
 	ErrorMessage              *string                                    `json:"error_message,omitempty"`
+	FailureClass              *WebFailureClass                           `json:"failure_class,omitempty"`
 	HasTestExecution          *bool                                      `json:"has_test_execution,omitempty"`
 	HasVideo                  *bool                                      `json:"has_video,omitempty"`
 	Id                        string                                     `json:"id"`
@@ -13207,6 +13250,9 @@ type ExecutionModeConfigInitialAppearance string
 // ExecutionModeConfigInitialDisplaySize Initial Android display size, one of the device's own display size steps: 'small', 'default', 'large' or 'largest'.
 type ExecutionModeConfigInitialDisplaySize string
 
+// ExplorationBlockedReason defines model for ExplorationBlockedReason.
+type ExplorationBlockedReason string
+
 // ExplorationCancelResponse defines model for ExplorationCancelResponse.
 type ExplorationCancelResponse struct {
 	ExecutionStatus  string `json:"execution_status"`
@@ -13320,6 +13366,7 @@ type ExplorationRunReportResponse struct {
 type ExplorationRunResponse struct {
 	AppId           string                        `json:"app_id"`
 	AtlasStatus     string                        `json:"atlas_status"`
+	BlockedReason   *ExplorationBlockedReason     `json:"blocked_reason,omitempty"`
 	BranchId        *string                       `json:"branch_id,omitempty"`
 	BranchName      *string                       `json:"branch_name,omitempty"`
 	BuildId         *string                       `json:"build_id,omitempty"`
@@ -17251,6 +17298,9 @@ type WebExternalBuildRequest struct {
 	Url string `json:"url"`
 }
 
+// WebFailureClass defines model for WebFailureClass.
+type WebFailureClass string
+
 // WebSessionOptions defines model for WebSessionOptions.
 type WebSessionOptions struct {
 	// Accessibility Accessibility settings a Chrome Web session emulates.
@@ -17515,6 +17565,7 @@ type WorkflowStatusCounts struct {
 
 // WorkflowStatusResponse Response model for workflow status polling that matches frontend expectations.
 type WorkflowStatusResponse struct {
+	CancelledTests      *int                              `json:"cancelled_tests,omitempty"`
 	ChildTasks          *[]WorkflowChildExecutionResponse `json:"child_tasks,omitempty"`
 	CompletedTests      int                               `json:"completed_tests"`
 	Duration            *string                           `json:"duration,omitempty"`

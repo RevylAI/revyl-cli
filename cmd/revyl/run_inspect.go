@@ -944,10 +944,13 @@ func printSummary(cmd *cobra.Command, s runinspect.Summary) error {
 	if s.Platform != "" {
 		fmt.Fprintf(w, "Platform:   %s\n", s.Platform)
 	}
-	if s.RunSuccess != nil {
+	if s.RunSuccess != nil || s.SessionStatus == "cancelled" {
 		status := "FAILED"
-		if *s.RunSuccess {
+		switch {
+		case s.RunSuccess != nil && *s.RunSuccess:
 			status = "PASSED"
+		case s.SessionStatus == "cancelled":
+			status = "CANCELLED"
 		}
 		fmt.Fprintf(w, "Status:     %s\n", status)
 	}

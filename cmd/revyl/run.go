@@ -1426,11 +1426,11 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 		// Show appropriate message based on status
 		switch result.Status {
 		case "cancelled":
-			ui.PrintWarning("Workflow cancelled: %d passed, %d failed", result.PassedTests, result.FailedTests)
+			ui.PrintWarning("Workflow cancelled: %s", workflowTestCounts(result.PassedTests, result.FailedTests, result.CancelledTests))
 		case "timeout":
-			ui.PrintWarning("Workflow timed out: %d passed, %d failed", result.PassedTests, result.FailedTests)
+			ui.PrintWarning("Workflow timed out: %s", workflowTestCounts(result.PassedTests, result.FailedTests, result.CancelledTests))
 		default:
-			ui.PrintError("Workflow finished: %d passed, %d failed", result.PassedTests, result.FailedTests)
+			ui.PrintError("Workflow finished: %s", workflowTestCounts(result.PassedTests, result.FailedTests, result.CancelledTests))
 		}
 	}
 
@@ -1471,6 +1471,14 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 	return completedWorkflowRunError(result, nil)
 }
 
+func workflowTestCounts(passed, failed, cancelled int) string {
+	counts := fmt.Sprintf("%d passed, %d failed", passed, failed)
+	if cancelled > 0 {
+		counts += fmt.Sprintf(", %d cancelled", cancelled)
+	}
+	return counts
+}
+
 // outputWorkflowResultJSON outputs workflow results as JSON for CI/CD integration.
 //
 // Parameters:
@@ -1487,6 +1495,7 @@ func outputWorkflowResultJSON(result *execution.RunWorkflowResult) {
 		"completed_tests": result.CompletedTests,
 		"passed_tests":    result.PassedTests,
 		"failed_tests":    result.FailedTests,
+		"cancelled_tests": result.CancelledTests,
 		"duration":        result.Duration,
 		"error":           result.ErrorMessage,
 	}
