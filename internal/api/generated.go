@@ -17739,10 +17739,11 @@ type WebSessionOptions struct {
 	// SignIn A caller's sign-in link naming, never carrying, its org secret.
 	SignIn *WebSignInRequest `json:"sign_in,omitempty"`
 
-	// Viewport Portrait widths up to 600 CSS pixels use mobile layout and touch input.
+	// Viewport Portrait widths up to 600 CSS pixels use mobile layout, touch input and
+	// Chrome on Android's user agent.
 	//
-	// Other dimensions use desktop layout. The browser keeps its default user
-	// agent. Device scale defaults to 1 and accepts fractional values from 1 to 3;
+	// Other dimensions use desktop layout and the browser's desktop user agent.
+	// Device scale defaults to 1 and accepts fractional values from 1 to 3;
 	// encoded capture dimensions follow the browser's rounded physical surface.
 	Viewport *WebViewport `json:"viewport,omitempty"`
 }
@@ -17753,10 +17754,11 @@ type WebSignInRequest struct {
 	SecretName string `json:"secret_name"`
 }
 
-// WebViewport Portrait widths up to 600 CSS pixels use mobile layout and touch input.
+// WebViewport Portrait widths up to 600 CSS pixels use mobile layout, touch input and
+// Chrome on Android's user agent.
 //
-// Other dimensions use desktop layout. The browser keeps its default user
-// agent. Device scale defaults to 1 and accepts fractional values from 1 to 3;
+// Other dimensions use desktop layout and the browser's desktop user agent.
+// Device scale defaults to 1 and accepts fractional values from 1 to 3;
 // encoded capture dimensions follow the browser's rounded physical surface.
 type WebViewport struct {
 	DeviceScaleFactor *float32 `json:"device_scale_factor,omitempty"`
