@@ -395,6 +395,7 @@ command device tunnel --json --s= --selector= --session-id=
 command computer --json
 command computer create --branch= --display= --from-checkout --from-snapshot= --id= --inference --label= --name= --os= --persistent --session-profile= --sku= --timeout= --wait --wait-timeout=
 command computer list --label= --limit= --name= --persistent
+command computer current
 command computer skus
 command computer start --display= --no-inference --timeout= --wait --wait-timeout=
 command computer delete --yes
