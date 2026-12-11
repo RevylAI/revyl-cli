@@ -14,6 +14,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/runinspect"
+	statusutil "github.com/revyl/cli/internal/status"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -256,6 +257,7 @@ func runTestReport(cmd *cobra.Command, args []string) error {
 	}
 
 	report := reportEnvelope.Report
+	runResult := statusutil.RunResult(report.Success, stringValue(report.SessionStatus), stringValue(report.ErrorMessage), intValue(report.EffectiveFailedSteps))
 
 	// Prefer the backend's canonical test name when available.
 	displayName := stringValue(report.TestName)
@@ -276,23 +278,17 @@ func runTestReport(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return fmt.Errorf("failed to parse report JSON: %w", err)
 		}
-		if !reportShare {
-			data, err := buildUserFacingReportJSON(reportJSON)
-			if err != nil {
-				return err
-			}
-			fmt.Println(string(data))
-			return nil
-		}
-
 		var output map[string]interface{}
 		if err := json.Unmarshal(reportJSON, &output); err != nil {
 			return fmt.Errorf("failed to parse report JSON: %w", err)
 		}
+		output["run_status"] = runResult
 
-		shareResp, shareErr := client.GenerateShareableLink(cmd.Context(), taskID, config.GetAppURL(devMode), nil)
-		if shareErr == nil {
-			output["shareable_link"] = shareResp.ShareableLink
+		if reportShare {
+			shareResp, shareErr := client.GenerateShareableLink(cmd.Context(), taskID, config.GetAppURL(devMode), nil)
+			if shareErr == nil {
+				output["shareable_link"] = shareResp.ShareableLink
+			}
 		}
 
 		data, err := marshalUserFacingReportJSON(output)
@@ -306,12 +302,20 @@ func runTestReport(cmd *cobra.Command, args []string) error {
 	// Display formatted report
 	ui.Println()
 
-	// Result header — big pass/fail indicator
-	resultIcon := ui.SuccessStyle.Render("✓")
-	resultText := "Passed"
-	if isFalse(report.Success) || intValue(report.EffectiveFailedSteps) > 0 {
-		resultIcon = ui.ErrorStyle.Render("✗")
-		resultText = "Failed"
+	var resultIcon, resultText string
+	switch runResult {
+	case "passed":
+		resultIcon, resultText = ui.SuccessStyle.Render("✓"), "Passed"
+	case "failed":
+		resultIcon, resultText = ui.ErrorStyle.Render("✗"), "Failed"
+	case "cancelled":
+		resultIcon, resultText = ui.DimStyle.Render("○"), "Cancelled"
+	case "timeout":
+		resultIcon, resultText = ui.ErrorStyle.Render("✗"), "Timed out"
+	case "unknown":
+		resultIcon, resultText = ui.WarningStyle.Render("?"), "Finished without a verdict"
+	default:
+		resultIcon, resultText = ui.AccentStyle.Render("●"), capitalizeFirst(runResult)
 	}
 	fmt.Printf("  %s %s  %s\n", resultIcon,
 		ui.TitleStyle.Render(displayName),
@@ -722,10 +726,6 @@ func intValue(value *int) int {
 		return 0
 	}
 	return *value
-}
-
-func isFalse(value *bool) bool {
-	return value != nil && !*value
 }
 
 // normalizePlatform fixes platform display casing (e.g. "Ios" → "iOS", "Android" stays).

@@ -145,6 +145,31 @@ func IsSuccess(status string, success *bool, errorMessage string) bool {
 	return false
 }
 
+// RunResult is a test run's result for reports: "passed" or "failed" once the
+// run has a verdict, "cancelled" or "timeout" when it ended that way,
+// "unknown" when it completed without a verdict or any sign of failure, and
+// otherwise the lifecycle status of the device session still running it, or
+// "pending" when there is none yet. Only a recorded verdict reads as passed.
+func RunResult(success *bool, sessionStatus string, errorMessage string, failedSteps int) string {
+	statusLower := strings.ToLower(strings.TrimSpace(sessionStatus))
+	if (statusLower == string(StatusCancelled) || statusLower == string(StatusTimeout)) && (success == nil || !*success) {
+		return statusLower
+	}
+	if success == nil && !IsTerminal(statusLower) {
+		if statusLower == "" {
+			return "pending"
+		}
+		return statusLower
+	}
+	if IsSuccess(statusLower, success, errorMessage) && failedSteps == 0 {
+		if success == nil {
+			return "unknown"
+		}
+		return "passed"
+	}
+	return "failed"
+}
+
 // IsWorkflowSuccess determines if a workflow execution was successful.
 //
 // A workflow is successful if:

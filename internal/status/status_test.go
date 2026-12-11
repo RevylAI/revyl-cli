@@ -127,63 +127,34 @@ func TestIsWorkflowSuccess(t *testing.T) {
 	}
 }
 
-func TestStatusIcon(t *testing.T) {
+func TestRunResultReportsInProgressRunsAsTheirStateNeverPassed(t *testing.T) {
+	passed, failed := true, false
 	tests := []struct {
-		status   string
-		expected string
+		name          string
+		success       *bool
+		sessionStatus string
+		errorMessage  string
+		failedSteps   int
+		want          string
 	}{
-		{"queued", "⏳"},
-		{"running", "▶"},
-		{"setup", "▶"},
-		{"verifying", "▶"},
-		{"starting", "▶"},
-		{"stopping", "▶"},
-		{"completed", "✓"},
-		{"success", "✓"},
-		{"failed", "✗"},
-		{"failure", "✗"},
-		{"cancelled", "⊘"},
-		{"timeout", "⏱"},
-		{"unknown", "●"},
-		{"", "●"},
+		{"queued with no steps", nil, "queued", "", 0, "queued"},
+		{"starting with no steps", nil, "starting", "", 0, "starting"},
+		{"running with no steps", nil, "running", "", 0, "running"},
+		{"running after a failed step", nil, "running", "", 1, "running"},
+		{"no session status yet", nil, "", "", 0, "pending"},
+		{"finished with zero steps", &passed, "completed", "", 0, "passed"},
+		{"completed without a recorded verdict", nil, "completed", "", 0, "unknown"},
+		{"completed with an error", nil, "completed", "boom", 0, "failed"},
+		{"verdict passed with a failed step", &passed, "completed", "", 1, "failed"},
+		{"verdict failed", &failed, "failed", "", 0, "failed"},
+		{"cancelled", &failed, "cancelled", "", 0, "cancelled"},
+		{"timed out", nil, "timeout", "", 0, "timeout"},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.status, func(t *testing.T) {
-			result := StatusIcon(tt.status)
-			if result != tt.expected {
-				t.Errorf("StatusIcon(%q) = %q, want %q", tt.status, result, tt.expected)
-			}
-		})
-	}
-}
-
-func TestStatusCategory(t *testing.T) {
-	tests := []struct {
-		status   string
-		expected string
-	}{
-		{"queued", "dim"},
-		{"running", "info"},
-		{"setup", "info"},
-		{"verifying", "info"},
-		{"starting", "info"},
-		{"stopping", "info"},
-		{"completed", "success"},
-		{"success", "success"},
-		{"failed", "error"},
-		{"failure", "error"},
-		{"cancelled", "warning"},
-		{"timeout", "warning"},
-		{"unknown", "dim"},
-		{"", "dim"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.status, func(t *testing.T) {
-			result := StatusCategory(tt.status)
-			if result != tt.expected {
-				t.Errorf("StatusCategory(%q) = %q, want %q", tt.status, result, tt.expected)
+		t.Run(tt.name, func(t *testing.T) {
+			if got := RunResult(tt.success, tt.sessionStatus, tt.errorMessage, tt.failedSteps); got != tt.want {
+				t.Errorf("RunResult() = %q, want %q", got, tt.want)
 			}
 		})
 	}
