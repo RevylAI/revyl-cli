@@ -57,9 +57,8 @@ func endedSessionFromPrune(session *DeviceSession, detail *api.DeviceSessionDeta
 			ended.EndedAt = endedAt
 		}
 	}
-	if seconds, ok := detail.SourceMetadata["idle_timeout_seconds"].(float64); ok && seconds > 0 {
-		ended.IdleTimeoutSeconds = int(seconds)
-	}
+	idleTimeout := backendIdleTimeout(detail)
+	ended.IdleTimeoutSeconds = int(idleTimeout / time.Second)
 
 	ended.FailureReason = webFailureReason(detail)
 	status := strings.ToLower(detail.Status)
@@ -68,11 +67,12 @@ func endedSessionFromPrune(session *DeviceSession, detail *api.DeviceSessionDeta
 		errorMessage = strings.ToLower(*detail.ErrorMessage)
 	}
 	_, stopRequested := detail.SourceMetadata["stop_request"]
-	idleTimeout := time.Duration(ended.IdleTimeoutSeconds) * time.Second
 	switch {
+	case detail.EndReason != nil && *detail.EndReason == "idle_timeout":
+		ended.Reason = EndedSessionIdleTimeout
 	case status == "failed":
 		ended.Reason = EndedSessionFailed
-	case strings.Contains(errorMessage, "idle"):
+	case strings.Contains(errorMessage, "idle"), status == "timeout" && strings.HasPrefix(errorMessage, idleTimeoutErrorPrefix):
 		ended.Reason = EndedSessionIdleTimeout
 	case status == "cancelled":
 		ended.Reason = EndedSessionCancelled
@@ -84,6 +84,19 @@ func endedSessionFromPrune(session *DeviceSession, detail *api.DeviceSessionDeta
 		ended.Reason = EndedSessionIdleTimeout
 	}
 	return ended
+}
+
+// idleTimeoutErrorPrefix starts the error a worker records when it ends a
+// session for inactivity; backends that predate end_reason expose only that.
+const idleTimeoutErrorPrefix = "no activity for"
+
+// backendIdleTimeout is the idle timeout the backend recorded for a session,
+// or 0 when it recorded none.
+func backendIdleTimeout(detail *api.DeviceSessionDetail) time.Duration {
+	if seconds, ok := detail.SourceMetadata["idle_timeout_seconds"].(float64); ok && seconds > 0 {
+		return time.Duration(seconds) * time.Second
+	}
+	return 0
 }
 
 func locallyEndedSession(session *DeviceSession, index int, reason EndedSessionReason) *EndedSession {

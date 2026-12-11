@@ -4568,7 +4568,7 @@ func init() {
 	deviceStartCmd.Flags().String("viewport", "1280x800", "Web viewport WIDTH or WIDTHxHEIGHT (width 320–3840, height 240–2160); a bare width uses height 800")
 	deviceStartCmd.Flags().String("browser", "chrome", "Web browser: chrome, or safari inside a Mac computer (--computer)")
 	deviceStartCmd.Flags().String("cookies-file", "", "Web only: Playwright storage state or a JSON array of cookies the browser holds before it opens the app")
-	deviceStartCmd.Flags().Int("timeout", 900, "Idle timeout in seconds")
+	deviceStartCmd.Flags().Int("timeout", 900, "Idle timeout in seconds; when omitted, the project's session idle timeout, else 600 on Web and 900 on Android and iOS")
 	deviceStartCmd.Flags().Bool("open", true, "Open viewer in browser after device is ready")
 	deviceStartCmd.Flags().Bool("no-open", false, "Do not open the viewer in a browser (same as --open=false; wins over --open)")
 	deviceStartCmd.Flags().String("app-id", "", "App ID to resolve using the selected branch's default build")

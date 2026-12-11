@@ -4980,7 +4980,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 				m.unreachableSessions = append(m.unreachableSessions, unreachableSessionFrom(bs))
 				continue
 			}
-			session := &DeviceSession{Index: m.nextIndex, SessionID: bs.Id, WorkflowRunID: *detail.WorkflowRunID, Platform: "web", AppName: stringValue(bs.AppName), ViewerURL: fmt.Sprintf("%s/sessions/%s", config.GetAppURL(m.devMode), url.PathEscape(bs.Id)), StartedAt: time.Now(), LastActivity: time.Now(), IdleTimeout: 10 * time.Minute}
+			session := &DeviceSession{Index: m.nextIndex, SessionID: bs.Id, WorkflowRunID: *detail.WorkflowRunID, Platform: "web", AppName: stringValue(bs.AppName), ViewerURL: fmt.Sprintf("%s/sessions/%s", config.GetAppURL(m.devMode), url.PathEscape(bs.Id)), StartedAt: time.Now(), LastActivity: time.Now()}
 			frame, token, err := m.readRuntimeReadyLocked(ctx, session)
 			if err != nil {
 				m.unreachableSessions = append(m.unreachableSessions, unreachableSessionFrom(bs))
@@ -5039,7 +5039,6 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 			Platform:      bs.Platform,
 			StartedAt:     startedAt,
 			LastActivity:  time.Now(),
-			IdleTimeout:   5 * time.Minute,
 		}
 		applyBackendScreenDimensions(session, bs.ScreenWidth, bs.ScreenHeight)
 		applyBackendDeviceTarget(session, bs.DeviceModel, bs.OsVersion)
@@ -5410,7 +5409,7 @@ func (m *DeviceSessionManager) unattachedSessionFromDetailLocked(sessionID strin
 		Platform:      platform,
 		StartedAt:     startedAt,
 		LastActivity:  time.Now(),
-		IdleTimeout:   5 * time.Minute,
+		IdleTimeout:   backendIdleTimeout(detail),
 	}
 	applyBackendScreenDimensions(session, detail.ScreenWidth, detail.ScreenHeight)
 	applyBackendDeviceTarget(session, detail.DeviceModel, detail.OsVersion)

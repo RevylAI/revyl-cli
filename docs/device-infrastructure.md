@@ -279,6 +279,12 @@ available only to the app process, not the browser or automation worker.
 The default viewport is 1280x800 and the default Web idle timeout is 600 seconds, unless session configuration or
 `--timeout` overrides it.
 
+A Web session idles out after its idle timeout with nothing acting on it. Actions
+and reads such as screenshots, tabs and logs from the CLI, MCP or API count as
+activity; the web app's background polling in the live viewer doesn't, so a
+session left open there still idles out. An idled-out session ends as `timeout`, and its detail's `end_reason`
+is `idle_timeout`.
+
 #### Signed-in web starts
 
 For apps with a test-only sign-in route, configure a worker-minted link:

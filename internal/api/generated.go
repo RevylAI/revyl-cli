@@ -5076,6 +5076,33 @@ func (e DeviceQueueNoticeAction) Valid() bool {
 	}
 }
 
+// Defines values for DeviceSessionDetailResponseEndReason.
+const (
+	DeviceSessionDetailResponseEndReasonFailed      DeviceSessionDetailResponseEndReason = "failed"
+	DeviceSessionDetailResponseEndReasonIdleTimeout DeviceSessionDetailResponseEndReason = "idle_timeout"
+	DeviceSessionDetailResponseEndReasonMaxLifetime DeviceSessionDetailResponseEndReason = "max_lifetime"
+	DeviceSessionDetailResponseEndReasonNoClient    DeviceSessionDetailResponseEndReason = "no_client"
+	DeviceSessionDetailResponseEndReasonStopped     DeviceSessionDetailResponseEndReason = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the DeviceSessionDetailResponseEndReason enum.
+func (e DeviceSessionDetailResponseEndReason) Valid() bool {
+	switch e {
+	case DeviceSessionDetailResponseEndReasonFailed:
+		return true
+	case DeviceSessionDetailResponseEndReasonIdleTimeout:
+		return true
+	case DeviceSessionDetailResponseEndReasonMaxLifetime:
+		return true
+	case DeviceSessionDetailResponseEndReasonNoClient:
+		return true
+	case DeviceSessionDetailResponseEndReasonStopped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeviceSessionDetailResponseViewerKind.
 const (
 	DeviceSessionDetailResponseViewerKindNone DeviceSessionDetailResponseViewerKind = "none"
@@ -13190,37 +13217,40 @@ type DeviceQueueNoticeAction string
 
 // DeviceSessionDetailResponse Session viewer detail, with build attribution fixed to its starting build.
 type DeviceSessionDetailResponse struct {
-	ActionCount               *int                                       `json:"action_count,omitempty"`
-	AppId                     *string                                    `json:"app_id,omitempty"`
-	AppName                   *string                                    `json:"app_name,omitempty"`
-	BilledTo                  *string                                    `json:"billed_to,omitempty"`
-	BranchId                  *string                                    `json:"branch_id,omitempty"`
-	BranchName                *string                                    `json:"branch_name,omitempty"`
-	Browser                   *CognisimSchemasSchemasWebSchemaWebBrowser `json:"browser,omitempty"`
-	BuildId                   *string                                    `json:"build_id,omitempty"`
-	BuildVersion              *string                                    `json:"build_version,omitempty"`
-	CanCancel                 *bool                                      `json:"can_cancel,omitempty"`
-	CanInteract               *bool                                      `json:"can_interact,omitempty"`
-	CloudAgentConversation    *CloudAgentConversationAttributionSummary  `json:"cloud_agent_conversation,omitempty"`
-	ComputerSessionId         *string                                    `json:"computer_session_id,omitempty"`
-	CreatedAt                 *string                                    `json:"created_at,omitempty"`
-	DeviceModel               *string                                    `json:"device_model,omitempty"`
-	DeviceScaleFactor         *float32                                   `json:"device_scale_factor,omitempty"`
-	DurationSeconds           *float32                                   `json:"duration_seconds,omitempty"`
-	EndedAt                   *string                                    `json:"ended_at,omitempty"`
-	ErrorMessage              *string                                    `json:"error_message,omitempty"`
-	FailureClass              *WebFailureClass                           `json:"failure_class,omitempty"`
-	HasTestExecution          *bool                                      `json:"has_test_execution,omitempty"`
-	HasVideo                  *bool                                      `json:"has_video,omitempty"`
-	Id                        string                                     `json:"id"`
-	InteractionDisabledReason *string                                    `json:"interaction_disabled_reason,omitempty"`
-	OrgId                     string                                     `json:"org_id"`
-	OsVersion                 *string                                    `json:"os_version,omitempty"`
-	Platform                  *string                                    `json:"platform,omitempty"`
-	RecordingStatus           *SessionRecordingStatus                    `json:"recording_status,omitempty"`
-	ReportId                  *string                                    `json:"report_id,omitempty"`
-	ScreenHeight              *int                                       `json:"screen_height,omitempty"`
-	ScreenWidth               *int                                       `json:"screen_width,omitempty"`
+	ActionCount            *int                                       `json:"action_count,omitempty"`
+	AppId                  *string                                    `json:"app_id,omitempty"`
+	AppName                *string                                    `json:"app_name,omitempty"`
+	BilledTo               *string                                    `json:"billed_to,omitempty"`
+	BranchId               *string                                    `json:"branch_id,omitempty"`
+	BranchName             *string                                    `json:"branch_name,omitempty"`
+	Browser                *CognisimSchemasSchemasWebSchemaWebBrowser `json:"browser,omitempty"`
+	BuildId                *string                                    `json:"build_id,omitempty"`
+	BuildVersion           *string                                    `json:"build_version,omitempty"`
+	CanCancel              *bool                                      `json:"can_cancel,omitempty"`
+	CanInteract            *bool                                      `json:"can_interact,omitempty"`
+	CloudAgentConversation *CloudAgentConversationAttributionSummary  `json:"cloud_agent_conversation,omitempty"`
+	ComputerSessionId      *string                                    `json:"computer_session_id,omitempty"`
+	CreatedAt              *string                                    `json:"created_at,omitempty"`
+	DeviceModel            *string                                    `json:"device_model,omitempty"`
+	DeviceScaleFactor      *float32                                   `json:"device_scale_factor,omitempty"`
+	DurationSeconds        *float32                                   `json:"duration_seconds,omitempty"`
+
+	// EndReason Why the session ended, when Revyl recorded a specific reason: idle_timeout when nothing acted on it within its idle timeout, no_client when nothing connected to it in time, stopped, or failed. Null while it runs and when it ended any other way.
+	EndReason                 *DeviceSessionDetailResponseEndReason `json:"end_reason,omitempty"`
+	EndedAt                   *string                               `json:"ended_at,omitempty"`
+	ErrorMessage              *string                               `json:"error_message,omitempty"`
+	FailureClass              *WebFailureClass                      `json:"failure_class,omitempty"`
+	HasTestExecution          *bool                                 `json:"has_test_execution,omitempty"`
+	HasVideo                  *bool                                 `json:"has_video,omitempty"`
+	Id                        string                                `json:"id"`
+	InteractionDisabledReason *string                               `json:"interaction_disabled_reason,omitempty"`
+	OrgId                     string                                `json:"org_id"`
+	OsVersion                 *string                               `json:"os_version,omitempty"`
+	Platform                  *string                               `json:"platform,omitempty"`
+	RecordingStatus           *SessionRecordingStatus               `json:"recording_status,omitempty"`
+	ReportId                  *string                               `json:"report_id,omitempty"`
+	ScreenHeight              *int                                  `json:"screen_height,omitempty"`
+	ScreenWidth               *int                                  `json:"screen_width,omitempty"`
 
 	// SessionAudio True when the live viewer stream also carries the computer's audio
 	SessionAudio *bool `json:"session_audio,omitempty"`
@@ -13250,6 +13280,9 @@ type DeviceSessionDetailResponse struct {
 	WorkflowName         *string `json:"workflow_name,omitempty"`
 	WorkflowRunId        *string `json:"workflow_run_id,omitempty"`
 }
+
+// DeviceSessionDetailResponseEndReason Why the session ended, when Revyl recorded a specific reason: idle_timeout when nothing acted on it within its idle timeout, no_client when nothing connected to it in time, stopped, or failed. Null while it runs and when it ended any other way.
+type DeviceSessionDetailResponseEndReason string
 
 // DeviceSessionDetailResponseViewerKind defines model for DeviceSessionDetailResponse.ViewerKind.
 type DeviceSessionDetailResponseViewerKind string

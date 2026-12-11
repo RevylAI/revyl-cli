@@ -4140,6 +4140,7 @@ type DeviceSessionDetail struct {
 	StartedAt       *string                 `json:"started_at"`
 	EndedAt         *string                 `json:"ended_at"`
 	ErrorMessage    *string                 `json:"error_message"`
+	EndReason       *string                 `json:"end_reason,omitempty"`
 	TraceID         *string                 `json:"trace_id"`
 	ScreenWidth     *int                    `json:"screen_width"`
 	ScreenHeight    *int                    `json:"screen_height"`
