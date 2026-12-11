@@ -2901,6 +2901,83 @@ type WorkerHTTPError struct {
 	proxyCode          string
 	proxyDetail        string
 	notFoundDetail     string
+	navigationError    *api.RuntimeNavigationError
+}
+
+var runtimeNetErrorPattern = regexp.MustCompile(`^net::ERR_[A-Z0-9_]{1,55}$`)
+
+// decodeRuntimeNavigationError reads navigation_error on its own, so a field the
+// CLI cannot use never discards the rest of the failure body.
+func decodeRuntimeNavigationError(raw json.RawMessage) *api.RuntimeNavigationError {
+	var navigation api.RuntimeNavigationError
+	if len(raw) == 0 || json.Unmarshal(raw, &navigation) != nil {
+		return nil
+	}
+	switch navigation.Reason {
+	case "navigation_cert_error", "navigation_http_error", "navigation_net_error", "navigation_egress_failed":
+	default:
+		return nil
+	}
+	if navigation.FailureClass != "customer" && navigation.FailureClass != "infra" {
+		return nil
+	}
+	if navigation.NetError != "" && !runtimeNetErrorPattern.MatchString(navigation.NetError) {
+		return nil
+	}
+	if navigation.StatusCode != nil && (*navigation.StatusCode < 100 || *navigation.StatusCode > 599) {
+		return nil
+	}
+	return &navigation
+}
+
+// navigationFailureSummary names why the browser could not load a page, falling
+// back to the likely causes when the backend or worker predates navigation_error.
+func navigationFailureSummary(navigation *api.RuntimeNavigationError) string {
+	const nextStep = "; check the URL and the site, and see the page with 'revyl device screenshot --out screen.png'"
+	if navigation == nil {
+		return "the browser could not load the page, for example because of a certificate error, a redirect loop, a download, an HTTP auth prompt or an unreachable host; check the page with 'revyl device screenshot --out screen.png'"
+	}
+	var summary string
+	switch navigation.Reason {
+	case "navigation_cert_error":
+		summary = "the site's TLS certificate was rejected"
+		switch navigation.NetError {
+		case "net::ERR_CERT_DATE_INVALID":
+			summary = "the site's TLS certificate is expired or not yet valid"
+		case "net::ERR_CERT_COMMON_NAME_INVALID":
+			summary = "the site's TLS certificate is for a different host name"
+		case "net::ERR_CERT_AUTHORITY_INVALID":
+			summary = "the site's TLS certificate is not signed by a trusted authority"
+		}
+	case "navigation_http_error":
+		summary = "the site answered with an HTTP error"
+		if navigation.StatusCode != nil {
+			summary = fmt.Sprintf("the site answered HTTP %d", *navigation.StatusCode)
+		}
+	case "navigation_egress_failed":
+		summary = "Revyl's network egress could not reach the site"
+		if navigation.NetError != "" {
+			summary += " (" + navigation.NetError + ")"
+		}
+		return summary + "; retry, and report it to Revyl if it persists; reason=" + navigation.Reason
+	default:
+		switch navigation.NetError {
+		case "net::ERR_NAME_NOT_RESOLVED":
+			summary = "the site's host name did not resolve (DNS)"
+		case "net::ERR_TOO_MANY_REDIRECTS":
+			summary = "the site redirected in a loop"
+		case "net::ERR_CONNECTION_REFUSED":
+			summary = "the site refused the connection"
+		case "net::ERR_ABORTED":
+			summary = "the browser aborted the navigation, for example because the URL is a download"
+		default:
+			summary = "the browser could not load the page"
+		}
+	}
+	if navigation.NetError != "" {
+		summary += " (" + navigation.NetError + ")"
+	}
+	return summary + nextStep + "; reason=" + navigation.Reason
 }
 
 const maxProxyFailureDetailRunes = 200
@@ -3166,7 +3243,10 @@ func (e *WorkerHTTPError) Error() string {
 	} else if e.Code == "stale_target" {
 		message = "stale_target: the screen changed; capture a fresh screenshot and resolve the target again before another action"
 	} else if e.Code == "navigation_failed" {
-		message = "the browser could not load the page, for example because of a certificate error, a redirect loop, a download, an HTTP auth prompt or an unreachable host; check the page with 'revyl device screenshot --out screen.png'; " + message
+		message = navigationFailureSummary(e.navigationError) + "; " + message
+	}
+	if e.ExecutionUncertain && e.navigationError != nil {
+		message += "; reason=" + e.navigationError.Reason
 	} else if e.Code == "step_output_not_available" {
 		if e.Path == "/execute_step" {
 			message = "this live-step type is not available on this Web session; Web live sessions do not support live code execution or cross-step variables yet; check the page with 'revyl device screenshot --out screen.png' or run a Web test execution"
@@ -3917,6 +3997,11 @@ func (m *DeviceSessionManager) proxyWorkerRequestForSession(
 				workerErr.cause = analytics.WithFailureClass(
 					workerErr.cause, analytics.FailureClassUsage,
 				)
+			} else if navigation := decodeRuntimeNavigationError(failure.NavigationError); code == "navigation_failed" && navigation != nil {
+				workerErr.navigationError = navigation
+				if navigation.FailureClass == "customer" {
+					workerErr.cause = analytics.WithFailureClass(workerErr.cause, analytics.FailureClassUsage)
+				}
 			} else if code == "request_timeout" {
 				workerErr.cause = analytics.WithFailureClass(workerErr.cause, analytics.FailureClassTimeout)
 				workerErr.InputDispatched = failure.InputDispatched

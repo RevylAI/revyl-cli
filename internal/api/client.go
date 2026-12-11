@@ -5476,12 +5476,22 @@ type WorkerResolveTargetResponse struct {
 }
 
 type RuntimeWorkerFailure struct {
-	Error              string `json:"error"`
-	ExecutionUncertain bool   `json:"execution_uncertain"`
-	ActionApplied      *bool  `json:"action_applied"`
-	Recorded           *bool  `json:"recorded"`
-	FailureStage       string `json:"failure_stage,omitempty"`
-	InputDispatched    *bool  `json:"input_dispatched,omitempty"`
+	Error              string          `json:"error"`
+	ExecutionUncertain bool            `json:"execution_uncertain"`
+	ActionApplied      *bool           `json:"action_applied"`
+	Recorded           *bool           `json:"recorded"`
+	FailureStage       string          `json:"failure_stage,omitempty"`
+	InputDispatched    *bool           `json:"input_dispatched,omitempty"`
+	NavigationError    json.RawMessage `json:"navigation_error,omitempty"`
+}
+
+// RuntimeNavigationError says why the browser could not load the page a Web
+// action navigated to, and whether the site (customer) or Revyl (infra) failed.
+type RuntimeNavigationError struct {
+	Reason       string `json:"reason"`
+	FailureClass string `json:"failure_class"`
+	NetError     string `json:"net_error,omitempty"`
+	StatusCode   *int   `json:"status_code,omitempty"`
 }
 
 type RuntimeLiveSummary struct {

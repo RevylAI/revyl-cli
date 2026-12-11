@@ -57,6 +57,11 @@ revyl explore run "My App" --branch staging \
 Store secret values in Revyl and use their keys or IDs with `--launch-var`.
 Keep values out of prompts, flags, logs and committed workflow files.
 
+An app's test account, saved in its App settings under **General → Sign-in**, is
+stored as secret variables for that app alone. A run without auth instructions of
+its own tells explorers to sign in with it, and the values reach only the device,
+never the instructions.
+
 ## Web exploration
 
 Web exploration uses the same organization access as Web sessions; there is no
