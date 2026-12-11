@@ -642,12 +642,12 @@ func stripHTMLTags(s string) string {
 	return result.String()
 }
 
-func (c *Client) doRequest(ctx context.Context, method, path string, body interface{}) (*http.Response, error) {
+func (c *Client) doRequest(ctx context.Context, method, path string, body interface{}, extraHeaders ...map[string]string) (*http.Response, error) {
 	switch method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
-		return c.doRequestWithRetry(ctx, method, path, body)
+		return c.doRequestWithRetry(ctx, method, path, body, extraHeaders...)
 	default:
-		return c.doRequestOnce(ctx, method, path, body)
+		return c.doRequestOnce(ctx, method, path, body, extraHeaders...)
 	}
 }
 
@@ -5483,6 +5483,26 @@ type RuntimeLiveSummary struct {
 // request's method and templated route.
 const RuntimeRequestDetailsHeader = "X-Revyl-Request-Details"
 
+// RuntimeGatewayStatusSubstitutionHeader asks the backend to answer a 502 or
+// 504 as 500 with the original status in RuntimeGatewayStatusHeader, because
+// Cloudflare replaces an origin 502 or 504 body with its own error page.
+const (
+	RuntimeGatewayStatusSubstitutionHeader = "X-Revyl-Substitute-Gateway-Status"
+	RuntimeGatewayStatusHeader             = "X-Revyl-Gateway-Status"
+)
+
+func runtimeGatewayStatus(resp *http.Response) int {
+	if resp.StatusCode == http.StatusInternalServerError {
+		switch resp.Header.Get(RuntimeGatewayStatusHeader) {
+		case "502":
+			return http.StatusBadGateway
+		case "504":
+			return http.StatusGatewayTimeout
+		}
+	}
+	return resp.StatusCode
+}
+
 // RuntimeTab is one browser tab of a Web session, as GET tabs lists it.
 type RuntimeTab struct {
 	TabID        string  `json:"tab_id"`
@@ -5538,7 +5558,7 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 		body = nil
 	}
 
-	headers := map[string]string{}
+	headers := map[string]string{RuntimeGatewayStatusSubstitutionHeader: "true"}
 	switch strings.SplitN(action, "?", 2)[0] {
 	case "requests":
 		headers[RuntimeRequestDetailsHeader] = "true"
@@ -5549,15 +5569,15 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 	var resp *http.Response
 	var err error
 	if proxyLongRunningActions[action] {
-		resp, err = c.doRequestOnceWithClient(ctx, method, path, body, c.uploadClient)
+		resp, err = c.doRequestOnceWithClient(ctx, method, path, body, c.uploadClient, headers)
 	} else if timeout, ok := proxyActionTimeouts[action]; ok {
 		actionClient := *c.httpClient
 		actionClient.Timeout = timeout
-		resp, err = c.doRequestOnceWithClient(ctx, method, path, body, &actionClient)
+		resp, err = c.doRequestOnceWithClient(ctx, method, path, body, &actionClient, headers)
 	} else if noRetry || proxyNoRetryActions[action] {
 		resp, err = c.doRequestOnce(ctx, method, path, body, headers)
 	} else {
-		resp, err = c.doRequest(ctx, method, path, body)
+		resp, err = c.doRequest(ctx, method, path, body, headers)
 	}
 	if err != nil {
 		return ProxyWorkerResponse{}, fmt.Errorf("proxy request failed for %s: %w", action, err)
@@ -5568,12 +5588,13 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 	if noRetry {
 		responseReader = io.LimitReader(resp.Body, 16*1024*1024+1)
 	}
+	statusCode := runtimeGatewayStatus(resp)
 	data, err := io.ReadAll(responseReader)
 	if err != nil {
-		return ProxyWorkerResponse{StatusCode: resp.StatusCode}, fmt.Errorf("failed to read proxy response: %w", err)
+		return ProxyWorkerResponse{StatusCode: statusCode}, fmt.Errorf("failed to read proxy response: %w", err)
 	}
 	if noRetry && len(data) > 16*1024*1024 {
-		return ProxyWorkerResponse{StatusCode: resp.StatusCode}, fmt.Errorf("proxy response exceeded the size limit")
+		return ProxyWorkerResponse{StatusCode: statusCode}, fmt.Errorf("proxy response exceeded the size limit")
 	}
 	screenToken := ""
 	if action == "screenshot" && resp.StatusCode == http.StatusOK {
@@ -5584,7 +5605,7 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 	}
 	return ProxyWorkerResponse{
 		Body:        data,
-		StatusCode:  resp.StatusCode,
+		StatusCode:  statusCode,
 		ScreenToken: screenToken,
 		RetryAfter:  ParseRetryAfter(resp.Header.Get("Retry-After")),
 	}, nil

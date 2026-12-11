@@ -2908,7 +2908,7 @@ const maxProxyFailureDetailRunes = 200
 var proxyFailureCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
 // proxyFailureSummary extracts the backend device proxy's error code and a
-// sanitized, capped detail from a 5xx body so they can be shown safely.
+// sanitized, capped detail from a failure body so they can be shown safely.
 func proxyFailureSummary(body []byte) (code, detail string) {
 	var failure struct {
 		Code   json.RawMessage `json:"code"`
@@ -3165,6 +3165,8 @@ func (e *WorkerHTTPError) Error() string {
 		message = "action_applied: the action was applied but recording failed; do not repeat it. Inspect the session report"
 	} else if e.Code == "stale_target" {
 		message = "stale_target: the screen changed; capture a fresh screenshot and resolve the target again before another action"
+	} else if e.Code == "navigation_failed" {
+		message = "the browser could not load the page, for example because of a certificate error, a redirect loop, a download, an HTTP auth prompt or an unreachable host; check the page with 'revyl device screenshot --out screen.png'; " + message
 	} else if e.Code == "step_output_not_available" {
 		if e.Path == "/execute_step" {
 			message = "this live-step type is not available on this Web session; Web live sessions do not support live code execution or cross-step variables yet; check the page with 'revyl device screenshot --out screen.png' or run a Web test execution"
@@ -3173,6 +3175,9 @@ func (e *WorkerHTTPError) Error() string {
 		}
 	}
 	if e.cause != nil {
+		if e.proxyDetail != "" {
+			message += "; detail=" + e.proxyDetail
+		}
 		message += fmt.Sprintf("; failure_class=%s", analytics.FailureClassForError(e.cause))
 	} else if e.proxyCode != "" || e.proxyDetail != "" {
 		if e.proxyCode != "" {
@@ -3871,11 +3876,11 @@ func (m *DeviceSessionManager) proxyWorkerRequestForSession(
 				switch failure.Error {
 				case "input_blocked":
 					code = failure.Error
-				case "stale_target", "not_available_on_platform", "not_ready", "target_not_found", "no_focused_input", "invalid_request", "invalid_coordinates", "request_timeout", "observer_failed", "report_not_available", "grounding_failed", "connection_closed", "protocol_error", "unauthorized", "internal_error", "invalid_endpoint", "capacity_exhausted", "unsafe_navigation", "invalid_action", "capture_failed", "browser_crashed", "navigation_failed", "step_output_not_available":
+				case "stale_target", "target_unstable", "not_available_on_platform", "unsupported_web_element", "not_ready", "target_not_found", "no_focused_input", "invalid_request", "invalid_coordinates", "request_timeout", "observer_failed", "report_not_available", "grounding_failed", "connection_closed", "protocol_error", "unauthorized", "internal_error", "invalid_endpoint", "capacity_exhausted", "unsafe_navigation", "invalid_action", "capture_failed", "browser_crashed", "navigation_failed", "password_field_required", "password_focus_changed", "step_output_not_available", "session_stopping", "header_refused":
 					code = failure.Error
 				}
 			}
-			if runtimeInputAction(action) && (code == "request_timeout" || code == "connection_closed" || code == "protocol_error") {
+			if runtimeInputAction(action) && (code == "request_timeout" || code == "connection_closed" || code == "protocol_error" || code == "session_stopping" && failure.ActionApplied == nil) {
 				knownTimeoutOutcome := code == "request_timeout" && failure.InputDispatched != nil &&
 					(!*failure.InputDispatched && (failure.ActionApplied == nil || !*failure.ActionApplied) ||
 						*failure.InputDispatched && failure.ActionApplied != nil && *failure.ActionApplied)
@@ -3903,6 +3908,9 @@ func (m *DeviceSessionManager) proxyWorkerRequestForSession(
 				if json.Unmarshal(proxied.Body, &notFound) == nil {
 					workerErr.notFoundDetail = notFound.Detail
 				}
+			}
+			if failure.Error == "" && statusCode < http.StatusInternalServerError {
+				_, workerErr.proxyDetail = proxyFailureSummary(proxied.Body)
 			}
 			workerErr.cause = &api.APIError{StatusCode: statusCode}
 			if code == "step_output_not_available" {
