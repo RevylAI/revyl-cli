@@ -40,7 +40,7 @@ func webReadinessBackend(t *testing.T, screenshotStatuses ...int) (*DeviceSessio
 }
 
 func TestWebReadinessEndsAtOnceOnOtherProxyFailures(t *testing.T) {
-	for _, status := range []int{http.StatusNotFound, http.StatusGatewayTimeout} {
+	for _, status := range []int{http.StatusGatewayTimeout} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			manager, screenshots := webReadinessBackend(t, status)
 			session := &DeviceSession{Index: UnattachedSessionIndex, SessionID: startIDSessionID, Platform: "web"}

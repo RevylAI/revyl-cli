@@ -97,6 +97,10 @@ var (
 	// The Web proxy answers 502 when its own retries run out against a runtime
 	// that is still coming up, so readiness retries 502 for this long.
 	webReadinessBadGatewayTolerance = 10 * time.Second
+	// A Web runtime that ends during startup answers 404 or 409 before its
+	// worker records why. Readiness keeps polling the session for this long so
+	// it reports that reason instead of stopping the session over it.
+	webReadinessRuntimeEndedTolerance = 20 * time.Second
 )
 
 func boolPointer(value bool) *bool { return &value }
@@ -1189,6 +1193,8 @@ func failedStartCleanupHint(sessionID string, stopErr error) string {
 	return fmt.Sprintf("cleanup request failed; run 'revyl device stop -s %s'", sessionID)
 }
 
+var errWebRuntimeStateUnpublished = errors.New("web session has not published its admitted running runtime state")
+
 func (m *DeviceSessionManager) readRuntimeReadyLocked(ctx context.Context, session *DeviceSession) ([]byte, string, error) {
 	detail, err := m.apiClient.GetDeviceSessionByID(ctx, session.SessionID)
 	if err != nil {
@@ -1205,7 +1211,7 @@ func (m *DeviceSessionManager) readRuntimeReadyLocked(ctx context.Context, sessi
 			return nil, "", &WorkerHTTPError{StatusCode: 503, Path: "/screenshot", Code: "not_ready"}
 		}
 		if stringValue(detail.ViewerKind) != string(api.DeviceSessionDetailResponseViewerKindWhep) || detail.WorkflowRunID == nil || *detail.WorkflowRunID == "" || (session.WorkflowRunID != "" && session.WorkflowRunID != *detail.WorkflowRunID) {
-			return nil, "", fmt.Errorf("web session has not published its admitted running runtime state")
+			return nil, "", errWebRuntimeStateUnpublished
 		}
 	case "queued", "starting":
 		return nil, "", &WorkerHTTPError{StatusCode: 503, Path: "/screenshot", Code: "not_ready"}
@@ -1244,8 +1250,16 @@ func (m *DeviceSessionManager) waitForRuntimeReadyLocked(ctx context.Context, se
 		onPhase("initializing")
 	}
 	pollStarted := time.Now()
-	var badGatewaySince time.Time
+	var badGatewaySince, runtimeEndedSince time.Time
 	badGatewayNoticed := false
+	awaitRecordedEnd := func(cause error) error {
+		if runtimeEndedSince.IsZero() {
+			runtimeEndedSince = time.Now()
+		} else if endingFor := time.Since(runtimeEndedSince); endingFor >= webReadinessRuntimeEndedTolerance {
+			return fmt.Errorf("web runtime ended and the session didn't record why within %v: %w", endingFor.Round(time.Second), cause)
+		}
+		return nil
+	}
 	for {
 		frame, screenToken, err := m.readRuntimeReadyLocked(ctx, session)
 		if err == nil {
@@ -1255,13 +1269,21 @@ func (m *DeviceSessionManager) waitForRuntimeReadyLocked(ctx context.Context, se
 			return frame, screenToken, nil
 		}
 		var workerErr *WorkerHTTPError
-		if !errors.As(err, &workerErr) {
+		switch {
+		case errors.Is(err, errWebRuntimeStateUnpublished) && !runtimeEndedSince.IsZero():
+			if endErr := awaitRecordedEnd(err); endErr != nil {
+				return nil, "", endErr
+			}
+		case !errors.As(err, &workerErr):
 			return nil, "", err
-		}
-		switch workerErr.StatusCode {
-		case http.StatusServiceUnavailable:
+		case workerErr.StatusCode == http.StatusServiceUnavailable:
 			badGatewaySince = time.Time{}
-		case http.StatusBadGateway:
+		case workerErr.StatusCode == http.StatusNotFound || workerErr.StatusCode == http.StatusConflict:
+			badGatewaySince = time.Time{}
+			if endErr := awaitRecordedEnd(err); endErr != nil {
+				return nil, "", endErr
+			}
+		case workerErr.StatusCode == http.StatusBadGateway:
 			if badGatewaySince.IsZero() {
 				badGatewaySince = time.Now()
 				if !badGatewayNoticed {
