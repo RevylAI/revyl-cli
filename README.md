@@ -4,6 +4,8 @@
 
 <h1 align="center">Revyl</h1>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-revylai-revyl-cli-dcc44b72/badge.svg)](https://www.tensorblock.co/mcp/servers/github-revylai-revyl-cli-dcc44b72)
+
 <p align="center">
   <em>Verification infrastructure for cloud agents</em>
 </p>
