@@ -792,7 +792,7 @@ change.
 `report --format performance` reads one page from cursor 0, up to 2,048 samples.
 Human output shows the state, source, sample count and duration, followed by
 latest/minimum/average/maximum CPU %, system memory %, disk read/write KB/s,
-network in/out KB/s and desktop FPS. A measure without samples is shown as `—`.
+network in/out KB/s and desktop FPS. A measure without samples is shown as an em dash (U+2014).
 `--json` prints the API report, including nullable measures, without rounding.
 
 `--watch` follows new samples using the returned cursor, including the final
