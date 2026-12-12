@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -4130,9 +4131,93 @@ single snapshot; on Web it shows the newest 100 requests, oldest first.`,
 	},
 }
 
+const (
+	mobileLogPageSize = 200
+	maxNoFollowPages  = 500
+)
+
+func printDeviceLogPage(resp *devicesession.DeviceLogsPollResponse, jsonOutput bool) {
+	if jsonOutput {
+		data, _ := json.Marshal(resp)
+		fmt.Println(string(data))
+		return
+	}
+	for _, line := range resp.Items {
+		fields := strings.Split(line, "\t")
+		for i := range fields {
+			fields[i] = escapeControlCharacters(fields[i])
+		}
+		fmt.Println(strings.Join(fields, "\t"))
+	}
+}
+
+func showSavedDeviceLogs(cmd *cobra.Command, client *api.Client, sessionID string) error {
+	ctx, cancel := context.WithTimeout(cmd.Context(), 30*time.Second)
+	defer cancel()
+	status := "unavailable"
+	defer func() {
+		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "saved_device_logs", DomainStatus: status})
+	}()
+	envelope, err := client.GetReportBySession(ctx, sessionID, false, false, false)
+	if err != nil || envelope.Report == nil {
+		return fmt.Errorf("session ended; could not verify its report. Check '%s device report --session-id %s'", deviceCommandPrefix(cmd), sessionID)
+	}
+	report := envelope.Report
+	if report.SessionId == nil || !strings.EqualFold(*report.SessionId, sessionID) || !sessionUUIDPattern.MatchString(report.Id) {
+		return fmt.Errorf("session ended; could not confirm that the report belongs to this session")
+	}
+	if report.Platform == nil || (*report.Platform != "ios" && *report.Platform != "android") {
+		return fmt.Errorf("session ended; saved log snapshots require an iOS or Android report")
+	}
+	logs, err := runinspect.ResolveDeviceLogsURL(ctx, client, report.Id)
+	if errors.Is(err, runinspect.ErrArtifactNotAvailable) {
+		status = "missing"
+		return fmt.Errorf("session ended; saved logs are unavailable. If the session just ended, retry the snapshot shortly")
+	}
+	if err != nil {
+		return fmt.Errorf("session ended; could not access saved logs. Check your access to the session report")
+	}
+	if (logs.Partial != nil && *logs.Partial) || runinspect.IsLiveURL(logs.DownloadUrl) {
+		status = "partial"
+		return fmt.Errorf("session ended; only partial logs are available. Retry the snapshot after upload finishes")
+	}
+	raw, err := runinspect.FetchArtifactBytes(ctx, logs.DownloadUrl, http.DefaultClient, "", "", "", logs.Compressed)
+	if err != nil {
+		status = "download_failed"
+		return fmt.Errorf("session ended; could not download saved logs. Retry the snapshot")
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		status = "empty"
+		return fmt.Errorf("session ended; the saved log is empty")
+	}
+	jsonOutput, _ := cmd.Flags().GetBool("json")
+	if !jsonOutput {
+		ui.PrintInfo("Session ended. Showing saved logs for %s.", sessionID)
+	}
+	page := devicesession.DeviceLogsPollResponse{Success: true, Platform: *report.Platform, SessionID: sessionID}
+	count := 0
+	for i := 0; i < maxNoFollowPages && len(raw) > 0; i++ {
+		page.Items = page.Items[:0]
+		for len(page.Items) < mobileLogPageSize && len(raw) > 0 {
+			line, rest, _ := bytes.Cut(raw, []byte("\n"))
+			page.Items = append(page.Items, strings.TrimSuffix(string(line), "\r"))
+			raw = rest
+		}
+		count += len(page.Items)
+		page.NextCursor = strconv.Itoa(count)
+		printDeviceLogPage(&page, jsonOutput)
+	}
+	status = "recovered"
+	if len(raw) > 0 {
+		ui.PrintWarning("Stopped after %d lines. For the full log, run '%s run logs %s --id-kind=session --download'", count, deviceCommandPrefix(cmd), sessionID)
+		status = "truncated"
+	}
+	return nil
+}
+
 var deviceLogsCmd = &cobra.Command{
 	Use:   "logs",
-	Short: "Poll live device logs from an active session",
+	Short: "Stream live device logs or read a saved mobile snapshot",
 	Long: `Stream live device logs from a device session.
 
 By default, polls continuously (--follow) printing one captured log line per entry
@@ -4140,6 +4225,8 @@ By default, polls continuously (--follow) printing one captured log line per ent
 each line is the page's console, exception or failed-request line, redacted, as
 the session's Logs panel shows it.
 Use --no-follow to print everything captured so far, then exit.
+For an ended iOS or Android session, pass its session ID and --no-follow
+without --since to read the saved log after upload finishes.
 On iOS and Android, add --since to return only timestamped lines from a recent window.`,
 	Example: `  revyl device logs
   revyl device logs --no-follow
@@ -4172,7 +4259,17 @@ On iOS and Android, add --since to return only timestamped lines from a recent w
 		}
 		session, err := resolveSessionTarget(cmd, mgr)
 		if err != nil {
-			return err
+			if follow || analytics.FailureClassForError(err) != analytics.FailureClassSessionEnded {
+				return err
+			}
+			target, targetErr := sessionTargetFromCommand(cmd)
+			if targetErr != nil || !sessionUUIDPattern.MatchString(target.SessionID) {
+				return err
+			}
+			if sinceUnixMs != nil {
+				return fmt.Errorf("session ended; --since requires a live worker. Omit --since to request the entire saved log")
+			}
+			return showSavedDeviceLogs(cmd, mgr.APIClient(), target.SessionID)
 		}
 
 		if sinceUnixMs != nil && session.Platform != "ios" && session.Platform != "android" {
@@ -4189,7 +4286,7 @@ On iOS and Android, add --since to return only timestamped lines from a recent w
 		defer stop()
 
 		cursor := "0"
-		limit := 200
+		limit := mobileLogPageSize
 		if session.Platform == "web" {
 			limit = 100
 		}
@@ -4197,7 +4294,6 @@ On iOS and Android, add --since to return only timestamped lines from a recent w
 			ui.PrintInfo("Polling session %s (%s)...", sessionDisplayLabel(session), session.Platform)
 		}
 
-		const maxNoFollowPages = 500
 		linesPrinted := 0
 		var pageLinesDropped int64
 		for page := 1; ; page++ {
@@ -4226,17 +4322,8 @@ On iOS and Android, add --since to return only timestamped lines from a recent w
 				pageLinesDropped = resp.PageLogs.DroppedLines
 			}
 			nothingCaptured := !follow && !hasMore && linesPrinted == 0
-			if jsonOutput && (len(resp.Items) > 0 || nothingCaptured) {
-				data, _ := json.Marshal(resp)
-				fmt.Println(string(data))
-			} else if !jsonOutput {
-				for _, line := range resp.Items {
-					fields := strings.Split(line, "\t")
-					for i := range fields {
-						fields[i] = escapeControlCharacters(fields[i])
-					}
-					fmt.Println(strings.Join(fields, "\t"))
-				}
+			if len(resp.Items) > 0 || nothingCaptured {
+				printDeviceLogPage(resp, jsonOutput)
 			}
 
 			if !follow {

@@ -566,6 +566,11 @@ timestamped lines from the requested window. Omit `--since` for the entire
 captured history, including lines without timestamps. Android workers that
 support `--since` capture log timestamps in UTC.
 
+After an iOS or Android session ends, use its session ID to read the saved
+log: `revyl device logs --session-id "$SESSION_ID" --no-follow`. The CLI
+requires a finished, nonempty upload. It won't guess which ended session
+you meant from a local index. `--since` needs a live worker.
+
 To change the text size or appearance of a running iOS simulator or Android
 emulator without opening the Settings app:
 
