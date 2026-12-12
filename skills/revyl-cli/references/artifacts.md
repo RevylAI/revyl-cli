@@ -39,7 +39,7 @@ Loop:
 Answer with the app's real screens and real numbers. Lead with the verdict. Every pixel of evidence is a verified capture and every number comes from a declared query. Choose the smallest format that fits. One place of emphasis.
 
 ### Values by reference
-Every number on the page comes from a query declared in the draft's queries map. Write numbers in prose with <rv-value>, never as digits. Build labels and dates also come from queries. A literal number is allowed only inside an element that carries inline-reason="..." (for example a quote from release notes) or inside <rv-mock>.
+Every number on the page comes from a query declared in the draft's queries map, or from the data rows of an rv-chart for numbers the agent computed itself. Write numbers in prose with <rv-value>, never as digits. Build labels and dates also come from queries. A literal number is allowed only inside an element that carries inline-reason="..." (for example a quote from release notes) or inside <rv-mock>.
 query names a key in the draft's queries map. field is a dotted path into the result (counts.modified, items.0.name). For a result with rows: agg is count | sum | min | max | avg | first, and where filters rows with terms separated by commas: field=value, field!=value, field=null or field!=null, and <, <=, > or >= bounds on numbers and dates, compared by UTC day (status=failed,report_id!=null,started_at>=2026-09-13,started_at<2026-09-14). field picks the column to aggregate or read.
 Formats: int, pct, num1, money, date, datetime, text, duration, bytes.
 
@@ -71,8 +71,8 @@ phrase, such as "Vault 2 send money PM brief". Then the evidence; captures, flow
 No narration ("here is", "this page shows", "below", "we found", "as you can see", "in
 summary", "note that", "overall") and no closing summary. One short line per item at
 most; labels over sentences. Cut every word that does not change what the reader does next.
-Values. Every number, name, status and capture comes from the evidence or a declared
-query. Declare each query in the queries map as {"tool", "arguments", "pick"}: tool
+Values. Every number, name, status and capture comes from the evidence, a declared
+query, or rows you computed and chart in rv-chart data. Declare each query in the queries map as {"tool", "arguments", "pick"}: tool
 names a read-only revyl capability, arguments are its exact arguments as you would call
 it, and pick is an optional path into its JSON result.
 Call the capability directly first to learn its result shape, then bind fields that
@@ -139,6 +139,13 @@ Recipes (guidance, not schemas; depart when the question needs it):
   naming the outcome the headline is about (accent="failed"). Never type the
   counts into a hand-drawn chart or draw one as an image. Chart only what the rows hold:
   one row or one build is a sentence, never a chart. Actions: ask_follow_up.
+- Numbers you computed ("which areas drift most", pixel or colour measurements, counts
+  over captures you inspected): no query returns them, so put the rows in the chart
+  itself: <rv-chart type="hbar" data='[{"area":"Hotels","delta_e":12.4}]'
+  method="Mean colour distance of each area's captures from the shared palette"
+  x="area" y="delta_e" sort="desc">. method says how you computed them; the chart
+  labels them computed, never captured. Never draw bars by hand with width or height
+  percentages, SVG rects or an image: the lint rejects them.
 - Diagram ("draw the architecture", "how does sign-in decide"): one line, then one
   rv-diagram with Mermaid flowchart TD or sequenceDiagram text inside it, nodes named in
   the reader's words. It is a drawing, not evidence: put captures that back it in
@@ -192,7 +199,7 @@ Read an element's reference before you use it the first time: open the linked fi
 | [<rv-issue>](rv-issue.md) | One issue as one row: the whole capture with a ring on the element, a large zoom of that element, then a text column with severity, why, how often it was seen, the fix and any actions | `revyl skill show artifacts --reference rv-issue` |
 | [<rv-stat>](rv-stat.md) | One headline number with a label and optional delta, bound to a query, with a View query affordance | `revyl skill show artifacts --reference rv-stat` |
 | [<rv-value>](rv-value.md) | An inline number or label inside prose, bound to a query | `revyl skill show artifacts --reference rv-value` |
-| [<rv-chart>](rv-chart.md) | A chart drawn from one query's rows: bar, horizontal bar, line (one or more series), stacked bars, or a sparkline | `revyl skill show artifacts --reference rv-chart` |
+| [<rv-chart>](rv-chart.md) | A chart drawn from one query's rows, or from rows the agent computed itself: bar, horizontal bar, line (one or more series), stacked bars, or a sparkline | `revyl skill show artifacts --reference rv-chart` |
 | [<rv-diagram>](rv-diagram.md) | A flowchart or sequence diagram drawn from Mermaid text written inside the element | `revyl skill show artifacts --reference rv-diagram` |
 | [<rv-table>](rv-table.md) | A sortable table from a query, with status chips for change/status/coverage columns and thumbnails for capture columns | `revyl skill show artifacts --reference rv-table` |
 | [<rv-image>](rv-image.md) | An image that did not come from Atlas, such as a PR screenshot you retained with retain_file | `revyl skill show artifacts --reference rv-image` |
@@ -237,7 +244,9 @@ Older prompts and forks used these names. The linter rejects them.
 | invalid_evidence_id | binding | An evidence id that is not shaped like an observation id. |
 | undeclared_query | binding | A query attribute that names no key in the queries map. |
 | unknown_field | binding | A field, of-field, delta-field or where field that is not in the query result. |
-| not_rows | binding | rv-chart or rv-table bound to a result that is not an array of rows. |
+| not_rows | binding | rv-chart or rv-table bound to a result that is not an array of rows, or rv-chart data that is not a JSON array of row objects. |
+| chart_source | binding | An rv-chart without exactly one source: query for captured rows, or data with method for rows the agent computed. |
+| hand_drawn_chart | binding | Bars drawn by hand outside rv-chart: three or more boxes sized by width or height percentages, or an inline svg of rect bars. Chart computed numbers with rv-chart data. |
 | invalid_where | binding | A where term that is not field=value, field!=value or a <, <=, > or >= bound. |
 | unknown_column | binding | A chart axis or table column that the result rows do not have. |
 | unit_mismatch | claims | A bound number described with a different unit than the field counts. |

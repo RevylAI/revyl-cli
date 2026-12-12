@@ -1,0 +1,39 @@
+{
+  "name": "valid-computed-chart",
+  "expect": {
+    "status": "pass",
+    "codes": []
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "valid-computed-chart",
+        "title": "valid-computed-chart",
+        "html": "<h1>Hotels drifts furthest from the shared palette</h1>\n<rv-chart type=\"hbar\" data='[{\"area\":\"Hotels\",\"delta_e\":12.4},{\"area\":\"Flights\",\"delta_e\":7.9},{\"area\":\"Cars\",\"delta_e\":3.1}]' method=\"Mean colour distance (ΔE) of each area's captures from the shared palette\" x=\"area\" y=\"delta_e\" sort=\"desc\" fmt=\"num1\" accent=\"Hotels\" title=\"Drift from the shared palette by area\"></rv-chart>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "pass",
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "valid-computed-chart",
+        "status": "pass",
+        "html": "<h1>Hotels drifts furthest from the shared palette</h1>\n<rv-chart type=\"hbar\" data='[{\"area\":\"Hotels\",\"delta_e\":12.4},{\"area\":\"Flights\",\"delta_e\":7.9},{\"area\":\"Cars\",\"delta_e\":3.1}]' method=\"Mean colour distance (ΔE) of each area's captures from the shared palette\" x=\"area\" y=\"delta_e\" sort=\"desc\" fmt=\"num1\" accent=\"Hotels\" title=\"Drift from the shared palette by area\"></rv-chart>",
+        "diagnostics": [],
+        "evidence_used": [],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "No problems to fix."
+  }
+}

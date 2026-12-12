@@ -1,0 +1,71 @@
+{
+  "name": "invalid-hand-drawn-chart",
+  "expect": {
+    "status": "rejected",
+    "codes": [
+      "chart_source",
+      "hand_drawn_chart"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "invalid-hand-drawn-chart",
+        "title": "invalid-hand-drawn-chart",
+        "html": "<h1>Hotels drifts furthest from the shared palette</h1>\n<div class=\"bars\">\n  <div class=\"row\"><span>Hotels</span><div class=\"track\"><div class=\"fill\" style=\"width:92%\"></div></div></div>\n  <div class=\"row\"><span>Flights</span><div class=\"track\"><div class=\"fill\" style=\"width:58%\"></div></div></div>\n  <div class=\"row\"><span>Cars</span><div class=\"track\"><div class=\"fill\" style=\"width:23%\"></div></div></div>\n</div>\n<svg width=\"320\" height=\"120\" viewBox=\"0 0 320 120\"><rect x=\"0\" y=\"0\" width=\"290\" height=\"24\"></rect><rect x=\"0\" y=\"40\" width=\"180\" height=\"24\"></rect><rect x=\"0\" y=\"80\" width=\"70\" height=\"24\"></rect></svg>\n<rv-chart type=\"hbar\" data='[{\"area\":\"Hotels\",\"delta_e\":12.4},{\"area\":\"Cars\",\"delta_e\":3.1}]' x=\"area\" y=\"delta_e\" title=\"Drift by area\"></rv-chart>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "rejected",
+    "counts": {
+      "error": 3,
+      "warning": 0,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "invalid-hand-drawn-chart",
+        "status": "rejected",
+        "html": "<h1>Hotels drifts furthest from the shared palette</h1>\n<div class=\"bars\">\n  <div class=\"row\"><span>Hotels</span><div class=\"track\"><div class=\"fill\" style=\"width:92%\"></div></div></div>\n  <div class=\"row\"><span>Flights</span><div class=\"track\"><div class=\"fill\" style=\"width:58%\"></div></div></div>\n  <div class=\"row\"><span>Cars</span><div class=\"track\"><div class=\"fill\" style=\"width:23%\"></div></div></div>\n</div>\n<svg width=\"320\" height=\"120\" viewBox=\"0 0 320 120\"><rect x=\"0\" y=\"0\" width=\"290\" height=\"24\"></rect><rect x=\"0\" y=\"40\" width=\"180\" height=\"24\"></rect><rect x=\"0\" y=\"80\" width=\"70\" height=\"24\"></rect></svg>\n<rv-chart type=\"hbar\" data='[{\"area\":\"Hotels\",\"delta_e\":12.4},{\"area\":\"Cars\",\"delta_e\":3.1}]' x=\"area\" y=\"delta_e\" title=\"Drift by area\"></rv-chart>",
+        "diagnostics": [
+          {
+            "code": "chart_source",
+            "severity": "error",
+            "element": "rv-chart",
+            "attribute": "data",
+            "path": "rv-chart",
+            "line": 8,
+            "suggestion": "bind captured rows with query, or put rows you computed in data with method",
+            "message": "rv-chart data needs method, saying how you computed the rows"
+          },
+          {
+            "code": "hand_drawn_chart",
+            "severity": "error",
+            "element": "svg",
+            "path": "svg",
+            "line": 7,
+            "suggestion": "use rv-chart with data='[{\"x\":…,\"y\":…}]' and method=\"how you computed it\" for numbers you computed, or query=… for captured rows",
+            "message": "hand-drawn chart: 3 <rect> bars in an inline svg"
+          },
+          {
+            "code": "hand_drawn_chart",
+            "severity": "error",
+            "element": "div",
+            "attribute": "style",
+            "line": 3,
+            "suggestion": "use rv-chart with data='[{\"x\":…,\"y\":…}]' and method=\"how you computed it\" for numbers you computed, or query=… for captured rows",
+            "message": "hand-drawn chart: 3 bars sized by width percentages"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "3 problems to fix (3 errors, 0 warnings). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [error] hand_drawn_chart (line 3 div [style]): hand-drawn chart: 3 bars sized by width percentages Suggestion: use rv-chart with data='[{\"x\":…,\"y\":…}]' and method=\"how you computed it\" for numbers you computed, or query=… for captured rows.\n2. [error] hand_drawn_chart (line 7 svg): hand-drawn chart: 3 <rect> bars in an inline svg Suggestion: use rv-chart with data='[{\"x\":…,\"y\":…}]' and method=\"how you computed it\" for numbers you computed, or query=… for captured rows.\n3. [error] chart_source (line 8 rv-chart [data]): rv-chart data needs method, saying how you computed the rows Suggestion: bind captured rows with query, or put rows you computed in data with method."
+  }
+}
