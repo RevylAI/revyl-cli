@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -359,8 +360,53 @@ func resolveTestIDWithCache(ctx context.Context, nameOrID string, client *api.Cl
 	if len(availableTests) > 0 {
 		errMsg += fmt.Sprintf(". Available tests: %v", availableTests)
 	}
-	errMsg += "\n\nHint: Run 'revyl test remote' to see all available tests."
+	if similar := similarTestNames(cache.tests, nameOrID); len(similar) > 0 {
+		errMsg += fmt.Sprintf("\nClosest available tests: %s", strings.Join(similar, ", "))
+	}
+	errMsg += "\n\nTest names match exactly, including case and spaces."
+	if projectContext == nil {
+		errMsg += " No .revyl/config.yaml was found from this directory, so local test aliases were not checked."
+	}
+	errMsg += "\nHint: Run 'revyl test remote' to see all available tests."
 	return "", "", &testNameNotFoundError{message: errMsg}
+}
+
+const maxSimilarTestNames = 10
+
+func similarTestNames(tests []api.SimpleTest, nameOrID string) []string {
+	wanted := normalizeTestNameForSuggestion(nameOrID)
+	if wanted == "" {
+		return nil
+	}
+	var exact, partial []string
+	for _, t := range tests {
+		candidate := normalizeTestNameForSuggestion(t.Name)
+		if candidate == "" {
+			continue
+		}
+		label := fmt.Sprintf("%q (%s)", t.Name, t.ID)
+		switch {
+		case candidate == wanted:
+			exact = append(exact, label)
+		case strings.Contains(candidate, wanted):
+			partial = append(partial, label)
+		}
+	}
+	similar := append(exact, partial...)
+	if len(similar) > maxSimilarTestNames {
+		similar = similar[:maxSimilarTestNames]
+	}
+	return similar
+}
+
+func normalizeTestNameForSuggestion(name string) string {
+	var normalized strings.Builder
+	for _, r := range strings.ToLower(name) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			normalized.WriteRune(r)
+		}
+	}
+	return normalized.String()
 }
 
 // testNameNotFoundError marks a completed search that found no matching test,

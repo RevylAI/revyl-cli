@@ -491,7 +491,7 @@ func TestRunWorkflowRemoveTests_RemovesOnlyWorkflowMembership(t *testing.T) {
 		t.Fatalf("updated test IDs = %v, want %v", updatedTestIDs, wantTestIDs)
 	}
 
-	wantOffsets := []string{"0", "200", "0", "200"}
+	wantOffsets := []string{"0", "200"}
 	if !reflect.DeepEqual(requestedOffsets, wantOffsets) {
 		t.Fatalf("requested offsets = %v, want %v", requestedOffsets, wantOffsets)
 	}

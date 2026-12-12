@@ -112,8 +112,9 @@ func runWorkflowAddTests(cmd *cobra.Command, args []string) error {
 	var added, skipped []string
 
 	ui.StartSpinner("Resolving tests...")
+	var testCache testLookupCache
 	for _, nameOrID := range testNamesOrIDs {
-		testID, _, resolveErr := resolveTestID(cmd.Context(), nameOrID, nil, client)
+		testID, _, resolveErr := resolveTestIDWithCache(cmd.Context(), nameOrID, client, &testCache)
 		if resolveErr != nil {
 			ui.StopSpinner()
 			ui.PrintError("Failed to resolve test '%s': %v", nameOrID, resolveErr)
@@ -173,14 +174,17 @@ func runWorkflowRemoveTests(cmd *cobra.Command, args []string) error {
 
 	// Resolve all test names to IDs and build removal set
 	removeSet := make(map[string]bool)
+	resolvedTestIDs := make([]string, len(testNamesOrIDs))
 	ui.StartSpinner("Resolving tests...")
-	for _, nameOrID := range testNamesOrIDs {
-		testID, _, resolveErr := resolveTestID(cmd.Context(), nameOrID, nil, client)
+	var testCache testLookupCache
+	for i, nameOrID := range testNamesOrIDs {
+		testID, _, resolveErr := resolveTestIDWithCache(cmd.Context(), nameOrID, client, &testCache)
 		if resolveErr != nil {
 			ui.StopSpinner()
 			ui.PrintError("Failed to resolve test '%s': %v", nameOrID, resolveErr)
 			return resolveErr
 		}
+		resolvedTestIDs[i] = testID
 		removeSet[testID] = true
 	}
 	ui.StopSpinner()
@@ -198,9 +202,8 @@ func runWorkflowRemoveTests(cmd *cobra.Command, args []string) error {
 
 	// Track which names were actually removed vs not found
 	var removed, notFound []string
-	for _, nameOrID := range testNamesOrIDs {
-		testID, _, _ := resolveTestID(cmd.Context(), nameOrID, nil, client)
-		if removedSet[testID] {
+	for i, nameOrID := range testNamesOrIDs {
+		if removedSet[resolvedTestIDs[i]] {
 			removed = append(removed, nameOrID)
 		} else {
 			notFound = append(notFound, nameOrID)
