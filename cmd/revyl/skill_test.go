@@ -91,7 +91,7 @@ func TestResolveInstallSkillsBothFamilies(t *testing.T) {
 		for _, sk := range selected {
 			got = append(got, sk.Name)
 		}
-		want := []string{"revyl-cli", "revyl-cli-auth-bypass", "revyl-cli-atlas-review", "revyl-mcp", "revyl-mcp-create", "revyl-mcp-analyze", "revyl-mcp-dev-loop"}
+		want := []string{"revyl-cli", "revyl-cli-auth-bypass", "revyl-cli-atlas-review", "revyl-mcp", "revyl-mcp-create", "revyl-mcp-analyze", "revyl-mcp-dev-loop", "revyl-mcp-artifacts"}
 		if strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Fatalf("both families = %v, want %v", got, want)
 		}

@@ -7,9 +7,13 @@ metadata:
 
 # Revyl CLI
 
-Every Revyl workflow has its own guide in `references/`. Pick the row below
-that matches the request, read that guide, then act. Read one guide, two at
-most. Do not run a `revyl` command for the task before you have read its guide.
+Read the matching guide in `references/` before running `revyl`. Load another
+only when needed.
+
+Before moving on, keep the telling state, action and source. If seeing or
+using the answer beats reading it, make it with `references/artifacts.md`
+even if nobody asked for a page. Otherwise answer inline. Publishing is
+organization-wide; never widen access.
 
 **Never bypass login on your own.** When sign-in, an OTP code or a login
 screen blocks a Revyl run or test, do not add any auth bypass: no
@@ -33,12 +37,12 @@ Revyl runs has asked.
 | ask what the app contains, where a feature lives, how screens connect, what a screen looks like, or coverage, from Revyl Atlas | `references/atlas.md` | |
 | compare Figma designs with the real app | `references/figma-review.md` | `references/atlas.md` |
 | compare the iOS and Android versions of the same screens | `references/cross-platform-review.md` | `references/atlas.md` |
-| make, edit, check, preview or publish a Revyl artifact: a page or board of the app's real screens, flows, comparisons or findings | `references/artifacts.md` | `references/atlas.md` for the captures it cites |
+| explain how something works, compare options, prototype a change, or make, edit, check, preview or publish a Revyl artifact | `references/artifacts.md` | `references/atlas.md` for captured evidence |
 | explicitly asked: set up test-only auth bypass so Revyl runs skip login | the `revyl-cli-auth-bypass` skill (`../revyl-cli-auth-bypass/SKILL.md`) | |
 | explicitly asked: add, edit, reply to, move or delete Atlas feedback or annotations | the `revyl-cli-atlas-review` skill (`../revyl-cli-atlas-review/SKILL.md`) | `references/atlas.md` |
 
-If no row fits but the task still uses Revyl, follow the rules below and use
-`revyl --help`. A top-level `revyl-cli-<guide>` skill, if one is installed,
+If no row fits but the task still uses Revyl, start with the help command
+below. A top-level `revyl-cli-<guide>` skill, if one is installed,
 is the same guide. Use either.
 
 ## Lost guides
@@ -74,17 +78,20 @@ revyl device a11y reset --session-id "$SESSION_ID"
 
 ## Provenance stamp
 
-Run every Revyl command with `REVYL_CALLER` set to the guide you are following:
+Run every Revyl command with `REVYL_CALLER` set to the guide you are following.
+For example, to discover artifact tools:
 
 ```bash
-REVYL_CALLER=skill:revyl-cli/dev-loop@0.2.70 revyl dev --detach --json
+export REVYL_CALLER=skill:revyl-cli/artifacts@0.2.70
+revyl --intent "Check Revyl tooling" --help
 ```
 
 Use the guide name (`dev-loop`, `create`, `analyze`, `import-tests`,
 `optimize-tests`, `atlas`, `figma-review`, `cross-platform-review`,
 `artifacts`, `auth-bypass`, `atlas-review`), or `router` when no guide applies. The version is
-this skill's `metadata.version`. Once per conversation, run `revyl --help` and
-follow its `Agent tooling:` line if it names an update.
+this skill's `metadata.version`. Run root help once per conversation as above:
+put `--intent` **before** `--help`. On older versions without `--intent`, use
+`revyl --help` alone. Follow its `Agent tooling:` line if it names an update.
 
 ## Rules you must not miss
 
@@ -96,8 +103,9 @@ follow its `Agent tooling:` line if it names an update.
   Never open a browser yourself.
 - **Stop every session you start** with `revyl dev stop <context>` (or
   `revyl device stop`), unless the user wants it left running.
-- **`--intent`.** Pass `--intent "<what you are trying to do>"` on `revyl`
-  commands. It is only recorded in usage analytics, so never put secrets or the
+- **`--intent`.** Put `--intent "<what you are trying to do>"` immediately
+  after `revyl`, even when guide snippets omit it. It is only recorded in
+  usage analytics, so never put secrets or the
   user's app data or code in it. If the CLI reports `unknown flag: --intent`,
   leave it off.
 - **Secrets.** Read each secret from where it lives in the same command. Never

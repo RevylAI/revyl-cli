@@ -16,6 +16,9 @@ or runs `revyl mcp serve`, which relays to it. Call only tools the server lists.
 - Use `revyl-mcp-dev-loop` for live app interaction loops on mobile and Web apps.
 - Use the `revyl-cli` skill family when the user asks for shell commands, or
   for work the MCP tools don't do.
+- Keep the telling state, action and source before moving on. When showing
+  beats telling, make the result with `revyl-mcp-artifacts` on hosted MCP
+  if available. Otherwise answer inline. Never widen access.
 
 ## What stays in the CLI
 

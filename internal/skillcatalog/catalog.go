@@ -85,7 +85,7 @@ var cliCatalog = []Skill{
 	},
 	{
 		Name:        skills.RevylArtifactsName,
-		Description: "Author Revyl artifacts (pages and boards) with the Revyl kit, then check, preview and push them with the CLI.",
+		Description: "Make or revise a Revyl page or board when a visual explanation, comparison, prototype or demo is more useful than prose, even without an explicit artifact request. Check, preview and publish Revyl artifacts with the CLI.",
 		Content:     skills.RevylArtifactsContent,
 	},
 	{
@@ -107,6 +107,11 @@ var cliCatalog = []Skill{
 		Name:        skills.RevylMCPDevLoopName,
 		Description: "MCP dev loop with screenshot-observe-action cycles, grounded interaction, and re-anchoring.",
 		Content:     skills.RevylMCPDevLoopContent,
+	},
+	{
+		Name:        skills.RevylMCPArtifactsName,
+		Description: "Make or revise a Revyl page or board when a visual explanation, comparison, prototype or demo is more useful than prose, even without an explicit artifact request. Use the hosted Revyl MCP tools validate_artifact and publish_artifact, not the CLI.",
+		Content:     skills.RevylMCPArtifactsContent,
 	},
 }
 

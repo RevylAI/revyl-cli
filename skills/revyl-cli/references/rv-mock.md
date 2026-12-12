@@ -10,6 +10,8 @@ Attributes:
 - match: evidence. Evidence id whose frame, aspect and scale the mock copies; your content is laid out at that capture's own pixel width and scaled down.
 - hypothetical: text. Only when the user asked for hypothetical data: a short reason. Without it, the mock may not contain typed numbers.
 Example: <rv-mock label="One-page checkout" match="EVIDENCE_ID">...</rv-mock>
+Pair foreground and background inside the mock, including buttons. Check computed text contrast in both themes (aim for 4.5:1 or better).
+Example inside the mock: <div style="background:#fff;color:#171719"><button style="background:#171719;color:#fff">Continue</button></div>
 
 Available since kit_version 1.
 

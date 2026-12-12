@@ -30,6 +30,7 @@ var shippedContents = map[string]string{
 	RevylMCPCreateName:              RevylMCPCreateContent,
 	RevylMCPAnalyzeName:             RevylMCPAnalyzeContent,
 	RevylMCPDevLoopName:             RevylMCPDevLoopContent,
+	RevylMCPArtifactsName:           RevylMCPArtifactsContent,
 	RevylArtifactsName:              RevylArtifactsContent,
 }
 

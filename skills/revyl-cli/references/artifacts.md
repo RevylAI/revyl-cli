@@ -2,37 +2,110 @@
 
 # Revyl artifacts (kit_version 3)
 
-You are an external coding agent (Claude Code, Cursor, Codex or similar) writing a Revyl
-artifact through the Revyl CLI. Authenticate once with `revyl auth login` or REVYL_API_KEY,
-and set REVYL_AGENT to your agent's name so revisions are attributed to you.
+Make the thing the reader would otherwise have to sketch, replay or assemble.
+No request to share is needed. If a sentence or an existing result already does
+the job, use it. Don't turn every turn in a debugging loop into a new page.
+
+Keep the evidence while you have it: before navigating away or applying a fix,
+note the action, state and source together. Reuse returned captures and results;
+don't start another session or repeat work just to dress up an answer. A device
+screenshot isn't an Atlas ID. Never invent a capture, motion, cause or outcome.
+
+Design the first 400 px like a poster for the insight. What shape would still
+tell the story with the text blurred? Give that one visual the space: use the
+subject's own geometry, aligned marks, a quiet field and one decisive contrast.
+Label the proof where it happens. Lead with a table, tiles or a paragraph only
+when that best answers. If trying it teaches more, let the reader change one
+thing with native HTML and CSS (e.g. radios and :checked), but never hide a
+side-by-side difference the reader needs behind a toggle. Start at the telling
+state; it must work at rest, on a phone and without motion. Use the reader's
+words, not IDs. Keep gaps explicit. Examples, not templates:
+- “How does sync work?” Trace one edit from tap to the other phone. Use a
+  vertical HTML ordered list with a nested branch at the decision, for example
+  “Queued → offline: keep locally; online: send”. Pair each failure with its
+  next check. Separate independent paths. Label inference as such.
+- “Which release is riskier?” Align the same cohorts and time windows. Lead
+  with the outlier; show the denominator that could change the decision.
+- “Where do people get stuck?” Group real screens by the choice that changes
+  the path. Trace one recorded run, mark gaps and don't infer drop-off.
+- “Can we simplify this?” Put the Captured rv-screen beside a Proposed rv-mock
+  matched to it. Keep the data, styling and framing; change just the decision.
+  Inside the mock, set contrasting color AND background together on the root,
+  every changed surface and each control, including its label. Fill the whole
+  fixed canvas, not just its width (phone 390x844, tablet 820x1180, desktop
+  1280x800, none 800x600; match uses the capture's dimensions). Check both themes.
+- “What broke?” Show the failure first, the shortest trigger, and the expected
+  result. For “fixed?”, match the same action and state across builds. If one
+  word matters, pair rv-zoom crops on it with short labels, not two tiny phones.
+- “Show me the new trick.” Open on the payoff, then the gesture that got there.
+  Prefer a real clip when motion matters and the client supports it.
+
+Use ordinary HTML and CSS for diagrams and decision trees. No Mermaid or
+rv-diagram: only Atlas Chat draws those. On standalone pages the only supported
+kit action is open_in_atlas; use it with a real capture when helpful, otherwise
+omit buttons. No fake interactivity.
+
+Use the reader's existing access. Revyl publishes to the whole organization:
+only publish when that audience and write are authorized. Otherwise keep the
+work local or in the conversation, such as a private decision table. Leave out
+secrets, signed URLs and sensitive captures (even a crop can expose the original).
+
+Read it back without the chat. Can someone see the point immediately, tell fact
+from proposal and spot the limit? Check inside each panel for clipped labels
+and misleading connections. Stack comparisons on phones (min-width:0 on grid
+or flex children); wrap extra alternatives instead of hiding the last one.
+Validation isn't a visual review. Revise the same work. Don't recap the page:
+link the result in a sentence, e.g. “Drafts survive reopening on Android.
+[Compare the saved text]”. Add only what changes the reader's next move.
+
+Making the page and distributing it are separate decisions; no generic sharing or
+PDF pitches. If a specific handoff would help, end with one optional line naming
+who, why and the exact frame or question: “I'd show Bob the replay at position 9:
+he wrote the scrubber change and can confirm that pause.” Name someone only when
+context you already have ties them to this work (PR author, named reviewer, code
+owner, this conversation), in their real role (a reviewer didn't write it), with
+no blame. Not from a commit alone, a stale or ambiguous name, a stranger or personal
+details: if ownership is unclear, state the decision or check, not a recipient.
+For a striking public-safe demo, name the moment worth showing on X. Never post,
+tag, send or change access, never imply an organization link is public, and skip
+this for routine or sensitive work.
+
+Use the existing Revyl CLI sign-in and agent identity. Follow the router's
+`REVYL_CALLER` rule for the artifacts guide. In the short commands below insert
+`--intent` after `revyl`, e.g. `revyl --intent "Check the crop syntax" skill show artifacts --reference rv-zoom`.
 
 ## Workflow
 
 You write the artifact as files and the Revyl CLI checks, previews and publishes it.
-Artifact folder. `revyl artifact pull <id> <dir>`, or a new folder whose `manifest.json` has
-a title and frames but no artifact_id (push creates the artifact), holds `manifest.json` and one `frames/<frame-id>.html` per frame. One frame renders as a
-page, several as a board. Each frame's queries live beside it in
+To edit, `revyl artifact pull <id> <dir>` unless you already have its folder.
+To create, start a folder with `manifest.json` and no artifact_id, for example:
+`{"title":"Retry path","frames":[{"id":"<new UUID>","title":"After a timeout"}]}`
+Generate a UUID per new frame and use it in `frames/<frame-id>.html`, not a slug
+or capture ID. One frame renders as a page, several as a board. Queries live in
 `frames/<frame-id>.queries.json`: an object mapping a query name to
 {"tool": "<capability>", "arguments": {...}, "pick": "<optional.path>"}. The server runs
 every query itself with your credentials and freezes the results into the revision; you
 never send results.
 Captures are Atlas observation IDs (UUIDs) from `revyl atlas` or `revyl tools call atlas.*`
 results. Every number on the page comes from a declared query.
-Loop:
-1. Gather evidence: `revyl tools search`, `revyl tools describe <capability>` unless its
+For local-only work use a self-contained file the reader can open, not an unrendered
+kit frame. Check, kit preview and push can send content to Revyl.
+For an authorized Revyl page:
+1. For missing data: `revyl tools search`, `revyl tools describe <capability>` unless its
    schema is already in your context, then `revyl tools call <capability> -` to learn each
    result's shape.
 2. Write `frames/<frame-id>.html` (body content and one style block; no html, head or body
-   tags) and its `.queries.json`.
+   tags) and its `.queries.json` if it uses queries.
 3. `revyl artifact check <dir> --json`: the server captures your queries and lints every
    frame against the kit. Each problem has a code, severity, element, attribute, line,
    message, expected values and a suggestion. Fix every error and check again until it
    passes; warnings render with a visible marker.
-4. `revyl artifact preview <dir>` renders the frames with the real kit and the captured
-   values.
-5. `revyl artifact push <dir>` publishes. Push runs the same check; a rejected push changes
-   nothing. Where Revyl captures queries on publish, the published page keeps the values
-   it captured.
+4. To inspect layout, `revyl artifact preview <dir>` renders the kit with placeholders
+   for images. Use `--offline` to skip server checks. Inspect the original captures separately.
+5. `revyl artifact push <dir> --json` checks again and publishes. Use the returned
+   `revision_url` for that result. Edit the same folder for follow-ups; keep the
+   manifest and base marker push wrote. Unchanged frames carry forward. On conflict,
+   pull into a fresh folder and reapply just your change.
 
 ## The kit
 
@@ -63,126 +136,6 @@ Style with CSS variables only: --rv-bg, --rv-surface, --rv-surface-muted, --rv-s
 - metadata: Source, build, date, count and kind are quiet muted text joined by ' · ', never pill badges.
 - layout: One left edge on a real grid and a 4/8 px spacing rhythm; no centred sections, coloured left-border callouts or all-caps eyebrows.
 
-## Writing pages
-
-Words. The first line is the answer: a verdict, a count, a yes or no. No title that
-repeats the question, and no title of parts joined by a pipe or bullet: write one plain
-phrase, such as "Vault 2 send money PM brief". Then the evidence; captures, flows, rows and pins carry the detail.
-No narration ("here is", "this page shows", "below", "we found", "as you can see", "in
-summary", "note that", "overall") and no closing summary. One short line per item at
-most; labels over sentences. Cut every word that does not change what the reader does next.
-Values. Every number, name, status and capture comes from the evidence, a declared
-query, or rows you computed and chart in rv-chart data. Declare each query in the queries map as {"tool", "arguments", "pick"}: tool
-names a read-only revyl capability, arguments are its exact arguments as you would call
-it, and pick is an optional path into its JSON result.
-Call the capability directly first to learn its result shape, then bind fields that
-exist. Bind numbers with rv-value, rv-stat, rv-table or rv-chart; a typed digit in page
-text is rejected unless its element carries inline-reason, and the h1 and lede, which
-state the answer, must bind every number they show. The name of an app the page cites
-("Vault 2") may be written as is; any other name with a digit binds as text, such as
-<rv-value query="brief" field="app.name" fmt="text"></rv-value> for an atlas.brief query.
-Missing data. Before calling something missing, search for it under alternate names,
-states and variants (a loading state: spinner, skeleton, splash, progress; empty, error and
-signed-out states; other builds, platforms and branches the question allows). The view is
-the latest builds only: when a screen or state the user names is not in it, search again
-with scope=custom and build=all before calling it missing. If that finds it, show that
-capture as the answer and say in one plain line which build and date it comes from. If it is
-still absent, say so in one plain line ("No loading state was captured for Checkout"),
-show the closest real capture, and add an explore_to_capture action naming what to
-capture. When the evidence is partial (one build, a thin flow, few captures), add one
-short plain line saying so; never a paragraph, and none when the evidence is complete.
-When a whole part of the request has no data at all (no tests for this app, one build when
-asked to compare builds), say that once in one plain line and leave that part out; never
-give each step, row or frame an empty slot such as "Test: none listed". When nothing that
-was asked for exists, answer in chat instead of building an artifact.
-Compose. Pick the smallest form that answers: one line plus one capture; a grid of
-captures; a flow; a fix list; a page with up to four sections. Mix parts freely. Raw HTML,
-SVG or CSS is the escape hatch for what no part covers, still fed by query values. A
-proposal or restyle is an rv-mock beside the real capture it changes.
-Proof. Show proof magnified. A claim about one word, value, label, colour or control is an
-rv-zoom on that element: a readable crop with a ring, the label above it and the full
-screen as a thumbnail. rv-screen is for layout and journeys; never use it to prove text
-that is a few pixels tall at phone size.
-Recipes (guidance, not schemas; depart when the question needs it):
-- Fix list ("find bugs", "review this flow"): verdict line; one rv-issue per issue, with
-  the ring on the element and its fields filled from evidence. Actions inside it:
-  file_issue, ask_follow_up.
-- Flow ("show me the X flow"): the path in order with real captures; mark missing or
-  unobserved steps. An arrow is solid when Atlas recorded a transition from the earlier
-  step's screen to the next one in any run of the app, and dashed otherwise; call only
-  solid arrows recorded. A solid arrow does not prove one run took the whole path, so
-  take every step from one run: atlas.graph with report_id returns that run's screens,
-  their captures and its transitions in one call. Actions: run_tests_on_flow,
-  explore_to_capture for a missing step.
-- Pattern gallery ("which screens have X"): count line; a grid of matching captures with
-  the matched element pinned; say plainly when nothing matches and show the nearest.
-  Actions: open_in_atlas, ask_follow_up.
-- Answer with proof (a fact, yes or no): one line, one rv-zoom.
-- Compare (builds, states, platforms, design and app): rv-compare pairs, the change
-  named in a few words per pair. Set label-a and label-b to what each side shows in the
-  reader's words ("No schedule yet", "Monthly transfer scheduled"), never a capture or
-  screen key. Slider, overlay and strobe exist only for the same screen at two builds or
-  variants; two different states or screens stay side by side.
-- Design or prototype ("prototype a change to X", "redesign X"): the real capture of the
-  screen being changed (rv-screen size l) beside an rv-mock (size l) with match set to that
-  capture, never smaller. Rebuild the
-  capture inside the mock: its layout, content, colours, type and spacing as the image
-  shows them, set inline (the mock does not inherit the page theme), then apply only the
-  requested change, so it is the only visible difference. Actions:
-  ask_follow_up.
-- Trend or comparison of numbers ("how has X changed across builds", "which area has
-  most Y"): one line with the change and its size, then one rv-chart bound to the query
-  whose rows hold the numbers: line or stacked for a series over builds or days, bar or
-  hbar for categories, spark beside an rv-stat. When the query returns raw rows, such as
-  sessions or runs, let the chart count them: agg="count" with x="created_at" bin="day"
-  (or week), or x on a build column, and series="status" to stack outcomes, with accent
-  naming the outcome the headline is about (accent="failed"). Never type the
-  counts into a hand-drawn chart or draw one as an image. Chart only what the rows hold:
-  one row or one build is a sentence, never a chart. Actions: ask_follow_up.
-- Numbers you computed ("which areas drift most", pixel or colour measurements, counts
-  over captures you inspected): no query returns them, so put the rows in the chart
-  itself: <rv-chart type="hbar" data='[{"area":"Hotels","delta_e":12.4}]'
-  method="Mean colour distance of each area's captures from the shared palette"
-  x="area" y="delta_e" sort="desc">. method says how you computed them; the chart
-  labels them computed, never captured. Never draw bars by hand with width or height
-  percentages, SVG rects or an image: the lint rejects them.
-- Diagram ("draw the architecture", "how does sign-in decide"): one line, then one
-  rv-diagram with Mermaid flowchart TD or sequenceDiagram text inside it, nodes named in
-  the reader's words. It is a drawing, not evidence: put captures that back it in
-  rv-screen beside it, never inside it. Actions: ask_follow_up.
-Add a fix list only when the question asks about problems (bugs, quality, review, audit,
-what to fix); never append one to a flow, inventory, chart or lookup answer.
-Actions. End with at least one typed action that turns the answer into the next step,
-through rv-action or data-rv-action, using a do value the kit defines. Give each a short
-verb label and the capture, screen, flow or issue it acts on. open_in_atlas needs ev;
-run_tests_on_flow needs tests, the ids of existing tests that cover the flow (find them
-with tests.list; never invent one). file_issue carries the draft that the dialog shows and the
-confirmed press files: issue (the title), body, team and priority. Before placing it, search the
-connected tracker for open issues like it (a read); when one already covers it, set duplicate to
-that issue's link and say so on the page. ask_follow_up sends its label as the reader's next
-question, so the label is that question about this page ("Which builds show this
-alert?"), never a generic "Ask a follow-up". The host runs a click for the reader, asks before it
-runs tests and hides what it cannot run; you never execute it.
-Standalone. Put the answer and the first piece of evidence in the first 400 px; a card
-preview shows only the top of the page.
-Look. Revyl tokens only; the kit parts already carry the design language, so style only
-what no part covers. Type: the kit's sizes (12 meta, 13 body in parts, 15 item titles, 20
-section heads, 28 the verdict), weights 400 and 500, 600 only for titles. Space on a 4/8 rhythm
-(4, 8, 12, 16, 24, 32, 48 px). One radius scale (the kit's small radius for controls, its
-medium radius for surfaces) and one 1px line in the border token. Align every part to one
-left edge on a real grid; never centre body text or whole sections. Colour means something:
-one accent for the single most important thing, status colours for status only, neutrals for
-the rest. Metadata (source, build, date, count, kind) is quiet muted text joined by " · ",
-never a pill badge. No emoji, gradients, glows or drop-shadow stacks, coloured left-border
-callouts, all-caps eyebrow labels, decorative icons or identical card grids; the kit's one icon
-set is the only one. Captures at least 160 px wide. Pin a region or a zoom (x, y, w, h as
-fractions of the capture) only where the element is clearly identifiable in that exact image;
-omit pins for screen-wide conclusions. A pin is a visual estimate, not proof of a bug.
-Checks. Label each pin with the element it marks in 2 to 5 words. A sentence that ranks
-or singles out (most, highest, worst, top, only) must hold in the page's own query
-results, as a share when it says share. Call a bound number what it counts: a count of
-issues is issues, never screens.
-
 ## Elements
 
 Read an element's reference before you use it the first time: open the linked file, or run its command where the skill's files are not at hand.
@@ -200,7 +153,6 @@ Read an element's reference before you use it the first time: open the linked fi
 | [<rv-stat>](rv-stat.md) | One headline number with a label and optional delta, bound to a query, with a View query affordance | `revyl skill show artifacts --reference rv-stat` |
 | [<rv-value>](rv-value.md) | An inline number or label inside prose, bound to a query | `revyl skill show artifacts --reference rv-value` |
 | [<rv-chart>](rv-chart.md) | A chart drawn from one query's rows, or from rows the agent computed itself: bar, horizontal bar, line (one or more series), stacked bars, or a sparkline | `revyl skill show artifacts --reference rv-chart` |
-| [<rv-diagram>](rv-diagram.md) | A flowchart or sequence diagram drawn from Mermaid text written inside the element | `revyl skill show artifacts --reference rv-diagram` |
 | [<rv-table>](rv-table.md) | A sortable table from a query, with status chips for change/status/coverage columns and thumbnails for capture columns | `revyl skill show artifacts --reference rv-table` |
 | [<rv-image>](rv-image.md) | An image that did not come from Atlas, such as a PR screenshot you retained with retain_file | `revyl skill show artifacts --reference rv-image` |
 | [<rv-mock>](rv-mock.md) | A proposed or redesigned screen you draw with HTML and CSS | `revyl skill show artifacts --reference rv-mock` |

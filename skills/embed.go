@@ -26,6 +26,7 @@ const (
 	RevylMCPCreateName              = "revyl-mcp-create"
 	RevylMCPAnalyzeName             = "revyl-mcp-analyze"
 	RevylMCPDevLoopName             = "revyl-mcp-dev-loop"
+	RevylMCPArtifactsName           = "revyl-mcp-artifacts"
 	RevylArtifactsName              = "revyl-artifacts"
 )
 
@@ -43,7 +44,8 @@ func Files(name string) ([]File, error) {
 	case RevylCLIName, RevylCLICreateName, RevylCLIAnalyzeName, RevylCLIOptimizeName, RevylCLIImportTestsName,
 		RevylCLIDevLoopName, RevylCLIAtlasName, RevylCLIAtlasReviewName, RevylCLIAuthBypassName,
 		RevylCLIFigmaReviewName, RevylCLICrossPlatformReviewName,
-		RevylMCPName, RevylMCPCreateName, RevylMCPAnalyzeName, RevylMCPDevLoopName, RevylArtifactsName:
+		RevylMCPName, RevylMCPCreateName, RevylMCPAnalyzeName, RevylMCPDevLoopName, RevylMCPArtifactsName,
+		RevylArtifactsName:
 	default:
 		if IsRevstackSkill(name) {
 			return revstackFiles(name)
@@ -125,6 +127,9 @@ var RevylMCPAnalyzeContent string
 
 //go:embed revyl-mcp-dev-loop/SKILL.md
 var RevylMCPDevLoopContent string
+
+//go:embed revyl-mcp-artifacts/SKILL.md
+var RevylMCPArtifactsContent string
 
 //go:embed revyl-artifacts/SKILL.md
 var RevylArtifactsContent string

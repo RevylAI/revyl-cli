@@ -18449,7 +18449,8 @@ type ListArtifactsApiV1ArtifactsGetParamsKind string
 
 // CreateArtifactApiV1ArtifactsPostParams defines parameters for CreateArtifactApiV1ArtifactsPost.
 type CreateArtifactApiV1ArtifactsPostParams struct {
-	XRevylAgent *string `json:"X-Revyl-Agent,omitempty"`
+	XRevylAgent  *string `json:"X-Revyl-Agent,omitempty"`
+	XRevylClient *string `json:"X-Revyl-Client,omitempty"`
 }
 
 // CompleteArtifactUploadApiV1ArtifactsUploadsUploadIdCompletePostParams defines parameters for CompleteArtifactUploadApiV1ArtifactsUploadsUploadIdCompletePost.
@@ -18471,7 +18472,8 @@ type ListArtifactRevisionsApiV1ArtifactsArtifactIdRevisionsGetParams struct {
 
 // CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPostParams defines parameters for CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPost.
 type CreateArtifactRevisionApiV1ArtifactsArtifactIdRevisionsPostParams struct {
-	XRevylAgent *string `json:"X-Revyl-Agent,omitempty"`
+	XRevylAgent  *string `json:"X-Revyl-Agent,omitempty"`
+	XRevylClient *string `json:"X-Revyl-Client,omitempty"`
 }
 
 // ListAtlasAnnotationFeedbackParams defines parameters for ListAtlasAnnotationFeedback.
