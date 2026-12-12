@@ -71,7 +71,10 @@ func wrapCommandAnalytics(cmd *cobra.Command, cfg analytics.Config) {
 
 func Run(cmd *cobra.Command, args []string, cfg analytics.Config, run func() error) (err error) {
 	commandBodyStarted = true
-	rec := analytics.NewFromEnv(cfg)
+	rec := analytics.NewNoop()
+	if cmd == nil || !analytics.TelemetryWithheld(cmd.Context()) {
+		rec = analytics.NewFromEnv(cfg)
+	}
 
 	commandRun := rec.StartCommand(cmd, args)
 	if commandRun != nil {

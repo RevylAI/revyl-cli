@@ -2,10 +2,8 @@
 
 The CLI tool catalog lets shell-capable agents discover a small operation,
 inspect its JSON input schema, and call it using the same authenticated CLI
-implementation as a human. It does not require an MCP client; MCP clients
-reach the same catalog through the `investigate` tool of `revyl mcp serve`
-(flat, `core` and `full` profiles), with actions `search`, `describe`,
-`cookbook` and `call`.
+implementation as a human. It needs a shell, not an MCP client: Revyl's MCP
+server, which `revyl mcp serve` relays to, doesn't expose the catalog.
 
 ```bash
 revyl tools search "device logs"

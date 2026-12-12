@@ -198,10 +198,11 @@ var authPersistCloudEnvCmd = &cobra.Command{
 	Short: "Bridge a hosted agent's injected REVYL_API_KEY into the credential store",
 	Long: `Bridge a hosted Cloud agent's injected API key into the credential store.
 
-Hosted agents inject REVYL_API_KEY into the shell environment, but the MCP
-server runs as a separate process that may not see it. This command copies the
-key from this shell into ~/.revyl so the MCP server picks it up on its next
-tool call. No restart is required.
+Hosted agents inject REVYL_API_KEY into the shell environment, but processes
+the agent host starts separately, such as revyl mcp serve, may not see it. This
+command copies the key from this shell into ~/.revyl. A revyl command picks it
+up on its next request; revyl mcp serve reads it when it starts, so restart the
+MCP server or the agent after running this.
 
 This command reads an existing secret; it cannot create one. If no key is
 present, add REVYL_API_KEY as a Runtime Secret and start a fresh agent, or run
@@ -226,7 +227,7 @@ present, add REVYL_API_KEY as a Runtime Secret and start a fresh agent, or run
 		}
 
 		ui.PrintSuccess("Bridged the injected API key into the credential store")
-		ui.PrintDim("The MCP server picks this up on its next tool call; no restart needed")
+		ui.PrintDim("revyl commands pick this up on their next request; restart revyl mcp serve to use it there")
 		return nil
 	},
 }
@@ -408,6 +409,18 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 	return completeInteractiveLogin(cmd, mgr, devMode, result)
 }
 
+// recordLoginOrigin binds the just-saved login to the backend that issued it,
+// so `revyl mcp serve` never sends it to another backend.
+func recordLoginOrigin(mgr *auth.Manager, devMode bool) {
+	origin, err := config.BackendOrigin(config.GetBackendURL(devMode))
+	if err == nil {
+		err = mgr.SetCredentialOrigin(origin)
+	}
+	if err != nil {
+		ui.PrintWarning("Could not record which backend issued this login: %v", err)
+	}
+}
+
 // completeInteractiveLogin validates, stores, and reports a fresh credential.
 //
 // Shared by both interactive paths so a device approval and a loopback login
@@ -488,6 +501,8 @@ func completeInteractiveLogin(
 			}
 		}
 	}
+
+	recordLoginOrigin(mgr, devMode)
 
 	// When REVYL_API_KEY is set, mark the file credentials as the local
 	// interactive override so subsequent commands resolve the browser account.
@@ -573,6 +588,7 @@ func loginWithAPIKey(cmd *cobra.Command, mgr *auth.Manager, devMode bool, provid
 		ui.PrintError("Failed to save credentials: %v", err)
 		return err
 	}
+	recordLoginOrigin(mgr, devMode)
 
 	ui.Println()
 	if userInfo.Email != "" {

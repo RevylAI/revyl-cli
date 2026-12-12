@@ -216,6 +216,26 @@ func ContextWithCommandRun(ctx context.Context, run *CommandRun) context.Context
 	return context.WithValue(ctx, commandRunContextKey{}, run)
 }
 
+type telemetryWithheldKey struct{}
+
+// ContextWithTelemetryWithheld marks a command whose backend may not receive
+// the credential the telemetry helper would send, so no analytics are sent.
+func ContextWithTelemetryWithheld(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, telemetryWithheldKey{}, true)
+}
+
+// TelemetryWithheld reports whether ContextWithTelemetryWithheld marked ctx.
+func TelemetryWithheld(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	withheld, _ := ctx.Value(telemetryWithheldKey{}).(bool)
+	return withheld
+}
+
 // SetCommandCompletion records bounded domain metadata for the one terminal
 // lifecycle event. Repeated calls merge properties and let the latest status
 // describe the terminal outcome.

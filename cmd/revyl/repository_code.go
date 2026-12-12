@@ -42,7 +42,7 @@ func repositoryCodeRule(command *cobra.Command) func(remaining []string) bool {
 	switch command {
 	case rootCmd:
 		return func([]string) bool { return tui.ShouldRunTUI(false, false) }
-	case devCmd, devStartCmd, buildCmd, initCmd, mcpServeCmd, deviceStartCmd:
+	case devCmd, devStartCmd, buildCmd, initCmd, deviceStartCmd:
 		return func([]string) bool { return true }
 	case testRunCmd, workflowRunCmd:
 		return requestsBuild

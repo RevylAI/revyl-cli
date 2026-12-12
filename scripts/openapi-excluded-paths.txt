@@ -24,6 +24,10 @@
 # client surface would advertise an endpoint no ordinary caller can use.
 /api/v1/scm/proof-runs/comment
 
+# The MCP relay forwards JSON-RPC bodies to the hosted MCP endpoint
+# unchanged, so it has no request or response model to generate.
+/api/v1/mcp
+
 # Computer screen control, elements, steps, waits and opens use handwritten
 # CLI transport models.
 /api/v1/computer-runs/%s/launches

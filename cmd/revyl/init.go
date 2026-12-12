@@ -1416,6 +1416,8 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 	if err != nil {
 		ui.PrintWarning("Failed to save credentials: %v", err)
 		// Continue anyway — the token is still usable this session.
+	} else {
+		recordLoginOrigin(mgr, devMode)
 	}
 
 	// Validate and enrich credentials.
@@ -1449,6 +1451,7 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 			UserID: userInfo.UserID,
 		}, defaultTokenExpiration)
 	}
+	recordLoginOrigin(mgr, devMode)
 
 	ui.PrintSuccess("Authenticated as %s", userInfo.Email)
 

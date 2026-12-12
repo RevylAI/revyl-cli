@@ -99,6 +99,9 @@ func frictionHintDue(state *updateNoticeState, now time.Time, sessionID string) 
 }
 
 var recordFeedbackHintShown = func(cmd *cobra.Command, commandID, kind string) {
+	if analytics.TelemetryWithheld(cmd.Context()) {
+		return
+	}
 	analytics.NewFromEnv(analytics.Config{
 		Version:    version,
 		Commit:     commit,

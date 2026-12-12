@@ -98,7 +98,7 @@ func TestSyncSessionsFailsClosedOnSessionOwner(t *testing.T) {
 				mgr.persistAllSessionsForBootstrap()
 			}
 			if tc.started {
-				index, err := mgr.RegisterStartedSession(session)
+				index, err := mgr.registerStartedSession(session)
 				if err != nil {
 					t.Fatal(err)
 				}

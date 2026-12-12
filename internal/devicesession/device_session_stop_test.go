@@ -30,7 +30,7 @@ func TestDeviceSessionManager_StopAcknowledgementPreservesUnsettledIdentity(t *t
 			}))
 			t.Cleanup(server.Close)
 			manager := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())
-			_, err := manager.RegisterStartedSession(&DeviceSession{
+			_, err := manager.registerStartedSession(&DeviceSession{
 				SessionID: "session-1", WorkflowRunID: "workflow-1", Platform: "ios",
 				StartedAt: time.Now(), LastActivity: time.Now(), IdleTimeout: time.Hour,
 			})
@@ -94,7 +94,7 @@ func TestSyncSessionsRequiresSettlementAndReleaseBeforePruning(t *testing.T) {
 			manager := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), t.TempDir())
 			manager.orgID = "org-1"
 			manager.userEmail = "test@example.test"
-			_, err := manager.RegisterStartedSession(&DeviceSession{SessionID: "session-1", WorkflowRunID: "workflow-1", Platform: "ios", StartedAt: time.Now(), LastActivity: time.Now(), IdleTimeout: time.Hour})
+			_, err := manager.registerStartedSession(&DeviceSession{SessionID: "session-1", WorkflowRunID: "workflow-1", Platform: "ios", StartedAt: time.Now(), LastActivity: time.Now(), IdleTimeout: time.Hour})
 			if err != nil {
 				t.Fatal(err)
 			}

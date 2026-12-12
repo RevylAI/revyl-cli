@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.2.221-9D61FF" alt="Version" /></a>
+  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.3.0-9D61FF" alt="Version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/RevylAI/homebrew-tap"><img src="https://img.shields.io/badge/brew-RevylAI/tap/revyl-orange" alt="Homebrew" /></a>
   <a href="https://pypi.org/project/revyl/"><img src="https://img.shields.io/pypi/v/revyl" alt="PyPI" /></a>
@@ -33,8 +33,8 @@ revyl skill show --name revyl-cli        # read the main skill and follow it
 To sign in, run `revyl auth login` and post the approval URL it prints as a
 link; the user can approve it from any browser. A hosted agent with
 `REVYL_API_KEY` in its environment is already signed in; it also runs
-`revyl auth persist-cloud-env` so an MCP server that does not inherit the
-variable can use it. Then follow the skill's dev-loop guide (`revyl skill show dev-loop`) to start a
+`revyl auth persist-cloud-env` so processes its host starts separately, such
+as `revyl mcp serve`, can use it. Then follow the skill's dev-loop guide (`revyl skill show dev-loop`) to start a
 cloud device with `revyl dev --remote --detach --json`, and share the
 `viewer_url` it returns.
 

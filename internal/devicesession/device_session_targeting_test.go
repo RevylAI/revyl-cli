@@ -17,7 +17,7 @@ func startTargetingSession(t *testing.T, mgr *DeviceSessionManager, name string,
 		SessionID: name + "-session", WorkflowRunID: name + "-run", Platform: "ios",
 		StartedAt: startedAt, LastActivity: startedAt, IdleTimeout: time.Hour,
 	}
-	index, err := mgr.RegisterStartedSession(session)
+	index, err := mgr.registerStartedSession(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestDirectoryTargetingSurvivesSessionIDReconciliation(t *testing.T) {
 	dir := t.TempDir()
 	mgr := newTargetingManager(t, dir)
 	session := &DeviceSession{WorkflowRunID: "run-late-id", Platform: "ios", StartedAt: time.Now(), IdleTimeout: time.Hour}
-	index, err := mgr.RegisterStartedSession(session)
+	index, err := mgr.registerStartedSession(session)
 	if err != nil {
 		t.Fatal(err)
 	}

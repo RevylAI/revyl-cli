@@ -573,7 +573,7 @@ func TestDeviceSessionManager_StaleActivityUpdatePreservesConcurrentSessionAddit
 	}
 
 	seed := newManager()
-	if _, err := seed.RegisterStartedSession(&DeviceSession{
+	if _, err := seed.registerStartedSession(&DeviceSession{
 		SessionID:     "session-a",
 		WorkflowRunID: "workflow-a",
 		LastActivity:  time.Now().Add(-time.Minute),
@@ -585,7 +585,7 @@ func TestDeviceSessionManager_StaleActivityUpdatePreservesConcurrentSessionAddit
 	stale.loadLocalCache()
 	other := newManager()
 	other.loadLocalCache()
-	if index, err := other.RegisterStartedSession(&DeviceSession{
+	if index, err := other.registerStartedSession(&DeviceSession{
 		SessionID:     "session-b",
 		WorkflowRunID: "workflow-b",
 		LastActivity:  time.Now(),
@@ -622,7 +622,7 @@ func TestDeviceSessionManager_StopPreservesConcurrentSessionAddition(t *testing.
 	}
 
 	seed := newManager()
-	if _, err := seed.RegisterStartedSession(&DeviceSession{
+	if _, err := seed.registerStartedSession(&DeviceSession{
 		SessionID:     "session-a",
 		WorkflowRunID: "workflow-a",
 		LastActivity:  time.Now(),
@@ -634,7 +634,7 @@ func TestDeviceSessionManager_StopPreservesConcurrentSessionAddition(t *testing.
 	stale.loadLocalCache()
 	other := newManager()
 	other.loadLocalCache()
-	if _, err := other.RegisterStartedSession(&DeviceSession{
+	if _, err := other.registerStartedSession(&DeviceSession{
 		SessionID:     "session-b",
 		WorkflowRunID: "workflow-b",
 		LastActivity:  time.Now(),
@@ -672,7 +672,7 @@ func TestDeviceSessionManager_StaleUpdateDoesNotResurrectRemovedSession(t *testi
 
 	seed := newManager()
 	for _, identity := range []string{"a", "b"} {
-		if _, err := seed.RegisterStartedSession(&DeviceSession{
+		if _, err := seed.registerStartedSession(&DeviceSession{
 			SessionID:     "session-" + identity,
 			WorkflowRunID: "workflow-" + identity,
 			LastActivity:  time.Now(),

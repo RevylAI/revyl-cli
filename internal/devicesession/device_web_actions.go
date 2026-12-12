@@ -287,7 +287,7 @@ func (m *DeviceSessionManager) resolveWebActionTarget(ctx context.Context, sessi
 	if screenToken == "" {
 		resolved, err = m.ResolveTargetOnSession(ctx, session, target)
 	} else {
-		resolved, err = m.ResolveTargetViaWorkerWithToken(ctx, session, target, runtimeToken)
+		resolved, err = m.resolveTargetViaWorkerWithToken(ctx, session, target, runtimeToken)
 	}
 	if err != nil {
 		return nil, nil, "", err

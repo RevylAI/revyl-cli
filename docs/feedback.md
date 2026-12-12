@@ -59,7 +59,8 @@ hint on stderr. People running the CLI themselves never see either, and
   agent conversation ID (such as Codex's thread ID) differs from the last one
   shown the hint, or the first command after no agent command ran on the
   machine for 60 minutes. Sign-in, upgrade, version, help, completion,
-  feedback, and `mcp serve` commands neither show the line nor count as that
+  feedback, and `mcp serve` (the stdio relay to Revyl's MCP server) commands
+  neither show the line nor count as that
   first command.
 - **Failure:** when a command fails, a line suggests `revyl feedback --type
   bug`, with `--ref` set to that invocation's command ID when telemetry is

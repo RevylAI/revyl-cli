@@ -1,9 +1,7 @@
 // Package main: revyl CLI subcommands for the device-state inspector.
 //
-// `revyl device state {list,snapshot,diff,userdefaults,sqlite}` mirrors
-// the MCP tools in internal/mcp/device_tools.go. Both surfaces share
-// the output structs in internal/devicesession (DeviceStateListOutput etc.)
-// so adding a field threads through once and lands in both.
+// `revyl device state {list,snapshot,diff,userdefaults,sqlite}` prints the
+// output structs in internal/devicesession (DeviceStateListOutput etc.).
 
 package main
 

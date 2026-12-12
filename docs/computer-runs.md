@@ -649,8 +649,9 @@ revyl computer delete build-mac --yes
   `rename`, `exec`, `files`, `process`, the screen commands, `extend`, `tunnel`
   and `snapshot save`, and acts on the computer's current run as the ID does.
   `start`, `delete` and `rename` send the name to the API; the others first
-  look the name up with `list --persistent --name`. `revyl mcp serve`'s
-  `computer` tool takes `computer_name` in place of `computer_session_id`.
+  look the name up with `list --persistent --name`. The hosted MCP's
+  `screenshot` and `computer_action` tools take `computer_name` in place of
+  `session_id`.
 - **Labels** are up to 16 `KEY=VALUE` pairs given at create with repeated
   `--label`, each key and value written like a name. They can't be changed
   later. `list --persistent --label KEY=VALUE` shows only computers carrying
@@ -1024,8 +1025,8 @@ unless the status is `passed`. `click --target`
 uses the same engines with `auto`, and its `--json` result names the `engine`
 that found the target. The hosted MCP's `device_instruction` and
 `device_validation` tools run these steps when given a computer session, and
-the hosted MCP's `computer_step` tool and `revyl mcp serve`'s experimental
-`computer_step` tool run them, `wait` and `open` on a computer, with the same
+the hosted MCP's `computer_step` tool, which `revyl mcp serve` relays, runs
+them, `wait` and `open` on a computer, with the same
 arguments and result fields: `engine` for the three steps only, and
 `timeout_seconds` for `wait` and `open`, which the hosted tool caps at 45
 because some MCP hosts end a tool call sooner.
@@ -1185,16 +1186,10 @@ meter.
 | `screen_ax_text_not_found` | 422 | `select` found no such text, with that prefix and suffix, in the element's value. Nothing is done. | Read its `value` with `ax --json`. |
 | `screen_ax_not_focused` | 409 | `type` by ref: the tree did not show the element focused. Nothing is typed. | Click it, then `type` with no ref, or use `--replace`. |
 
-The unreleased `computer`, `computer_step` and `computer_report` MCP tools
-require `revyl mcp serve --experimental-computer`. They remain absent from
-every profile unless that flag is enabled. `computer` clicks a described
-`target` as `click` does and lists elements with action `ax` as
-`revyl computer ax` does. Its `left_click`, `type` and `select` take a
-`target` that is words or a ref, as `click`, `type` and `select` do, with
-`replace` and `ax_action` as `--replace` and `--action`, and return `ax_result`.
-`computer_report` reads a report as
-`report --format json`, `atif` or `performance` does, one page without
-`--watch`.
+The hosted MCP's `computer_action` tool does one click, typing, key press,
+scroll, pointer move or drag on a computer session, and `screenshot` shows its
+screen. `revyl mcp serve` relays to the hosted MCP and adds no tools of its
+own; it offers the hosted computer tools only with `--experimental-computer`.
 
 ## App sessions inside a computer
 

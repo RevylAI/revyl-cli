@@ -34,9 +34,9 @@ func TestPublishedWorkspaceCommandReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, required := range []string{
-		"revyl mcp serve --tool-profile core --experimental-workspace",
-		"opt-in",
-		"compatible MCP Apps hosts",
+		"relays every message",
+		"limit the hosted server's toolsets",
+		"`--experimental-workspace`",
 	} {
 		if !strings.Contains(string(content), required) {
 			t.Errorf("published command reference must include %q", required)

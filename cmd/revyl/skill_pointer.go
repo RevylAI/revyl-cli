@@ -80,6 +80,9 @@ func skillPointerDue(state *updateNoticeState, now time.Time, key string) bool {
 }
 
 var recordSkillPointerShown = func(cmd *cobra.Command, commandID string, guide skillguide.Guide, moment skillPointerMoment) {
+	if analytics.TelemetryWithheld(cmd.Context()) {
+		return
+	}
 	analytics.NewFromEnv(analytics.Config{
 		Version:    version,
 		Commit:     commit,

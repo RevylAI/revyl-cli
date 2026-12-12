@@ -90,7 +90,7 @@ var cliCatalog = []Skill{
 	},
 	{
 		Name:        skills.RevylMCPName,
-		Description: "Base MCP skill for Revyl tool orchestration. Routes to MCP create/analyze/dev-loop skills.",
+		Description: "Base skill for the Revyl cloud MCP tools. Routes to the MCP dev-loop skill and the revyl-cli skills.",
 		Content:     skills.RevylMCPContent,
 	},
 	{

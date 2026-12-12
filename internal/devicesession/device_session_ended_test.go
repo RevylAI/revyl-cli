@@ -154,7 +154,7 @@ func TestSyncSessionsExplainsPrunedSessionInLookupErrors(t *testing.T) {
 			dir := t.TempDir()
 			client := api.NewClientWithBaseURL("test-key", server.URL)
 			starter := NewDeviceSessionManager(client, dir)
-			if _, err := starter.RegisterStartedSession(&DeviceSession{
+			if _, err := starter.registerStartedSession(&DeviceSession{
 				SessionID: sessionID, WorkflowRunID: "run-1", Platform: "ios",
 				StartedAt: endedAt.Add(-time.Hour), LastActivity: endedAt.Add(-5 * time.Minute), IdleTimeout: 300 * time.Second,
 			}); err != nil {
@@ -216,13 +216,13 @@ func TestRegisterStartedSessionInReadOnlyDirectoryNamesRecovery(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 	mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", "http://127.0.0.1:0"), dir)
 
-	_, err := mgr.RegisterStartedSession(&DeviceSession{
+	_, err := mgr.registerStartedSession(&DeviceSession{
 		SessionID: "session-0000", WorkflowRunID: "run-0", Platform: "ios",
 		StartedAt: time.Now(), LastActivity: time.Now(), IdleTimeout: time.Hour,
 	})
 
 	if err == nil {
-		t.Fatal("RegisterStartedSession() succeeded in a read-only directory")
+		t.Fatal("registerStartedSession() succeeded in a read-only directory")
 	}
 	if !strings.Contains(err.Error(), "run revyl device commands from a writable project directory") {
 		t.Fatalf("error = %q, want writable-directory recovery", err)
@@ -239,7 +239,7 @@ func TestLocalStopRecordsEndedSession(t *testing.T) {
 	mgr := NewDeviceSessionManager(api.NewClientWithBaseURL("test-key", server.URL), dir)
 	mgr.SetErrorSurface(ErrorSurfaceCLI)
 	for i, startedAgo := range []time.Duration{10 * time.Minute, 5 * time.Minute} {
-		index, err := mgr.RegisterStartedSession(&DeviceSession{
+		index, err := mgr.registerStartedSession(&DeviceSession{
 			SessionID: fmt.Sprintf("session-%d-0000", i), WorkflowRunID: fmt.Sprintf("run-%d", i), Platform: "ios",
 			StartedAt: time.Now().Add(-startedAgo), LastActivity: time.Now(), IdleTimeout: time.Hour,
 		})

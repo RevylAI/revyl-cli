@@ -254,9 +254,10 @@ func getCommonWorkflows() []Workflow {
 			},
 		},
 		{
-			Name:        "MCP server for AI agents",
-			Description: "Start MCP server for AI integration",
+			Name:        "Revyl MCP for AI agents",
+			Description: "Connect an MCP host to the Revyl cloud MCP server",
 			Steps: []string{
+				"# Add https://backend.revyl.ai/api/v1/mcp to the MCP host and sign in, or relay stdio with:",
 				"revyl mcp serve",
 			},
 		},

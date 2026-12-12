@@ -101,6 +101,10 @@ type Credentials struct {
 	APIKeyID string `json:"api_key_id,omitempty"`
 
 	LocalAuthOverride bool `json:"local_auth_override,omitempty"`
+
+	// Origin is the backend origin that issued this login, such as
+	// https://backend.revyl.ai; empty for logins saved before it was recorded.
+	Origin string `json:"origin,omitempty"`
 }
 
 type clientIdentity struct {
@@ -121,7 +125,18 @@ type CredentialResolution struct {
 	CloudContextInvalid bool
 	// APIKeyEnvironment records how REVYL_API_KEY appeared in this process.
 	APIKeyEnvironment APIKeyEnvironmentState
+	// Source names where Credentials came from; empty when there are none.
+	Source CredentialSource
 }
+
+// CredentialSource names where a resolved credential came from, without its value.
+type CredentialSource string
+
+const (
+	CredentialSourceEnvironment  CredentialSource = "environment"
+	CredentialSourceStoredLogin  CredentialSource = "stored_login"
+	CredentialSourceCloudRuntime CredentialSource = "cloud_runtime_file"
+)
 
 type APIKeyEnvironmentState string
 
@@ -319,9 +334,11 @@ func (m *Manager) selectCredentials() (CredentialResolution, error) {
 		fileCreds, err := m.GetFileCredentials()
 		if err == nil && fileCreds != nil && fileCreds.LocalAuthOverride && fileCreds.HasValidAuth() {
 			resolution.Credentials = fileCreds
+			resolution.Source = CredentialSourceStoredLogin
 			return resolution, nil
 		}
 		resolution.Credentials = &Credentials{APIKey: envKey, AuthMethod: "env"}
+		resolution.Source = CredentialSourceEnvironment
 		return resolution, nil
 	}
 	if err != nil {
@@ -333,6 +350,7 @@ func (m *Manager) selectCredentials() (CredentialResolution, error) {
 			APIKey:     cloudContext.APIKey,
 			AuthMethod: "api_key",
 		}
+		resolution.Source = CredentialSourceCloudRuntime
 		return resolution, nil
 	}
 
@@ -341,6 +359,9 @@ func (m *Manager) selectCredentials() (CredentialResolution, error) {
 		return resolution, err
 	}
 	resolution.Credentials = fileCredentials
+	if fileCredentials != nil {
+		resolution.Source = CredentialSourceStoredLogin
+	}
 	return resolution, nil
 }
 
@@ -588,6 +609,19 @@ func (m *Manager) SetLocalAuthOverride() error {
 		return fmt.Errorf("no stored credentials to override")
 	}
 	creds.LocalAuthOverride = true
+	return m.SaveCredentials(creds)
+}
+
+// SetCredentialOrigin records the backend origin that issued the stored login.
+func (m *Manager) SetCredentialOrigin(origin string) error {
+	creds, err := m.GetFileCredentials()
+	if err != nil {
+		return err
+	}
+	if creds == nil {
+		return fmt.Errorf("no stored credentials to record an origin on")
+	}
+	creds.Origin = origin
 	return m.SaveCredentials(creds)
 }
 

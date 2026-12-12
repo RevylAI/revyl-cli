@@ -3,6 +3,7 @@ package config
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -160,6 +161,27 @@ func GetBackendURL(devMode bool) string {
 		return fmt.Sprintf("http://localhost:%s", GetBackendPortWithAutoDetect())
 	}
 	return ProdBackendURL
+}
+
+// BackendOrigin returns a backend URL's lowercase scheme://host[:port],
+// leaving out the scheme's default port, so two spellings of one backend
+// compare equal. Its error never repeats the URL, which may carry a password.
+func BackendOrigin(backendURL string) (string, error) {
+	parsed, err := url.Parse(backendURL)
+	if err != nil || parsed.Scheme == "" || parsed.Hostname() == "" {
+		return "", errors.New("the backend URL needs a scheme and a host")
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	host := strings.ToLower(parsed.Hostname())
+	port := parsed.Port()
+	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
+		port = ""
+	}
+	if port != "" || strings.Contains(host, ":") {
+		host = net.JoinHostPort(host, port)
+		host = strings.TrimSuffix(host, ":")
+	}
+	return scheme + "://" + host, nil
 }
 
 // GetAppURL resolves the app URL in order: REVYL_APP_URL (trimmed of trailing

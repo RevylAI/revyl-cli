@@ -2,181 +2,365 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/url"
+	"os"
+	"os/signal"
+	"slices"
+	"strings"
+	"syscall"
+
 	"github.com/spf13/cobra"
 
-	"github.com/revyl/cli/internal/mcp"
-	"github.com/revyl/cli/internal/ui"
+	"github.com/revyl/cli/internal/analytics"
+	"github.com/revyl/cli/internal/auth"
+	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/mcpproxy"
 )
 
-// mcpCmd is the parent command for MCP operations.
+const mcpProxyAnalyticsDomain = "mcp_proxy"
+
 var mcpCmd = &cobra.Command{
 	Use:   "mcp",
-	Short: "MCP server commands",
-	Long: `MCP (Model Context Protocol) server commands.
+	Short: "Connect MCP hosts to the Revyl cloud MCP server",
+	Long: `Connect MCP hosts to the Revyl cloud MCP server.
 
-The MCP server allows AI agents to interact with Revyl through
-the Model Context Protocol, enabling automated test execution
-and management via AI assistants like Claude or Cursor.
+Revyl's MCP server runs in the cloud. Add its URL to your MCP host and sign in
+with OAuth, or send a personal Revyl API key as an Authorization header. Use
+"revyl mcp serve" only for a host that can do neither.
 
-Commands:
-  serve  - Start the MCP server over stdio`,
+Setup for each host: https://docs.revyl.com/agents/mcp`,
 }
 
-var mcpServeToolProfile string
-
-// mcpServeCmd starts the MCP server.
+// mcpServeCmd relays an MCP host's stdio messages to the cloud MCP server.
 var mcpServeCmd = &cobra.Command{
 	Use:   "serve",
-	Short: "Start MCP server over stdio",
-	Long: `Start the Revyl MCP server over stdio.
+	Short: "Relay stdio MCP messages to the Revyl cloud MCP server",
+	Long: `Relay an MCP host's stdio messages to the Revyl cloud MCP server.
 
-This command starts an MCP server that communicates via JSON-RPC
-over stdin/stdout. It's designed to be launched by AI hosts like
-Cursor or Claude Desktop.
+Each JSON-RPC message the host writes to stdin is sent unchanged to the cloud
+MCP server, and each response is written to stdout as one line. The tools are
+the cloud server's tools; nothing runs locally.
 
-TOOL PROFILES:
+The relay uses REVYL_API_KEY, else the credential saved by "revyl auth login".
+It never starts a browser sign-in. When it starts, it writes one line to
+stderr naming the backend and where the credential came from, never the
+credential itself. With no credential it answers the host's
+handshake with an MCP error that names "revyl auth login" and exits with an
+error; a rejected credential gets the same kind of MCP error, and the relay
+exits with an error once the host closes stdin. When the relay refuses
+REVYL_BACKEND_URL for the credential, it sends that backend no analytics.
 
-  --tool-profile dev
-    11 focused tools: setup diagnostics, dev loop, device lifecycle,
-    screenshots, interactions, navigation, instructions, and validation.
-    Recommended for Cursor.
+Hosts that can send a URL with OAuth or an Authorization header should connect
+to the cloud server directly instead: https://docs.revyl.com/agents/mcp
 
-  --tool-profile core
-    Broad flat device surface plus test/build management, persistent Mac
-    computers, schema, and auth.
-    Kept for compatibility and advanced development/test workflows.
+The relay sends nothing upstream, and answers the host's handshake with an MCP
+error that says why, when REVYL_BACKEND_URL uses http for a host other than
+this computer or contains a user name, when the credential saved by "revyl auth
+login" was issued by a different backend than the one REVYL_BACKEND_URL names,
+or when that credential is a short-lived browser token. REVYL_API_KEY is sent
+only to https://backend.revyl.ai and to the backends listed under "backends" in
+~/.revyl/trusted-backends.json, for example
+{"backends": ["https://backend.example.com"]}. On macOS and Linux that file
+must be a regular file and ~/.revyl a directory, neither a symbolic link, and
+both must belong to you and be writable by you alone. As with ssh, your home
+directory must belong to you or root and every directory above it to root or
+you, none writable by group or others (a root-owned sticky directory such as
+/tmp excepted). The home directory comes from the system's user database, not
+HOME. Windows checks no owner or permissions on the file, so keep your
+profile's default permissions.
 
-  --tool-profile full
-    Adds workflow, module, script, tag, file, and variable management.
-
-  (no --tool-profile flag)
-    Legacy mode: every individual tool registered flat.
-    Kept for backward compatibility; not recommended for new setups.
-In legacy mode the flat surface includes these tools, and more:
-
-Test execution:
-  - run_test: Run a test by name or ID (supports --location override)
-  - run_workflow: Run a workflow by name or ID (supports app and location overrides)
-  - get_test_status: Get status of a running test
-  - cancel_test: Cancel a running test execution
-  - cancel_workflow: Cancel a running workflow execution
-
-Test management:
-  - list_tests: List available tests from .revyl/config.yaml
-  - list_remote_tests: List all tests in the organization from the API
-  - create_test: Create a runnable test from YAML content and/or module refs
-  - update_test: Push updated YAML content to an existing test
-  - delete_test: Delete a test by name or UUID
-
-Workflow management:
-  - list_workflows: List all workflows in the organization
-  - create_workflow: Create a new workflow
-  - delete_workflow: Delete a workflow
-  - open_workflow_editor: Get the URL to open a workflow in the browser editor
-
-Build & app management:
-  - list_builds: List available build versions
-  - upload_build: Upload a local build file (.apk/.ipa/.zip) to an app
-  - create_app: Create a new app for build uploads
-  - delete_app: Delete an app and all its build versions
-
-Module management:
-  - list_modules: List reusable test modules
-  - get_module: Get module details by ID
-  - create_module: Create a new reusable module
-  - delete_module: Delete a module
-  - insert_module_block: Generate a module_import YAML snippet
-
-Script management:
-  - list_scripts: List code execution scripts
-  - get_script: Get script details including source code
-  - create_script: Create a new code execution script
-  - update_script: Update an existing script
-  - delete_script: Delete a script
-  - insert_script_block: Generate a code_execution YAML snippet
-
-Tag management:
-  - list_tags: List all tags with test counts
-  - create_tag: Create a new tag (upsert)
-  - delete_tag: Delete a tag
-  - get_test_tags: Get tags for a test
-  - set_test_tags: Replace all tags on a test
-  - add_remove_test_tags: Add/remove tags without replacing all
-
-Workflow settings:
-  - get_workflow_settings: Get workflow location and app settings
-  - set_workflow_location: Set GPS location override for a workflow
-  - clear_workflow_location: Remove location override
-  - set_workflow_app: Set app overrides for a workflow
-  - clear_workflow_app: Remove app overrides
-
-Live editing:
-  - open_test_editor: Open test in browser editor with optional hot reload
-  - stop_hot_reload: Stop the hot reload session
-  - hot_reload_status: Check if a hot reload session is active
-
-Utilities:
-  - auth_status: Check authentication status
-  - get_schema: Get CLI and YAML test schema reference
-
-Authentication:
-  Set REVYL_API_KEY environment variable, or run 'revyl auth login' first.
-
-EXAMPLE CURSOR CONFIGURATION:
-  {
-    "mcpServers": {
-      "revyl": {
-        "command": "revyl",
-        "args": ["mcp", "serve", "--tool-profile", "dev"]
-      }
-    }
-  }`,
-	Example: `  revyl mcp serve --tool-profile dev
-  revyl --dev mcp serve --tool-profile dev`,
-	RunE: runMCPServe,
+--tool-profile (or --profile) chooses the cloud toolsets: dev offers core; core
+adds devices, builds, runs and tests; full, and no profile, add atlas, agents,
+apps, automations, library, org, project, proof and workflows as well. Any
+other value is refused. --experimental-computer adds the computers toolset and
+--experimental-workspace the workspace toolset; without them neither is
+offered. REVYL_PROJECT_DIR is ignored.`,
+	Example: `  revyl mcp serve
+  REVYL_API_KEY=<key> revyl mcp serve`,
+	PreRun: withholdTelemetryFromARefusedBackend,
+	RunE:   runMCPServe,
 }
 
 func init() {
 	mcpCmd.AddCommand(mcpServeCmd)
-	registerRenamedStringFlag(mcpServeCmd.Flags(), &mcpServeToolProfile, "tool-profile", "profile", "Tool profile: 'dev' (focused), 'core', or 'full'. Omit for legacy flat mode.")
-	mcpServeCmd.Flags().Bool("experimental-workspace", false, "Enable the experimental embedded Atlas and device workspace (MCP Apps hosts only)")
-	mcpServeCmd.Flags().Bool("experimental-computer", false, "Enable the unreleased computer screen tool")
+	flags := mcpServeCmd.Flags()
+	for _, name := range []string{"tool-profile", "profile"} {
+		flags.String(name, "", "Tool profile: dev, core or full; limits the cloud server's toolsets")
+		_ = flags.MarkHidden(name)
+	}
+	for _, name := range []string{"experimental-workspace", "experimental-computer"} {
+		flags.Bool(name, false, "Offer the cloud server's "+strings.TrimPrefix(name, "experimental-")+" tools")
+		_ = flags.MarkHidden(name)
+	}
 }
 
-// runMCPServe starts the MCP server.
+// withholdTelemetryFromARefusedBackend runs before command analytics start.
+// The telemetry helper sends the active credential to REVYL_BACKEND_URL, so a
+// backend the relay would not send that credential to gets no analytics.
+func withholdTelemetryFromARefusedBackend(cmd *cobra.Command, _ []string) {
+	credential, err := resolveMCPProxyCredential(auth.NewManager())
+	backendURL := config.GetBackendURL(commandDevMode(cmd))
+	refused := err != nil || mcpProxyDestinationRefusal(backendURL, credential, readMCPProxyTrustedBackendsOfThisAccount) != ""
+	if credential.skippedStoredLogin != nil {
+		refused = refused || mcpProxyDestinationRefusal(backendURL, *credential.skippedStoredLogin, readMCPProxyTrustedBackendsOfThisAccount) != ""
+	}
+	if refused {
+		cmd.SetContext(analytics.ContextWithTelemetryWithheld(cmd.Context()))
+	}
+}
+
 func runMCPServe(cmd *cobra.Command, args []string) error {
-	devMode, _ := cmd.Flags().GetBool("dev")
+	credential, credentialErr := resolveMCPProxyCredential(auth.NewManager())
+	backendURL := config.GetBackendURL(commandDevMode(cmd))
+	fmt.Fprintln(os.Stderr, mcpProxyStartupLine(backendURL, credential))
+	endpoint, refusal := mcpProxyTarget(mcpProxyToolsFromFlags(cmd), backendURL, credential, readMCPProxyTrustedBackendsOfThisAccount)
+	if credentialErr != nil {
+		endpoint, refusal = "", fmt.Sprintf("Could not read the saved Revyl credential: %v. Run `revyl auth login`, or set REVYL_API_KEY.", credentialErr)
+	}
+	if refusal != "" {
+		fmt.Fprintln(os.Stderr, "revyl mcp serve: "+refusal)
+	}
+	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	outcome, err := mcpproxy.Run(ctx, mcpproxy.Config{
+		Endpoint:  endpoint,
+		Token:     credential.token,
+		Refusal:   refusal,
+		UserAgent: "revyl-cli/" + version,
+		Stdin:     os.Stdin,
+		Stdout:    os.Stdout,
+		Stderr:    os.Stderr,
+	})
+	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: mcpProxyAnalyticsDomain, DomainStatus: string(outcome)})
+	return err
+}
 
-	var opts []mcp.ServerOption
-	if enabled, _ := cmd.Flags().GetBool("experimental-workspace"); enabled {
-		opts = append(opts, mcp.WithExperimentalWorkspace())
-	}
-	if enabled, _ := cmd.Flags().GetBool("experimental-computer"); enabled {
-		opts = append(opts, mcp.WithExperimentalComputer())
-	}
-	switch mcpServeToolProfile {
-	case "dev":
-		opts = append(opts, mcp.WithProfile(mcp.ProfileDev))
-	case "core":
-		opts = append(opts, mcp.WithProfile(mcp.ProfileCore))
-	case "full":
-		opts = append(opts, mcp.WithProfile(mcp.ProfileFull))
-	case "":
-		// Legacy flat mode — no profile option
-	default:
-		ui.PrintError("Unknown tool profile %q; valid values: dev, core, full", mcpServeToolProfile)
-		return nil
-	}
+type mcpProxyCredential struct {
+	token      string
+	shortLived bool
+	// origin is the only backend origin a saved credential may be sent to;
+	// empty for REVYL_API_KEY, which may also go to a trusted backend.
+	origin string
+	// source is empty when there is no usable credential.
+	source auth.CredentialSource
+	// unexpandedEnvironmentKey means the host passed REVYL_API_KEY as literal
+	// interpolation syntax, which resolution ignores.
+	unexpandedEnvironmentKey bool
+	// skippedStoredLogin is the short-lived stored login that would have won
+	// over REVYL_API_KEY, which the relay used instead. The telemetry helper
+	// still sends that stored login.
+	skippedStoredLogin *mcpProxyCredential
+}
 
-	server, err := mcp.NewServer(version, devMode, opts...)
+// resolveMCPProxyCredential prefers a persistent API key over a browser access
+// token, because the cloud MCP server accepts only API keys and its own OAuth
+// tokens. A saved credential is bound to the backend that issued it, or to the
+// production backend when its login predates recording that.
+func resolveMCPProxyCredential(manager *auth.Manager) (mcpProxyCredential, error) {
+	resolution, err := manager.ResolveCredentials()
+	credential := mcpProxyCredential{unexpandedEnvironmentKey: resolution.APIKeyEnvironment == auth.APIKeyEnvironmentUnresolved}
 	if err != nil {
-		ui.PrintError("Failed to create MCP server: %v", err)
-		return err
+		return credential, err
 	}
+	stored := resolution.Credentials
+	switch {
+	case stored == nil:
+		return credential, nil
+	case stored.APIKey != "":
+		credential.token = stored.APIKey
+	case stored.AccessToken != "" && !stored.IsExpired():
+		credential.token, credential.shortLived = stored.AccessToken, true
+	default:
+		return credential, nil
+	}
+	credential.source = resolution.Source
+	if credential.source != auth.CredentialSourceEnvironment {
+		credential.origin = stored.Origin
+		if credential.origin == "" {
+			credential.origin = config.ProdBackendURL
+		}
+	}
+	if credential.shortLived && resolution.APIKeyEnvironment == auth.APIKeyEnvironmentPresent {
+		skipped := credential
+		credential = mcpProxyCredential{token: auth.EnvironmentAPIKeyValue(), source: auth.CredentialSourceEnvironment, skippedStoredLogin: &skipped}
+	}
+	return credential, nil
+}
 
-	// Set the root command for schema generation
-	server.SetRootCmd(cmd.Root())
+func readMCPProxyTrustedBackendsOfThisAccount() ([]string, error) {
+	homeDirectory, err := mcpProxyHomeDirectory()
+	if err != nil {
+		return nil, err
+	}
+	return readMCPProxyTrustedBackends(homeDirectory)
+}
 
-	// Run the server (blocks until client disconnects)
-	return server.Run(cmd.Context())
+// mcpProxyTrustedBackendsFile, in the person's home directory, lists the
+// backends besides production that REVYL_API_KEY may be sent to.
+const mcpProxyTrustedBackendsFile = ".revyl/trusted-backends.json"
+
+// readMCPProxyTrustedBackends returns the origins listed in homeDirectory's
+// trusted-backends file; a missing file lists none. Outside Windows the file,
+// ~/.revyl, the home directory and every directory above it must be safe from
+// other accounts (see openMCPProxyTrustFile).
+func readMCPProxyTrustedBackends(homeDirectory string) ([]string, error) {
+	file, err := openMCPProxyTrustFile(homeDirectory)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return nil, err
+	}
+	var document struct {
+		Backends []string `json:"backends"`
+	}
+	if err := json.Unmarshal(data, &document); err != nil {
+		return nil, err
+	}
+	origins := make([]string, 0, len(document.Backends))
+	for _, backend := range document.Backends {
+		origin, err := config.BackendOrigin(backend)
+		if err != nil {
+			return nil, fmt.Errorf("an entry under backends: %w", err)
+		}
+		origins = append(origins, origin)
+	}
+	return origins, nil
+}
+
+// mcpProxyToolsetsByProfile maps each --tool-profile of the former local
+// server to cloud toolsets. No profile gets what full gets, as the local
+// server's flat mode registered every tool. None includes the computers or
+// workspace toolset, which the experimental flags add, as on the local server.
+var mcpProxyToolsetsByProfile = map[string][]string{
+	"dev":  {"core"},
+	"core": {"core", "devices", "builds", "runs", "tests"},
+	"full": mcpProxyFullToolsets,
+	"":     mcpProxyFullToolsets,
+}
+
+var mcpProxyFullToolsets = []string{"core", "devices", "builds", "runs", "tests", "atlas", "agents", "apps", "automations", "library", "org", "project", "proof", "workflows"}
+
+type mcpProxyTools struct {
+	profile   string
+	computer  bool
+	workspace bool
+}
+
+// mcpProxyToolsFromFlags reads --tool-profile, else its older spelling
+// --profile, and the experimental flags.
+func mcpProxyToolsFromFlags(cmd *cobra.Command) mcpProxyTools {
+	flags := cmd.Flags()
+	profile, _ := flags.GetString("tool-profile")
+	if !flags.Changed("tool-profile") {
+		profile, _ = flags.GetString("profile")
+	}
+	computer, _ := flags.GetBool("experimental-computer")
+	workspace, _ := flags.GetBool("experimental-workspace")
+	return mcpProxyTools{profile: profile, computer: computer, workspace: workspace}
+}
+
+// mcpProxyTarget returns the cloud MCP URL to relay to, or the reason nothing
+// may be sent anywhere. trustedBackends is read only for REVYL_API_KEY bound
+// for a backend other than production.
+func mcpProxyTarget(tools mcpProxyTools, backendURL string, credential mcpProxyCredential, trustedBackends func() ([]string, error)) (endpoint, refusal string) {
+	profileToolsets, known := mcpProxyToolsetsByProfile[tools.profile]
+	if !known {
+		return "", fmt.Sprintf("Unknown tool profile %q. Use dev, core or full, or remove --tool-profile.", tools.profile)
+	}
+	if refusal := mcpProxyDestinationRefusal(backendURL, credential, trustedBackends); refusal != "" {
+		return "", refusal
+	}
+	if credential.shortLived {
+		return "", "The Revyl cloud MCP accepts a personal Revyl API key, not the short-lived browser token `revyl auth login` saved. Set REVYL_API_KEY to a personal Revyl API key, or run `revyl auth login` again."
+	}
+	toolsets := append([]string(nil), profileToolsets...)
+	if tools.computer {
+		toolsets = append(toolsets, "computers")
+	}
+	if tools.workspace {
+		toolsets = append(toolsets, "workspace")
+	}
+	return backendURL + "/api/v1/mcp?" + url.Values{"toolsets": {strings.Join(toolsets, ",")}}.Encode(), ""
+}
+
+// mcpProxyDestinationRefusal says why backendURL may not receive credential,
+// or returns "" when it may.
+func mcpProxyDestinationRefusal(backendURL string, credential mcpProxyCredential, trustedBackends func() ([]string, error)) string {
+	parsed, err := url.Parse(backendURL)
+	switch {
+	case err != nil || parsed.Hostname() == "":
+		return "REVYL_BACKEND_URL is not a valid URL."
+	case parsed.User != nil:
+		return "REVYL_BACKEND_URL must not contain a user name or password."
+	case parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopbackHost(parsed.Hostname())):
+		return "REVYL_BACKEND_URL must use https unless it names this computer (localhost)."
+	}
+	origin, err := config.BackendOrigin(backendURL)
+	if err != nil {
+		return "REVYL_BACKEND_URL is not a valid URL."
+	}
+	switch {
+	case credential.token == "":
+	case credential.source == auth.CredentialSourceEnvironment:
+		if origin == config.ProdBackendURL {
+			break
+		}
+		trusted, err := trustedBackends()
+		if err != nil {
+			return fmt.Sprintf("Could not read ~/%s: %v.", mcpProxyTrustedBackendsFile, err)
+		}
+		if !slices.Contains(trusted, origin) {
+			return fmt.Sprintf("REVYL_API_KEY is sent only to %s and the backends listed in ~/%s, so it is not sent to %s. To use that backend, add it under \"backends\" in that file.", config.ProdBackendURL, mcpProxyTrustedBackendsFile, origin)
+		}
+	case credential.origin != origin && credential.source == auth.CredentialSourceCloudRuntime:
+		return fmt.Sprintf("The API key `revyl auth persist-cloud-env` saved is sent only to %s, so it is not sent to %s. Set REVYL_API_KEY in this MCP entry, with the backend in ~/%s.", credential.origin, origin, mcpProxyTrustedBackendsFile)
+	case credential.origin != origin:
+		return fmt.Sprintf("The credential saved by `revyl auth login` was issued by %s, so it is not sent to %s. Run `revyl auth login` with this REVYL_BACKEND_URL, or set REVYL_API_KEY.", credential.origin, origin)
+	}
+	return ""
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// mcpProxyStartupLine names the backend and where the credential came from,
+// never its value, so a host that dropped REVYL_API_KEY is visible in its log.
+func mcpProxyStartupLine(backendURL string, credential mcpProxyCredential) string {
+	backend := "the Revyl backend"
+	if parsed, err := url.Parse(backendURL); err == nil && parsed.Host != "" {
+		backend = parsed.Scheme + "://" + parsed.Host
+	}
+	var from string
+	switch credential.source {
+	case auth.CredentialSourceEnvironment:
+		from = "with REVYL_API_KEY from the environment"
+	case auth.CredentialSourceStoredLogin:
+		from = "with the credential stored by `revyl auth login`"
+	case auth.CredentialSourceCloudRuntime:
+		from = "with the API key `revyl auth persist-cloud-env` saved"
+	default:
+		from = "with no credential; run `revyl auth login`, or set REVYL_API_KEY"
+	}
+	line := "revyl mcp serve: relaying to " + backend + " " + from
+	if credential.unexpandedEnvironmentKey {
+		line += " (REVYL_API_KEY held unexpanded interpolation syntax and was ignored)"
+	}
+	return line
 }

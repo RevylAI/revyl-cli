@@ -34,4 +34,4 @@ See [docs.revyl.com](https://docs.revyl.com) for documentation on how to use the
 - [Execute bounded operations on a computer run](computer-runs.md)
 - [Use local inference on a Revyl computer](computer-inference.md)
 - [Use Revyl computers from Claude Code and Codex](coding-agent-clouds.md)
-- [Try the experimental embedded workspace](experimental-workspace.md)
+- [Show Atlas and devices inside an MCP host](experimental-workspace.md)

@@ -841,7 +841,7 @@ func (m *DeviceSessionManager) StartSession(
 			return -1, nil, m.requestRuntimeStartCleanup(sessionID, err)
 		}
 		session.DeviceReady = boolPointer(true)
-		index, err := m.RegisterStartedSession(session)
+		index, err := m.registerStartedSession(session)
 		if err != nil {
 			return -1, nil, m.requestRuntimeStartCleanup(sessionID, fmt.Errorf("web session registration failed: %w", err))
 		}
@@ -977,7 +977,7 @@ func (m *DeviceSessionManager) StartSession(
 		session.ScreenHeight = lastHealth.ScreenHeight
 	}
 
-	idx, err := m.RegisterStartedSession(session)
+	idx, err := m.registerStartedSession(session)
 	if err != nil {
 		_, _ = m.apiClient.CancelDevice(context.Background(), workflowRunID)
 		return -1, nil, fmt.Errorf("device started but session registration failed: %w", err)
@@ -1099,7 +1099,7 @@ func (m *DeviceSessionManager) sessionProfileRunEndedBeforeScript(
 	}
 }
 
-func (m *DeviceSessionManager) RegisterStartedSession(session *DeviceSession) (int, error) {
+func (m *DeviceSessionManager) registerStartedSession(session *DeviceSession) (int, error) {
 	previousActiveIndex := m.activeIndex
 	previousNextIndex := m.nextIndex
 	idx := m.nextIndex
@@ -4625,7 +4625,7 @@ func (m *DeviceSessionManager) ResolveTargetFromAnchor(
 		if err != nil {
 			return nil, err
 		}
-		return m.ResolveTargetViaWorkerWithToken(ctx, session, target, runtimeToken)
+		return m.resolveTargetViaWorkerWithToken(ctx, session, target, runtimeToken)
 	}
 	screenshotBytes, _, err := m.LoadAnchorImage(session.Index, screenToken)
 	if err != nil {
@@ -4675,10 +4675,10 @@ func shouldFallbackToBackendGrounding(err error) bool {
 }
 
 func (m *DeviceSessionManager) resolveTargetViaWorkerForSession(ctx context.Context, session *DeviceSession, target string) (*ResolvedTarget, error) {
-	return m.ResolveTargetViaWorkerWithToken(ctx, session, target, "")
+	return m.resolveTargetViaWorkerWithToken(ctx, session, target, "")
 }
 
-func (m *DeviceSessionManager) ResolveTargetViaWorkerWithToken(ctx context.Context, session *DeviceSession, target, screenToken string) (*ResolvedTarget, error) {
+func (m *DeviceSessionManager) resolveTargetViaWorkerWithToken(ctx context.Context, session *DeviceSession, target, screenToken string) (*ResolvedTarget, error) {
 	body := workerResolveTargetRequest{
 		Target:      target,
 		SessionID:   session.SessionID,
