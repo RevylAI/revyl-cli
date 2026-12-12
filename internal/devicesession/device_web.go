@@ -247,6 +247,8 @@ func (m *DeviceSessionManager) PrepareWebStartArtifact(ctx context.Context, opts
 		if appID, err = m.createOrReuseWebURLApp(ctx, opts.WebURL); err != nil {
 			return startdevice.ResolvedStartArtifact{}, err
 		}
+	} else if parsed, err := uuid.Parse(appID); err == nil && parsed != uuid.Nil {
+		appID = parsed.String()
 	}
 	checkApp := func() error {
 		app, err := m.apiClient.GetApp(ctx, appID)
@@ -259,9 +261,6 @@ func (m *DeviceSessionManager) PrepareWebStartArtifact(ctx context.Context, opts
 		return nil
 	}
 	if opts.WebURL != "" {
-		if err := checkApp(); err != nil {
-			return startdevice.ResolvedStartArtifact{}, err
-		}
 		return m.resolveWebStartBuild(ctx, appID, opts)
 	}
 	var appErr error

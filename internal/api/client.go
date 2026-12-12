@@ -5586,7 +5586,8 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 	}
 
 	headers := map[string]string{RuntimeGatewayStatusSubstitutionHeader: "true"}
-	switch strings.SplitN(action, "?", 2)[0] {
+	baseAction := strings.SplitN(action, "?", 2)[0]
+	switch baseAction {
 	case "requests":
 		headers[RuntimeRequestDetailsHeader] = "true"
 	case "tabs":
@@ -5624,7 +5625,7 @@ func (c *Client) ProxyWorkerRequestDetailed(ctx context.Context, workflowRunID, 
 		return ProxyWorkerResponse{StatusCode: statusCode}, fmt.Errorf("proxy response exceeded the size limit")
 	}
 	screenToken := ""
-	if action == "screenshot" && resp.StatusCode == http.StatusOK {
+	if baseAction == "screenshot" && resp.StatusCode == http.StatusOK {
 		values := resp.Header.Values("X-Revyl-Screen-Token")
 		if len(values) == 1 && len(values[0]) <= 8192 && !strings.ContainsAny(values[0], "\r\n") {
 			screenToken = values[0]

@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -1200,10 +1201,13 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 			}
 		}
 
-		mgr, err := getDeviceSessionMgr(cmd)
+		mgr, err := newUnsyncedDeviceSessionMgr(cmd)
 		if err != nil {
 			return err
 		}
+		var sessionSync sync.WaitGroup
+		sessionSync.Go(func() { syncDeviceSessions(cmd.Context(), mgr) })
+		defer sessionSync.Wait()
 		if err := initDevSessionProfile(cmd.Context(), project.ProjectRoot, project.ConfigPath, sessionConfig, sessionProfilePick); err != nil {
 			return err
 		}
@@ -1377,6 +1381,7 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 			ui.PrintInfo("Started session %s; waiting for its device. Run '%s device list' to check on it.", sessionID, cmdPrefix)
 		}
 
+		sessionSync.Wait()
 		var session *devicesession.DeviceSession
 		var queueNotice *billingstatus.QueueNotice
 		if jsonOutput {

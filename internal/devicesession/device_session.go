@@ -867,6 +867,22 @@ func (m *DeviceSessionManager) StartSession(
 		return -1, nil, startErr
 	}
 
+	needsDeviceTargetDetail := sessionID != "" && (opts.DeviceModel == "" || opts.OsVersion == "" || devicetargets.IsBareRuntime(opts.OsVersion))
+	type sessionDetailResult struct {
+		detail *api.DeviceSessionDetail
+		err    error
+	}
+	var prefetchedDetailCh chan sessionDetailResult
+	if needsDeviceTargetDetail && m.apiClient != nil {
+		prefetchedDetailCh = make(chan sessionDetailResult, 1)
+		go func() {
+			detailCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			detail, err := m.apiClient.GetDeviceSessionByID(detailCtx, sessionID)
+			prefetchedDetailCh <- sessionDetailResult{detail: detail, err: err}
+		}()
+	}
+
 	// The worker URL exists before the worker binds the device, and a model or
 	// OS swap boots a new simulator before installing the app, so poll /health
 	// until device_connected is true rather than for a fixed attempt count.
@@ -962,13 +978,22 @@ func (m *DeviceSessionManager) StartSession(
 		IdleTimeout:   idleTimeout,
 	}
 	if sessionID != "" && (session.DeviceModel == "" || session.OsVersion == "" || devicetargets.IsBareRuntime(session.OsVersion)) {
-		detailCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		if detail, err := m.apiClient.GetDeviceSessionByID(detailCtx, sessionID); err == nil {
-			applyBackendDeviceTarget(session, detail.DeviceModel, detail.OsVersion)
-		} else {
-			ui.PrintDebug("could not read session %s's device model and OS version: %v", shortPrefix(sessionID, 8), err)
+		var detail *api.DeviceSessionDetail
+		var detailErr error
+		if prefetchedDetailCh != nil {
+			res := <-prefetchedDetailCh
+			detail, detailErr = res.detail, res.err
 		}
-		cancel()
+		if detailErr != nil || detail == nil || detail.DeviceModel == nil || detail.OsVersion == nil || devicetargets.IsBareRuntime(stringValue(detail.OsVersion)) {
+			detailCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			detail, detailErr = m.apiClient.GetDeviceSessionByID(detailCtx, sessionID)
+			cancel()
+		}
+		if detailErr == nil && detail != nil {
+			applyBackendDeviceTarget(session, detail.DeviceModel, detail.OsVersion)
+		} else if detailErr != nil {
+			ui.PrintDebug("could not read session %s's device model and OS version: %v", shortPrefix(sessionID, 8), detailErr)
+		}
 	}
 
 	session.DeviceReady = boolPointer(deviceReady)
@@ -1219,7 +1244,10 @@ func (m *DeviceSessionManager) readRuntimeReadyLocked(ctx context.Context, sessi
 		return nil, "", fmt.Errorf("web session returned an invalid lifecycle state")
 	}
 	session.WorkflowRunID = *detail.WorkflowRunID
-	frame, status, screenToken, err := m.apiClient.ProxyWorkerRequestWithScreenToken(ctx, session.WorkflowRunID, "screenshot", nil, true)
+	frame, status, screenToken, err := m.apiClient.ProxyWorkerRequestWithScreenToken(ctx, session.WorkflowRunID, "screenshot?fresh=1", nil, true)
+	if err == nil && status == http.StatusUnprocessableEntity {
+		frame, status, screenToken, err = m.apiClient.ProxyWorkerRequestWithScreenToken(ctx, session.WorkflowRunID, "screenshot", nil, true)
+	}
 	if err != nil {
 		return nil, "", fmt.Errorf("web screenshot observation unavailable")
 	}
@@ -1237,6 +1265,9 @@ func (m *DeviceSessionManager) readRuntimeReadyLocked(ctx context.Context, sessi
 }
 
 func readinessPollInterval(elapsed time.Duration) time.Duration {
+	if elapsed < 15*time.Second {
+		return 150 * time.Millisecond
+	}
 	if elapsed < time.Minute {
 		return 500 * time.Millisecond
 	}
