@@ -106,7 +106,7 @@ command test pull --all --app= --dry-run --force --include-modules-and-scripts
 command test diff
 command test sync --apps --bootstrap --dry-run --interactive --non-interactive --prune --skip-hotreload-check --skip-import --tests --workflow=
 command test validate
-command test run --all-branches --branch= --build --build-id= --build-profile= --build-selection= --cookies-file= --device --device-model= --fail-fast --from-checkout --github-actions --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --location= --no-inherited-launch-vars --no-open --no-wait --open --orientation= --os-version= --platform= --timeout= --var= --verbose
+command test run --all-branches --branch= --build --build-id= --build-profile= --build-selection= --cookies-file= --device --device-model= --fail-fast --fast --from-checkout --github-actions --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --location= --no-inherited-launch-vars --no-open --no-wait --open --orientation= --os-version= --platform= --timeout= --var= --verbose
 command test cancel
 command test create --all-branches --app= --branch= --build-id= --build-selection= --compile-timeout= --dry-run --force --from-file= --from-session= --interactive --module= --no-open --platform= --tag=
 command test config
@@ -316,7 +316,7 @@ command setup check-url --json --timeout=
 command setup report --json --outcome= --platform= --reason=
 command upgrade --check --force --json --prerelease
 command device
-command device start --all-branches --app= --app-id= --app-link= --app-url= --appearance= --bold-text --branch= --browser= --build-selection= --build-version-id= --commit= --computer= --cookies-file= --device --device-model= --device-name= --display-size= --fold-state= --font-size= --increase-contrast --inference= --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --locale= --no-inherited-launch-vars --no-open --open --orientation= --os-version= --platform= --reduce-motion --session-profile= --timeout= --url= --viewport= --zoom=
+command device start --all-branches --app= --app-id= --app-link= --app-url= --appearance= --bold-text --branch= --browser= --build-selection= --build-version-id= --commit= --computer= --cookies-file= --device --device-model= --device-name= --display-size= --fast --fold-state= --font-size= --increase-contrast --inference= --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --locale= --no-inherited-launch-vars --no-open --open --orientation= --os-version= --platform= --reduce-motion --session-profile= --timeout= --url= --viewport= --zoom=
 command device stop --all --json --s= --session-id= --wait
 command device screenshot --json --out= --s= --session-id=
 command device hierarchy --json --out= --s= --session-id=
@@ -394,7 +394,7 @@ command device upload-file --file= --json --s= --session-id= --target= --x= --y=
 command device view --fps= --json --max-cols= --max-rows= --renderer= --s= --session-id= --terminal
 command device tunnel --json --s= --selector= --session-id=
 command computer --json
-command computer create --branch= --display= --from-checkout --from-snapshot= --id= --inference --label= --name= --os= --persistent --session-profile= --sku= --timeout= --wait --wait-timeout=
+command computer create --branch= --commit= --display= --from-checkout --from-snapshot= --id= --inference --label= --name= --os= --persistent --session-profile= --sku= --timeout= --wait --wait-timeout=
 command computer list --label= --limit= --name= --persistent
 command computer current
 command computer skus
@@ -428,11 +428,12 @@ command computer process inspect --request-id= --timeout=
 command computer process terminate --request-id= --timeout=
 command computer tunnel --json --selector=
 command computer screenshot --out= --zoom=
-command computer click --button= --count= --mods= --out= --target= --x= --y=
+command computer click --action= --button= --count= --mods= --out= --target= --x= --y=
 command computer move --out= --x= --y=
 command computer drag --end-x= --end-y= --out= --start-x= --start-y=
 command computer scroll --amount= --direction= --mods= --out= --x= --y=
-command computer type --out= --text= --text-env=
+command computer type --out= --replace --text= --text-env=
+command computer select --cursor= --out= --prefix= --suffix=
 command computer key --hold= --key= --out=
 command computer view --fps= --max-cols= --max-rows= --renderer= --terminal
 command computer instruction --engine=
