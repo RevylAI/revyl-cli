@@ -1265,7 +1265,10 @@ func (m *DeviceSessionManager) readRuntimeReadyLocked(ctx context.Context, sessi
 }
 
 func readinessPollInterval(elapsed time.Duration) time.Duration {
-	if elapsed < 15*time.Second {
+	if elapsed < 10*time.Second {
+		return 75 * time.Millisecond
+	}
+	if elapsed < 25*time.Second {
 		return 150 * time.Millisecond
 	}
 	if elapsed < time.Minute {
