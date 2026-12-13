@@ -119,48 +119,56 @@ func (e AgentApiErrorBillingAction) Valid() bool {
 
 // Defines values for AgentApiErrorCode.
 const (
-	AgentApiErrorCodeAgentConversationBusy                        AgentApiErrorCode = "agent_conversation_busy"
-	AgentApiErrorCodeAgentConversationNotFound                    AgentApiErrorCode = "agent_conversation_not_found"
-	AgentApiErrorCodeAgentConversationWriteForbidden              AgentApiErrorCode = "agent_conversation_write_forbidden"
-	AgentApiErrorCodeAgentEvidenceNotFound                        AgentApiErrorCode = "agent_evidence_not_found"
-	AgentApiErrorCodeAgentPromptRequired                          AgentApiErrorCode = "agent_prompt_required"
-	AgentApiErrorCodeAgentPromptTooLarge                          AgentApiErrorCode = "agent_prompt_too_large"
-	AgentApiErrorCodeAgentRunNotFound                             AgentApiErrorCode = "agent_run_not_found"
-	AgentApiErrorCodeAgentRunWriteForbidden                       AgentApiErrorCode = "agent_run_write_forbidden"
-	AgentApiErrorCodeAgentRunsApiCallerForbidden                  AgentApiErrorCode = "agent_runs_api_caller_forbidden"
-	AgentApiErrorCodeAgentRunsApiOrganizationRequired             AgentApiErrorCode = "agent_runs_api_organization_required"
-	AgentApiErrorCodeAgentTemplateFixedForConversation            AgentApiErrorCode = "agent_template_fixed_for_conversation"
-	AgentApiErrorCodeAgentTemplateInputInvalid                    AgentApiErrorCode = "agent_template_input_invalid"
-	AgentApiErrorCodeAgentTemplateInputsTooLarge                  AgentApiErrorCode = "agent_template_inputs_too_large"
-	AgentApiErrorCodeAgentTemplateNotAvailableThroughAgentRunsApi AgentApiErrorCode = "agent_template_not_available_through_agent_runs_api"
-	AgentApiErrorCodeAgentTemplateNotFound                        AgentApiErrorCode = "agent_template_not_found"
-	AgentApiErrorCodeApiKeyValidationUnavailable                  AgentApiErrorCode = "api_key_validation_unavailable"
-	AgentApiErrorCodeAutomationNoLongerRunsAgent                  AgentApiErrorCode = "automation_no_longer_runs_agent"
-	AgentApiErrorCodeAutomationRunAsChanged                       AgentApiErrorCode = "automation_run_as_changed"
-	AgentApiErrorCodeAutomationRunAsUserNotMember                 AgentApiErrorCode = "automation_run_as_user_not_member"
-	AgentApiErrorCodeBillingDenied                                AgentApiErrorCode = "billing_denied"
-	AgentApiErrorCodeChatDisabled                                 AgentApiErrorCode = "chat_disabled"
-	AgentApiErrorCodeChatImageUnavailable                         AgentApiErrorCode = "chat_image_unavailable"
-	AgentApiErrorCodeChatUnconfigured                             AgentApiErrorCode = "chat_unconfigured"
-	AgentApiErrorCodeCreditCheckUnavailable                       AgentApiErrorCode = "credit_check_unavailable"
-	AgentApiErrorCodeIdempotencyKeyReusedWithDifferentInput       AgentApiErrorCode = "idempotency_key_reused_with_different_input"
-	AgentApiErrorCodeInvalidAgentConversationCursor               AgentApiErrorCode = "invalid_agent_conversation_cursor"
-	AgentApiErrorCodeInvalidAgentRunCursor                        AgentApiErrorCode = "invalid_agent_run_cursor"
-	AgentApiErrorCodeInvalidAgentUsagePeriod                      AgentApiErrorCode = "invalid_agent_usage_period"
-	AgentApiErrorCodeInvalidResourceCursor                        AgentApiErrorCode = "invalid_resource_cursor"
-	AgentApiErrorCodeInvalidRuntimeConfiguration                  AgentApiErrorCode = "invalid_runtime_configuration"
-	AgentApiErrorCodeModelNotOffered                              AgentApiErrorCode = "model_not_offered"
-	AgentApiErrorCodeModelSelectionFixedByParentRun               AgentApiErrorCode = "model_selection_fixed_by_parent_run"
-	AgentApiErrorCodeOrganizationAgentModelDefaultWriteForbidden  AgentApiErrorCode = "organization_agent_model_default_write_forbidden"
-	AgentApiErrorCodeOrganizationRolesUnavailable                 AgentApiErrorCode = "organization_roles_unavailable"
-	AgentApiErrorCodeReasoningEffortNotAccepted                   AgentApiErrorCode = "reasoning_effort_not_accepted"
-	AgentApiErrorCodeRepositoryBranchNotFound                     AgentApiErrorCode = "repository_branch_not_found"
-	AgentApiErrorCodeRepositoryCheckoutFixedForConversation       AgentApiErrorCode = "repository_checkout_fixed_for_conversation"
-	AgentApiErrorCodeRepositoryCommitNotFound                     AgentApiErrorCode = "repository_commit_not_found"
-	AgentApiErrorCodeRepositoryNotConnected                       AgentApiErrorCode = "repository_not_connected"
-	AgentApiErrorCodeRepositoryProviderUnavailable                AgentApiErrorCode = "repository_provider_unavailable"
-	AgentApiErrorCodeRootAgentRunNotActive                        AgentApiErrorCode = "root_agent_run_not_active"
-	AgentApiErrorCodeSpeedNotOffered                              AgentApiErrorCode = "speed_not_offered"
+	AgentApiErrorCodeAgentConversationBusy                                       AgentApiErrorCode = "agent_conversation_busy"
+	AgentApiErrorCodeAgentConversationNotFound                                   AgentApiErrorCode = "agent_conversation_not_found"
+	AgentApiErrorCodeAgentConversationWriteForbidden                             AgentApiErrorCode = "agent_conversation_write_forbidden"
+	AgentApiErrorCodeAgentEvidenceNotFound                                       AgentApiErrorCode = "agent_evidence_not_found"
+	AgentApiErrorCodeAgentPromptRequired                                         AgentApiErrorCode = "agent_prompt_required"
+	AgentApiErrorCodeAgentPromptTooLarge                                         AgentApiErrorCode = "agent_prompt_too_large"
+	AgentApiErrorCodeAgentRunNotFound                                            AgentApiErrorCode = "agent_run_not_found"
+	AgentApiErrorCodeAgentRunWriteForbidden                                      AgentApiErrorCode = "agent_run_write_forbidden"
+	AgentApiErrorCodeAgentRunsApiCallerForbidden                                 AgentApiErrorCode = "agent_runs_api_caller_forbidden"
+	AgentApiErrorCodeAgentRunsApiOrganizationRequired                            AgentApiErrorCode = "agent_runs_api_organization_required"
+	AgentApiErrorCodeAgentTemplateFixedForConversation                           AgentApiErrorCode = "agent_template_fixed_for_conversation"
+	AgentApiErrorCodeAgentTemplateInputInvalid                                   AgentApiErrorCode = "agent_template_input_invalid"
+	AgentApiErrorCodeAgentTemplateInputsTooLarge                                 AgentApiErrorCode = "agent_template_inputs_too_large"
+	AgentApiErrorCodeAgentTemplateNotAvailableThroughAgentRunsApi                AgentApiErrorCode = "agent_template_not_available_through_agent_runs_api"
+	AgentApiErrorCodeAgentTemplateNotFound                                       AgentApiErrorCode = "agent_template_not_found"
+	AgentApiErrorCodeApiKeyValidationUnavailable                                 AgentApiErrorCode = "api_key_validation_unavailable"
+	AgentApiErrorCodeAutomationNoLongerRunsAgent                                 AgentApiErrorCode = "automation_no_longer_runs_agent"
+	AgentApiErrorCodeAutomationRunAsChanged                                      AgentApiErrorCode = "automation_run_as_changed"
+	AgentApiErrorCodeAutomationRunAsUserNotMember                                AgentApiErrorCode = "automation_run_as_user_not_member"
+	AgentApiErrorCodeBillingDenied                                               AgentApiErrorCode = "billing_denied"
+	AgentApiErrorCodeChatDisabled                                                AgentApiErrorCode = "chat_disabled"
+	AgentApiErrorCodeChatImageUnavailable                                        AgentApiErrorCode = "chat_image_unavailable"
+	AgentApiErrorCodeChatUnconfigured                                            AgentApiErrorCode = "chat_unconfigured"
+	AgentApiErrorCodeCreditCheckUnavailable                                      AgentApiErrorCode = "credit_check_unavailable"
+	AgentApiErrorCodeIdempotencyKeyReusedWithDifferentInput                      AgentApiErrorCode = "idempotency_key_reused_with_different_input"
+	AgentApiErrorCodeInvalidAgentConversationCursor                              AgentApiErrorCode = "invalid_agent_conversation_cursor"
+	AgentApiErrorCodeInvalidAgentRunCursor                                       AgentApiErrorCode = "invalid_agent_run_cursor"
+	AgentApiErrorCodeInvalidAgentUsagePeriod                                     AgentApiErrorCode = "invalid_agent_usage_period"
+	AgentApiErrorCodeInvalidResourceCursor                                       AgentApiErrorCode = "invalid_resource_cursor"
+	AgentApiErrorCodeInvalidRuntimeConfiguration                                 AgentApiErrorCode = "invalid_runtime_configuration"
+	AgentApiErrorCodeModelNotOffered                                             AgentApiErrorCode = "model_not_offered"
+	AgentApiErrorCodeModelSelectionFixedByParentRun                              AgentApiErrorCode = "model_selection_fixed_by_parent_run"
+	AgentApiErrorCodeOrganizationAgentModelDefaultWriteForbidden                 AgentApiErrorCode = "organization_agent_model_default_write_forbidden"
+	AgentApiErrorCodeOrganizationModelProviderConnectionApiKeyRequired           AgentApiErrorCode = "organization_model_provider_connection_api_key_required"
+	AgentApiErrorCodeOrganizationModelProviderConnectionBaseUrlRefused           AgentApiErrorCode = "organization_model_provider_connection_base_url_refused"
+	AgentApiErrorCodeOrganizationModelProviderConnectionChanged                  AgentApiErrorCode = "organization_model_provider_connection_changed"
+	AgentApiErrorCodeOrganizationModelProviderConnectionNotFound                 AgentApiErrorCode = "organization_model_provider_connection_not_found"
+	AgentApiErrorCodeOrganizationModelProviderConnectionRequestHeadersRequired   AgentApiErrorCode = "organization_model_provider_connection_request_headers_required"
+	AgentApiErrorCodeOrganizationModelProviderConnectionServedAgentModelsInvalid AgentApiErrorCode = "organization_model_provider_connection_served_agent_models_invalid"
+	AgentApiErrorCodeOrganizationModelProviderConnectionUnavailable              AgentApiErrorCode = "organization_model_provider_connection_unavailable"
+	AgentApiErrorCodeOrganizationModelProviderConnectionWriteForbidden           AgentApiErrorCode = "organization_model_provider_connection_write_forbidden"
+	AgentApiErrorCodeOrganizationRolesUnavailable                                AgentApiErrorCode = "organization_roles_unavailable"
+	AgentApiErrorCodeReasoningEffortNotAccepted                                  AgentApiErrorCode = "reasoning_effort_not_accepted"
+	AgentApiErrorCodeRepositoryBranchNotFound                                    AgentApiErrorCode = "repository_branch_not_found"
+	AgentApiErrorCodeRepositoryCheckoutFixedForConversation                      AgentApiErrorCode = "repository_checkout_fixed_for_conversation"
+	AgentApiErrorCodeRepositoryCommitNotFound                                    AgentApiErrorCode = "repository_commit_not_found"
+	AgentApiErrorCodeRepositoryNotConnected                                      AgentApiErrorCode = "repository_not_connected"
+	AgentApiErrorCodeRepositoryProviderUnavailable                               AgentApiErrorCode = "repository_provider_unavailable"
+	AgentApiErrorCodeRootAgentRunNotActive                                       AgentApiErrorCode = "root_agent_run_not_active"
+	AgentApiErrorCodeSpeedNotOffered                                             AgentApiErrorCode = "speed_not_offered"
 )
 
 // Valid indicates whether the value is a known member of the AgentApiErrorCode enum.
@@ -231,6 +239,22 @@ func (e AgentApiErrorCode) Valid() bool {
 	case AgentApiErrorCodeModelSelectionFixedByParentRun:
 		return true
 	case AgentApiErrorCodeOrganizationAgentModelDefaultWriteForbidden:
+		return true
+	case AgentApiErrorCodeOrganizationModelProviderConnectionApiKeyRequired:
+		return true
+	case AgentApiErrorCodeOrganizationModelProviderConnectionBaseUrlRefused:
+		return true
+	case AgentApiErrorCodeOrganizationModelProviderConnectionChanged:
+		return true
+	case AgentApiErrorCodeOrganizationModelProviderConnectionNotFound:
+		return true
+	case AgentApiErrorCodeOrganizationModelProviderConnectionRequestHeadersRequired:
+		return true
+	case AgentApiErrorCodeOrganizationModelProviderConnectionServedAgentModelsInvalid:
+		return true
+	case AgentApiErrorCodeOrganizationModelProviderConnectionUnavailable:
+		return true
+	case AgentApiErrorCodeOrganizationModelProviderConnectionWriteForbidden:
 		return true
 	case AgentApiErrorCodeOrganizationRolesUnavailable:
 		return true
