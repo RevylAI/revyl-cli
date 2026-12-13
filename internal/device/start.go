@@ -14,6 +14,10 @@ type ArtifactResolver interface {
 	GetBuildVersionDownloadURL(ctx context.Context, versionID string) (*api.BuildVersionDetail, error)
 }
 
+type hostedBuildRefResolver interface {
+	ResolveBuildSelectionRef(ctx context.Context, appID string, selection api.BuildSelection) (*api.BuildVersionDetail, error)
+}
+
 // PlatformResolver resolves an app's target platform for inference.
 type PlatformResolver interface {
 	GetApp(ctx context.Context, appID string) (*api.App, error)
@@ -79,6 +83,9 @@ type StartArtifactOptions struct {
 	BuildVersionID string
 	AppURL         string
 	AppPackage     string
+	// HostedStart resolves only canonical app/build identity; the backend
+	// signs the build link when binding the hosted child.
+	HostedStart bool
 }
 
 // ResolvedStartArtifact is the concrete app artifact payload sent to start_device.
@@ -150,8 +157,18 @@ func ResolveStartArtifact(
 			return ResolvedStartArtifact{}, fmt.Errorf("an exact build can't be combined with Automatic, Latest build, or All branches · Latest build")
 		}
 	}
+	usedHostedRef := false
 	if detail == nil || selection.BranchID != "" || selection.BranchName != "" {
-		detail, err = resolver.ResolveBuildSelection(ctx, artifact.AppID, selection)
+		if opts.HostedStart {
+			if refResolver, ok := resolver.(hostedBuildRefResolver); ok {
+				detail, err = refResolver.ResolveBuildSelectionRef(ctx, artifact.AppID, selection)
+				usedHostedRef = true
+			} else {
+				detail, err = resolver.ResolveBuildSelection(ctx, artifact.AppID, selection)
+			}
+		} else {
+			detail, err = resolver.ResolveBuildSelection(ctx, artifact.AppID, selection)
+		}
 		if err != nil {
 			return ResolvedStartArtifact{}, fmt.Errorf("failed to resolve build: %w", err)
 		}
@@ -159,7 +176,7 @@ func ResolveStartArtifact(
 	if detail == nil || strings.TrimSpace(detail.ID) == "" {
 		return ResolvedStartArtifact{}, fmt.Errorf("no builds found for app %s", artifact.AppID)
 	}
-	if strings.TrimSpace(detail.DownloadURL) == "" {
+	if !usedHostedRef && strings.TrimSpace(detail.DownloadURL) == "" {
 		return ResolvedStartArtifact{}, fmt.Errorf("selected build for app %s has no download URL", artifact.AppID)
 	}
 	artifact.BuildID = detail.ID

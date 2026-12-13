@@ -1381,6 +1381,27 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 			ui.PrintInfo("Started session %s; waiting for its device. Run '%s device list' to check on it.", sessionID, cmdPrefix)
 		}
 
+		validateComputerID := strings.TrimSpace(startOpts.ComputerSessionID)
+		if validateComputerID == "" {
+			validateComputerID = strings.TrimSpace(startOpts.DefaultComputerSessionID)
+		}
+		if err := devicesession.ValidateComputerSessionStart(startOpts, platform, validateComputerID); err != nil {
+			return err
+		}
+		if strings.TrimSpace(startOpts.TestID) == "" && (startOpts.AppID != "" || startOpts.BuildVersionID != "") {
+			artifact, resolveErr := startdevice.ResolveStartArtifact(ctx, buildVersionClient, startdevice.StartArtifactOptions{
+				AppID: startOpts.AppID, BuildVersionID: startOpts.BuildVersionID,
+				AppURL: startOpts.AppURL, AppPackage: startOpts.AppPackage,
+				BranchID: startOpts.BranchID, BranchName: startOpts.BranchName,
+				BuildSelection: startOpts.BuildSelection, GitBranchName: startOpts.GitBranchName,
+				HostedStart: validateComputerID != "",
+			})
+			if resolveErr != nil {
+				return resolveErr
+			}
+			startOpts.ResolvedMobileArtifact = &artifact
+		}
+
 		sessionSync.Wait()
 		var session *devicesession.DeviceSession
 		var queueNotice *billingstatus.QueueNotice

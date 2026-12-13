@@ -329,7 +329,10 @@ type StartSessionOptions struct {
 	WebURL              string
 	WebCommitSHA        string
 	ResolvedWebArtifact *startdevice.ResolvedStartArtifact
-	OnPhase             func(string)
+	// ResolvedMobileArtifact skips a second ResolveStartArtifact call when
+	// the caller already prepared the mobile build while syncing sessions.
+	ResolvedMobileArtifact *startdevice.ResolvedStartArtifact
+	OnPhase                func(string)
 
 	AppID              string
 	BranchID           string
@@ -550,7 +553,7 @@ func (m *DeviceSessionManager) StartSession(
 		artifactOptions := startdevice.StartArtifactOptions{
 			AppID: opts.AppID, BuildVersionID: opts.BuildVersionID, AppURL: opts.AppURL, AppPackage: opts.AppPackage,
 			BranchID: opts.BranchID, BranchName: opts.BranchName, BuildSelection: opts.BuildSelection,
-			GitBranchName: opts.GitBranchName,
+			GitBranchName: opts.GitBranchName, HostedStart: computerSessionID != "",
 		}
 		if testSelectsBuild {
 			artifactOptions.BranchID, artifactOptions.BranchName, artifactOptions.BuildSelection = "", "", ""
@@ -576,7 +579,11 @@ func (m *DeviceSessionManager) StartSession(
 			artifactResolver = memo
 		}
 		var artifactErr error
-		resolvedArtifact, artifactErr = startdevice.ResolveStartArtifact(ctx, artifactResolver, artifactOptions)
+		if opts.ResolvedMobileArtifact != nil {
+			resolvedArtifact = *opts.ResolvedMobileArtifact
+		} else {
+			resolvedArtifact, artifactErr = startdevice.ResolveStartArtifact(ctx, artifactResolver, artifactOptions)
+		}
 		launchConfigurationWG.Wait()
 		if artifactErr != nil {
 			return -1, nil, artifactErr

@@ -428,14 +428,21 @@ func (s BranchSource) FellBackFromGitBranch(gitBranchName string) bool {
 }
 
 func (c *Client) ResolveBuildSelection(ctx context.Context, appID string, selection BuildSelection) (*BuildVersionDetail, error) {
-	return c.resolveBuildSelection(ctx, appID, selection, true)
+	return c.resolveBuildSelection(ctx, appID, selection, true, true)
 }
 
 func (c *Client) ResolveBuildSelectionMetadata(ctx context.Context, appID string, selection BuildSelection) (*BuildVersionDetail, error) {
-	return c.resolveBuildSelection(ctx, appID, selection, false)
+	return c.resolveBuildSelection(ctx, appID, selection, false, true)
 }
 
-func (c *Client) resolveBuildSelection(ctx context.Context, appID string, selection BuildSelection, includeDownloadURL bool) (*BuildVersionDetail, error) {
+// ResolveBuildSelectionRef resolves a canonical build identity without fetching
+// a presigned download URL or a second build-detail round-trip. Used by hosted
+// computer starts where the backend binds and presigns the build on its own.
+func (c *Client) ResolveBuildSelectionRef(ctx context.Context, appID string, selection BuildSelection) (*BuildVersionDetail, error) {
+	return c.resolveBuildSelection(ctx, appID, selection, false, false)
+}
+
+func (c *Client) resolveBuildSelection(ctx context.Context, appID string, selection BuildSelection, includeDownloadURL bool, fetchDetail bool) (*BuildVersionDetail, error) {
 	if err := selection.Validate(); err != nil {
 		return nil, err
 	}
@@ -464,9 +471,21 @@ func (c *Client) resolveBuildSelection(ctx context.Context, appID string, select
 	if result.BuildID == "" {
 		return nil, buildResolutionBranchError(selection, result, ErrBranchHasNoCompatibleBuild)
 	}
-	detail, err := c.GetBuildVersionDetail(ctx, result.BuildID, false)
-	if err != nil {
-		return nil, err
+	var detail *BuildVersionDetail
+	if fetchDetail {
+		detail, err = c.GetBuildVersionDetail(ctx, result.BuildID, false)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		resolvedAppID := result.AppID
+		if resolvedAppID == "" {
+			resolvedAppID = appID
+		}
+		detail = &BuildVersionDetail{
+			ID:    result.BuildID,
+			AppID: resolvedAppID,
+		}
 	}
 	detail.DownloadURL = result.DownloadURL
 	if includeDownloadURL && detail.DownloadURL == "" {
