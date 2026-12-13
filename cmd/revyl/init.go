@@ -3941,10 +3941,7 @@ func wizardCreateTest(
 								ui.PrintSuccess("Linked to existing test \"%s\" (id: %s)", t.Name, t.ID)
 								testsDir := filepath.Join(filepath.Dir(configPath), "tests")
 								if mkErr := os.MkdirAll(testsDir, 0755); mkErr == nil {
-									localTest := &config.LocalTest{
-										Meta: config.TestMeta{RemoteID: t.ID},
-									}
-									_ = config.SaveLocalTest(filepath.Join(testsDir, testName+".yaml"), localTest)
+									_, _ = config.LinkLocalTestToRemote(filepath.Join(testsDir, testName+".yaml"), t.ID)
 								}
 								syncInitTestYAML(ctx, client, cfg, testName)
 								return t.ID, testName
@@ -3980,10 +3977,7 @@ func wizardCreateTest(
 		// Save local YAML file
 		testsDir := filepath.Join(filepath.Dir(configPath), "tests")
 		if mkErr := os.MkdirAll(testsDir, 0755); mkErr == nil {
-			localTest := &config.LocalTest{
-				Meta: config.TestMeta{RemoteID: resp.ID},
-			}
-			_ = config.SaveLocalTest(filepath.Join(testsDir, testName+".yaml"), localTest)
+			_, _ = config.LinkLocalTestToRemote(filepath.Join(testsDir, testName+".yaml"), resp.ID)
 		}
 		syncInitTestYAML(ctx, client, cfg, testName)
 

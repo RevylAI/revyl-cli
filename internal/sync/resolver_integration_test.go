@@ -164,7 +164,7 @@ func TestIntegrationSyncStatusDetectsConflict(t *testing.T) {
 		"login-flow": local,
 	})
 
-	statuses, err := resolver.GetAllStatuses(context.Background())
+	statuses, err := resolver.GetAllStatuses(context.Background(), "")
 	if err != nil {
 		t.Fatalf("GetAllStatuses() error = %v", err)
 	}
@@ -202,7 +202,7 @@ func TestIntegrationSyncStatusDetectsOrphaned(t *testing.T) {
 		"removed-test": local,
 	})
 
-	statuses, err := resolver.GetAllStatuses(context.Background())
+	statuses, err := resolver.GetAllStatuses(context.Background(), "")
 	if err != nil {
 		t.Fatalf("GetAllStatuses() error = %v", err)
 	}
@@ -304,7 +304,7 @@ func TestIntegrationDryRunPushDoesNotCallAPI(t *testing.T) {
 		"dry-run-push": local,
 	})
 
-	statuses, err := resolver.GetAllStatuses(context.Background())
+	statuses, err := resolver.GetAllStatuses(context.Background(), "")
 	if err != nil {
 		t.Fatalf("GetAllStatuses() error = %v", err)
 	}
@@ -371,7 +371,7 @@ func TestIntegrationDryRunPullDoesNotWriteFiles(t *testing.T) {
 		"settings-flow": local,
 	})
 
-	statuses, err := resolver.GetAllStatuses(context.Background())
+	statuses, err := resolver.GetAllStatuses(context.Background(), "")
 	if err != nil {
 		t.Fatalf("GetAllStatuses() error = %v", err)
 	}

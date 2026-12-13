@@ -675,6 +675,7 @@ func syncTestsDomain(ctx context.Context, client *api.Client, cfg *config.Projec
 		}
 
 		lt.Meta.RemoteID = nm.rt.ID
+		lt.Meta.LastSyncedSessionProfile = nil
 		localPath := filepath.Join(testsDir, nm.alias+".yaml")
 		if saveErr := config.SaveLocalTest(localPath, lt); saveErr != nil {
 			items = append(items, syncItem{
@@ -765,6 +766,13 @@ func syncTestsDomain(ctx context.Context, client *api.Client, cfg *config.Projec
 					Meta: config.TestMeta{RemoteID: pi.rt.ID},
 				}
 				localPath := filepath.Join(testsDir, pi.alias+".yaml")
+				if loadErr := config.LocalTestFileLoadError(localPath); loadErr != nil {
+					items = append(items, syncItem{
+						Name: pi.alias, ID: pi.rt.ID, Status: "error",
+						Action: "import", Error: fmt.Sprintf(".revyl/tests/%s.yaml can't be read, so the import skipped it: %v; fix the file and sync again", pi.alias, loadErr),
+					})
+					continue
+				}
 				if saveErr := config.SaveLocalTest(localPath, newTest); saveErr != nil {
 					items = append(items, syncItem{
 						Name: pi.alias, ID: pi.rt.ID, Status: "error",
@@ -797,7 +805,7 @@ func syncTestsDomain(ctx context.Context, client *api.Client, cfg *config.Projec
 	}
 
 	resolver := syncpkg.NewResolver(client, cfg, localTests)
-	statuses, sErr := resolver.GetAllStatuses(ctx)
+	statuses, sErr := resolver.GetAllStatuses(ctx, testsDir)
 	if sErr != nil {
 		items = append(items, syncItem{Name: "test-status", Status: "error", Action: "status", Error: sErr.Error()})
 		return items, changed, sErr
@@ -1065,6 +1073,7 @@ func syncTestsDomain(ctx context.Context, client *api.Client, cfg *config.Projec
 					dupLT.Meta.RemoteID = ""
 					dupLT.Meta.RemoteVersion = 0
 					dupLT.Meta.LastSyncedAt = ""
+					dupLT.Meta.LastSyncedSessionProfile = nil
 					dupPath := filepath.Join(testsDir, alias+".yaml")
 					_ = config.SaveLocalTest(dupPath, dupLT)
 				}
@@ -1127,6 +1136,9 @@ func pushSingleTest(ctx context.Context, client *api.Client, cfg *config.Project
 		}
 		if results[0].Conflict {
 			return fmt.Errorf("conflict detected")
+		}
+		if results[0].SessionProfileNotSaved {
+			ui.PrintWarning("%s: %s", testName, syncpkg.SessionProfileNotSavedWarning)
 		}
 	}
 	return nil
@@ -1200,6 +1212,10 @@ func detachTestLink(_ *config.ProjectConfig, _ string, localTest *config.LocalTe
 		}
 		if localTest.Meta.LastSyncedAt != "" {
 			localTest.Meta.LastSyncedAt = ""
+			metaChanged = true
+		}
+		if localTest.Meta.LastSyncedSessionProfile != nil {
+			localTest.Meta.LastSyncedSessionProfile = nil
 			metaChanged = true
 		}
 

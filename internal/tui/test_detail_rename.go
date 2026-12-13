@@ -35,6 +35,10 @@ type testRenamePlan struct {
 	DestFileAlias         string
 }
 
+func (plan *testRenamePlan) destFilePath() string {
+	return filepath.Join(plan.TestsDir, plan.DestFileAlias+".yaml")
+}
+
 func renameTestCmd(client *api.Client, testID, oldName, newName string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -91,7 +95,7 @@ func renameTestCmd(client *api.Client, testID, oldName, newName string) tea.Cmd 
 				local.Test.Metadata.Name = newName
 
 				sourcePath := filepath.Join(plan.TestsDir, plan.LocalAlias+".yaml")
-				destPath := filepath.Join(plan.TestsDir, plan.DestFileAlias+".yaml")
+				destPath := plan.destFilePath()
 				if err := os.MkdirAll(plan.TestsDir, 0o755); err != nil {
 					warnings = append(warnings, fmt.Sprintf("failed to prepare .revyl/tests directory: %v", err))
 				} else if err := config.SaveLocalTest(destPath, local); err != nil {
@@ -185,6 +189,10 @@ func buildTestRenamePlan(testID, oldNameOrID, remoteName, newName string) (*test
 		if existing, exists := localTests[plan.DestFileAlias]; exists && plan.DestFileAlias != plan.LocalAlias {
 			if existing.Meta.RemoteID == "" || existing.Meta.RemoteID != testID {
 				return nil, fmt.Errorf("local file already exists for %q at .revyl/tests/%s.yaml", plan.DestFileAlias, plan.DestFileAlias)
+			}
+		} else if !exists && plan.DestFileAlias != plan.LocalAlias {
+			if loadErr := config.LocalTestFileLoadError(plan.destFilePath()); loadErr != nil {
+				return nil, fmt.Errorf(".revyl/tests/%s.yaml can't be read, so the rename didn't write over it: %w; fix or move the file and rename again", plan.DestFileAlias, loadErr)
 			}
 		}
 	}

@@ -505,7 +505,7 @@ func fetchTestsCmd(client *api.Client) tea.Cmd {
 			localTests = make(map[string]*config.LocalTest)
 		}
 		resolver := syncpkg.NewResolver(client, nil, localTests)
-		statuses, syncErr := resolver.GetAllStatuses(ctx)
+		statuses, syncErr := resolver.GetAllStatuses(ctx, project.TestsDir)
 		if syncErr == nil {
 			usedRemoteIDs := make(map[string]bool)
 			for _, status := range statuses {

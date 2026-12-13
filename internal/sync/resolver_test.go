@@ -36,7 +36,7 @@ func TestGetTestStatus_OrphanedMissing(t *testing.T) {
 	}
 	resolver := NewResolver(client, cfg, localTests)
 
-	status, err := resolver.getTestStatus(context.Background(), "login-flow")
+	status, err := resolver.getTestStatus(context.Background(), "login-flow", "", false)
 	if err != nil {
 		t.Fatalf("getTestStatus() error = %v", err)
 	}
@@ -65,7 +65,7 @@ func TestGetTestStatus_OrphanedInvalidID(t *testing.T) {
 	}
 	resolver := NewResolver(client, cfg, localTests)
 
-	status, err := resolver.getTestStatus(context.Background(), "login-flow")
+	status, err := resolver.getTestStatus(context.Background(), "login-flow", "", false)
 	if err != nil {
 		t.Fatalf("getTestStatus() error = %v", err)
 	}
@@ -94,7 +94,7 @@ func TestGetTestStatus_OrphanedForbidden(t *testing.T) {
 	}
 	resolver := NewResolver(client, cfg, localTests)
 
-	status, err := resolver.getTestStatus(context.Background(), "login-flow")
+	status, err := resolver.getTestStatus(context.Background(), "login-flow", "", false)
 	if err != nil {
 		t.Fatalf("getTestStatus() error = %v", err)
 	}
@@ -138,7 +138,7 @@ func TestGetTestStatus_FallbackToLocalRemoteID(t *testing.T) {
 	cfg := &config.ProjectConfig{}
 	resolver := NewResolver(client, cfg, map[string]*config.LocalTest{"login-flow": local})
 
-	status, err := resolver.getTestStatus(context.Background(), "login-flow")
+	status, err := resolver.getTestStatus(context.Background(), "login-flow", "", false)
 	if err != nil {
 		t.Fatalf("getTestStatus() error = %v", err)
 	}
@@ -374,7 +374,7 @@ func TestGetTestStatus_Modified(t *testing.T) {
 
 	resolver := NewResolver(client, &config.ProjectConfig{}, map[string]*config.LocalTest{"login": local})
 
-	status, err := resolver.getTestStatus(context.Background(), "login")
+	status, err := resolver.getTestStatus(context.Background(), "login", "", false)
 	if err != nil {
 		t.Fatalf("getTestStatus() error = %v", err)
 	}
@@ -405,7 +405,7 @@ func TestGetTestStatus_Outdated(t *testing.T) {
 
 	resolver := NewResolver(client, &config.ProjectConfig{}, map[string]*config.LocalTest{"login": local})
 
-	status, err := resolver.getTestStatus(context.Background(), "login")
+	status, err := resolver.getTestStatus(context.Background(), "login", "", false)
 	if err != nil {
 		t.Fatalf("getTestStatus() error = %v", err)
 	}
@@ -439,7 +439,7 @@ func TestGetTestStatus_Conflict(t *testing.T) {
 
 	resolver := NewResolver(client, &config.ProjectConfig{}, map[string]*config.LocalTest{"login": local})
 
-	status, err := resolver.getTestStatus(context.Background(), "login")
+	status, err := resolver.getTestStatus(context.Background(), "login", "", false)
 	if err != nil {
 		t.Fatalf("getTestStatus() error = %v", err)
 	}
@@ -464,7 +464,7 @@ func TestGetTestStatus_LocalOnly(t *testing.T) {
 
 	resolver := NewResolver(client, &config.ProjectConfig{}, map[string]*config.LocalTest{"draft": local})
 
-	status, err := resolver.getTestStatus(context.Background(), "draft")
+	status, err := resolver.getTestStatus(context.Background(), "draft", "", false)
 	if err != nil {
 		t.Fatalf("getTestStatus() error = %v", err)
 	}

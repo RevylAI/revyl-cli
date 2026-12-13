@@ -265,7 +265,11 @@ func resolveTestNameOrID(ctx context.Context, client *api.Client, _ *config.Proj
 	}
 	projectContext, projectErr := config.ResolveProjectContext(cwd, "")
 	if projectErr == nil {
-		if id, _ := config.GetLocalTestRemoteID(projectContext.TestsDir, nameOrID); id != "" {
+		id, err := config.GetLocalTestRemoteID(projectContext.TestsDir, nameOrID)
+		if err != nil {
+			return "", "", unreadableLocalTestFileError(nameOrID, err)
+		}
+		if id != "" {
 			return id, nameOrID, nil
 		}
 	} else {

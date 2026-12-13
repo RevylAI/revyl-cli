@@ -2351,9 +2351,32 @@ func (c *Client) GetTest(ctx context.Context, testID string) (*TestSummary, erro
 	return &result, nil
 }
 
+// ExistingTest is a test GetExistingTestsByIDs returns, with its saved
+// session profile pick.
+type ExistingTest struct {
+	Test
+	SessionProfile *SessionProfilePick
+}
+
+// UnmarshalJSON reads the generated Test and its session_profile, since the
+// embedded Test's own UnmarshalJSON would otherwise read the whole object.
+func (test *ExistingTest) UnmarshalJSON(data []byte) error {
+	if err := json.Unmarshal(data, &test.Test); err != nil {
+		return err
+	}
+	var saved struct {
+		SessionProfile *SessionProfilePick `json:"session_profile"`
+	}
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	test.SessionProfile = saved.SessionProfile
+	return nil
+}
+
 // GetExistingTestsByIDs retrieves many tests in one request, omitting tests
 // that are missing or belong to another organization.
-func (c *Client) GetExistingTestsByIDs(ctx context.Context, testIDs []string) ([]Test, error) {
+func (c *Client) GetExistingTestsByIDs(ctx context.Context, testIDs []string) ([]ExistingTest, error) {
 	omitMissing := true
 	resp, err := c.doRequest(ctx, "POST", "/api/v1/tests/get_test_info_batch",
 		BatchTestInfoRequest{TestIds: testIDs, OmitMissing: &omitMissing})
@@ -2361,7 +2384,7 @@ func (c *Client) GetExistingTestsByIDs(ctx context.Context, testIDs []string) ([
 		return nil, err
 	}
 
-	var result []Test
+	var result []ExistingTest
 	if err := parseResponse(resp, &result); err != nil {
 		return nil, err
 	}
@@ -2391,20 +2414,22 @@ type TestSummary struct {
 	MobileTargets  []MobileTargetEntry    `json:"mobile_targets,omitempty"`
 	Orientation    string                 `json:"orientation,omitempty"`
 	RunConfig      map[string]interface{} `json:"run_config,omitempty"`
+	SessionProfile *SessionProfilePick    `json:"session_profile,omitempty"`
 }
 
 type UpdateTestRequest struct {
 	*SavedBuildSelection
-	TestID          string                 `json:"-"`
-	Name            string                 `json:"name,omitempty"`
-	Description     string                 `json:"description,omitempty"`
-	Platform        string                 `json:"platform,omitempty"`
-	Tasks           interface{}            `json:"tasks,omitempty"`
-	AppID           string                 `json:"app_id,omitempty"`
-	PinnedVersionID string                 `json:"pinned_version,omitempty"`
-	ExpectedVersion int                    `json:"expected_version,omitempty"`
-	Force           bool                   `json:"-"`
-	RunConfig       map[string]interface{} `json:"run_config,omitempty"`
+	TestID          string                   `json:"-"`
+	Name            string                   `json:"name,omitempty"`
+	Description     string                   `json:"description,omitempty"`
+	Platform        string                   `json:"platform,omitempty"`
+	Tasks           interface{}              `json:"tasks,omitempty"`
+	AppID           string                   `json:"app_id,omitempty"`
+	PinnedVersionID string                   `json:"pinned_version,omitempty"`
+	ExpectedVersion int                      `json:"expected_version,omitempty"`
+	Force           bool                     `json:"-"`
+	RunConfig       map[string]interface{}   `json:"run_config,omitempty"`
+	SessionProfile  SessionProfilePickUpdate `json:"session_profile,omitzero"`
 }
 
 type UpdateTestResponse struct {
@@ -2439,6 +2464,7 @@ type CreateTestRequest struct {
 	AppID           string                 `json:"app_id,omitempty"`
 	OrgID           string                 `json:"org_id,omitempty"`
 	RunConfig       map[string]interface{} `json:"run_config,omitempty"`
+	SessionProfile  *SessionProfilePick    `json:"session_profile,omitempty"`
 }
 
 type CreateTestResponse struct {
@@ -2465,6 +2491,7 @@ func (c *Client) CreateTest(ctx context.Context, req *CreateTestRequest) (*Creat
 		Tasks:               req.Tasks,
 		AppID:               req.AppID,
 		OrgID:               req.OrgID,
+		SessionProfile:      req.SessionProfile,
 	}
 
 	resp, err := c.doRequest(ctx, "POST", "/api/v1/tests/create", normalizedReq)

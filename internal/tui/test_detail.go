@@ -99,7 +99,7 @@ func fetchTestDetailCmd(client *api.Client, testID, testName, platform string, d
 				localTests, ltErr := config.LoadLocalTests(project.TestsDir)
 				if ltErr == nil {
 					resolver := sync.NewResolver(client, nil, localTests)
-					statuses, sErr := resolver.GetAllStatuses(ctx)
+					statuses, sErr := resolver.GetAllStatuses(ctx, project.TestsDir)
 					if sErr == nil {
 						for _, s := range statuses {
 							if s.RemoteID == testID || s.Name == testName {
@@ -165,7 +165,11 @@ func syncTestActionCmd(client *api.Client, action, testName, testID string, devM
 			if r.Conflict {
 				return TestSyncActionMsg{Action: action, Err: fmt.Errorf("conflict detected")}
 			}
-			return TestSyncActionMsg{Action: action, Result: fmt.Sprintf("Pushed %s → v%d", r.Name, r.NewVersion)}
+			pushed := fmt.Sprintf("Pushed %s → v%d", r.Name, r.NewVersion)
+			if r.SessionProfileNotSaved {
+				pushed += "; " + sync.SessionProfileNotSavedWarning
+			}
+			return TestSyncActionMsg{Action: action, Result: pushed}
 
 		case "pull":
 			hasRemoteLink := false
@@ -195,7 +199,7 @@ func syncTestActionCmd(client *api.Client, action, testName, testID string, devM
 			return TestSyncActionMsg{Action: action, Result: fmt.Sprintf("Pulled %s → v%d", r.Name, r.NewVersion)}
 
 		case "diff":
-			diff, dErr := resolver.GetDiff(ctx, targetName)
+			diff, dErr := resolver.GetDiff(ctx, targetName, project.TestsDir)
 			if dErr != nil {
 				return TestSyncActionMsg{Action: action, Err: dErr}
 			}

@@ -394,6 +394,9 @@ func pushLocalTests(cmd *cobra.Command, client *api.Client, project *config.Proj
 			if r.TagSyncError != nil {
 				ui.PrintWarning("%s: tags failed to sync: %v", r.Name, r.TagSyncError)
 			}
+			if r.SessionProfileNotSaved {
+				ui.PrintWarning("%s: %s", r.Name, sync.SessionProfileNotSavedWarning)
+			}
 		}
 	}
 	return errors.Join(failures...)

@@ -95,11 +95,27 @@ type SyncResult struct {
 	UpdatedExistingByName bool
 	// TagSyncError is a non-fatal error from tag synchronization.
 	TagSyncError error
+	// SessionProfileNotSaved reports that the test file names a session
+	// profile and the backend doesn't save session profile picks yet, so the
+	// test's saved pick was left as it is.
+	SessionProfileNotSaved bool
 }
+
+// BackendCapabilityStoredSessionProfilePicks is the backend capability that
+// saves a session profile pick on a test, so a push sends the file's
+// test.session_profile only when the backend lists it.
+const BackendCapabilityStoredSessionProfilePicks = "stored_session_profile_picks"
+
+// SessionProfileNotSavedWarning says why a pushed file's session_profile
+// wasn't saved, for a result with SessionProfileNotSaved.
+const SessionProfileNotSavedWarning = "test.session_profile wasn't saved: this Revyl backend doesn't save session profile picks yet"
 
 type Resolver struct {
 	client     *api.Client
 	localTests map[string]*config.LocalTest
+	// savesSessionProfilePicks caches whether the backend saves a test's
+	// session profile pick, nil until asked.
+	savesSessionProfilePicks *bool
 }
 
 func NewResolver(client *api.Client, _ *config.ProjectConfig, localTests map[string]*config.LocalTest) *Resolver {
@@ -115,10 +131,23 @@ func NewResolver(client *api.Client, _ *config.ProjectConfig, localTests map[str
 
 const remoteStatusBatchSize = 100
 
-// GetAllStatuses batches canonical UUID links and looks up other links individually.
-func (r *Resolver) GetAllStatuses(ctx context.Context) ([]TestSyncStatus, error) {
+// GetAllStatuses batches canonical UUID links and looks up other links
+// individually. testsDir is the checkout's tests directory, whose project a
+// bare session profile name in a test file belongs to.
+func (r *Resolver) GetAllStatuses(ctx context.Context, testsDir string) ([]TestSyncStatus, error) {
 	if len(r.localTests) == 0 {
 		return nil, nil
+	}
+
+	backendSavesPicks := false
+	for _, localTest := range r.localTests {
+		if localTest.Test.SessionProfile != nil || localTest.Meta.LastSyncedSessionProfile != nil {
+			var err error
+			if backendSavesPicks, err = r.backendSavesSessionProfilePicks(ctx); err != nil {
+				return nil, err
+			}
+			break
+		}
 	}
 
 	var batchedNames, individualNames []string
@@ -132,17 +161,17 @@ func (r *Resolver) GetAllStatuses(ctx context.Context) ([]TestSyncStatus, error)
 	}
 	sort.Strings(batchedNames)
 
-	statuses := r.getIndividualStatuses(ctx, individualNames)
+	statuses := r.getIndividualStatuses(ctx, individualNames, testsDir, backendSavesPicks)
 	for start := 0; start < len(batchedNames); start += remoteStatusBatchSize {
 		end := min(start+remoteStatusBatchSize, len(batchedNames))
-		statuses = append(statuses, r.getBatchedStatuses(ctx, batchedNames[start:end])...)
+		statuses = append(statuses, r.getBatchedStatuses(ctx, batchedNames[start:end], testsDir, backendSavesPicks)...)
 	}
 
 	return statuses, nil
 }
 
 // getBatchedStatuses falls back to individual lookups for HTTP 400 or 404.
-func (r *Resolver) getBatchedStatuses(ctx context.Context, names []string) []TestSyncStatus {
+func (r *Resolver) getBatchedStatuses(ctx context.Context, names []string, testsDir string, backendSavesPicks bool) []TestSyncStatus {
 	remoteIDs := make([]string, 0, len(names))
 	for _, name := range names {
 		remoteIDs = append(remoteIDs, r.localTests[name].Meta.RemoteID)
@@ -152,7 +181,7 @@ func (r *Resolver) getBatchedStatuses(ctx context.Context, names []string) []Tes
 	if err != nil {
 		var apiErr *api.APIError
 		if errors.As(err, &apiErr) && (apiErr.StatusCode == 400 || apiErr.StatusCode == 404) {
-			return r.getIndividualStatuses(ctx, names)
+			return r.getIndividualStatuses(ctx, names, testsDir, backendSavesPicks)
 		}
 		statuses := make([]TestSyncStatus, 0, len(names))
 		for _, name := range names {
@@ -165,23 +194,23 @@ func (r *Resolver) getBatchedStatuses(ctx context.Context, names []string) []Tes
 		return statuses
 	}
 
-	remoteVersionByID := make(map[string]int, len(remoteTests))
+	remoteTestByID := make(map[string]api.ExistingTest, len(remoteTests))
 	for _, remoteTest := range remoteTests {
 		if remoteTest.Id == nil {
 			continue
 		}
-		remoteVersion := 0
-		if remoteTest.Version != nil {
-			remoteVersion = *remoteTest.Version
-		}
-		remoteVersionByID[remoteTest.Id.String()] = remoteVersion
+		remoteTestByID[remoteTest.Id.String()] = remoteTest
 	}
 
 	statuses := make([]TestSyncStatus, 0, len(names))
 	for _, name := range names {
 		status := r.newLinkedStatus(name)
-		if remoteVersion, ok := remoteVersionByID[strings.ToLower(status.RemoteID)]; ok {
-			r.applyRemoteVersion(status, remoteVersion)
+		if remoteTest, ok := remoteTestByID[strings.ToLower(status.RemoteID)]; ok {
+			remoteVersion := 0
+			if remoteTest.Version != nil {
+				remoteVersion = *remoteTest.Version
+			}
+			r.applyRemoteTest(status, remoteVersion, remoteTest.SessionProfile, testsDir, backendSavesPicks)
 		} else {
 			status.Status = StatusOrphaned
 			status.LinkIssue = RemoteLinkIssueMissing
@@ -194,7 +223,7 @@ func (r *Resolver) getBatchedStatuses(ctx context.Context, names []string) []Tes
 
 // getIndividualStatuses resolves statuses with one lookup per test and
 // bounded concurrency.
-func (r *Resolver) getIndividualStatuses(ctx context.Context, names []string) []TestSyncStatus {
+func (r *Resolver) getIndividualStatuses(ctx context.Context, names []string, testsDir string, backendSavesPicks bool) []TestSyncStatus {
 	const maxConcurrency = 10
 	sem := make(chan struct{}, maxConcurrency)
 	results := make(chan TestSyncStatus, len(names))
@@ -203,7 +232,7 @@ func (r *Resolver) getIndividualStatuses(ctx context.Context, names []string) []
 		sem <- struct{}{}
 		go func(n string) {
 			defer func() { <-sem }()
-			status, err := r.getTestStatus(ctx, n)
+			status, err := r.getTestStatus(ctx, n, testsDir, backendSavesPicks)
 			if err != nil {
 				results <- TestSyncStatus{
 					Name:         n,
@@ -242,7 +271,7 @@ func (r *Resolver) newLinkedStatus(name string) *TestSyncStatus {
 	return status
 }
 
-func (r *Resolver) getTestStatus(ctx context.Context, name string) (*TestSyncStatus, error) {
+func (r *Resolver) getTestStatus(ctx context.Context, name, testsDir string, backendSavesPicks bool) (*TestSyncStatus, error) {
 	status := r.newLinkedStatus(name)
 	if status.RemoteID == "" {
 		return status, nil
@@ -257,7 +286,7 @@ func (r *Resolver) getTestStatus(ctx context.Context, name string) (*TestSyncSta
 		return nil, err
 	}
 
-	r.applyRemoteVersion(status, remoteTest.Version)
+	r.applyRemoteTest(status, remoteTest.Version, remoteTest.SessionProfile, testsDir, backendSavesPicks)
 	return status, nil
 }
 
@@ -285,21 +314,37 @@ func applyRemoteLookupError(status *TestSyncStatus, apiErr *api.APIError) bool {
 	return true
 }
 
-func (r *Resolver) applyRemoteVersion(status *TestSyncStatus, remoteVersion int) {
+// applyRemoteTest sets a linked test's status from the saved test's content
+// version and saved session profile pick. A pick isn't versioned like test
+// content, so it's compared with the pick recorded at the last sync
+// (RevylAI/cognisim-monorepo#7195, "Sync").
+func (r *Resolver) applyRemoteTest(status *TestSyncStatus, remoteVersion int, savedPick *api.SessionProfilePick, testsDir string, backendSavesPicks bool) {
 	status.RemoteVersion = remoteVersion
 
 	localTest, hasLocal := r.localTests[status.Name]
-	hasLocalChanges := hasLocal && localTest.HasLocalChanges()
-
 	if !hasLocal {
 		status.Status = StatusRemoteOnly
-	} else if hasLocalChanges && remoteVersion > localTest.Meta.RemoteVersion {
+		return
+	}
+
+	var picks sessionProfilePicks
+	if savedPick != nil || backendSavesPicks {
+		var err error
+		if picks, err = readSessionProfilePicks(localTest, savedPick, testsDir); err != nil {
+			status.ErrorMessage = err.Error()
+		}
+	}
+	contentChangedInRevyl := remoteVersion > localTest.Meta.RemoteVersion
+	changedLocally := localTest.HasLocalChanges() || picks.changedInFile()
+
+	switch {
+	case changedLocally && contentChangedInRevyl, picks.changedOnBothSides():
 		status.Status = StatusConflict
-	} else if hasLocalChanges {
+	case changedLocally:
 		status.Status = StatusModified
-	} else if remoteVersion > localTest.Meta.RemoteVersion {
+	case contentChangedInRevyl || picks.changedInRevyl():
 		status.Status = StatusOutdated
-	} else {
+	default:
 		status.Status = StatusSynced
 	}
 }
@@ -353,8 +398,40 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 
 	pushScriptNames, pushModuleNames := r.FetchNameMappings(ctx)
 
+	savesSessionProfilePicks := false
+	for _, localTest := range testsToSync {
+		if localTest.Test.SessionProfile == nil && localTest.Meta.LastSyncedSessionProfile == nil {
+			continue
+		}
+		var err error
+		if savesSessionProfilePicks, err = r.backendSavesSessionProfilePicks(ctx); err != nil {
+			return nil, err
+		}
+		break
+	}
+
 	for name, localTest := range testsToSync {
 		result := SyncResult{Name: name}
+
+		// Older CLIs drop both session_profile and its sync metadata, so only
+		// a file missing both leaves the saved pick untouched.
+		var filePick, lastSyncedPick *api.SessionProfilePick
+		switch {
+		case localTest.Test.SessionProfile == nil && localTest.Meta.LastSyncedSessionProfile == nil:
+		case !savesSessionProfilePicks:
+			result.SessionProfileNotSaved = true
+		default:
+			var err error
+			filePick, err = apiSessionProfilePick("test.session_profile", localTest.Test.SessionProfile, testsDir)
+			if err == nil {
+				lastSyncedPick, err = apiSessionProfilePick("_meta.last_synced_session_profile", localTest.Meta.LastSyncedSessionProfile, testsDir)
+			}
+			if err != nil {
+				result.Error = err
+				results = append(results, result)
+				continue
+			}
+		}
 
 		var resolvedAppID string
 		if localTest.Test.Build.Name != "" {
@@ -402,6 +479,8 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 				}
 				remoteID = existing.ID
 				localTest.Meta.RemoteID = existing.ID
+				localTest.Meta.LastSyncedSessionProfile = nil
+				lastSyncedPick = nil
 				result.UpdatedExistingByName = true
 			}
 		}
@@ -439,6 +518,7 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 				AppID:               resolvedAppID,
 				OrgID:               createOrgID,
 				RunConfig:           runConfig,
+				SessionProfile:      filePick,
 			})
 			var apiErr *api.APIError
 			if !force && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict {
@@ -451,6 +531,7 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 				localTest.Meta.RemoteVersion = resp.Version
 				localTest.Meta.LocalVersion = resp.Version
 				localTest.Meta.LastSyncedAt = time.Now().Format(time.RFC3339)
+				localTest.Meta.LastSyncedSessionProfile = fileSessionProfileWithProject(filePick)
 
 				if tagErr := r.syncTagsForTest(ctx, resp.ID, localTest.Test.Metadata.Tags); tagErr != nil {
 					result.TagSyncError = tagErr
@@ -485,6 +566,30 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 				continue
 			}
 
+			// A pick isn't versioned like test content, so a push sends the
+			// file's pick only when the file changed it since the last sync,
+			// and refuses one Revyl changed too unless forced
+			// (RevylAI/cognisim-monorepo#7195, "Sync").
+			var pickUpdate api.SessionProfilePickUpdate
+			pickChangedSinceSync := !sameSessionProfilePick(filePick, lastSyncedPick)
+			if pickChangedSinceSync {
+				savedTest, err := r.client.GetTest(ctx, remoteID)
+				if err != nil {
+					result.Error = fmt.Errorf("read the test's saved session profile: %w", err)
+					results = append(results, result)
+					continue
+				}
+				picks := sessionProfilePicks{file: filePick, saved: savedTest.SessionProfile, lastSynced: lastSyncedPick}
+				if picks.changedOnBothSides() && !force {
+					result.Conflict = true
+					results = append(results, result)
+					continue
+				}
+				if picks.changedInFile() {
+					pickUpdate = api.SessionProfilePickUpdate{Pick: filePick, Clear: filePick == nil}
+				}
+			}
+
 			resp, err := r.client.UpdateTest(ctx, &api.UpdateTestRequest{
 				SavedBuildSelection: saved,
 				TestID:              remoteID,
@@ -497,6 +602,7 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 				ExpectedVersion:     expectedVersion,
 				Force:               force,
 				RunConfig:           runConfig,
+				SessionProfile:      pickUpdate,
 			})
 			if err != nil {
 				if apiErr, ok := err.(*api.APIError); ok && apiErr.IsTestVersionConflict() {
@@ -509,6 +615,9 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 				localTest.Meta.RemoteVersion = resp.Version
 				localTest.Meta.LocalVersion = resp.Version
 				localTest.Meta.LastSyncedAt = time.Now().Format(time.RFC3339)
+				if pickChangedSinceSync {
+					localTest.Meta.LastSyncedSessionProfile = fileSessionProfileWithProject(filePick)
+				}
 
 				if tagErr := r.syncTagsForTest(ctx, remoteID, localTest.Test.Metadata.Tags); tagErr != nil {
 					result.TagSyncError = tagErr
@@ -530,6 +639,147 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 	}
 
 	return results, nil
+}
+
+// backendSavesSessionProfilePicks reports whether the backend saves a test's
+// session profile pick, asking it once per resolver.
+func (r *Resolver) backendSavesSessionProfilePicks(ctx context.Context) (bool, error) {
+	if r.savesSessionProfilePicks == nil {
+		capabilities, err := r.client.GetBackendCapabilities(ctx)
+		if err != nil {
+			return false, fmt.Errorf("check whether Revyl saves test session profiles: %w", err)
+		}
+		saves := slices.Contains(capabilities, BackendCapabilityStoredSessionProfilePicks)
+		r.savesSessionProfilePicks = &saves
+	}
+	return *r.savesSessionProfilePicks, nil
+}
+
+// sessionProfilePicks is one test's session profile pick in its file, saved
+// in Revyl, and as of its last sync, as the API carries them. A pick isn't
+// versioned like test content, so the last synced pick tells which side
+// changed one. A file missing both the key and sync metadata defers to Revyl's pick.
+type sessionProfilePicks struct {
+	file, saved, lastSynced *api.SessionProfilePick
+}
+
+// changedInFile reports whether the file changed or cleared the last synced
+// pick to something other than Revyl's.
+func (picks sessionProfilePicks) changedInFile() bool {
+	return !sameSessionProfilePick(picks.file, picks.saved) && !sameSessionProfilePick(picks.file, picks.lastSynced)
+}
+
+// changedInRevyl reports whether a pull would change the file's pick to
+// Revyl's because Revyl's moved since the last sync or the file never synced one.
+func (picks sessionProfilePicks) changedInRevyl() bool {
+	return !sameSessionProfilePick(picks.file, picks.saved) && !sameSessionProfilePick(picks.saved, picks.lastSynced)
+}
+
+// changedOnBothSides reports whether the file and Revyl each moved the pick
+// since the last sync, to different picks.
+func (picks sessionProfilePicks) changedOnBothSides() bool {
+	return picks.changedInFile() && picks.changedInRevyl()
+}
+
+// readSessionProfilePicks returns a linked test's picks, given Revyl's saved
+// one, resolving bare names to the project of the checkout at testsDir.
+func readSessionProfilePicks(localTest *config.LocalTest, saved *api.SessionProfilePick, testsDir string) (sessionProfilePicks, error) {
+	file, err := apiSessionProfilePick("test.session_profile", localTest.Test.SessionProfile, testsDir)
+	if err != nil {
+		return sessionProfilePicks{}, err
+	}
+	lastSynced, err := apiSessionProfilePick("_meta.last_synced_session_profile", localTest.Meta.LastSyncedSessionProfile, testsDir)
+	if err != nil {
+		return sessionProfilePicks{}, err
+	}
+	return sessionProfilePicks{file: file, saved: saved, lastSynced: lastSynced}, nil
+}
+
+func sameSessionProfilePick(a, b *api.SessionProfilePick) bool {
+	return a == b || (a != nil && b != nil && *a == *b)
+}
+
+// backendSyncsSessionProfilePick reports whether a sync carries a test's
+// session profile pick between its file and Revyl: whenever Revyl returns a
+// saved pick, and otherwise when the backend saves picks, which it asks only
+// for a file that names one, since otherwise there's nothing to carry.
+func (r *Resolver) backendSyncsSessionProfilePick(ctx context.Context, saved *api.SessionProfilePick, file *config.TestSessionProfilePick) (bool, error) {
+	switch {
+	case saved != nil:
+		return true, nil
+	case file == nil:
+		return false, nil
+	}
+	return r.backendSavesSessionProfilePicks(ctx)
+}
+
+// apiSessionProfilePick returns the pick a test file sets under key as the
+// API carries it, resolving a bare name to the project of the checkout at
+// testsDir.
+func apiSessionProfilePick(key string, pick *config.TestSessionProfilePick, testsDir string) (*api.SessionProfilePick, error) {
+	switch {
+	case pick == nil:
+		return nil, nil
+	case pick.Name == config.NoSessionProfile:
+		none := api.NoSessionProfilePick
+		return &none, nil
+	}
+	projectID := pick.ProjectID
+	if projectID == "" {
+		var err error
+		if projectID, err = checkoutProjectID(testsDir); err != nil {
+			return nil, fmt.Errorf("%s %s names a session profile of this checkout's project, but %w; link the checkout to its project with revyl init, or write it as {project_id: <project UUID>, name: %s}", key, pick.Name, err, pick.Name)
+		}
+	}
+	parsedProjectID, err := uuid.Parse(projectID)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s names a session profile of project %q, which isn't a project UUID", key, pick.Name, projectID)
+	}
+	return &api.SessionProfilePick{ProjectID: parsedProjectID, Name: pick.Name}, nil
+}
+
+// fileSessionProfileWithProject returns a saved pick as a test file writes it
+// with its project always named, the form _meta.last_synced_session_profile
+// records so it doesn't depend on the checkout's project.
+func fileSessionProfileWithProject(saved *api.SessionProfilePick) *config.TestSessionProfilePick {
+	switch {
+	case saved == nil:
+		return nil
+	case *saved == api.NoSessionProfilePick:
+		return &config.TestSessionProfilePick{Name: config.NoSessionProfile}
+	}
+	return &config.TestSessionProfilePick{Name: saved.Name, ProjectID: saved.ProjectID.String()}
+}
+
+// fileSessionProfile returns a saved pick as a test file in the checkout at
+// testsDir writes it: a bare name for a session profile of the checkout's own
+// project, and {project_id, name} for any other project's.
+func fileSessionProfile(saved *api.SessionProfilePick, testsDir string) *config.TestSessionProfilePick {
+	pick := fileSessionProfileWithProject(saved)
+	if pick == nil || pick.ProjectID == "" {
+		return pick
+	}
+	if projectID, err := checkoutProjectID(testsDir); err == nil && strings.EqualFold(projectID, pick.ProjectID) {
+		pick.ProjectID = ""
+	}
+	return pick
+}
+
+// checkoutProjectID returns the project the checkout's .revyl/config.yaml
+// links, the project a bare session profile name in its test files belongs to.
+func checkoutProjectID(testsDir string) (string, error) {
+	data, err := config.ReadConfigFile(filepath.Join(filepath.Dir(testsDir), "config.yaml"))
+	if err != nil {
+		return "", fmt.Errorf(".revyl/config.yaml can't be read: %w", err)
+	}
+	authored, err := config.ParseAuthoredConfig(data)
+	if err != nil {
+		return "", fmt.Errorf(".revyl/config.yaml doesn't name a project: %w", err)
+	}
+	if authored.Project.ID == "" {
+		return "", errors.New(".revyl/config.yaml doesn't name a project")
+	}
+	return authored.Project.ID, nil
 }
 
 // resolveBuildNameToAppID looks up the app ID for a given build name and platform,
@@ -749,31 +999,48 @@ func (r *Resolver) ImportRemoteTest(ctx context.Context, remoteID, preferredName
 		baseName = strings.TrimSpace(remoteTest.Name)
 	}
 	alias := buildImportAlias(baseName, r.localTests, remoteID)
+	if loadErr := config.LocalTestFileLoadError(filepath.Join(testsDir, alias+".yaml")); loadErr != nil {
+		return nil, fmt.Errorf(".revyl/tests/%s.yaml can't be read, so the import skipped it: %w; fix the file and import again", alias, loadErr)
+	}
 	return []SyncResult{r.pullRemoteTest(ctx, alias, remoteID, testsDir, force)}, nil
 }
 
 func (r *Resolver) pullRemoteTest(ctx context.Context, name, remoteID, testsDir string, force bool) SyncResult {
 	result := SyncResult{Name: name}
 
-	if local, ok := r.localTests[name]; ok && !force {
-		if local.HasLocalChanges() {
-			result.Conflict = true
-			return result
-		}
+	local := r.localTests[name]
+	if local != nil && !force && local.HasLocalChanges() {
+		result.Conflict = true
+		return result
 	}
 
-	remoteVersion, definition, err := r.remoteTestDefinition(ctx, remoteID)
+	remoteTest, definition, syncsPick, err := r.remoteTestDefinition(ctx, remoteID, local, testsDir)
 	if err != nil {
 		result.Error = err
 		return result
 	}
+	// A pick the file changed that was never saved isn't in the checksum
+	// once a push without it rewrote the file, so it's checked on its own.
+	if local != nil && !force && syncsPick {
+		picks, err := readSessionProfilePicks(local, remoteTest.SessionProfile, testsDir)
+		if err != nil {
+			result.Error = err
+			return result
+		}
+		if picks.changedInFile() {
+			result.Conflict = true
+			return result
+		}
+	}
+	remoteVersion := remoteTest.Version
 
 	localTest := &config.LocalTest{
 		Meta: config.TestMeta{
-			RemoteID:      remoteID,
-			RemoteVersion: remoteVersion,
-			LocalVersion:  remoteVersion,
-			LastSyncedAt:  time.Now().Format(time.RFC3339),
+			RemoteID:                 remoteID,
+			RemoteVersion:            remoteVersion,
+			LocalVersion:             remoteVersion,
+			LastSyncedAt:             time.Now().Format(time.RFC3339),
+			LastSyncedSessionProfile: fileSessionProfileWithProject(remoteTest.SessionProfile),
 		},
 		Test: definition,
 	}
@@ -797,15 +1064,17 @@ func (r *Resolver) pullRemoteTest(ctx context.Context, name, remoteID, testsDir 
 	return result
 }
 
-func (r *Resolver) remoteTestDefinition(ctx context.Context, remoteID string) (int, config.TestDefinition, error) {
+// remoteTestDefinition returns the saved test and the test file a pull writes
+// for it, and whether that file carries Revyl's saved session profile pick.
+func (r *Resolver) remoteTestDefinition(ctx context.Context, remoteID string, localTest *config.LocalTest, testsDir string) (*api.TestSummary, config.TestDefinition, bool, error) {
 	remoteTest, err := r.client.GetTest(ctx, remoteID)
 	if err != nil {
-		return 0, config.TestDefinition{}, err
+		return nil, config.TestDefinition{}, false, err
 	}
 
 	blocks, err := authoredBlocksFromTasks(remoteTest.Tasks)
 	if err != nil {
-		return 0, config.TestDefinition{}, err
+		return nil, config.TestDefinition{}, false, err
 	}
 
 	scriptNames, moduleNames := r.FetchNameMappings(ctx)
@@ -818,6 +1087,20 @@ func (r *Resolver) remoteTestDefinition(ctx context.Context, remoteID string) (i
 			Description: remoteTest.Description,
 		},
 		Blocks: blocks,
+	}
+	if localTest != nil {
+		definition.SessionProfile = localTest.Test.SessionProfile
+	}
+	// A backend that saves picks makes the file's session_profile and the
+	// test's saved pick one setting, so the file a pull writes carries the
+	// saved pick, and a test without one (RevylAI/cognisim-monorepo#7195,
+	// "Push and pull"). Without it, the file keeps its own.
+	syncsPick, err := r.backendSyncsSessionProfilePick(ctx, remoteTest.SessionProfile, definition.SessionProfile)
+	if err != nil {
+		return nil, config.TestDefinition{}, false, err
+	}
+	if syncsPick {
+		definition.SessionProfile = fileSessionProfile(remoteTest.SessionProfile, testsDir)
 	}
 
 	if remoteTest.AppID != "" {
@@ -844,7 +1127,7 @@ func (r *Resolver) remoteTestDefinition(ctx context.Context, remoteID string) (i
 
 	tags, err := r.client.GetTestTags(ctx, remoteID)
 	if err != nil {
-		return 0, config.TestDefinition{}, fmt.Errorf("failed to read the test's tags: %w", err)
+		return nil, config.TestDefinition{}, false, fmt.Errorf("failed to read the test's tags: %w", err)
 	}
 	if len(tags) > 0 {
 		tagNames := make([]string, len(tags))
@@ -857,7 +1140,7 @@ func (r *Resolver) remoteTestDefinition(ctx context.Context, remoteID string) (i
 	// Secrets stay in Revyl, since the API never returns their values.
 	varsResp, err := r.client.ListCustomVariables(ctx, remoteID)
 	if err != nil {
-		return 0, config.TestDefinition{}, fmt.Errorf("failed to read the test's variables: %w", err)
+		return nil, config.TestDefinition{}, false, fmt.Errorf("failed to read the test's variables: %w", err)
 	}
 	vars := make(map[string]string, len(varsResp.Result))
 	for _, v := range varsResp.Result {
@@ -871,7 +1154,7 @@ func (r *Resolver) remoteTestDefinition(ctx context.Context, remoteID string) (i
 
 	envResp, err := r.client.ListTestLaunchEnvVarAttachments(ctx, remoteID)
 	if err != nil {
-		return 0, config.TestDefinition{}, fmt.Errorf("failed to read the test's launch variables: %w", err)
+		return nil, config.TestDefinition{}, false, fmt.Errorf("failed to read the test's launch variables: %w", err)
 	}
 	if len(envResp.Result) > 0 {
 		envVars := make([]string, 0, len(envResp.Result))
@@ -907,7 +1190,7 @@ func (r *Resolver) remoteTestDefinition(ctx context.Context, remoteID string) (i
 		}
 	}
 
-	return remoteTest.Version, definition, nil
+	return remoteTest, definition, syncsPick, nil
 }
 
 func findAliasByRemoteID(localTests map[string]*config.LocalTest, remoteID string) string {
@@ -974,8 +1257,9 @@ func fallbackTestAlias(remoteID string) string {
 }
 
 // GetDiff compares the file (-) with the saved test's pull projection (+),
-// including test settings but excluding _meta.
-func (r *Resolver) GetDiff(ctx context.Context, testName string) (string, error) {
+// including test settings and its saved session profile pick but excluding
+// _meta. testsDir is the checkout's tests directory.
+func (r *Resolver) GetDiff(ctx context.Context, testName, testsDir string) (string, error) {
 	localTest, hasLocal := r.localTests[testName]
 	if !hasLocal {
 		return "", fmt.Errorf("local test not found: %s", testName)
@@ -986,7 +1270,7 @@ func (r *Resolver) GetDiff(ctx context.Context, testName string) (string, error)
 		return "", fmt.Errorf("no remote ID for test: %s", testName)
 	}
 
-	_, remoteDefinition, err := r.remoteTestDefinition(ctx, remoteID)
+	_, remoteDefinition, _, err := r.remoteTestDefinition(ctx, remoteID, localTest, testsDir)
 	if err != nil {
 		return "", err
 	}

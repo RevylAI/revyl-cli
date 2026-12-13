@@ -221,7 +221,7 @@ func runCreateTest(cmd *cobra.Command, args []string) error {
 			}
 		} else if existingLocal.HasDefinition() {
 			ui.PrintWarning(".revyl/tests/%s.yaml already contains a test definition that has not been pushed.", testName)
-			ui.PrintDim("Overwriting replaces its env_vars and blocks with an empty test.")
+			ui.PrintDim("Overwriting replaces it with an empty test.")
 			overwrite, err := ui.PromptConfirm("Overwrite and discard the local definition?", false)
 			if err != nil || !overwrite {
 				ui.PrintInfo("Cancelled. To create the remote test from the local file instead:")

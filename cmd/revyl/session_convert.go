@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -403,10 +404,13 @@ func normalizeCompiledBlockForCreate(block map[string]interface{}) map[string]in
 }
 
 func ensureSessionConvertLocalPathAvailable(testsDir, testName string) error {
+	path := filepath.Join(testsDir, testName+".yaml")
 	if createTestForce {
+		if _, err := config.LoadLocalTest(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%s can't be read: %w; --force keeps its test.session_profile, so fix or delete the file", path, err)
+		}
 		return nil
 	}
-	path := filepath.Join(testsDir, testName+".yaml")
 	if _, err := os.Stat(path); err == nil {
 		return fmt.Errorf("test %q already exists locally at %s (use --force to overwrite local YAML)", testName, path)
 	} else if !os.IsNotExist(err) {
@@ -450,6 +454,13 @@ func saveSessionConvertedLocalTest(testsDir, testName, platform, appName string,
 		}
 	}
 	path := filepath.Join(testsDir, testName+".yaml")
+	existing, err := config.LoadLocalTest(path)
+	switch {
+	case err == nil:
+		localTest.Test.SessionProfile = existing.Test.SessionProfile
+	case !errors.Is(err, os.ErrNotExist):
+		return "", err
+	}
 	if err := config.SaveLocalTest(path, localTest); err != nil {
 		return "", err
 	}

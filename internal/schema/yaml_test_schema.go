@@ -42,6 +42,7 @@ test:
     username: "testuser"
   env_vars:                     # Optional: org launch variable keys to attach
     - "API_BASE_URL"
+  session_profile: smoke-login  # Optional: the test's session profile (see Session Profile)
   blocks:                       # Required: At least one block
     - type: "instructions"
       step_description: "..."
@@ -57,6 +58,18 @@ Only the keys shown above are read; validation warns about any other key under
 List valid ` + "`model`" + ` and ` + "`os_version`" + ` pairs with ` + "`revyl device targets`" + `. Omit
 ` + "`device`" + ` to keep the saved target; a test without one runs on the platform's
 default device. There is no ` + "`mobile_targets`" + ` key: use ` + "`device`" + `.
+
+## Session Profile
+
+` + "`session_profile`" + ` saves the test's session profile, the setup Revyl runs before the test
+starts. Write a session profile name of this checkout's project, defined under
+` + "`session.profiles`" + ` in ` + "`.revyl/config.yaml`" + ` (lowercase letters, digits and dashes, 1 to
+64 characters); ` + "`none`" + ` to run the test with no session profile; or
+` + "`{project_id: <project UUID>, name: <session profile name>}`" + ` for another project's
+session profile. ` + "`revyl test create --from-file`" + ` and ` + "`revyl test push`" + ` save it on the
+test, and ` + "`revyl test pull`" + ` writes the saved one back. Deleting the key from a file that
+had it clears the saved session profile on the next ` + "`revyl test push`" + `; a file that never
+had the key keeps the test's saved session profile.
 
 ## Build Selection
 
@@ -410,7 +423,17 @@ func YAMLTestSchemaJSON() map[string]interface{} {
 			},
 			"appliedBy": "revyl test create --from-file and revyl test push save it as the test's device target",
 		},
-		"optionalSections": []string{"device", "variables", "env_vars"},
+		"sessionProfile": map[string]interface{}{
+			"forms": []string{
+				"a session profile name of this checkout's project, defined under session.profiles in .revyl/config.yaml",
+				"none, to run the test with no session profile",
+				"{project_id: <project UUID>, name: <session profile name>}, for another project's session profile",
+			},
+			"names":     "lowercase letters, digits and dashes, 1 to 64 characters",
+			"appliedBy": "revyl test create --from-file and revyl test push save it as the test's session profile; revyl test pull writes the saved one back",
+			"omission":  "Deleting the key from a file that had it clears the test's saved session profile on the next revyl test push; a file that never had the key keeps it",
+		},
+		"optionalSections": []string{"device", "variables", "env_vars", "session_profile"},
 		"buildSelection": map[string]interface{}{
 			"fields":         []string{"branch_id", "build_selection", "pinned_build_id"},
 			"modes":          []string{"inherit", "latest", "latest_all_branches", "pinned"},

@@ -657,6 +657,12 @@ type TestMeta struct {
 	LastSyncedBy string `yaml:"last_synced_by,omitempty"`
 
 	Checksum string `yaml:"checksum,omitempty"`
+
+	// LastSyncedSessionProfile is the test's saved session profile pick at the
+	// last sync that read or saved it, with its project always named. A pick
+	// isn't versioned like test content, so a sync compares the file's pick
+	// and Revyl's with it to tell which side changed one.
+	LastSyncedSessionProfile *TestSessionProfilePick `yaml:"last_synced_session_profile,omitempty"`
 }
 
 type TestDeviceConfig struct {
@@ -687,6 +693,10 @@ type TestDefinition struct {
 	EnvVars []string `yaml:"env_vars,omitempty"`
 
 	Location *TestLocation `yaml:"location,omitempty"`
+
+	// Nil marshals to nothing, so a file without the key keeps the bytes and
+	// checksum older CLIs wrote.
+	SessionProfile *TestSessionProfilePick `yaml:"session_profile,omitempty"`
 
 	Blocks []TestBlock `yaml:"blocks"`
 }
@@ -797,12 +807,14 @@ func CountLinkedTests(testsDir string) int {
 }
 
 // GetLocalTestRemoteID loads a local test YAML by alias and returns _meta.remote_id.
-// Returns ("", nil) when the file is missing or unlinked, and an error on
-// invalid alias paths, filesystem read errors, or YAML parse failures.
+// Returns ("", nil) when no test file can have that alias, or the file is
+// missing or unlinked, and an error when the file can't be read or parsed, so
+// a caller never looks a test up by name in place of the one an unreadable
+// file links.
 func GetLocalTestRemoteID(testsDir, alias string) (string, error) {
 	path, pathErr := util.SafeTestPath(testsDir, alias)
 	if pathErr != nil {
-		return "", pathErr
+		return "", nil
 	}
 	lt, err := LoadLocalTest(path)
 	if err != nil {
@@ -885,6 +897,18 @@ func LoadLocalTest(path string) (*LocalTest, error) {
 	return &test, nil
 }
 
+// LocalTestFileLoadError returns why the test file at path doesn't load, or
+// nil when it loads or doesn't exist. LoadLocalTests skips a file it can't
+// parse, so a writer that picks a path the loaded tests don't hold checks it
+// first: writing there would erase that file.
+func LocalTestFileLoadError(path string) error {
+	_, err := LoadLocalTest(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
 func SaveLocalTest(path string, test *LocalTest) error {
 	test.Meta.Checksum = ComputeTestChecksum(&test.Test)
 
@@ -906,7 +930,8 @@ func SaveLocalTest(path string, test *LocalTest) error {
 // HasDefinition reports whether the local test carries definition content
 // that would be lost on overwrite. Name and platform are excluded: they carry
 // no information beyond the filename and create flags. New TestDefinition
-// fields that hold user-authored content must be added here.
+// fields that hold user-authored content an overwrite would lose must be added
+// here.
 func (t *LocalTest) HasDefinition() bool {
 	d := t.Test
 	return len(d.Blocks) > 0 ||
@@ -916,7 +941,8 @@ func (t *LocalTest) HasDefinition() bool {
 		len(d.Metadata.Tags) > 0 ||
 		d.Build != (TestBuildConfig{}) ||
 		d.Device != nil ||
-		d.Location != nil
+		d.Location != nil ||
+		d.SessionProfile != nil
 }
 
 // LinkLocalTestToRemote sets _meta.remote_id on path (creating a fresh stub if
@@ -930,6 +956,9 @@ func LinkLocalTestToRemote(path, remoteID string) (preserved bool, err error) {
 			return false, loadErr
 		}
 		test = &LocalTest{}
+	}
+	if test.Meta.RemoteID != remoteID {
+		test.Meta.LastSyncedSessionProfile = nil
 	}
 	test.Meta.RemoteID = remoteID
 	return test.HasDefinition(), SaveLocalTest(path, test)

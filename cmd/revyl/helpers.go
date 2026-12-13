@@ -19,6 +19,7 @@ import (
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/orgguard"
 	"github.com/revyl/cli/internal/ui"
+	"github.com/revyl/cli/internal/util"
 	"github.com/revyl/cli/internal/workflowref"
 )
 
@@ -301,6 +302,13 @@ type testLookupCache struct {
 	loaded bool
 }
 
+// unreadableLocalTestFileError refuses to look a test up by name when its
+// local file exists but can't be read, since that file may link a different
+// test than the one with that name.
+func unreadableLocalTestFileError(alias string, loadErr error) error {
+	return fmt.Errorf(".revyl/tests/%s.yaml can't be read, so the test it links wasn't looked up by name instead: %w; fix the file and run this again", util.SanitizeForFilename(alias), loadErr)
+}
+
 func resolveTestIDWithCache(ctx context.Context, nameOrID string, client *api.Client, cache *testLookupCache) (string, string, error) {
 	// UUIDs are an explicitly remote identifier and do not consume project
 	// configuration.
@@ -316,7 +324,11 @@ func resolveTestIDWithCache(ctx context.Context, nameOrID string, client *api.Cl
 	}
 	projectContext, projectErr := config.ResolveProjectContext(cwd, "")
 	if projectErr == nil {
-		if remoteID, _ := config.GetLocalTestRemoteID(projectContext.TestsDir, nameOrID); remoteID != "" {
+		remoteID, err := config.GetLocalTestRemoteID(projectContext.TestsDir, nameOrID)
+		if err != nil {
+			return "", "", unreadableLocalTestFileError(nameOrID, err)
+		}
+		if remoteID != "" {
 			return remoteID, nameOrID, nil
 		}
 	} else {

@@ -263,6 +263,12 @@ func runRenameTest(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	if applyLocalFileChanges && destFileAlias != "" && destFileAlias != localAlias && localTests[destFileAlias] == nil {
+		if err := refuseUnreadableRenameDestination(testsDir, destFileAlias); err != nil {
+			return err
+		}
+	}
+
 	if promptMode {
 		printRenamePreview("test", remoteTest.Name, newName, testID, applyLocalAliasRename, applyLocalFileChanges)
 		if !renameYes {
@@ -602,4 +608,18 @@ func chooseLocalFileForTestRename(localTests map[string]*config.LocalTest, alias
 		return "", false
 	}
 	return matches[0], len(matches) > 1
+}
+
+// refuseUnreadableRenameDestination refuses a rename onto a test file the
+// loaded tests skipped because it can't be read, since writing there would
+// erase it.
+func refuseUnreadableRenameDestination(testsDir, destFileAlias string) error {
+	destPath, err := util.SafeTestPath(testsDir, destFileAlias)
+	if err != nil {
+		return err
+	}
+	if loadErr := config.LocalTestFileLoadError(destPath); loadErr != nil {
+		return fmt.Errorf(".revyl/tests/%s.yaml can't be read, so the rename didn't write over it: %w; fix or move the file and rename again", destFileAlias, loadErr)
+	}
+	return nil
 }

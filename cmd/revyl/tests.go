@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -227,7 +228,7 @@ func runTestsList(cmd *cobra.Command, args []string) error {
 	if !jsonOutput {
 		ui.StartSpinner("Fetching test status...")
 	}
-	statuses, err := resolver.GetAllStatuses(cmd.Context())
+	statuses, err := resolver.GetAllStatuses(cmd.Context(), testsDir)
 	if !jsonOutput {
 		ui.StopSpinner()
 	}
@@ -337,7 +338,7 @@ func runTestsPush(cmd *cobra.Command, args []string) error {
 	// Handle dry-run mode
 	if testsPushDryRun {
 		ui.StartSpinner("Checking what would be pushed...")
-		statuses, err := resolver.GetAllStatuses(cmd.Context())
+		statuses, err := resolver.GetAllStatuses(cmd.Context(), testsDir)
 		ui.StopSpinner()
 
 		if err != nil {
@@ -387,7 +388,7 @@ func runTestsPush(cmd *cobra.Command, args []string) error {
 	}
 
 	ui.StartSpinner("Checking test status...")
-	statuses, err := resolver.GetAllStatuses(cmd.Context())
+	statuses, err := resolver.GetAllStatuses(cmd.Context(), testsDir)
 	ui.StopSpinner()
 	if err != nil {
 		ui.PrintError("Failed to check status: %v", err)
@@ -412,7 +413,31 @@ func runTestsPush(cmd *cobra.Command, args []string) error {
 		ui.PrintError("%v", err)
 		return err
 	}
-	return pushLocalTests(cmd, client, project.Context, resolver, moduleAndScriptPlan, testName, testsToValidate, testsForce)
+	pushErr := pushLocalTests(cmd, client, project.Context, resolver, moduleAndScriptPlan, testName, testsToValidate, testsForce)
+	if testName != "" {
+		return pushErr
+	}
+	skipped := unreadableLocalTestFiles(testsDir, localTests)
+	for _, skipErr := range skipped {
+		ui.PrintError("%v", skipErr)
+	}
+	return errors.Join(append([]error{pushErr}, skipped...)...)
+}
+
+// unreadableLocalTestFiles returns an error for each test file in testsDir
+// that the loaded tests skipped because it can't be read, so a push of every
+// test fails instead of leaving that test's saved copy stale.
+func unreadableLocalTestFiles(testsDir string, localTests map[string]*config.LocalTest) []error {
+	var skipped []error
+	for _, alias := range config.ListLocalTestAliases(testsDir) {
+		if _, loaded := localTests[alias]; loaded {
+			continue
+		}
+		if loadErr := config.LocalTestFileLoadError(filepath.Join(testsDir, alias+".yaml")); loadErr != nil {
+			skipped = append(skipped, fmt.Errorf(".revyl/tests/%s.yaml can't be read, so the push skipped it: %w", alias, loadErr))
+		}
+	}
+	return skipped
 }
 
 // runTestsPull pulls remote changes to local.
@@ -527,6 +552,10 @@ func runTestsPull(cmd *cobra.Command, args []string) error {
 						Meta: config.TestMeta{RemoteID: t.ID},
 					}
 					testPath := filepath.Join(testsDir, finalName+".yaml")
+					if loadErr := config.LocalTestFileLoadError(testPath); loadErr != nil {
+						ui.PrintWarning("Skipped importing %s: .revyl/tests/%s.yaml can't be read: %v; fix the file and pull again", t.Name, finalName, loadErr)
+						continue
+					}
 					if !testsPullDryRun {
 						if saveErr := config.SaveLocalTest(testPath, localTest); saveErr != nil {
 							ui.PrintWarning("Failed to save %s: %v", finalName, saveErr)
@@ -565,7 +594,7 @@ func runTestsPull(cmd *cobra.Command, args []string) error {
 	// Handle dry-run mode
 	if testsPullDryRun {
 		ui.StartSpinner("Checking what would be pulled...")
-		statuses, err := resolver.GetAllStatuses(cmd.Context())
+		statuses, err := resolver.GetAllStatuses(cmd.Context(), testsDir)
 		ui.StopSpinner()
 
 		if err != nil {
@@ -725,7 +754,7 @@ func runTestsDiff(cmd *cobra.Command, args []string) error {
 	resolver := sync.NewResolver(client, nil, localTests)
 
 	ui.StartSpinner("Fetching diff...")
-	diff, err := resolver.GetDiff(cmd.Context(), testName)
+	diff, err := resolver.GetDiff(cmd.Context(), testName, testsDir)
 	ui.StopSpinner()
 
 	if err != nil {
