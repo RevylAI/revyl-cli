@@ -396,7 +396,9 @@ func newAgentModelsCommand() *cobra.Command {
 		Long: `List the models 'revyl agent run --model <model>' can run a turn on: each
 one's efforts for --effort and its default effort, whether it offers --fast and
 has it on by default, and the model, effort and speed a turn takes when it
-names none. --json also has each model's provider and context window.`,
+names none. When your organization's model provider connection serves a
+model, a SERVED BY column says so: its calls use your provider account and no
+credits. --json also has each model's provider and context window.`,
 		Example: `  revyl agent models
   revyl agent models --json`,
 		RunE: agentRunsRunE(func(cmd *cobra.Command, args []string) error {
@@ -424,6 +426,9 @@ names none. --json also has each model's provider and context window.`,
 			}
 			rows := make([][]string, 0, len(catalog.AgentModels))
 			fallback := ""
+			isAnyAgentModelServedByOrganizationConnection := slices.ContainsFunc(catalog.AgentModels, func(model api.AgentModelCatalogEntry) bool {
+				return model.ServedByOrganizationModelProviderConnection != nil && *model.ServedByOrganizationModelProviderConnection
+			})
 			for _, model := range catalog.AgentModels {
 				efforts := make([]string, 0, len(model.ReasoningEfforts))
 				for _, effort := range model.ReasoningEfforts {
@@ -435,12 +440,24 @@ names none. --json also has each model's provider and context window.`,
 				} else if slices.Contains(model.Speeds, api.AgentModelCatalogEntrySpeedsFast) {
 					fast = "off by default"
 				}
-				rows = append(rows, []string{model.Model, model.ModelDisplayName, strings.Join(efforts, ", "), string(model.DefaultReasoningEffort), fast})
+				row := []string{model.Model, model.ModelDisplayName, strings.Join(efforts, ", "), string(model.DefaultReasoningEffort), fast}
+				if isAnyAgentModelServedByOrganizationConnection {
+					modelServingAccountLabel := "Revyl's account"
+					if model.ServedByOrganizationModelProviderConnection != nil && *model.ServedByOrganizationModelProviderConnection {
+						modelServingAccountLabel = "your connection"
+					}
+					row = append(row, modelServingAccountLabel)
+				}
+				rows = append(rows, row)
 				if model.IsRevylDefault {
 					fallback = fmt.Sprintf("Revyl's default, %s at %s effort and %s speed", model.Model, model.DefaultReasoningEffort, model.DefaultSpeed)
 				}
 			}
-			printAutomationTable(cmd.OutOrStdout(), []string{"MODEL", "NAME", "EFFORTS", "DEFAULT EFFORT", "FAST"}, rows)
+			headers := []string{"MODEL", "NAME", "EFFORTS", "DEFAULT EFFORT", "FAST"}
+			if isAnyAgentModelServedByOrganizationConnection {
+				headers = append(headers, "SERVED BY")
+			}
+			printAutomationTable(cmd.OutOrStdout(), headers, rows)
 			if organizationDefault := catalog.OrganizationAgentModelDefault; organizationDefault.DefaultModel != "" {
 				speed := "the model's default speed"
 				if organizationDefault.DefaultSpeed != nil {

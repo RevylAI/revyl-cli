@@ -47,35 +47,43 @@ func (e *agentRunsFailure) Error() string { return e.text }
 func (e *agentRunsFailure) Unwrap() error { return e.err }
 
 var agentRunsNextSteps = map[string]string{
-	"agent_run_not_found":                                 "Check the agent run ID, and that your API key belongs to the organization that started the run; list runs with: revyl agent list",
-	"agent_conversation_not_found":                        "Check the conversation ID; it's the agent_conversation_id that 'revyl agent get <agent-run-id>' prints",
-	"agent_conversation_write_forbidden":                  "Start a new conversation instead by leaving out --conversation-id",
-	"agent_run_write_forbidden":                           "Do the work in this run instead: it wasn't started with permission to start agent runs",
-	"automation_no_longer_runs_agent":                     "Start a new conversation instead by leaving out --conversation-id",
-	"automation_run_as_user_not_member":                   "Ask an Owner or Admin to pick another run-as for the automation, then send the turn again",
-	"automation_run_as_changed":                           "Send the turn again: it acts as the automation's run-as as it is now",
-	"agent_template_not_found":                            "List the templates your organization can use with: revyl agent templates",
-	"agent_template_not_available_through_agent_runs_api": "Leave out --template to run the base agent, or pick a template from: revyl agent templates",
-	"agent_template_fixed_for_conversation":               "Leave out --template, --input and --inputs-file on a follow-up; a different template needs a new conversation, without --conversation-id",
-	"agent_template_input_invalid":                        "Fix each input listed under errors: a run without --template takes none, and a template's agent_template_inputs_json_schema in 'revyl agent templates' says what it takes",
-	"agent_template_inputs_too_large":                     "Send at most 256 KiB of template inputs as JSON",
-	"model_not_offered":                                   "List the models a run can use with: revyl agent models",
-	"reasoning_effort_not_accepted":                       "Pick one of the model's efforts from: revyl agent models",
-	"speed_not_offered":                                   "Leave out --fast: this model is served at standard speed only, as revyl agent models shows",
-	"model_selection_fixed_by_parent_run":                 "Leave out --model, --effort, --fast and --no-fast: a subagent runs on the model, effort and speed of the run that started it",
-	"agent_prompt_required":                               "Pass the turn's message with --prompt or --prompt-file",
-	"agent_prompt_too_large":                              "Shorten the prompt to at most 256 KiB of UTF-8",
-	"repository_not_connected":                            "Connect the repository to your Revyl organization, then run the command again",
-	"repository_branch_not_found":                         "Check the repository branch name, or leave out --repository-branch to use the default branch",
-	"repository_commit_not_found":                         "Check the repository commit SHA and run the command again",
-	"repository_provider_unavailable":                     "Try the command again",
-	"agent_runs_api_organization_required":                "Sign in to your Revyl organization or use an API key from it; check which with: revyl auth status",
-	"repository_checkout_fixed_for_conversation":          "Leave out the repository checkout flags on a follow-up; it copies the conversation's checkout",
-	"repository_checkout_failed":                          "Check that the repository is still connected to Revyl, then run it again",
-	"idempotency_key_reused_with_different_input":         "Pass a new --idempotency-key, or send exactly the request that first used this one",
-	"invalid_agent_run_cursor":                            "Pass the next_cursor of the page before unchanged, or leave out --cursor to start from the first page",
-	"invalid_resource_cursor":                             "Pass the next_cursor of the page before unchanged, or leave out --cursor to start from the first page",
-	"agent_evidence_not_found":                            "Check the reference against the screenshot_reference or reference the tool returned",
+	"agent_run_not_found":                                                "Check the agent run ID, and that your API key belongs to the organization that started the run; list runs with: revyl agent list",
+	"agent_conversation_not_found":                                       "Check the conversation ID; it's the agent_conversation_id that 'revyl agent get <agent-run-id>' prints",
+	"agent_conversation_write_forbidden":                                 "Start a new conversation instead by leaving out --conversation-id",
+	"agent_run_write_forbidden":                                          "Do the work in this run instead: it wasn't started with permission to start agent runs",
+	"automation_no_longer_runs_agent":                                    "Start a new conversation instead by leaving out --conversation-id",
+	"automation_run_as_user_not_member":                                  "Ask an Owner or Admin to pick another run-as for the automation, then send the turn again",
+	"automation_run_as_changed":                                          "Send the turn again: it acts as the automation's run-as as it is now",
+	"agent_template_not_found":                                           "List the templates your organization can use with: revyl agent templates",
+	"agent_template_not_available_through_agent_runs_api":                "Leave out --template to run the base agent, or pick a template from: revyl agent templates",
+	"agent_template_fixed_for_conversation":                              "Leave out --template, --input and --inputs-file on a follow-up; a different template needs a new conversation, without --conversation-id",
+	"agent_template_input_invalid":                                       "Fix each input listed under errors: a run without --template takes none, and a template's agent_template_inputs_json_schema in 'revyl agent templates' says what it takes",
+	"agent_template_inputs_too_large":                                    "Send at most 256 KiB of template inputs as JSON",
+	"model_not_offered":                                                  "List the models a run can use with: revyl agent models",
+	"reasoning_effort_not_accepted":                                      "Pick one of the model's efforts from: revyl agent models",
+	"speed_not_offered":                                                  "Leave out --fast: this model is served at standard speed only, as revyl agent models shows",
+	"model_selection_fixed_by_parent_run":                                "Leave out --model, --effort, --fast and --no-fast: a subagent runs on the model, effort and speed of the run that started it",
+	"agent_prompt_required":                                              "Pass the turn's message with --prompt or --prompt-file",
+	"agent_prompt_too_large":                                             "Shorten the prompt to at most 256 KiB of UTF-8",
+	"repository_not_connected":                                           "Connect the repository to your Revyl organization, then run the command again",
+	"repository_branch_not_found":                                        "Check the repository branch name, or leave out --repository-branch to use the default branch",
+	"repository_commit_not_found":                                        "Check the repository commit SHA and run the command again",
+	"repository_provider_unavailable":                                    "Try the command again",
+	"agent_runs_api_organization_required":                               "Sign in to your Revyl organization or use an API key from it; check which with: revyl auth status",
+	"repository_checkout_fixed_for_conversation":                         "Leave out the repository checkout flags on a follow-up; it copies the conversation's checkout",
+	"repository_checkout_failed":                                         "Check that the repository is still connected to Revyl, then run it again",
+	"idempotency_key_reused_with_different_input":                        "Pass a new --idempotency-key, or send exactly the request that first used this one",
+	"invalid_agent_run_cursor":                                           "Pass the next_cursor of the page before unchanged, or leave out --cursor to start from the first page",
+	"invalid_resource_cursor":                                            "Pass the next_cursor of the page before unchanged, or leave out --cursor to start from the first page",
+	"agent_evidence_not_found":                                           "Check the reference against the screenshot_reference or reference the tool returned",
+	"organization_model_provider_connection_write_forbidden":             "Ask an Owner or Admin of your organization to make the change; check which account you're using with: revyl auth status",
+	"organization_model_provider_connection_not_found":                   "List your organization's connections with: revyl agent model-provider-connection list",
+	"organization_model_provider_connection_changed":                     "Run the command again: it reads the connection as it is now",
+	"organization_model_provider_connection_api_key_required":            "Run the command again and enter the API key at the prompt, or pipe it on stdin",
+	"organization_model_provider_connection_request_headers_required":    "Pass every header again with --header <name>=<value>, or --header <name> to enter its value at a prompt",
+	"organization_model_provider_connection_base_url_refused":            "Pass --base-url an https URL whose host resolves to a public address, such as https://api.anthropic.com/v1, or an empty --base-url \"\" for the provider's own",
+	"organization_model_provider_connection_served_agent_models_invalid": "Pass --models all, or a comma-separated list of the provider's agent models from: revyl agent models",
+	"organization_model_provider_connection_unavailable":                 "Nothing changed; run the command again shortly",
 }
 
 // agentRunsRunE gives an agent runs command its analytics domain and its
@@ -168,6 +176,10 @@ func agentRunsNextStep(apiErr *api.APIError, commandErr *agentRunsCommandError) 
 	case "agent_run_not_found":
 		if strings.Contains(apiErr.Message, "revyl agent ") {
 			return ""
+		}
+	case "organization_model_provider_connection_served_agent_models_invalid":
+		if offeredAgentModels := apiErr.DetailStrings("agent_models"); len(offeredAgentModels) > 0 {
+			return "Pass --models all, or a comma-separated list of: " + strings.Join(offeredAgentModels, ", ")
 		}
 	}
 	if nextStep, ok := agentRunsNextSteps[apiErr.Code]; ok {

@@ -27,7 +27,9 @@ and waits for it. wait waits for agent runs, or with --children for
 everything the calling run started. get reads one agent run, list lists them,
 and stop stops a run and everything under it. resources lists what runs
 created, templates lists the agent templates a run can use, and models lists
-the models, efforts and speeds it can run on.
+the models, efforts and speeds it can run on. model-provider-connection runs
+the agent's model calls on your organization's own Anthropic or OpenAI
+account instead of Revyl's.
 
 proof starts a proof run and prints its run ID. status reads a proof run by
 its run ID, including a proof that a pull request started. cancel stops a
@@ -87,6 +89,7 @@ replaces them; for one, and for an ID no proof run has, the command exits 1.`,
 
 	agent.AddCommand(newAgentProofCommand(), status, cancel)
 	agent.AddCommand(newAgentRunCommands()...)
+	agent.AddCommand(newAgentModelProviderConnectionCommand())
 	return agent
 }
 

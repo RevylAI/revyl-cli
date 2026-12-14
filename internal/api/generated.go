@@ -5892,6 +5892,75 @@ func (e OrganizationAgentModelDefaultDefaultSpeed) Valid() bool {
 	}
 }
 
+// Defines values for OrganizationModelProviderConnectionModelProvider.
+const (
+	OrganizationModelProviderConnectionModelProviderAnthropic OrganizationModelProviderConnectionModelProvider = "anthropic"
+	OrganizationModelProviderConnectionModelProviderOpenai    OrganizationModelProviderConnectionModelProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationModelProviderConnectionModelProvider enum.
+func (e OrganizationModelProviderConnectionModelProvider) Valid() bool {
+	switch e {
+	case OrganizationModelProviderConnectionModelProviderAnthropic:
+		return true
+	case OrganizationModelProviderConnectionModelProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationModelProviderConnectionCheckResultCheckOutcome.
+const (
+	OrganizationModelProviderConnectionCheckResultCheckOutcomeBaseUrlInvalid             OrganizationModelProviderConnectionCheckResultCheckOutcome = "base_url_invalid"
+	OrganizationModelProviderConnectionCheckResultCheckOutcomeBaseUrlNotHttps            OrganizationModelProviderConnectionCheckResultCheckOutcome = "base_url_not_https"
+	OrganizationModelProviderConnectionCheckResultCheckOutcomeBaseUrlNotPublic           OrganizationModelProviderConnectionCheckResultCheckOutcome = "base_url_not_public"
+	OrganizationModelProviderConnectionCheckResultCheckOutcomeEndpointResponseUnexpected OrganizationModelProviderConnectionCheckResultCheckOutcome = "endpoint_response_unexpected"
+	OrganizationModelProviderConnectionCheckResultCheckOutcomeEndpointUnreachable        OrganizationModelProviderConnectionCheckResultCheckOutcome = "endpoint_unreachable"
+	OrganizationModelProviderConnectionCheckResultCheckOutcomeKeyRefused                 OrganizationModelProviderConnectionCheckResultCheckOutcome = "key_refused"
+	OrganizationModelProviderConnectionCheckResultCheckOutcomeModelsListed               OrganizationModelProviderConnectionCheckResultCheckOutcome = "models_listed"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationModelProviderConnectionCheckResultCheckOutcome enum.
+func (e OrganizationModelProviderConnectionCheckResultCheckOutcome) Valid() bool {
+	switch e {
+	case OrganizationModelProviderConnectionCheckResultCheckOutcomeBaseUrlInvalid:
+		return true
+	case OrganizationModelProviderConnectionCheckResultCheckOutcomeBaseUrlNotHttps:
+		return true
+	case OrganizationModelProviderConnectionCheckResultCheckOutcomeBaseUrlNotPublic:
+		return true
+	case OrganizationModelProviderConnectionCheckResultCheckOutcomeEndpointResponseUnexpected:
+		return true
+	case OrganizationModelProviderConnectionCheckResultCheckOutcomeEndpointUnreachable:
+		return true
+	case OrganizationModelProviderConnectionCheckResultCheckOutcomeKeyRefused:
+		return true
+	case OrganizationModelProviderConnectionCheckResultCheckOutcomeModelsListed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationModelProviderConnectionCheckResultModelProvider.
+const (
+	OrganizationModelProviderConnectionCheckResultModelProviderAnthropic OrganizationModelProviderConnectionCheckResultModelProvider = "anthropic"
+	OrganizationModelProviderConnectionCheckResultModelProviderOpenai    OrganizationModelProviderConnectionCheckResultModelProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationModelProviderConnectionCheckResultModelProvider enum.
+func (e OrganizationModelProviderConnectionCheckResultModelProvider) Valid() bool {
+	switch e {
+	case OrganizationModelProviderConnectionCheckResultModelProviderAnthropic:
+		return true
+	case OrganizationModelProviderConnectionCheckResultModelProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PersistentComputerStatusState.
 const (
 	PersistentComputerStatusStateRunning  PersistentComputerStatusState = "running"
@@ -7461,6 +7530,60 @@ func (e ListComputerSkusApiV1ComputerSkusGetParamsOs) Valid() bool {
 	}
 }
 
+// Defines values for DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProvider.
+const (
+	DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProviderAnthropic DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProvider = "anthropic"
+	DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProviderOpenai    DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProvider enum.
+func (e DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProvider) Valid() bool {
+	switch e {
+	case DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProviderAnthropic:
+		return true
+	case DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProvider.
+const (
+	SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProviderAnthropic SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProvider = "anthropic"
+	SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProviderOpenai    SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProvider enum.
+func (e SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProvider) Valid() bool {
+	switch e {
+	case SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProviderAnthropic:
+		return true
+	case SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProvider.
+const (
+	CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProviderAnthropic CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProvider = "anthropic"
+	CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProviderOpenai    CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProvider enum.
+func (e CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProvider) Valid() bool {
+	switch e {
+	case CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProviderAnthropic:
+		return true
+	case CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateSupportRequestMultipartBodyType.
 const (
 	CreateSupportRequestMultipartBodyTypeBug      CreateSupportRequestMultipartBodyType = "bug"
@@ -7832,6 +7955,9 @@ type AgentModelCatalogEntry struct {
 
 	// ReasoningEfforts The efforts the model accepts, least to most.
 	ReasoningEfforts []AgentModelCatalogEntryReasoningEfforts `json:"reasoning_efforts"`
+
+	// ServedByOrganizationModelProviderConnection Whether the organization's own connection to the model's provider serves it, so its calls go to that connection, use no Revyl credits and never fall back to Revyl's account (GET /api/v1/organization-model-provider-connections); absent only from a server that predates it, which serves none.
+	ServedByOrganizationModelProviderConnection *bool `json:"served_by_organization_model_provider_connection,omitempty"`
 
 	// Speeds The speeds its provider serves the model at, standard first.
 	Speeds []AgentModelCatalogEntrySpeeds `json:"speeds"`
@@ -15069,6 +15195,115 @@ type OrganizationMembersResponse struct {
 	Members []OrganizationMemberSummary `json:"members"`
 }
 
+// OrganizationModelProviderConnection A saved connection, without its API key or header values.
+type OrganizationModelProviderConnection struct {
+	// BaseUrl The https URL the provider's paths are appended to; the provider's own when none was given.
+	BaseUrl            string                                           `json:"base_url"`
+	ConnectionId       openapi_types.UUID                               `json:"connection_id"`
+	ConnectionName     string                                           `json:"connection_name"`
+	ConnectionRevision int                                              `json:"connection_revision"`
+	ModelProvider      OrganizationModelProviderConnectionModelProvider `json:"model_provider"`
+
+	// RequestHeaderNames The names of the headers the connection sends; their values are never returned.
+	RequestHeaderNames []string `json:"request_header_names"`
+
+	// ServedAgentModels The agent models it serves when serves_every_agent_model is false; empty otherwise.
+	ServedAgentModels     []string           `json:"served_agent_models"`
+	ServesEveryAgentModel bool               `json:"serves_every_agent_model"`
+	UpdatedAt             time.Time          `json:"updated_at"`
+	UpdatedByUserId       openapi_types.UUID `json:"updated_by_user_id"`
+
+	// UsesProviderDefaultBaseUrl Whether base_url is the provider's own: https://api.anthropic.com/v1 or https://api.openai.com/v1.
+	UsesProviderDefaultBaseUrl bool `json:"uses_provider_default_base_url"`
+}
+
+// OrganizationModelProviderConnectionModelProvider defines model for OrganizationModelProviderConnection.ModelProvider.
+type OrganizationModelProviderConnectionModelProvider string
+
+// OrganizationModelProviderConnectionCheckRequest What to check: the saved connection, with any field given here replacing its saved value.
+type OrganizationModelProviderConnectionCheckRequest struct {
+	// ApiKey Write-only. Null checks the saved key; required when nothing is saved.
+	ApiKey *string `json:"api_key,omitempty"`
+
+	// BaseUrl Null keeps the saved base URL, or the provider's own when nothing is saved; empty means the provider's own.
+	BaseUrl *string `json:"base_url,omitempty"`
+
+	// RequestHeaders Null keeps the saved headers; a list replaces them for this check.
+	RequestHeaders *[]OrganizationModelProviderConnectionRequestHeader `json:"request_headers,omitempty"`
+}
+
+// OrganizationModelProviderConnectionCheckResult What the endpoint answered at <base_url>/models, never its body.
+type OrganizationModelProviderConnectionCheckResult struct {
+	// CheckOutcome models_listed when the endpoint listed its models; key_refused when it refused the key (401 or 403); endpoint_unreachable when nothing answered in time; endpoint_response_unexpected for any other answer; base_url_invalid, base_url_not_https or base_url_not_public when the base URL isn't a full URL, isn't https or doesn't reach a public address, so nothing was sent.
+	CheckOutcome OrganizationModelProviderConnectionCheckResultCheckOutcome `json:"check_outcome"`
+
+	// EndpointStatusCode The HTTP status the endpoint answered with; null when it didn't answer.
+	EndpointStatusCode *int `json:"endpoint_status_code"`
+
+	// ListedAgentModels Revyl's agent models of this provider that the endpoint lists, in catalog order.
+	ListedAgentModels []string `json:"listed_agent_models"`
+
+	// ListedModelCount How many models the endpoint lists, Revyl's or not.
+	ListedModelCount int                                                         `json:"listed_model_count"`
+	ModelProvider    OrganizationModelProviderConnectionCheckResultModelProvider `json:"model_provider"`
+}
+
+// OrganizationModelProviderConnectionCheckResultCheckOutcome models_listed when the endpoint listed its models; key_refused when it refused the key (401 or 403); endpoint_unreachable when nothing answered in time; endpoint_response_unexpected for any other answer; base_url_invalid, base_url_not_https or base_url_not_public when the base URL isn't a full URL, isn't https or doesn't reach a public address, so nothing was sent.
+type OrganizationModelProviderConnectionCheckResultCheckOutcome string
+
+// OrganizationModelProviderConnectionCheckResultModelProvider defines model for OrganizationModelProviderConnectionCheckResult.ModelProvider.
+type OrganizationModelProviderConnectionCheckResultModelProvider string
+
+// OrganizationModelProviderConnectionList defines model for OrganizationModelProviderConnectionList.
+type OrganizationModelProviderConnectionList struct {
+	// CanManageModelProviderConnections Whether the caller may save, check and delete connections: an Owner or Admin, signed in or through their own API key.
+	CanManageModelProviderConnections bool `json:"can_manage_model_provider_connections"`
+
+	// ModelProviderConnections At most one connection per model provider, ordered by provider.
+	ModelProviderConnections []OrganizationModelProviderConnection `json:"model_provider_connections"`
+}
+
+// OrganizationModelProviderConnectionRequestHeader A header the connection adds to every request it sends, such as a proxy's own access header.
+type OrganizationModelProviderConnectionRequestHeader struct {
+	// RequestHeaderName An HTTP header name. Names Revyl sets itself, such as Authorization, x-api-key, Content-Type and anthropic-version, are refused.
+	RequestHeaderName string `json:"request_header_name"`
+
+	// RequestHeaderValue Write-only: stored encrypted and never returned. Printable ASCII, with spaces only between other characters.
+	RequestHeaderValue *string `json:"request_header_value,omitempty"`
+}
+
+// OrganizationModelProviderConnectionSaveRequest Create the organization's connection to one model provider, or replace the one the caller read.
+//
+// Without connection_id and connection_revision the save only creates, and
+// is refused with 409 when a connection already exists. With both it
+// replaces exactly that connection at that revision, and is refused with
+// 409 when it was replaced, deleted or recreated since.
+type OrganizationModelProviderConnectionSaveRequest struct {
+	// ApiKey Write-only. Required to create the connection; leave it out to keep the saved key.
+	ApiKey *string `json:"api_key,omitempty"`
+
+	// BaseUrl The https URL the provider's paths are appended to (for example <base_url>/messages), such as https://api.anthropic.com/v1 or a proxy's. Null or empty means the provider's own. It must reach a public address.
+	BaseUrl *string `json:"base_url,omitempty"`
+
+	// ConnectionId The connection_id of the connection you read, sent with its connection_revision to replace it. Leave both out to create the connection.
+	ConnectionId *openapi_types.UUID `json:"connection_id,omitempty"`
+
+	// ConnectionName What the organization calls this connection, such as Our Anthropic proxy.
+	ConnectionName string `json:"connection_name"`
+
+	// ConnectionRevision The connection_revision you read, sent with its connection_id: the save replaces only that connection at that revision and is refused with 409 when it changed since. Leave both out to create the connection.
+	ConnectionRevision *int `json:"connection_revision,omitempty"`
+
+	// RequestHeaders Headers sent with every request, at most 16. Leave it out to keep the saved headers; a list replaces them all, and an empty list removes them.
+	RequestHeaders *[]OrganizationModelProviderConnectionRequestHeader `json:"request_headers,omitempty"`
+
+	// ServedAgentModels The agent models of this provider the connection serves, as GET /api/v1/agent-models names them, when serves_every_agent_model is false.
+	ServedAgentModels *[]string `json:"served_agent_models,omitempty"`
+
+	// ServesEveryAgentModel True when the connection serves every agent model of its provider, models Revyl adds later included; served_agent_models is then empty.
+	ServesEveryAgentModel bool `json:"serves_every_agent_model"`
+}
+
 // OrganizationRepositoriesResponse defines model for OrganizationRepositoriesResponse.
 type OrganizationRepositoriesResponse struct {
 	GithubIntegrationEnabled *bool           `json:"github_integration_enabled,omitempty"`
@@ -19005,6 +19240,15 @@ type GetModuleVersionsApiV1ModulesModuleIdVersionsGetParams struct {
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProvider defines parameters for DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDelete.
+type DeleteOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderDeleteParamsModelProvider string
+
+// SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProvider defines parameters for SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPut.
+type SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutParamsModelProvider string
+
+// CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProvider defines parameters for CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPost.
+type CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostParamsModelProvider string
+
 // ReplaceProjectConfigurationApiV1ProjectsProjectIdConfigurationPutParams defines parameters for ReplaceProjectConfigurationApiV1ProjectsProjectIdConfigurationPut.
 type ReplaceProjectConfigurationApiV1ProjectsProjectIdConfigurationPutParams struct {
 	XRevylClient             *string `json:"X-Revyl-Client,omitempty"`
@@ -19526,6 +19770,12 @@ type UpdateModuleApiV1ModulesUpdateModuleIdPutJSONRequestBody = UpdateModuleRequ
 
 // RestoreModuleVersionApiV1ModulesModuleIdRestorePostJSONRequestBody defines body for RestoreModuleVersionApiV1ModulesModuleIdRestorePost for application/json ContentType.
 type RestoreModuleVersionApiV1ModulesModuleIdRestorePostJSONRequestBody = ModuleRestoreVersionRequest
+
+// SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutJSONRequestBody defines body for SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPut for application/json ContentType.
+type SaveOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderPutJSONRequestBody = OrganizationModelProviderConnectionSaveRequest
+
+// CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostJSONRequestBody defines body for CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPost for application/json ContentType.
+type CheckOrganizationModelProviderConnectionApiV1OrganizationModelProviderConnectionsModelProviderCheckPostJSONRequestBody = OrganizationModelProviderConnectionCheckRequest
 
 // ListRepositoryProjectsApiV1ProjectsCatalogPostJSONRequestBody defines body for ListRepositoryProjectsApiV1ProjectsCatalogPost for application/json ContentType.
 type ListRepositoryProjectsApiV1ProjectsCatalogPostJSONRequestBody = RepositoryProjectCatalogQuery
