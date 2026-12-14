@@ -262,9 +262,10 @@ pass `--session-profile none`. Other refusals, such as a profile the project
 doesn't define, print Revyl's sentence.
 
 [Session profiles in a Revyl computer](https://docs.revyl.com/devices/session-profiles#on-a-mac-computer)
-describes where and how the script runs, which outputs apply, and how the
-repository is checked out. App sessions started inside the computer still run
-no profile.
+describes where and how the script runs, which outputs apply, how the
+repository is checked out, and how Git in the checkout keeps reading the
+repository while the computer runs. App sessions started inside the computer
+still run no profile.
 
 ### Command user and home directory
 
@@ -313,8 +314,13 @@ that keychain is locked, the helper waits on a password dialog that an `exec`
 command has no one to answer, so `git fetch` or `swift package resolve` stops.
 A computer from a current image sets an empty `credential.helper` in
 `/etc/gitconfig` and `/opt/homebrew/etc/gitconfig`, so git asks no helper and a
-fetch that needs a credential fails at once. Pass the token with each command,
-or pick a helper that shows no dialog:
+fetch that needs a credential fails at once. The checkout a session profile
+with `requires_repository_checkout: true` leaves at `$HOME/<repository name>`
+is the exception: its own `.git/config` has a Revyl credential helper that
+reads that repository while the computer runs, as
+[Git in the checkout](https://docs.revyl.com/devices/session-profiles#git-in-the-checkout)
+describes. For anything else, pass the token with each command, or pick a
+helper that shows no dialog:
 
 ```bash
 revyl computer exec "$C1" -- git config --global credential.helper store
