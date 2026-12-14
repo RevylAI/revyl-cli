@@ -2419,17 +2419,18 @@ type TestSummary struct {
 
 type UpdateTestRequest struct {
 	*SavedBuildSelection
-	TestID          string                   `json:"-"`
-	Name            string                   `json:"name,omitempty"`
-	Description     string                   `json:"description,omitempty"`
-	Platform        string                   `json:"platform,omitempty"`
-	Tasks           interface{}              `json:"tasks,omitempty"`
-	AppID           string                   `json:"app_id,omitempty"`
-	PinnedVersionID string                   `json:"pinned_version,omitempty"`
-	ExpectedVersion int                      `json:"expected_version,omitempty"`
-	Force           bool                     `json:"-"`
-	RunConfig       map[string]interface{}   `json:"run_config,omitempty"`
-	SessionProfile  SessionProfilePickUpdate `json:"session_profile,omitzero"`
+	TestID                 string                        `json:"-"`
+	Name                   string                        `json:"name,omitempty"`
+	Description            string                        `json:"description,omitempty"`
+	Platform               string                        `json:"platform,omitempty"`
+	Tasks                  interface{}                   `json:"tasks,omitempty"`
+	AppID                  string                        `json:"app_id,omitempty"`
+	PinnedVersionID        string                        `json:"pinned_version,omitempty"`
+	ExpectedVersion        int                           `json:"expected_version,omitempty"`
+	Force                  bool                          `json:"-"`
+	RunConfig              map[string]interface{}        `json:"run_config,omitempty"`
+	SessionProfile         SessionProfilePickUpdate      `json:"session_profile,omitzero"`
+	ExpectedSessionProfile SessionProfilePickExpectation `json:"expected_session_profile,omitzero"`
 }
 
 type UpdateTestResponse struct {

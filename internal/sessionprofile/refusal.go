@@ -14,6 +14,7 @@ var refusalNextSteps = map[string]string{
 	"session_profile_workers_unavailable": "start with --session-profile none until Revyl's device workers update",
 	"session_profile_runners_unavailable": "start with --session-profile none until Revyl's hosted runners update",
 	"project_not_found":                   "check that project.id in .revyl/config.yaml names a project in this organization",
+	"project_configuration_invalid":       "fix .revyl/config.yaml at the commit the message names, or run from a commit where it's valid",
 	"repository_connection_missing":       "connect the project's Git repository to Revyl, or pick a profile that doesn't need it",
 	"repository_unavailable":              "Revyl couldn't read the repository just now; retry in a minute",
 }

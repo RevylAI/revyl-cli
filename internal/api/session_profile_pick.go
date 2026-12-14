@@ -65,6 +65,30 @@ func (pick *SessionProfilePick) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// SessionProfilePickExpectation is the saved session profile pick a test
+// update expects the test to still have, so the update fails as a version
+// conflict if someone saved another pick after it was read. The zero value
+// expects nothing and leaves expected_session_profile out of the request; Set
+// with a nil Saved expects no saved pick, sent as null.
+type SessionProfilePickExpectation struct {
+	Set   bool
+	Saved *SessionProfilePick
+}
+
+// IsZero reports whether the update expects nothing, so an omitzero field
+// leaves expected_session_profile out of the request.
+func (expectation SessionProfilePickExpectation) IsZero() bool {
+	return !expectation.Set
+}
+
+// MarshalJSON writes null to expect no saved pick, or the expected pick.
+func (expectation SessionProfilePickExpectation) MarshalJSON() ([]byte, error) {
+	if expectation.Saved == nil {
+		return []byte("null"), nil
+	}
+	return json.Marshal(*expectation.Saved)
+}
+
 // SessionProfilePickUpdate is what a test update does to the test's saved
 // session profile pick. The zero value keeps the saved pick and leaves
 // session_profile out of the request; Clear removes it, sent as null; Pick

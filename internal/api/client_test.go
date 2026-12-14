@@ -435,6 +435,23 @@ func TestParseAPIErrorBodyRetainsStableTopLevelCode(t *testing.T) {
 	}
 }
 
+func TestParseAPIErrorBodyShowsTheServersNextStepInsteadOfTheSessionHint(t *testing.T) {
+	err := parseAPIErrorBody(http.StatusUnauthorized, []byte(`{"detail":{
+		"code":"partner_key_outside_partner_api",
+		"message":"This partner API key works only on the partner API (/api/v1/partner).",
+		"next_step":"For workspace calls, use the account's connection credential, or a session credential minted with it."
+	}}`))
+
+	want := "This partner API key works only on the partner API (/api/v1/partner).\n" +
+		"For workspace calls, use the account's connection credential, or a session credential minted with it."
+	if got := err.Error(); got != want {
+		t.Fatalf("Error() = %q, want %q", got, want)
+	}
+	if code := err.DetailString("code"); code != "partner_key_outside_partner_api" {
+		t.Fatalf("detail code = %q", code)
+	}
+}
+
 func TestParseAPIErrorBodyPreservesCLIUpgradeRequiredResponse(t *testing.T) {
 	previous := defaultVersion
 	defaultVersion = "0.2.128"

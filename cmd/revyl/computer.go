@@ -116,7 +116,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().Bool("wait", false, "Wait until the computer is active; exits non-zero if it ends or is still starting at --wait-timeout")
 	create.Flags().Duration("wait-timeout", 2*time.Minute, "How long --wait waits, counted from the create request (1s-30m); 10m by default with --session-profile")
 	create.Flags().String("session-profile", "", computerSessionProfileFlagUsage)
-	create.Flags().Bool(fromCheckoutFlagName, true, "Send the session profile's definition and script from this checkout, uncommitted changes included; false lets Revyl read them, and the project's default profile, from Git")
+	create.Flags().Bool(fromCheckoutFlagName, true, "Send the session profile's definition and script from this checkout, uncommitted changes included; false lets Revyl read them, and the project's default profile, from Git, or the definition and default from the last revyl config push when the project's configuration isn't managed in Git")
 	create.Flags().String("branch", "", "Git branch the session profile reads from Git, at its head; a branch the repository doesn't have fails the create (default: this checkout's Git branch, else the repository's default branch)")
 	create.Flags().String("commit", "", "Exact commit the session profile reads from Git and checks out instead of a branch: a full or short SHA, or a tag, which this checkout's Git resolves; a commit the repository doesn't have fails the create")
 	create.MarkFlagsMutuallyExclusive("branch", "commit")

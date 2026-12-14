@@ -224,9 +224,10 @@ From an app's checkout, `create --os macos` runs the checkout's
 the checkout, uncommitted changes included (at most 64 KiB), with the
 checkout's `project.id`; a script name with no `.revyl/scripts/` file is a
 Library Script, which Revyl reads itself. `--from-checkout=false` has Revyl
-read the profile, or the project's default, from the configuration it stores
-for the project and the script from Git. Outside a checkout, or in one without
-a default, create runs no profile. The flags need `--os macos`.
+read the script from Git, and the profile, or the project's default, from the
+project's `.revyl/config.yaml` in Git, or from its last `revyl config push`
+when its configuration isn't managed in Git. Outside a checkout, or in one
+without a default, create runs no profile. The flags need `--os macos`.
 
 The computer checks the repository out for `requires_repository_checkout`,
 and reads a script that comes from Git, at the commit `--commit` names, else

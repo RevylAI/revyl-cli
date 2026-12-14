@@ -277,6 +277,12 @@ echo "REVYL_AUTH_BYPASS_TOKEN=$token" >> "$REVYL_SECRET_LAUNCH_ENV_FILE"
 echo "myapp://revyl-auth?token=$token&redirect=%2Fhome" > "$REVYL_DEEP_LINK_FILE"
 ```
 
+A test run never takes `default_profile`. To start a test signed in, set
+`session_profile: signed-in` under `test:` in its file and run
+`revyl test push`, as
+[Session profiles in test runs](https://docs.revyl.com/devices/session-profiles-in-test-runs#pick-in-the-test-file)
+shows.
+
 Rules that matter when writing the profile:
 
 1. A config uses one way or the other: one with `session.profiles` can't set

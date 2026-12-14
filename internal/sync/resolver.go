@@ -571,6 +571,7 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 			// and refuses one Revyl changed too unless forced
 			// (RevylAI/cognisim-monorepo#7195, "Sync").
 			var pickUpdate api.SessionProfilePickUpdate
+			var expectedSavedPick api.SessionProfilePickExpectation
 			pickChangedSinceSync := !sameSessionProfilePick(filePick, lastSyncedPick)
 			if pickChangedSinceSync {
 				savedTest, err := r.client.GetTest(ctx, remoteID)
@@ -587,22 +588,26 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 				}
 				if picks.changedInFile() {
 					pickUpdate = api.SessionProfilePickUpdate{Pick: filePick, Clear: filePick == nil}
+					if !force {
+						expectedSavedPick = api.SessionProfilePickExpectation{Set: true, Saved: savedTest.SessionProfile}
+					}
 				}
 			}
 
 			resp, err := r.client.UpdateTest(ctx, &api.UpdateTestRequest{
-				SavedBuildSelection: saved,
-				TestID:              remoteID,
-				Name:                localTest.Test.Metadata.Name,
-				Description:         localTest.Test.Metadata.Description,
-				Platform:            localTest.Test.Metadata.Platform,
-				Tasks:               updateBlocks,
-				AppID:               resolvedAppID,
-				PinnedVersionID:     localTest.Test.Build.PinnedVersion,
-				ExpectedVersion:     expectedVersion,
-				Force:               force,
-				RunConfig:           runConfig,
-				SessionProfile:      pickUpdate,
+				SavedBuildSelection:    saved,
+				TestID:                 remoteID,
+				Name:                   localTest.Test.Metadata.Name,
+				Description:            localTest.Test.Metadata.Description,
+				Platform:               localTest.Test.Metadata.Platform,
+				Tasks:                  updateBlocks,
+				AppID:                  resolvedAppID,
+				PinnedVersionID:        localTest.Test.Build.PinnedVersion,
+				ExpectedVersion:        expectedVersion,
+				Force:                  force,
+				RunConfig:              runConfig,
+				SessionProfile:         pickUpdate,
+				ExpectedSessionProfile: expectedSavedPick,
 			})
 			if err != nil {
 				if apiErr, ok := err.(*api.APIError); ok && apiErr.IsTestVersionConflict() {

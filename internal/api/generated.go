@@ -2207,12 +2207,13 @@ func (e AutomationUpdateRequestRunAsPrincipalKind) Valid() bool {
 
 // Defines values for BackendCapabilitiesCapabilities.
 const (
-	BackendCapabilitiesCapabilitiesDeviceLocalInference     BackendCapabilitiesCapabilities = "device_local_inference"
-	BackendCapabilitiesCapabilitiesDiagnosticsMode          BackendCapabilitiesCapabilities = "diagnostics_mode"
-	BackendCapabilitiesCapabilitiesHostedSessionProfiles    BackendCapabilitiesCapabilities = "hosted_session_profiles"
-	BackendCapabilitiesCapabilitiesSessionProfiles          BackendCapabilitiesCapabilities = "session_profiles"
-	BackendCapabilitiesCapabilitiesWebAccessibilitySettings BackendCapabilitiesCapabilities = "web_accessibility_settings"
-	BackendCapabilitiesCapabilitiesWebTestSessionProfiles   BackendCapabilitiesCapabilities = "web_test_session_profiles"
+	BackendCapabilitiesCapabilitiesDeviceLocalInference      BackendCapabilitiesCapabilities = "device_local_inference"
+	BackendCapabilitiesCapabilitiesDiagnosticsMode           BackendCapabilitiesCapabilities = "diagnostics_mode"
+	BackendCapabilitiesCapabilitiesHostedSessionProfiles     BackendCapabilitiesCapabilities = "hosted_session_profiles"
+	BackendCapabilitiesCapabilitiesSessionProfiles           BackendCapabilitiesCapabilities = "session_profiles"
+	BackendCapabilitiesCapabilitiesStoredSessionProfilePicks BackendCapabilitiesCapabilities = "stored_session_profile_picks"
+	BackendCapabilitiesCapabilitiesWebAccessibilitySettings  BackendCapabilitiesCapabilities = "web_accessibility_settings"
+	BackendCapabilitiesCapabilitiesWebTestSessionProfiles    BackendCapabilitiesCapabilities = "web_test_session_profiles"
 )
 
 // Valid indicates whether the value is a known member of the BackendCapabilitiesCapabilities enum.
@@ -2225,6 +2226,8 @@ func (e BackendCapabilitiesCapabilities) Valid() bool {
 	case BackendCapabilitiesCapabilitiesHostedSessionProfiles:
 		return true
 	case BackendCapabilitiesCapabilitiesSessionProfiles:
+		return true
+	case BackendCapabilitiesCapabilitiesStoredSessionProfilePicks:
 		return true
 	case BackendCapabilitiesCapabilitiesWebAccessibilitySettings:
 		return true
@@ -6603,6 +6606,57 @@ func (e SessionProfileInstructionKind) Valid() bool {
 	case SessionProfileInstructionKindNamed:
 		return true
 	case SessionProfileInstructionKindNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionProfilePickedBy.
+const (
+	SessionProfilePickedByCallerApplied      SessionProfilePickedBy = "caller_applied"
+	SessionProfilePickedByNotSet             SessionProfilePickedBy = "not_set"
+	SessionProfilePickedBySavedTest          SessionProfilePickedBy = "saved_test"
+	SessionProfilePickedByTestFile           SessionProfilePickedBy = "test_file"
+	SessionProfilePickedByTestRunRequest     SessionProfilePickedBy = "test_run_request"
+	SessionProfilePickedByWorkflowRunRequest SessionProfilePickedBy = "workflow_run_request"
+)
+
+// Valid indicates whether the value is a known member of the SessionProfilePickedBy enum.
+func (e SessionProfilePickedBy) Valid() bool {
+	switch e {
+	case SessionProfilePickedByCallerApplied:
+		return true
+	case SessionProfilePickedByNotSet:
+		return true
+	case SessionProfilePickedBySavedTest:
+		return true
+	case SessionProfilePickedByTestFile:
+		return true
+	case SessionProfilePickedByTestRunRequest:
+		return true
+	case SessionProfilePickedByWorkflowRunRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionProfileReadFrom.
+const (
+	SessionProfileReadFromCheckout               SessionProfileReadFrom = "checkout"
+	SessionProfileReadFromGit                    SessionProfileReadFrom = "git"
+	SessionProfileReadFromPublishedConfiguration SessionProfileReadFrom = "published_configuration"
+)
+
+// Valid indicates whether the value is a known member of the SessionProfileReadFrom enum.
+func (e SessionProfileReadFrom) Valid() bool {
+	switch e {
+	case SessionProfileReadFromCheckout:
+		return true
+	case SessionProfileReadFromGit:
+		return true
+	case SessionProfileReadFromPublishedConfiguration:
 		return true
 	default:
 		return false
@@ -12755,15 +12809,17 @@ type ComputerRunCreate struct {
 
 	// SessionProfileSource The Revyl project whose session profiles a named or default instruction uses.
 	//
-	// The profiles are those the project stores from its default branch or its
-	// last `revyl config push`. commit_sha picks the commit a repository script is
-	// read at, and a commit the repository doesn't have refuses the start with
-	// repository_commit_not_found. Without it, git_branch_name reads that
-	// branch's head, or the default branch head when Git doesn't have the
-	// branch, as a test run's files do; a computer create refuses that branch
-	// with repository_branch_not_found instead. Without either, the commit
-	// defaults to the one the stored configuration came from, or the default
-	// branch head for a pushed configuration.
+	// commit_sha picks the commit Revyl reads the project at, and a commit the
+	// repository doesn't have refuses the start with repository_commit_not_found.
+	// Without it, git_branch_name reads that branch's head, or the default branch
+	// head when Git doesn't have the branch, as a test run's files do; a computer
+	// create refuses that branch with repository_branch_not_found instead. A
+	// Git-managed project's profiles are the ones its configuration file defines
+	// at that commit. Without either, they are the ones the project stores from
+	// its default branch or a forced `revyl config push`, and the script is read
+	// at the last default-branch commit Revyl checked. A manual project's
+	// profiles are those of its last `revyl config push`, and the script is read
+	// at the commit above, else the default branch head.
 	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
 
 	// Sku macOS only: place the computer only on a host of this SKU, one GET /api/v1/computer-skus lists. Its guest gets that SKU's memory and vCPU. Refused with sku_unsupported, whose skus lists the ones served, when no host serves it, and with sku_unavailable when none that could run this computer is up and free. A persistent computer keeps its SKU on every later start. Omit to place it on any host.
@@ -13704,7 +13760,10 @@ type ExecuteTestAsyncAPIResponse struct {
 
 	// SessionId Idempotent device-session start ID
 	SessionId openapi_types.UUID `json:"session_id"`
-	Status    AsyncStatus        `json:"status"`
+
+	// SessionProfile The session profile a test run starts with, and where Revyl read it, as its start reply shows it.
+	SessionProfile *TestRunStartSessionProfile `json:"session_profile,omitempty"`
+	Status         AsyncStatus                 `json:"status"`
 
 	// TaskId Alias for id, for backwards compatibility with older clients.
 	TaskId *string `json:"task_id,omitempty"`
@@ -13726,6 +13785,9 @@ type ExecuteTestAsyncAPIResponse struct {
 
 	// TestDefinitionSource Where this run's test definition came from: cli_upload, git_commit_read, or saved_test when no snapshot was made
 	TestDefinitionSource *ExecuteTestAsyncAPIResponseTestDefinitionSource `json:"test_definition_source,omitempty"`
+
+	// Warnings Things to tell the person about this start, such as a session profile that reads the repository's default branch because Git has no branch of the run's name
+	Warnings *[]string `json:"warnings,omitempty"`
 }
 
 // ExecuteTestAsyncAPIResponseTestDefinitionFallbackReason Why the run did not use its own branch's test definition file
@@ -13766,6 +13828,12 @@ type ExecuteWorkflowAsyncAPIResponse struct {
 
 	// TestDefinitionMissingGitBranchName The run's Git branch, which the repository doesn't have, when every missing_git_branch fallback of the run names the same branch
 	TestDefinitionMissingGitBranchName *string `json:"test_definition_missing_git_branch_name,omitempty"`
+
+	// Tests The run's tests in order, each with what its test run starts with
+	Tests *[]WorkflowRunStartTestOutput `json:"tests,omitempty"`
+
+	// Warnings Things to tell the person about this start, such as a test's session profile that reads the repository's default branch because Git has no branch of the run's name
+	Warnings *[]string `json:"warnings,omitempty"`
 }
 
 // ExecutionModeConfig Configuration for execution modes and features.
@@ -14883,6 +14951,12 @@ type ModuleVersionListResponse struct {
 type ModulesListResponse struct {
 	Message string           `json:"message"`
 	Result  []ModuleResponse `json:"result"`
+}
+
+// NamedSessionProfilePick A saved pick of one project's session profile.
+type NamedSessionProfilePick struct {
+	Name      string             `json:"name"`
+	ProjectId openapi_types.UUID `json:"project_id"`
 }
 
 // OrgFile Full org file model with database fields.
@@ -16670,6 +16744,12 @@ type SessionProfileOutputs struct {
 	Variables           *map[string]string   `json:"variables,omitempty"`
 }
 
+// SessionProfilePickedBy defines model for SessionProfilePickedBy.
+type SessionProfilePickedBy string
+
+// SessionProfileReadFrom defines model for SessionProfileReadFrom.
+type SessionProfileReadFrom string
+
 // SessionProfileReport A device or web session's profile as its start response and report show it.
 //
 // A session is ready once it is active and status is succeeded; on failed,
@@ -16677,12 +16757,22 @@ type SessionProfileOutputs struct {
 type SessionProfileReport struct {
 	FailureReason *string `json:"failure_reason,omitempty"`
 
+	// GitBranchName Start response only. The Git branch whose head Revyl read the session profile at: the run's branch, or the repository's default branch when Git doesn't have it; absent for a pinned commit or a profile that takes nothing from the repository, such as a script that neither comes from it nor checks it out.
+	GitBranchName *string `json:"git_branch_name,omitempty"`
+
+	// GitCommitSha Start response only. The repository commit Revyl read for the session profile: its definition and script for git; for published_configuration and checkout, the commit Revyl looked for its script at or checks out. A Library Script's code comes from the Library, not this commit. Absent for a checkout's script that reads no repository.
+	GitCommitSha *string `json:"git_commit_sha,omitempty"`
+
 	// MissingGitBranchName Device and web start response only: the requested Git branch Git didn't have, so the profile was read from the default branch. A computer create refuses such a branch instead.
 	MissingGitBranchName *string `json:"missing_git_branch_name,omitempty"`
 	Name                 string  `json:"name"`
 
 	// Outcome Once the run has ended, how: script_failed is a nonzero exit, script_timed_out the script's time limit, script_unavailable a missing script or project root at the commit, output_invalid an output file that broke a rule, runner_failed a failure on Revyl's side or of the checkout, script_execution_unknown a runner lost after the script was allowed to run, so whether it ran is unknown, and cancelled_before_script_execution a session that ended before the script ran.
 	Outcome *SessionProfileReportOutcome `json:"outcome,omitempty"`
+
+	// ProjectId Start response only: the project that defines the profile.
+	ProjectId *openapi_types.UUID     `json:"project_id,omitempty"`
+	ReadFrom  *SessionProfileReadFrom `json:"read_from,omitempty"`
 
 	// SessionProfileSetupDeadlineAt When the hosted run's setup time runs out: set once, when the run is first started, and never moved. Absent until then, and from a backend that sets none.
 	SessionProfileSetupDeadlineAt *time.Time                 `json:"session_profile_setup_deadline_at,omitempty"`
@@ -16697,15 +16787,17 @@ type SessionProfileReportStatus string
 
 // SessionProfileSource The Revyl project whose session profiles a named or default instruction uses.
 //
-// The profiles are those the project stores from its default branch or its
-// last `revyl config push`. commit_sha picks the commit a repository script is
-// read at, and a commit the repository doesn't have refuses the start with
-// repository_commit_not_found. Without it, git_branch_name reads that
-// branch's head, or the default branch head when Git doesn't have the
-// branch, as a test run's files do; a computer create refuses that branch
-// with repository_branch_not_found instead. Without either, the commit
-// defaults to the one the stored configuration came from, or the default
-// branch head for a pushed configuration.
+// commit_sha picks the commit Revyl reads the project at, and a commit the
+// repository doesn't have refuses the start with repository_commit_not_found.
+// Without it, git_branch_name reads that branch's head, or the default branch
+// head when Git doesn't have the branch, as a test run's files do; a computer
+// create refuses that branch with repository_branch_not_found instead. A
+// Git-managed project's profiles are the ones its configuration file defines
+// at that commit. Without either, they are the ones the project stores from
+// its default branch or a forced `revyl config push`, and the script is read
+// at the last default-branch commit Revyl checked. A manual project's
+// profiles are those of its last `revyl config push`, and the script is read
+// at the commit above, else the default branch head.
 type SessionProfileSource struct {
 	// CommitSha The full commit the profile reads, and checks the repository out at. A commit the repository doesn't have refuses the start with repository_commit_not_found.
 	CommitSha *string `json:"commit_sha,omitempty"`
@@ -16870,15 +16962,17 @@ type StartDeviceInfo struct {
 
 	// SessionProfileSource The Revyl project whose session profiles a named or default instruction uses.
 	//
-	// The profiles are those the project stores from its default branch or its
-	// last `revyl config push`. commit_sha picks the commit a repository script is
-	// read at, and a commit the repository doesn't have refuses the start with
-	// repository_commit_not_found. Without it, git_branch_name reads that
-	// branch's head, or the default branch head when Git doesn't have the
-	// branch, as a test run's files do; a computer create refuses that branch
-	// with repository_branch_not_found instead. Without either, the commit
-	// defaults to the one the stored configuration came from, or the default
-	// branch head for a pushed configuration.
+	// commit_sha picks the commit Revyl reads the project at, and a commit the
+	// repository doesn't have refuses the start with repository_commit_not_found.
+	// Without it, git_branch_name reads that branch's head, or the default branch
+	// head when Git doesn't have the branch, as a test run's files do; a computer
+	// create refuses that branch with repository_branch_not_found instead. A
+	// Git-managed project's profiles are the ones its configuration file defines
+	// at that commit. Without either, they are the ones the project stores from
+	// its default branch or a forced `revyl config push`, and the script is read
+	// at the last default-branch commit Revyl checked. A manual project's
+	// profiles are those of its last `revyl config push`, and the script is read
+	// at the commit above, else the default branch head.
 	SessionProfileSource         *SessionProfileSource `json:"session_profile_source,omitempty"`
 	StartupSessionStartMonotonic *float32              `json:"startup_session_start_monotonic,omitempty"`
 
@@ -17132,6 +17226,21 @@ type TaskID struct {
 	// project's default profile, if it has one.
 	SessionProfile *SessionProfileInstruction `json:"session_profile,omitempty"`
 
+	// SessionProfileSource The Revyl project whose session profiles a named or default instruction uses.
+	//
+	// commit_sha picks the commit Revyl reads the project at, and a commit the
+	// repository doesn't have refuses the start with repository_commit_not_found.
+	// Without it, git_branch_name reads that branch's head, or the default branch
+	// head when Git doesn't have the branch, as a test run's files do; a computer
+	// create refuses that branch with repository_branch_not_found instead. A
+	// Git-managed project's profiles are the ones its configuration file defines
+	// at that commit. Without either, they are the ones the project stores from
+	// its default branch or a forced `revyl config push`, and the script is read
+	// at the last default-branch commit Revyl checked. A manual project's
+	// profiles are those of its last `revyl config push`, and the script is read
+	// at the commit above, else the default branch head.
+	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
+
 	// Source Execution source: ui, cli, api, ci_cd, or workflow. Defaults to 'api' for direct API calls.
 	Source *string `json:"source,omitempty"`
 
@@ -17176,6 +17285,9 @@ type Test struct {
 	BuildSelection *BuildSelectionMode `json:"build_selection,omitempty"`
 	DeviceLocal    *bool               `json:"device_local,omitempty"`
 
+	// ExpectedSessionProfile Saved session profile pick the client last read, sent with session_profile on update, with null meaning none was saved. If the test's saved pick differs, the update fails with 409 Conflict.
+	ExpectedSessionProfile *Test_ExpectedSessionProfile `json:"expected_session_profile,omitempty"`
+
 	// ExpectedVersion Expected version for optimistic locking. If provided and doesn't match current version, update will fail with 409 Conflict.
 	ExpectedVersion *int                `json:"expected_version,omitempty"`
 	Flowdescription *string             `json:"flowdescription,omitempty"`
@@ -17219,6 +17331,9 @@ type Test struct {
 	RunConfig *TestRunConfig      `json:"run_config,omitempty"`
 	RunId     *openapi_types.UUID `json:"run_id,omitempty"`
 
+	// SessionProfile Saved session profile pick: "none" runs no session profile, and {project_id, name} names a session profile of that project. Omitted when not set. On update, omit it to keep the saved pick or send null to clear it. Saving a pick doesn't change the test's version, and an update that sends only session_profile saves just the pick.
+	SessionProfile *Test_SessionProfile `json:"session_profile,omitempty"`
+
 	// Tags Tags associated with this test for categorization and filtering
 	Tags  *[]Tag      `json:"tags,omitempty"`
 	Tasks *Test_Tasks `json:"tasks,omitempty"`
@@ -17234,6 +17349,22 @@ type Test struct {
 	Version              *int                    `json:"version,omitempty"`
 	Viewport             *map[string]interface{} `json:"viewport,omitempty"`
 	AdditionalProperties map[string]interface{}  `json:"-"`
+}
+
+// TestExpectedSessionProfile0 defines model for .
+type TestExpectedSessionProfile0 = string
+
+// Test_ExpectedSessionProfile Saved session profile pick the client last read, sent with session_profile on update, with null meaning none was saved. If the test's saved pick differs, the update fails with 409 Conflict.
+type Test_ExpectedSessionProfile struct {
+	union json.RawMessage
+}
+
+// TestSessionProfile0 defines model for .
+type TestSessionProfile0 = string
+
+// Test_SessionProfile Saved session profile pick: "none" runs no session profile, and {project_id, name} names a session profile of that project. Omitted when not set. On update, omit it to keep the saved pick or send null to clear it. Saving a pick doesn't change the test's version, and an update that sends only session_profile saves just the pick.
+type Test_SessionProfile struct {
+	union json.RawMessage
 }
 
 // TestTasks0 defines model for .
@@ -17501,6 +17632,9 @@ type TestResourceResponse struct {
 	CloudAgentConversationMatchType *CloudAgentConversationRelatedResourceMatchType `json:"cloud_agent_conversation_match_type,omitempty"`
 	DeviceLocal                     *bool                                           `json:"device_local,omitempty"`
 
+	// ExpectedSessionProfile Saved session profile pick the client last read, sent with session_profile on update, with null meaning none was saved. If the test's saved pick differs, the update fails with 409 Conflict.
+	ExpectedSessionProfile *TestResourceResponse_ExpectedSessionProfile `json:"expected_session_profile,omitempty"`
+
 	// ExpectedVersion Expected version for optimistic locking. If provided and doesn't match current version, update will fail with 409 Conflict.
 	ExpectedVersion *int                `json:"expected_version,omitempty"`
 	Flowdescription *string             `json:"flowdescription,omitempty"`
@@ -17544,6 +17678,9 @@ type TestResourceResponse struct {
 	RunConfig *TestRunConfig      `json:"run_config,omitempty"`
 	RunId     *openapi_types.UUID `json:"run_id,omitempty"`
 
+	// SessionProfile Saved session profile pick: "none" runs no session profile, and {project_id, name} names a session profile of that project. Omitted when not set. On update, omit it to keep the saved pick or send null to clear it. Saving a pick doesn't change the test's version, and an update that sends only session_profile saves just the pick.
+	SessionProfile *TestResourceResponse_SessionProfile `json:"session_profile,omitempty"`
+
 	// Tags Tags associated with this test for categorization and filtering
 	Tags  *[]Tag                      `json:"tags,omitempty"`
 	Tasks *TestResourceResponse_Tasks `json:"tasks,omitempty"`
@@ -17559,6 +17696,22 @@ type TestResourceResponse struct {
 	Version              *int                    `json:"version,omitempty"`
 	Viewport             *map[string]interface{} `json:"viewport,omitempty"`
 	AdditionalProperties map[string]interface{}  `json:"-"`
+}
+
+// TestResourceResponseExpectedSessionProfile0 defines model for .
+type TestResourceResponseExpectedSessionProfile0 = string
+
+// TestResourceResponse_ExpectedSessionProfile Saved session profile pick the client last read, sent with session_profile on update, with null meaning none was saved. If the test's saved pick differs, the update fails with 409 Conflict.
+type TestResourceResponse_ExpectedSessionProfile struct {
+	union json.RawMessage
+}
+
+// TestResourceResponseSessionProfile0 defines model for .
+type TestResourceResponseSessionProfile0 = string
+
+// TestResourceResponse_SessionProfile Saved session profile pick: "none" runs no session profile, and {project_id, name} names a session profile of that project. Omitted when not set. On update, omit it to keep the saved pick or send null to clear it. Saving a pick doesn't change the test's version, and an update that sends only session_profile saves just the pick.
+type TestResourceResponse_SessionProfile struct {
+	union json.RawMessage
 }
 
 // TestResourceResponseTasks0 defines model for .
@@ -17658,6 +17811,19 @@ type TestRunQueuedInWorkflowTestDefinitionSource string
 // while its session is active, failed when history's failed filter matches
 // it, passed when its success filter does, else unknown.
 type TestRunResult string
+
+// TestRunStartSessionProfile The session profile a test run starts with, and where Revyl read it, as its start reply shows it.
+type TestRunStartSessionProfile struct {
+	// GitBranchName The Git branch whose head Revyl read the session profile at: the run's branch, or the repository's default branch when Git doesn't have it; absent for a pinned commit or a profile that takes nothing from the repository, such as a script that neither comes from it nor checks it out
+	GitBranchName *string `json:"git_branch_name,omitempty"`
+
+	// GitCommitSha The repository commit Revyl read for the session profile: its definition and script for git; for published_configuration and checkout, the commit Revyl looked for its script at or checks out. A Library Script's code comes from the Library, not this commit. Absent for a checkout's script that reads no repository
+	GitCommitSha *string                `json:"git_commit_sha,omitempty"`
+	Name         string                 `json:"name"`
+	PickedBy     SessionProfilePickedBy `json:"picked_by"`
+	ProjectId    openapi_types.UUID     `json:"project_id"`
+	ReadFrom     SessionProfileReadFrom `json:"read_from"`
+}
 
 // TestStatusCounts Server-side test counts by status, computed across all tests (not just the current page).
 type TestStatusCounts struct {
@@ -18259,6 +18425,13 @@ type WorkflowLastExecution struct {
 // WorkflowLastExecutionStatus Status of the last execution
 type WorkflowLastExecutionStatus string
 
+// WorkflowRunStartTestOutput One test of a workflow run, as the run's start reply shows it.
+type WorkflowRunStartTestOutput struct {
+	// SessionProfile The session profile a test run starts with, and where Revyl read it, as its start reply shows it.
+	SessionProfile *TestRunStartSessionProfile `json:"session_profile,omitempty"`
+	TestId         openapi_types.UUID          `json:"test_id"`
+}
+
 // WorkflowStatus Workflow execution status.
 type WorkflowStatus string
 
@@ -18473,6 +18646,9 @@ type CognisimSchemasSchemasDeviceSchemaWorkflowInfo struct {
 	// SecretLaunchEnvKeys Keys of the inline launch environment variables whose values are secret. Their values still reach the app's launch environment, and reports, launch snapshots and run logs record only the key.
 	SecretLaunchEnvKeys *[]string `json:"secret_launch_env_keys,omitempty"`
 
+	// SessionProfileByTestId One-off session profile picks for this run, by member test ID: "none" runs no session profile for that test, and {project_id, name} runs that project's session profile, which must target the app the test launches. A test's pick here beats its test file's and its saved test's, and a test left out keeps those. Nothing is saved on the workflow.
+	SessionProfileByTestId *map[string]CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties `json:"session_profile_by_test_id,omitempty"`
+
 	// TestDefinitionFiles The checkout a run executes its test definitions from.
 	TestDefinitionFiles *TestDefinitionFilesRequest `json:"test_definition_files,omitempty"`
 
@@ -18483,6 +18659,14 @@ type CognisimSchemasSchemasDeviceSchemaWorkflowInfo struct {
 
 // CognisimSchemasSchemasDeviceSchemaWorkflowInfoBuildSelection defines model for CognisimSchemasSchemasDeviceSchemaWorkflowInfo.BuildSelection.
 type CognisimSchemasSchemasDeviceSchemaWorkflowInfoBuildSelection string
+
+// CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0 defines model for .
+type CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0 = string
+
+// CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties defines model for cognisim_schemas__schemas__device_schema__WorkflowInfo.session_profile_by_test_id.AdditionalProperties.
+type CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties struct {
+	union json.RawMessage
+}
 
 // CognisimSchemasSchemasWebSchemaWebBrowser defines model for cognisim_schemas__schemas__web_schema__WebBrowser.
 type CognisimSchemasSchemasWebSchemaWebBrowser string
@@ -20363,6 +20547,14 @@ func (a *Test) UnmarshalJSON(b []byte) error {
 		delete(object, "device_local")
 	}
 
+	if raw, found := object["expected_session_profile"]; found {
+		err = json.Unmarshal(raw, &a.ExpectedSessionProfile)
+		if err != nil {
+			return fmt.Errorf("error reading 'expected_session_profile': %w", err)
+		}
+		delete(object, "expected_session_profile")
+	}
+
 	if raw, found := object["expected_version"]; found {
 		err = json.Unmarshal(raw, &a.ExpectedVersion)
 		if err != nil {
@@ -20547,6 +20739,14 @@ func (a *Test) UnmarshalJSON(b []byte) error {
 		delete(object, "run_id")
 	}
 
+	if raw, found := object["session_profile"]; found {
+		err = json.Unmarshal(raw, &a.SessionProfile)
+		if err != nil {
+			return fmt.Errorf("error reading 'session_profile': %w", err)
+		}
+		delete(object, "session_profile")
+	}
+
 	if raw, found := object["tags"]; found {
 		err = json.Unmarshal(raw, &a.Tags)
 		if err != nil {
@@ -20668,6 +20868,13 @@ func (a Test) MarshalJSON() ([]byte, error) {
 		object["device_local"], err = json.Marshal(a.DeviceLocal)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'device_local': %w", err)
+		}
+	}
+
+	if a.ExpectedSessionProfile != nil {
+		object["expected_session_profile"], err = json.Marshal(a.ExpectedSessionProfile)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'expected_session_profile': %w", err)
 		}
 	}
 
@@ -20829,6 +21036,13 @@ func (a Test) MarshalJSON() ([]byte, error) {
 		object["run_id"], err = json.Marshal(a.RunId)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'run_id': %w", err)
+		}
+	}
+
+	if a.SessionProfile != nil {
+		object["session_profile"], err = json.Marshal(a.SessionProfile)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'session_profile': %w", err)
 		}
 	}
 
@@ -20987,6 +21201,14 @@ func (a *TestResourceResponse) UnmarshalJSON(b []byte) error {
 		delete(object, "device_local")
 	}
 
+	if raw, found := object["expected_session_profile"]; found {
+		err = json.Unmarshal(raw, &a.ExpectedSessionProfile)
+		if err != nil {
+			return fmt.Errorf("error reading 'expected_session_profile': %w", err)
+		}
+		delete(object, "expected_session_profile")
+	}
+
 	if raw, found := object["expected_version"]; found {
 		err = json.Unmarshal(raw, &a.ExpectedVersion)
 		if err != nil {
@@ -21171,6 +21393,14 @@ func (a *TestResourceResponse) UnmarshalJSON(b []byte) error {
 		delete(object, "run_id")
 	}
 
+	if raw, found := object["session_profile"]; found {
+		err = json.Unmarshal(raw, &a.SessionProfile)
+		if err != nil {
+			return fmt.Errorf("error reading 'session_profile': %w", err)
+		}
+		delete(object, "session_profile")
+	}
+
 	if raw, found := object["tags"]; found {
 		err = json.Unmarshal(raw, &a.Tags)
 		if err != nil {
@@ -21306,6 +21536,13 @@ func (a TestResourceResponse) MarshalJSON() ([]byte, error) {
 		object["device_local"], err = json.Marshal(a.DeviceLocal)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'device_local': %w", err)
+		}
+	}
+
+	if a.ExpectedSessionProfile != nil {
+		object["expected_session_profile"], err = json.Marshal(a.ExpectedSessionProfile)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'expected_session_profile': %w", err)
 		}
 	}
 
@@ -21467,6 +21704,13 @@ func (a TestResourceResponse) MarshalJSON() ([]byte, error) {
 		object["run_id"], err = json.Marshal(a.RunId)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'run_id': %w", err)
+		}
+	}
+
+	if a.SessionProfile != nil {
+		object["session_profile"], err = json.Marshal(a.SessionProfile)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'session_profile': %w", err)
 		}
 	}
 
@@ -27668,6 +27912,130 @@ func (t *ReportContextResponse_Tldr) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsTestExpectedSessionProfile0 returns the union data inside the Test_ExpectedSessionProfile as a TestExpectedSessionProfile0
+func (t Test_ExpectedSessionProfile) AsTestExpectedSessionProfile0() (TestExpectedSessionProfile0, error) {
+	var body TestExpectedSessionProfile0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTestExpectedSessionProfile0 overwrites any union data inside the Test_ExpectedSessionProfile as the provided TestExpectedSessionProfile0
+func (t *Test_ExpectedSessionProfile) FromTestExpectedSessionProfile0(v TestExpectedSessionProfile0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTestExpectedSessionProfile0 performs a merge with any union data inside the Test_ExpectedSessionProfile, using the provided TestExpectedSessionProfile0
+func (t *Test_ExpectedSessionProfile) MergeTestExpectedSessionProfile0(v TestExpectedSessionProfile0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNamedSessionProfilePick returns the union data inside the Test_ExpectedSessionProfile as a NamedSessionProfilePick
+func (t Test_ExpectedSessionProfile) AsNamedSessionProfilePick() (NamedSessionProfilePick, error) {
+	var body NamedSessionProfilePick
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNamedSessionProfilePick overwrites any union data inside the Test_ExpectedSessionProfile as the provided NamedSessionProfilePick
+func (t *Test_ExpectedSessionProfile) FromNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNamedSessionProfilePick performs a merge with any union data inside the Test_ExpectedSessionProfile, using the provided NamedSessionProfilePick
+func (t *Test_ExpectedSessionProfile) MergeNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t Test_ExpectedSessionProfile) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Test_ExpectedSessionProfile) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsTestSessionProfile0 returns the union data inside the Test_SessionProfile as a TestSessionProfile0
+func (t Test_SessionProfile) AsTestSessionProfile0() (TestSessionProfile0, error) {
+	var body TestSessionProfile0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTestSessionProfile0 overwrites any union data inside the Test_SessionProfile as the provided TestSessionProfile0
+func (t *Test_SessionProfile) FromTestSessionProfile0(v TestSessionProfile0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTestSessionProfile0 performs a merge with any union data inside the Test_SessionProfile, using the provided TestSessionProfile0
+func (t *Test_SessionProfile) MergeTestSessionProfile0(v TestSessionProfile0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNamedSessionProfilePick returns the union data inside the Test_SessionProfile as a NamedSessionProfilePick
+func (t Test_SessionProfile) AsNamedSessionProfilePick() (NamedSessionProfilePick, error) {
+	var body NamedSessionProfilePick
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNamedSessionProfilePick overwrites any union data inside the Test_SessionProfile as the provided NamedSessionProfilePick
+func (t *Test_SessionProfile) FromNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNamedSessionProfilePick performs a merge with any union data inside the Test_SessionProfile, using the provided NamedSessionProfilePick
+func (t *Test_SessionProfile) MergeNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t Test_SessionProfile) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Test_SessionProfile) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsActionBlock returns the union data inside the Test_Tasks_0_Item as a ActionBlock
 func (t Test_Tasks_0_Item) AsActionBlock() (ActionBlock, error) {
 	var body ActionBlock
@@ -27840,6 +28208,130 @@ func (t Test_Tasks) MarshalJSON() ([]byte, error) {
 }
 
 func (t *Test_Tasks) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsTestResourceResponseExpectedSessionProfile0 returns the union data inside the TestResourceResponse_ExpectedSessionProfile as a TestResourceResponseExpectedSessionProfile0
+func (t TestResourceResponse_ExpectedSessionProfile) AsTestResourceResponseExpectedSessionProfile0() (TestResourceResponseExpectedSessionProfile0, error) {
+	var body TestResourceResponseExpectedSessionProfile0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTestResourceResponseExpectedSessionProfile0 overwrites any union data inside the TestResourceResponse_ExpectedSessionProfile as the provided TestResourceResponseExpectedSessionProfile0
+func (t *TestResourceResponse_ExpectedSessionProfile) FromTestResourceResponseExpectedSessionProfile0(v TestResourceResponseExpectedSessionProfile0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTestResourceResponseExpectedSessionProfile0 performs a merge with any union data inside the TestResourceResponse_ExpectedSessionProfile, using the provided TestResourceResponseExpectedSessionProfile0
+func (t *TestResourceResponse_ExpectedSessionProfile) MergeTestResourceResponseExpectedSessionProfile0(v TestResourceResponseExpectedSessionProfile0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNamedSessionProfilePick returns the union data inside the TestResourceResponse_ExpectedSessionProfile as a NamedSessionProfilePick
+func (t TestResourceResponse_ExpectedSessionProfile) AsNamedSessionProfilePick() (NamedSessionProfilePick, error) {
+	var body NamedSessionProfilePick
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNamedSessionProfilePick overwrites any union data inside the TestResourceResponse_ExpectedSessionProfile as the provided NamedSessionProfilePick
+func (t *TestResourceResponse_ExpectedSessionProfile) FromNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNamedSessionProfilePick performs a merge with any union data inside the TestResourceResponse_ExpectedSessionProfile, using the provided NamedSessionProfilePick
+func (t *TestResourceResponse_ExpectedSessionProfile) MergeNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t TestResourceResponse_ExpectedSessionProfile) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *TestResourceResponse_ExpectedSessionProfile) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsTestResourceResponseSessionProfile0 returns the union data inside the TestResourceResponse_SessionProfile as a TestResourceResponseSessionProfile0
+func (t TestResourceResponse_SessionProfile) AsTestResourceResponseSessionProfile0() (TestResourceResponseSessionProfile0, error) {
+	var body TestResourceResponseSessionProfile0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTestResourceResponseSessionProfile0 overwrites any union data inside the TestResourceResponse_SessionProfile as the provided TestResourceResponseSessionProfile0
+func (t *TestResourceResponse_SessionProfile) FromTestResourceResponseSessionProfile0(v TestResourceResponseSessionProfile0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTestResourceResponseSessionProfile0 performs a merge with any union data inside the TestResourceResponse_SessionProfile, using the provided TestResourceResponseSessionProfile0
+func (t *TestResourceResponse_SessionProfile) MergeTestResourceResponseSessionProfile0(v TestResourceResponseSessionProfile0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNamedSessionProfilePick returns the union data inside the TestResourceResponse_SessionProfile as a NamedSessionProfilePick
+func (t TestResourceResponse_SessionProfile) AsNamedSessionProfilePick() (NamedSessionProfilePick, error) {
+	var body NamedSessionProfilePick
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNamedSessionProfilePick overwrites any union data inside the TestResourceResponse_SessionProfile as the provided NamedSessionProfilePick
+func (t *TestResourceResponse_SessionProfile) FromNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNamedSessionProfilePick performs a merge with any union data inside the TestResourceResponse_SessionProfile, using the provided NamedSessionProfilePick
+func (t *TestResourceResponse_SessionProfile) MergeNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t TestResourceResponse_SessionProfile) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *TestResourceResponse_SessionProfile) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -28166,6 +28658,68 @@ func (t WhileBlock_Children_Item) MarshalJSON() ([]byte, error) {
 }
 
 func (t *WhileBlock_Children_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsCognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0 returns the union data inside the CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties as a CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0
+func (t CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties) AsCognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0() (CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0, error) {
+	var body CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0 overwrites any union data inside the CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties as the provided CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0
+func (t *CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties) FromCognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0(v CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0 performs a merge with any union data inside the CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties, using the provided CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0
+func (t *CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties) MergeCognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0(v CognisimSchemasSchemasDeviceSchemaWorkflowInfoSessionProfileByTestId0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNamedSessionProfilePick returns the union data inside the CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties as a NamedSessionProfilePick
+func (t CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties) AsNamedSessionProfilePick() (NamedSessionProfilePick, error) {
+	var body NamedSessionProfilePick
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNamedSessionProfilePick overwrites any union data inside the CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties as the provided NamedSessionProfilePick
+func (t *CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties) FromNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNamedSessionProfilePick performs a merge with any union data inside the CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties, using the provided NamedSessionProfilePick
+func (t *CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties) MergeNamedSessionProfilePick(v NamedSessionProfilePick) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
