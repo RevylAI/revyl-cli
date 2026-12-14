@@ -288,6 +288,14 @@ warnings currently have null observation times and cannot seek the recording.
 They do not require a sanitizer build, but are not enabled by default and do not
 guarantee coverage of all framework or Auto Layout warnings.
 
+For iOS simulator crashes, include the matching `App.app.dSYM` beside `App.app`
+in the same ZIP. Standard simulator tests can then show source lines for the
+executable and its debug dylib without enabling framework warnings. Fast
+diagnostics and hosted simulators skip this lookup. Uploading only the `.app`
+directory omits a sibling dSYM. If lookup is unavailable,
+`revyl test report` still shows the original crash frames and any source lines
+the OS supplied.
+
 Screenshot and video URLs remain evidence locators. Retrieving a URL does not
 inspect pixels or motion. Shell agents can open selected media with their image
 or video tools; hosted Atlas Chat currently attaches exact Atlas observations,
