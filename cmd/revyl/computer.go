@@ -260,12 +260,14 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 				return nil, err
 			}
 			ctx := cmd.Context()
+			var createWait time.Duration
 			if wait {
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, waitTimeout)
 				defer cancel()
+				createWait = waitTimeout
 			}
-			report, err := client.CreateComputerRunOnHost(ctx, request, host)
+			report, err := client.CreateComputerRunOnHostWaiting(ctx, request, host, createWait)
 			if invocation.createRefused = computerCreateRefused(err); !invocation.createRefused {
 				fmt.Fprintf(cmd.ErrOrStderr(), "computer_session_id=%s\n", id)
 			}

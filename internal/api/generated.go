@@ -19274,6 +19274,12 @@ type ListComputerRunsApiV1ComputerRunsGetParams struct {
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// CreateComputerRunApiV1ComputerRunsPostParams defines parameters for CreateComputerRunApiV1ComputerRunsPost.
+type CreateComputerRunApiV1ComputerRunsPostParams struct {
+	// WaitSeconds While the computer is starting, answer once it is active or ends, or after this many seconds.
+	WaitSeconds *float32 `form:"wait_seconds,omitempty" json:"wait_seconds,omitempty"`
+}
+
 // GetComputerRunApiV1ComputerRunsComputerSessionIdGetParams defines parameters for GetComputerRunApiV1ComputerRunsComputerSessionIdGet.
 type GetComputerRunApiV1ComputerRunsComputerSessionIdGetParams struct {
 	// WaitSeconds While the computer is starting, answer once it is active or ends, or after this many seconds.

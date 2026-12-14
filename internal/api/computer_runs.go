@@ -34,7 +34,11 @@ var computerOperationUnreadableReads = 30
 
 var computerStartPollInterval = 250 * time.Millisecond
 
-const computerStartWaitQuery = "?wait_seconds=10"
+const (
+	computerStartWaitSeconds   = 10
+	computerStartWaitQuery     = "?wait_seconds=10"
+	computerCreateWaitHeadroom = 5 * time.Second
+)
 
 var computerSessionProfilePollInterval = 2 * time.Second
 
@@ -53,10 +57,33 @@ func (c *Client) CreateComputerRun(ctx context.Context, request ComputerRunCreat
 
 // CreateComputerRunOnHost pins the computer to host unless it is empty; only the server decides who may pin.
 func (c *Client) CreateComputerRunOnHost(ctx context.Context, request ComputerRunCreate, host string) (*ComputerReport, error) {
+	return c.CreateComputerRunOnHostWaiting(ctx, request, host, 0)
+}
+
+// CreateComputerRunOnHostWaiting creates the computer and, with a positive wait,
+// asks the server to hold the response up to that duration until the start
+// settles. When ctx carries a deadline, wait_seconds leaves headroom for
+// admission and response delivery so a starting computer returns its committed
+// report before the caller's deadline cancels the POST. An older backend ignores
+// wait_seconds and returns starting at once.
+func (c *Client) CreateComputerRunOnHostWaiting(ctx context.Context, request ComputerRunCreate, host string, wait time.Duration) (*ComputerReport, error) {
 	if request.ComputerSessionId == uuid.Nil || request.Os != "macos" && request.Os != "linux" {
 		return nil, fmt.Errorf("computer creation requires a nonzero UUID and a supported OS")
 	}
-	response, err := c.doComputerMutationOnce(ctx, computerHostPath("/api/v1/computer-runs", host), request, request.ComputerSessionId.String(), DefaultTimeout)
+	if deadline, ok := ctx.Deadline(); ok && wait > 0 {
+		budget := time.Until(deadline) - computerCreateWaitHeadroom
+		if budget < time.Second {
+			wait = 0
+		} else if budget < wait {
+			wait = budget
+		}
+	}
+	waitSeconds := computerCreateWaitSeconds(wait)
+	timeout := DefaultTimeout
+	if waitSeconds > 0 {
+		timeout = max(timeout, time.Duration(waitSeconds)*time.Second+DefaultTimeout)
+	}
+	response, err := c.doComputerMutationOnce(ctx, computerCreatePath("/api/v1/computer-runs", host, waitSeconds), request, request.ComputerSessionId.String(), timeout)
 	return readComputerReport(response, err, request.ComputerSessionId)
 }
 
@@ -68,11 +95,29 @@ func ValidComputerHostLabel(host string) bool {
 	return computerHostLabelPattern.MatchString(host)
 }
 
-func computerHostPath(path, host string) string {
-	if host == "" {
+func computerCreateWaitSeconds(wait time.Duration) int {
+	if wait <= 0 {
+		return 0
+	}
+	seconds := int(wait / time.Second)
+	if seconds < 1 {
+		return 1
+	}
+	return min(seconds, computerStartWaitSeconds)
+}
+
+func computerCreatePath(path, host string, waitSeconds int) string {
+	query := url.Values{}
+	if host != "" {
+		query.Set("host", host)
+	}
+	if waitSeconds > 0 {
+		query.Set("wait_seconds", strconv.Itoa(waitSeconds))
+	}
+	if len(query) == 0 {
 		return path
 	}
-	return path + "?" + url.Values{"host": {host}}.Encode()
+	return path + "?" + query.Encode()
 }
 
 func (c *Client) GetComputerRun(ctx context.Context, id uuid.UUID) (*ComputerReportDetail, error) {
