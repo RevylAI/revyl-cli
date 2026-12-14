@@ -43,7 +43,7 @@ eval. Exits 1 when the computer has no endpoint to offer.`,
 				value = args[0]
 			}
 			if value == "" {
-				return nil, errors.New("computer inference needs a computer UUID, or REVYL_COMPUTER_ID inside a computer")
+				return nil, errors.New("computer inference needs a computer UUID or name, or REVYL_COMPUTER_ID inside a computer")
 			}
 			id, err := resolveComputerID(cmd, invocation, value)
 			if err != nil {

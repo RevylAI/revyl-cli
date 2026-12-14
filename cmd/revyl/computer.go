@@ -1246,7 +1246,7 @@ func newComputerOperationCommand(use, short, kind string) *cobra.Command {
 				err = request.Command.FromComputerProcessList(api.ComputerProcessList{MaxItems: &limit, TimeoutMs: &timeoutMs})
 			default:
 				if len(args) != 2 {
-					return nil, errors.New("process operation requires computer and handle UUIDs")
+					return nil, errors.New("process operation requires a computer UUID or name and a handle UUID")
 				}
 				handleID, parseErr := parseComputerUUID(args[1])
 				if parseErr != nil {

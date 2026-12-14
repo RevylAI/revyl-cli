@@ -52,9 +52,9 @@ instead of replacing it.`,
 	upload.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 3 {
-				return nil, errors.New("computer upload requires a computer UUID, a local file and a guest-relative path")
+				return nil, errors.New("computer upload requires a computer UUID or name, a local file and a guest-relative path")
 			}
-			id, err := parseComputerUUID(args[0])
+			id, err := resolveComputerID(cmd, invocation, args[0])
 			if err != nil {
 				return nil, err
 			}
@@ -80,9 +80,9 @@ replaced only once every byte has arrived.`,
 	download.RunE = func(cmd *cobra.Command, args []string) error {
 		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
 			if len(args) != 3 {
-				return nil, errors.New("computer download requires a computer UUID, a guest-relative path and a local file")
+				return nil, errors.New("computer download requires a computer UUID or name, a guest-relative path and a local file")
 			}
-			id, err := parseComputerUUID(args[0])
+			id, err := resolveComputerID(cmd, invocation, args[0])
 			if err != nil {
 				return nil, err
 			}

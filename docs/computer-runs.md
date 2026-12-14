@@ -653,8 +653,9 @@ revyl computer delete build-mac --yes
   until you rename them.
 - **Where a name works:** every `revyl computer` command that takes a
   computer's ID also takes its name, such as `start`, `get`, `stop`, `delete`,
-  `rename`, `exec`, `files`, `process`, the screen commands, `extend`, `tunnel`
-  and `snapshot save`, and acts on the computer's current run as the ID does.
+  `rename`, `exec`, `files`, `upload`, `download`, `process`, the screen
+  commands, `extend`, `tunnel` and `snapshot save`, and acts on the computer's
+  current run as the ID does.
   `start`, `delete` and `rename` send the name to the API; the others first
   look the name up with `list --persistent --name`. The hosted MCP's
   `screenshot` and `computer_action` tools take `computer_name` in place of
