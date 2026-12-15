@@ -5481,6 +5481,7 @@ var proxyLongRunningActions = map[string]bool{
 var proxyActionTimeouts = map[string]time.Duration{
 	"launch":                LaunchTimeout,
 	"stop_screen_recording": ScreenRecordingStopTimeout,
+	"set_camera_feed":       CameraFeedSetTimeout,
 }
 
 // ProxyWorkerRequest relays a device worker action through the backend proxy,
