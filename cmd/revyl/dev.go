@@ -1929,7 +1929,14 @@ func startDevSessionWithProgress(
 	if platform == "" {
 		platform = "cloud"
 	}
+	hostedComputerID := strings.TrimSpace(opts.ComputerSessionID)
+	if hostedComputerID == "" {
+		hostedComputerID = strings.TrimSpace(opts.DefaultComputerSessionID)
+	}
 	spinnerMessage := fmt.Sprintf("Provisioning %s device...", platform)
+	if hostedComputerID != "" {
+		spinnerMessage = fmt.Sprintf("Starting %s app session inside computer...", platform)
+	}
 	if opts.OnQueued == nil {
 		opts.OnQueued = func(notice *billingstatus.QueueNotice) {
 			resolvedHooks.stopSpinner()
@@ -1937,7 +1944,7 @@ func startDevSessionWithProgress(
 			resolvedHooks.startSpinner("Waiting for a free device...")
 		}
 	}
-	if opts.OnWarning == nil && opts.DiagnosticsMode != "" {
+	if opts.OnWarning == nil && (opts.DiagnosticsMode != "" || hostedComputerID != "") {
 		opts.OnWarning = func(warning string) {
 			resolvedHooks.stopSpinner()
 			resolvedHooks.printWarning("%s", warning)
@@ -1974,7 +1981,11 @@ func startDevSessionWithProgress(
 				elapsed = time.Second
 			}
 			resolvedHooks.stopSpinner()
-			resolvedHooks.printInfo("Still provisioning device... (%s elapsed). Waiting for worker + device readiness.", elapsed)
+			if hostedComputerID != "" {
+				resolvedHooks.printInfo("Still starting %s session inside computer... (%s elapsed). Waiting for simulator/browser readiness (cold or restoring computers can take a minute).", platform, elapsed)
+			} else {
+				resolvedHooks.printInfo("Still provisioning device... (%s elapsed). Waiting for worker + device readiness.", elapsed)
+			}
 			resolvedHooks.startSpinner(spinnerMessage)
 		}
 	}

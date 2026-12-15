@@ -1261,7 +1261,9 @@ outpost stops every session it started outside its computer when it ends.
 
 `--computer` requires computer runs to be enabled for your organization. It
 starts an app session when the running computer's hosting capability lists that
-platform: iOS simulators and Web on macOS. The capability also caps each
+platform: iOS simulators and Web on macOS. While the computer is still starting,
+the start is refused with `409 computer_not_running` and `Retry-After`, and the
+CLI retries the start once after it. The capability also caps each
 platform (`max_children_by_platform`); a start past that cap is refused with
 `409 computer_platform_at_capacity` before anything runs. While the session
 holding the last slot has not started yet, the refusal carries `Retry-After`

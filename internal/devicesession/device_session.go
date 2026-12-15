@@ -463,7 +463,7 @@ func hostedSlotSettlingWait(err error, computerSessionID string) (time.Duration,
 		return 0, false
 	}
 	switch refusal.DetailString("error") {
-	case "computer_platform_at_capacity", "computer_at_capacity":
+	case "computer_platform_at_capacity", "computer_at_capacity", "computer_not_running":
 	default:
 		return 0, false
 	}
@@ -760,7 +760,12 @@ func (m *DeviceSessionManager) StartSession(
 	}
 	resp, err := m.apiClient.StartDevice(startCtx, req)
 	if wait, ok := hostedSlotSettlingWait(err, req.ComputerSessionID); ok {
-		warn(fmt.Sprintf("This computer is still starting or stopping its other app session; retrying once in %s", wait))
+		var refusal *api.APIError
+		if errors.As(err, &refusal) && refusal.DetailString("error") == "computer_not_running" {
+			warn(fmt.Sprintf("This computer is still starting; retrying once in %s", wait))
+		} else {
+			warn(fmt.Sprintf("This computer is still starting or stopping its other app session; retrying once in %s", wait))
+		}
 		select {
 		case <-ctx.Done():
 			return -1, nil, fmt.Errorf("failed to start device: %w", ctx.Err())

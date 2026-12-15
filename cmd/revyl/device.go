@@ -1370,21 +1370,29 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 			return prepErr
 		}
 		cmdPrefix := deviceCommandPrefix(cmd)
+		validateComputerID := strings.TrimSpace(startOpts.ComputerSessionID)
+		if validateComputerID == "" {
+			validateComputerID = strings.TrimSpace(startOpts.DefaultComputerSessionID)
+		}
 		startOpts.OnStartAccepted = func(sessionID string) {
 			if sessionID == "" {
 				return
 			}
 			if !jsonOutput {
 				ui.StopSpinner()
-				defer ui.StartSpinner("Waiting for the device to be ready...")
+				if validateComputerID != "" {
+					defer ui.StartSpinner(fmt.Sprintf("Waiting for %s app session inside computer...", platform))
+				} else {
+					defer ui.StartSpinner("Waiting for the device to be ready...")
+				}
 			}
-			ui.PrintInfo("Started session %s; waiting for its device. Run '%s device list' to check on it.", sessionID, cmdPrefix)
+			if validateComputerID != "" {
+				ui.PrintInfo("Started app session %s inside computer %s; waiting for it to be ready.", sessionID, validateComputerID)
+			} else {
+				ui.PrintInfo("Started session %s; waiting for its device. Run '%s device list' to check on it.", sessionID, cmdPrefix)
+			}
 		}
 
-		validateComputerID := strings.TrimSpace(startOpts.ComputerSessionID)
-		if validateComputerID == "" {
-			validateComputerID = strings.TrimSpace(startOpts.DefaultComputerSessionID)
-		}
 		if err := devicesession.ValidateComputerSessionStart(startOpts, platform, validateComputerID); err != nil {
 			return err
 		}
@@ -1459,6 +1467,9 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 			reportDeviceReadiness(cmd, session, fmt.Sprintf("Device ready! Session %d (%s)", session.Index, platform))
 			if label := buildFromBranchLabel(session.BuildID, session.BranchName); label != "" {
 				ui.PrintInfo("Build: %s", label)
+			}
+			if validateComputerID != "" {
+				ui.PrintLink("Computer", validateComputerID)
 			}
 			ui.PrintLink("Session", session.SessionID)
 			ui.PrintLink("Live View", reportURL)

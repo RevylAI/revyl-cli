@@ -461,13 +461,17 @@ func writeComputerSessions(writer io.Writer, list *api.ComputerRelatedSessionLis
 		_, err := fmt.Fprintln(writer, "No app sessions in this computer. Start one with: revyl device start --computer ID")
 		return err
 	}
-	rows := [][]string{{"SESSION", "PLATFORM", "STATUS", "APP", "CREATED"}}
+	rows := [][]string{{"SESSION", "PLATFORM", "STATUS", "APP", "DURATION", "CREATED"}}
 	for _, session := range list.Sessions {
 		app := "-"
 		if session.AppName != nil {
 			app = *session.AppName
 		}
-		rows = append(rows, []string{session.Id.String(), string(session.Platform), string(session.Status), app, computerTime(session.CreatedAt)})
+		duration := "-"
+		if session.DurationSeconds != nil && *session.DurationSeconds > 0 {
+			duration = (time.Duration(float64(*session.DurationSeconds) * float64(time.Second))).Round(time.Second).String()
+		}
+		rows = append(rows, []string{session.Id.String(), string(session.Platform), string(session.Status), app, duration, computerTime(session.CreatedAt)})
 	}
 	if err := writeComputerTable(writer, rows); err != nil {
 		return err
