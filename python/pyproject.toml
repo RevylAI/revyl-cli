@@ -1,6 +1,6 @@
 [project]
 name = "revyl"
-version = "0.3.16"
+version = "0.3.17"
 description = "Verification infrastructure for cloud agents"
 readme = "README.md"
 license = "MIT"

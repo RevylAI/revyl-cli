@@ -172,6 +172,12 @@ Execute a system-level action.
   step_type: download_file
   file: "staging-cert.pem"
 
+# Play an uploaded audio clip into the microphone (org file by name; iOS simulator
+# and Android emulator; start the app recording first, see the Microphone audio docs)
+- type: manual
+  step_type: play_audio
+  file: "hey-assistant.m4a"
+
 # End the test early
 - type: manual
   step_type: end
@@ -413,7 +419,7 @@ func YAMLTestSchemaJSON() map[string]interface{} {
 			"autoAppOpen":        true,
 			"supportedPlatforms": []string{"ios", "android", "web"},
 			"webManualStepTypes": []string{"wait", "navigate", "back", "end"},
-			"manualStepsOnlyFor": []string{"navigate", "open_app", "kill_app", "go_home", "shake", "wait", "set_location", "set_orientation", "set_appearance", "set_fold_state", "download_file", "end"},
+			"manualStepsOnlyFor": []string{"navigate", "open_app", "kill_app", "go_home", "shake", "wait", "set_location", "set_orientation", "set_appearance", "set_fold_state", "download_file", "play_audio", "end"},
 		},
 		"device": map[string]interface{}{
 			"fields": map[string]string{
@@ -473,7 +479,7 @@ func YAMLTestSchemaJSON() map[string]interface{} {
 					"step_type":        "enum (required)",
 					"step_description": "string (optional, depends on step_type)",
 				},
-				"stepTypes": []string{"wait", "open_app", "kill_app", "go_home", "shake", "navigate", "set_location", "set_orientation", "set_appearance", "set_fold_state", "download_file", "end"},
+				"stepTypes": []string{"wait", "open_app", "kill_app", "go_home", "shake", "navigate", "set_location", "set_orientation", "set_appearance", "set_fold_state", "download_file", "play_audio", "end"},
 				"stepDescriptionFormats": map[string]string{
 					"wait":            "Number of seconds (e.g., '3')",
 					"open_app":        "Bundle ID for system apps, or omit for installed app",
@@ -486,6 +492,7 @@ func YAMLTestSchemaJSON() map[string]interface{} {
 					"set_appearance":  "light or dark",
 					"set_fold_state":  "folded or unfolded (multi-display iOS devices only)",
 					"download_file":   "URL or revyl-file:// URI, or use 'file' field with org file name",
+					"play_audio":      "Not used; use 'file' field with org audio file name, or 'file_uri' with a revyl-file:// URI",
 					"end":             "Not used",
 				},
 			},
