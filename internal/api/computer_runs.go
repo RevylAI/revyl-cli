@@ -288,7 +288,7 @@ func (c *Client) ListComputerSkus(ctx context.Context) (*ComputerSkuListResponse
 }
 
 func (c *Client) GetComputerHosting(ctx context.Context, id uuid.UUID) (*ComputerHostingCapability, error) {
-	response, err := c.doComputerRead(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/hosting?launch_values=true", id))
+	response, err := c.doComputerRead(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/hosting?launch_values=true&ios_simulators=true", id))
 	body, err := readComputerBody(response, err)
 	if err != nil {
 		return nil, err

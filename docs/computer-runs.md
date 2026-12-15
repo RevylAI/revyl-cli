@@ -204,10 +204,10 @@ waiting on one still starting or running its session profile, stopping one that
 still holds a device slot, and `create` only when nothing else applies. With `--json`,
 a failure prints `error`, plus `error_code` when the refusal named one (for
 example `computer_limit` or `forbidden`). An unknown flag names the flag and
-exits non-zero; a bad flag value names the flag, never the value. `hosting` prints
-the app-session platforms the computer can host now and how many at once; it is
-empty until the computer is running. `sessions` lists the app sessions hosted
-inside the computer, newest first (`--limit 1..100`, default 25).
+exits non-zero; a bad flag value names the flag, never the value. `hosting` prints the app-session platforms the computer can host now, how many
+at once, and any advertised iOS simulator models; it is empty until the computer
+is running. `sessions` lists the app sessions hosted inside the computer, newest
+first (`--limit 1..100`, default 25).
 
 There is no active-computer setting, provider/image/TTL selector,
 interactive SSH/TTY or recursive sync in this family. An ordinary computer has

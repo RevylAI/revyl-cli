@@ -1004,6 +1004,26 @@
       "title": "ComputerFileWriteSummary",
       "type": "object"
     },
+    "ComputerHostedIOSSimulator": {
+      "properties": {
+        "device_model": {
+          "minLength": 1,
+          "title": "Device Model",
+          "type": "string"
+        },
+        "os_version": {
+          "minLength": 1,
+          "title": "Os Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device_model",
+        "os_version"
+      ],
+      "title": "ComputerHostedIOSSimulator",
+      "type": "object"
+    },
     "ComputerHostingCapability": {
       "properties": {
         "browsers": {
@@ -1016,6 +1036,16 @@
           "maxItems": 2,
           "minItems": 1,
           "title": "Browsers",
+          "type": "array"
+        },
+        "ios_simulators": {
+          "default": [],
+          "description": "iOS simulator device models and OS versions this computer can host in addition to its default simulator. Reported only when the request asks for it.",
+          "items": {
+            "$ref": "#/$defs/ComputerHostedIOSSimulator"
+          },
+          "maxItems": 64,
+          "title": "Ios Simulators",
           "type": "array"
         },
         "launch_values": {

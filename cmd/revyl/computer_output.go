@@ -433,8 +433,19 @@ func writeComputerHosting(writer io.Writer, hosting *api.ComputerHostingCapabili
 		}
 		platforms = append(platforms, name)
 	}
-	_, err := fmt.Fprintf(writer, "Platforms: %s\nMax app sessions: %d\n", strings.Join(platforms, ", "), hosting.MaxChildren)
-	return err
+	if _, err := fmt.Fprintf(writer, "Platforms: %s\nMax app sessions: %d\n", strings.Join(platforms, ", "), hosting.MaxChildren); err != nil {
+		return err
+	}
+	if hosting.IosSimulators != nil && len(*hosting.IosSimulators) > 0 {
+		simulators := make([]string, 0, len(*hosting.IosSimulators))
+		for _, simulator := range *hosting.IosSimulators {
+			simulators = append(simulators, fmt.Sprintf("%s (%s)", simulator.DeviceModel, simulator.OsVersion))
+		}
+		if _, err := fmt.Fprintf(writer, "iOS simulators: %s\n", strings.Join(simulators, ", ")); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func writeComputerSkus(writer io.Writer, list *api.ComputerSkuListResponse) error {

@@ -12304,9 +12304,18 @@ type ComputerFileWriteSummary struct {
 	Kind      string `json:"kind,omitempty"`
 }
 
+// ComputerHostedIOSSimulator defines model for ComputerHostedIOSSimulator.
+type ComputerHostedIOSSimulator struct {
+	DeviceModel string `json:"device_model"`
+	OsVersion   string `json:"os_version"`
+}
+
 // ComputerHostingCapability defines model for ComputerHostingCapability.
 type ComputerHostingCapability struct {
 	Browsers *[]CognisimSchemasSchemasWebSchemaWebBrowser `json:"browsers,omitempty"`
+
+	// IosSimulators iOS simulator device models and OS versions this computer can host in addition to its default simulator. Reported only when the request asks for it.
+	IosSimulators *[]ComputerHostedIOSSimulator `json:"ios_simulators,omitempty"`
 
 	// LaunchValues Whether the computer's host delivers launch variables, environment and arguments to the iOS apps it hosts. Reported only when the request asks for it.
 	LaunchValues *bool `json:"launch_values,omitempty"`
@@ -19300,6 +19309,7 @@ type GetComputerRunApiV1ComputerRunsComputerSessionIdGetParams struct {
 type GetComputerHostingApiV1ComputerRunsComputerSessionIdHostingGetParams struct {
 	LaunchValues   *bool `form:"launch_values,omitempty" json:"launch_values,omitempty"`
 	LocalInference *bool `form:"local_inference,omitempty" json:"local_inference,omitempty"`
+	IosSimulators  *bool `form:"ios_simulators,omitempty" json:"ios_simulators,omitempty"`
 }
 
 // SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPostParams defines parameters for SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPost.
