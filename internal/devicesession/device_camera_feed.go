@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,18 @@ import (
 
 // ErrCameraFeedUnsupported reports a device worker that predates camera feeds.
 var ErrCameraFeedUnsupported = errors.New("this session's device worker does not support camera feeds yet; once Revyl workers update, start a new iOS simulator session")
+
+// ErrCameraFeedNotEnabled reports an organization Revyl has not enabled camera feeds for.
+var ErrCameraFeedNotEnabled = errors.New("camera feed is not enabled for your organization; contact Revyl support to request access")
+
+func isCameraFeedNotEnabled(err error) bool {
+	var workerErr *WorkerHTTPError
+	if !errors.As(err, &workerErr) || workerErr.StatusCode != http.StatusForbidden {
+		return false
+	}
+	code, _ := proxyFailureSummary([]byte(workerErr.Body))
+	return code == "feature_not_enabled"
+}
 
 func requireCameraFeedSession(session *DeviceSession, action string) error {
 	if session == nil {
@@ -67,6 +80,9 @@ func (m *DeviceSessionManager) cameraFeedRequest(ctx context.Context, session *D
 	if err != nil {
 		if isWorkerRouteMissing(err) {
 			return nil, ErrCameraFeedUnsupported
+		}
+		if isCameraFeedNotEnabled(err) {
+			return nil, ErrCameraFeedNotEnabled
 		}
 		return nil, err
 	}
