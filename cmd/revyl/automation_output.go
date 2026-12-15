@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -14,12 +15,13 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
+	"github.com/tidwall/gjson"
 
 	"github.com/revyl/cli/internal/api"
 )
 
 // Human output in this file writes with fmt rather than the ui package, whose
-// output feeds failure analytics: names, descriptions, filters and event
+// output feeds failure analytics: names, descriptions, conditions and event
 // payloads are customer content, and an incoming webhook URL is a credential.
 
 func formatAutomationTime(value time.Time) string {
@@ -158,7 +160,7 @@ func printAutomationSummary(ctx context.Context, client *api.Client, w io.Writer
 	}
 	if automation.LastRun != nil {
 		run := automation.LastRun
-		fmt.Fprintf(table, "Last run\t%s, %s, started by %s trigger at %s\n", run.Id, run.RunStatus, run.TriggerType, formatAutomationTime(run.CreatedAt))
+		fmt.Fprintf(table, "Last run\t%s, %s, started by %s trigger at %s\n", run.Id, run.RunStatus, describeTriggerTypeAndEvent(run.Trigger.Type, run.Trigger.Event), formatAutomationTime(run.CreatedAt))
 	} else {
 		fmt.Fprintf(table, "Last run\tnone yet\n")
 	}
@@ -170,7 +172,7 @@ func printAutomationSummary(ctx context.Context, client *api.Client, w io.Writer
 	}
 	fmt.Fprintf(w, "\nTriggers (%d)\n", len(triggers))
 	for _, trigger := range triggers {
-		fmt.Fprintf(w, "  %s  %s\n", trigger.TriggerType, trigger.Id)
+		fmt.Fprintf(w, "  %s  %s\n", describeTriggerTypeAndEvent(trigger.Type, trigger.Event), trigger.Id)
 		for _, line := range describeAutomationTrigger(trigger) {
 			fmt.Fprintf(w, "      %s\n", line)
 		}
@@ -211,7 +213,7 @@ func automationTriggerTypesSummary(triggers *[]api.AutomationTriggerResponse) st
 	counts := map[string]int{}
 	var order []string
 	for _, trigger := range *triggers {
-		triggerType := string(trigger.TriggerType)
+		triggerType := describeTriggerTypeAndEvent(trigger.Type, trigger.Event)
 		if counts[triggerType] == 0 {
 			order = append(order, triggerType)
 		}
@@ -228,28 +230,49 @@ func automationTriggerTypesSummary(triggers *[]api.AutomationTriggerResponse) st
 	return strings.Join(parts, ", ")
 }
 
-// describeAutomationTrigger is a trigger's config and next fire time, one line each.
+func describeTriggerTypeAndEvent[Type ~string, Event ~string](triggerType Type, event *Event) string {
+	if event == nil {
+		return string(triggerType)
+	}
+	return fmt.Sprintf("%s (%s)", triggerType, *event)
+}
+
 func describeAutomationTrigger(trigger api.AutomationTriggerResponse) []string {
+	return append(describeAutomationTriggerConditions(trigger), describeAutomationTriggerSettings(trigger)...)
+}
+
+func describeAutomationTriggerConditions(trigger api.AutomationTriggerResponse) []string {
+	if trigger.Conditions == nil {
+		return nil
+	}
+	conditions := gjson.Parse(automationRawJSON(trigger.Conditions)).Map()
+	if len(conditions) == 0 {
+		return []string{"no conditions"}
+	}
 	var lines []string
-	switch trigger.TriggerType {
-	case api.AutomationTriggerResponseTriggerTypeSchedule:
-		config, err := trigger.TriggerConfig.AsScheduleTriggerConfig()
-		if err != nil {
-			lines = append(lines, "config: "+automationRawJSON(trigger.TriggerConfig))
-			break
+	for _, option := range automationConditionFlags {
+		if condition, present := conditions[option.condition]; present {
+			lines = append(lines, option.condition+": "+escapeControlCharacters(condition.Raw))
 		}
-		lines = append(lines, fmt.Sprintf("cron %q in %s", config.CronExpression, config.IanaTimezone))
-	case api.AutomationTriggerResponseTriggerTypeManual:
+	}
+	return lines
+}
+
+func describeAutomationTriggerSettings(trigger api.AutomationTriggerResponse) []string {
+	var lines []string
+	switch trigger.Type {
+	case api.AutomationTriggerResponseTypeSchedule:
+		lines = append(lines, fmt.Sprintf("cron %q in %s", stringValue(trigger.CronExpression), stringValue(trigger.IanaTimezone)))
+	case api.AutomationTriggerResponseTypeManual:
 		lines = append(lines, "starts a run with 'revyl automation run start', or Run in Revyl")
-	case api.AutomationTriggerResponseTriggerTypeIncomingWebhook:
+	case api.AutomationTriggerResponseTypeIncomingWebhook:
 		lines = append(lines, "receives POSTs at its incoming webhook URL, which was printed once when it was added or rotated")
-		config, err := trigger.TriggerConfig.AsIncomingWebhookTriggerConfig()
-		if err != nil {
-			lines = append(lines, "config: "+automationRawJSON(trigger.TriggerConfig))
-			break
-		}
-		lines = append(lines, describeIncomingWebhookFilters(config)...)
-		if grouping := config.EventGrouping; grouping != nil {
+		if trigger.EventGrouping != nil {
+			grouping, err := trigger.EventGrouping.AsIncomingWebhookEventGrouping()
+			if err != nil {
+				lines = append(lines, "event grouping: "+automationRawJSON(trigger.EventGrouping))
+				break
+			}
 			var groupBy []string
 			if grouping.GroupBy != nil {
 				for _, selector := range *grouping.GroupBy {
@@ -267,14 +290,13 @@ func describeAutomationTrigger(trigger api.AutomationTriggerResponse) []string {
 			}
 			lines = append(lines, describeAutomationEventGrouping(grouping.MaxEventCount, grouping.MaxWaitSeconds, grouping.QuietPeriodSeconds, groupBy))
 		}
-	case api.AutomationTriggerResponseTriggerTypeGithubPullRequestOpened, api.AutomationTriggerResponseTriggerTypeGithubPullRequestMerged:
-		config, err := trigger.TriggerConfig.AsGithubPullRequestTriggerConfig()
-		if err != nil {
-			lines = append(lines, "config: "+automationRawJSON(trigger.TriggerConfig))
-			break
-		}
-		lines = append(lines, describePullRequestFilters(config)...)
-		if grouping := config.EventGrouping; grouping != nil {
+	case api.AutomationTriggerResponseTypeGithub:
+		if trigger.EventGrouping != nil {
+			grouping, err := trigger.EventGrouping.AsGithubPullRequestEventGrouping()
+			if err != nil {
+				lines = append(lines, "event grouping: "+automationRawJSON(trigger.EventGrouping))
+				break
+			}
 			var groupBy []string
 			if grouping.GroupBy != nil {
 				for _, field := range *grouping.GroupBy {
@@ -284,33 +306,10 @@ func describeAutomationTrigger(trigger api.AutomationTriggerResponse) []string {
 			lines = append(lines, describeAutomationEventGrouping(grouping.MaxEventCount, grouping.MaxWaitSeconds, grouping.QuietPeriodSeconds, groupBy))
 		}
 	default:
-		lines = append(lines, "config: "+automationRawJSON(trigger.TriggerConfig))
+		lines = append(lines, "see --json for this trigger's settings")
 	}
 	if trigger.NextFireAt != nil {
 		lines = append(lines, "next fires "+formatAutomationTime(*trigger.NextFireAt))
-	}
-	return lines
-}
-
-func describeIncomingWebhookFilters(config api.IncomingWebhookTriggerConfig) []string {
-	if config.Filters == nil || len(*config.Filters) == 0 {
-		return []string{"no request body filters"}
-	}
-	lines := make([]string, 0, len(*config.Filters))
-	for _, filter := range *config.Filters {
-		filterValue, err := filter.ValueByDiscriminator()
-		if err != nil {
-			lines = append(lines, "filter: "+automationRawJSON(filter))
-			continue
-		}
-		switch filterValue := filterValue.(type) {
-		case api.RequestBodyContainsAnyOfFilter:
-			lines = append(lines, fmt.Sprintf("request body contains any of (case-insensitive): %q", filterValue.Phrases))
-		case api.RequestBodyContainsNoneOfFilter:
-			lines = append(lines, fmt.Sprintf("request body contains none of (case-insensitive): %q", filterValue.Phrases))
-		case api.RequestBodyMatchesPatternFilter:
-			lines = append(lines, fmt.Sprintf("request body matches pattern: %q", filterValue.Pattern))
-		}
 	}
 	return lines
 }
@@ -327,22 +326,6 @@ func describeAutomationEventGrouping(maxEventCount, maxWaitSeconds int, quietPer
 	return fmt.Sprintf("event grouping: max %d events, max wait %s, quiet period %s, group by %s", maxEventCount, time.Duration(maxWaitSeconds)*time.Second, quietPeriod, groupByDescription)
 }
 
-func describePullRequestFilters(config api.GithubPullRequestTriggerConfig) []string {
-	if config.Filters == nil || len(*config.Filters) == 0 {
-		return []string{"every pull request the GitHub connection delivers"}
-	}
-	lines := make([]string, 0, len(*config.Filters))
-	for _, item := range *config.Filters {
-		filterType, values, known := pullRequestFilterValues(item)
-		if !known {
-			lines = append(lines, "filter: "+automationRawJSON(item))
-			continue
-		}
-		lines = append(lines, fmt.Sprintf("%s: %s", pullRequestFilterLabel(filterType), strings.Join(values, ", ")))
-	}
-	return lines
-}
-
 func automationRawJSON(value any) string {
 	encoded, err := json.Marshal(value)
 	if err != nil {
@@ -351,14 +334,8 @@ func automationRawJSON(value any) string {
 	return string(encoded)
 }
 
-// describeJSONSchemaFields names a config's fields from its JSON Schema, and
-// the variants of any field that is a list of tagged values, such as a
-// trigger's filter types.
-func describeJSONSchemaFields(schema map[string]any) string {
+func describeJSONSchemaFields(schema map[string]any, exclude ...string) string {
 	properties, _ := schema["properties"].(map[string]any)
-	if len(properties) == 0 {
-		return "none"
-	}
 	required := map[string]bool{}
 	if names, ok := schema["required"].([]any); ok {
 		for _, name := range names {
@@ -369,7 +346,12 @@ func describeJSONSchemaFields(schema map[string]any) string {
 	}
 	names := make([]string, 0, len(properties))
 	for name := range properties {
-		names = append(names, name)
+		if !slices.Contains(exclude, name) {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return "none"
 	}
 	sort.Strings(names)
 	parts := make([]string, 0, len(names))
@@ -380,6 +362,11 @@ func describeJSONSchemaFields(schema map[string]any) string {
 		}
 		if variants := jsonSchemaListVariants(properties[name]); len(variants) > 0 {
 			part += ": " + strings.Join(variants, ", ")
+		}
+		if name == "conditions" {
+			conditions := resolveAutomationJSONSchema(schema, properties[name])
+			fields, _ := conditions["properties"].(map[string]any)
+			part += ": " + strings.Join(slices.Sorted(maps.Keys(fields)), ", ")
 		}
 		if name == "event_grouping" {
 			if grouping := describeJSONSchemaEventGrouping(schema, properties[name]); grouping != "" {
@@ -471,7 +458,7 @@ func printAutomationRunSummary(ctx context.Context, client *api.Client, w io.Wri
 	fmt.Fprintf(table, "Run\t%s\n", run.Id)
 	fmt.Fprintf(table, "Automation\t%s (%s)\n", run.AutomationName, run.AutomationId)
 	fmt.Fprintf(table, "Status\t%s\n", run.RunStatus)
-	trigger := string(run.TriggerType)
+	trigger := describeTriggerTypeAndEvent(run.Trigger.Type, run.Trigger.Event)
 	if run.AutomationTriggerId != nil {
 		trigger += " " + run.AutomationTriggerId.String()
 	} else {
@@ -486,8 +473,8 @@ func printAutomationRunSummary(ctx context.Context, client *api.Client, w io.Wri
 		}
 		fmt.Fprintf(table, "%s\t%s\n", label, formatAutomationTime(*run.EventCollectionClosesAt))
 	}
-	if string(run.RunStatus) == automationRunStatusFilteredOut && run.FilteredOutByFilterType != nil {
-		fmt.Fprintf(table, "Filtered out by\t%s\n", escapeControlCharacters(*run.FilteredOutByFilterType))
+	if string(run.RunStatus) == automationRunStatusFilteredOut && run.FilteredOutBy != nil {
+		fmt.Fprintf(table, "Filtered out by\t%s\n", escapeControlCharacters(string(*run.FilteredOutBy)))
 	}
 	if run.TriggerEvents != nil {
 		for _, event := range *run.TriggerEvents {
@@ -553,7 +540,7 @@ func describeAutomationTriggerEvent(event api.AutomationTriggerEventResponse, de
 		value, _ := payload[key].(string)
 		return value
 	}
-	switch event.TriggerType {
+	switch event.Trigger.Type {
 	case "schedule":
 		return "schedule slot " + text("scheduled_for")
 	case "manual":
@@ -575,10 +562,10 @@ func describeAutomationTriggerEvent(event api.AutomationTriggerEventResponse, de
 			body = body[:previewBytes] + "... (--json has the whole body)"
 		}
 		return fmt.Sprintf("webhook POST at %s, %s: %s", formatAutomationTime(event.CreatedAt), contentType, body)
-	case "github_pull_request_opened", "github_pull_request_merged":
+	case "github":
 		number, _ := payload["pull_request_number"].(float64)
 		return fmt.Sprintf("%s#%d %q by %s, %s into %s: %s", text("repository_full_name"), int(number), text("pull_request_title"), text("author_github_login"), text("head_branch_name"), text("base_branch_name"), text("pull_request_url"))
 	default:
-		return fmt.Sprintf("%s at %s: %s", event.TriggerType, formatAutomationTime(event.CreatedAt), automationRawJSON(event.EventPayload))
+		return fmt.Sprintf("%s at %s: %s", describeTriggerTypeAndEvent(event.Trigger.Type, event.Trigger.Event), formatAutomationTime(event.CreatedAt), automationRawJSON(event.EventPayload))
 	}
 }

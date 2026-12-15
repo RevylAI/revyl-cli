@@ -142,17 +142,20 @@ filtered out.`,
 		Short: "List runs, newest first, across every automation",
 		Long: `List runs, newest first, across every automation in your organization.
 
+Use --trigger-type to select a source and --trigger-event to narrow it.
 Every filter applies before the page is cut. When there are more runs, the
 command prints the cursor that reads the next page.`,
 		Example: `  revyl automation run list --automation nightly-smoke
   revyl automation run list --run-status failed --run-status cancelled --trigger-type schedule
+  revyl automation run list --trigger-type github --trigger-event pull_request_merged
   revyl automation run list --produced-test-execution-id <test-execution-id> --json`,
 		Args: cobra.NoArgs,
 		RunE: runAutomationRunList,
 	}
 	list.Flags().String("automation", "", "Only this automation's runs: its name or ID")
 	list.Flags().StringArray("run-status", nil, "Only runs in this status: collecting_events, queued, running, completed, failed, cancelled or filtered_out; repeat for any of several")
-	list.Flags().StringArray("trigger-type", nil, "Only runs that a trigger of this type started, e.g. manual; repeat for any of several")
+	list.Flags().StringArray("trigger-type", nil, "Only runs that a trigger of this type started, e.g. github; repeat for any of several")
+	list.Flags().StringArray("trigger-event", nil, "Narrow runs by trigger event, e.g. pull_request_merged; repeat for any of several")
 	list.Flags().String("automation-trigger-id", "", "Only runs this one trigger started")
 	list.Flags().String("produced-test-execution-id", "", "The run that started this test execution (the task ID 'revyl test report' takes)")
 	list.Flags().String("produced-agent-run-id", "", "The automation run that started this agent run")
@@ -233,7 +236,7 @@ func runAutomationRunStart(cmd *cobra.Command, args []string) error {
 	}
 	signalCtx, stopSignals := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
-	started, err := client.StartAutomationRun(signalCtx, automation.Id.String(), idempotencyKey)
+	started, err := client.StartAutomationRun(signalCtx, automation.Value.Id.String(), idempotencyKey)
 	if err != nil {
 		if !automationStartMayHaveRun(err) {
 			return automationRequestError(cmd, automationRunAnalyticsDomain, "start run", err)
@@ -242,7 +245,7 @@ func runAutomationRunStart(cmd *cobra.Command, args []string) error {
 		if idempotencyKey != "" {
 			retry = "retrying with the same --idempotency-key is safe"
 		}
-		err = fmt.Errorf("%w; the run may have started anyway: check with 'revyl automation run list --automation %s' (%s)", err, automation.Id, retry)
+		err = fmt.Errorf("%w; the run may have started anyway: check with 'revyl automation run list --automation %s' (%s)", err, automation.Value.Id, retry)
 		if signalCtx.Err() != nil {
 			completion := analytics.CommandCompletion{ExitCode: automationRunExitInterrupted, Domain: automationRunAnalyticsDomain, DomainStatus: string(automationRunWaitInterrupted)}
 			return &commandExitError{code: automationRunExitInterrupted, err: analytics.CompletedWithExitCode(fmt.Errorf("start run: %w", err), completion)}
@@ -250,13 +253,13 @@ func runAutomationRunStart(cmd *cobra.Command, args []string) error {
 		return automationRequestError(cmd, automationRunAnalyticsDomain, "start run", err)
 	}
 
-	runID := started.Id.String()
-	recordAutomationOutcome(cmd, automationRunAnalyticsDomain, string(started.Outcome), runID)
+	runID := started.Value.Id.String()
+	recordAutomationOutcome(cmd, automationRunAnalyticsDomain, string(started.Value.Outcome), runID)
 	progress := automationProgress(cmd)
-	if started.Outcome == api.AutomationManualRunResponseOutcomeDuplicate {
-		fmt.Fprintf(progress, "This --idempotency-key already started run %s of %s, so no second run started.\n", runID, automation.Name)
+	if started.Value.Outcome == api.AutomationManualRunResponseOutcomeDuplicate {
+		fmt.Fprintf(progress, "This --idempotency-key already started run %s of %s, so no second run started.\n", runID, automation.Value.Name)
 	} else {
-		fmt.Fprintf(progress, "Started run %s of %s.\n", runID, automation.Name)
+		fmt.Fprintf(progress, "Started run %s of %s.\n", runID, automation.Value.Name)
 	}
 	if noWait {
 		if automationJSONOutput(cmd) {
@@ -314,7 +317,7 @@ func runAutomationRunWait(cmd *cobra.Command, args []string) error {
 // they all end, the limit passes, or a signal arrives. Every read counts against
 // the limit, except that --wait-timeout 0s reads each run once. A read that may
 // recover (no answer, 5xx, 429) is retried for up to two minutes per run.
-func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.Client, runIDs []string, timeout time.Duration, limited bool) ([]*api.AutomationRunDetailResponse, automationRunWaitEnd, error) {
+func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.Client, runIDs []string, timeout time.Duration, limited bool) ([]*api.AutomationResult[api.AutomationRunDetailResponse], automationRunWaitEnd, error) {
 	signalCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
 	waitCtx := signalCtx
@@ -330,8 +333,8 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 	}
 	progress := automationProgress(cmd)
 
-	runs := make([]*api.AutomationRunDetailResponse, len(runIDs))
-	stopped := func() ([]*api.AutomationRunDetailResponse, automationRunWaitEnd, error) {
+	runs := make([]*api.AutomationResult[api.AutomationRunDetailResponse], len(runIDs))
+	stopped := func() ([]*api.AutomationResult[api.AutomationRunDetailResponse], automationRunWaitEnd, error) {
 		end, code, reason := automationRunWaitTimedOut, automationRunExitTimeout, "--wait-timeout elapsed"
 		if signalCtx.Err() != nil {
 			end, code, reason = automationRunWaitInterrupted, automationRunExitInterrupted, "interrupted"
@@ -352,7 +355,7 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 		for index, runID := range runIDs {
 			previous := runs[index]
 			if previous != nil {
-				if status := string(previous.RunStatus); status != automationRunStatusCollectingEvents && status != automationRunStatusQueued && status != automationRunStatusRunning {
+				if status := string(previous.Value.RunStatus); status != automationRunStatusCollectingEvents && status != automationRunStatusQueued && status != automationRunStatusRunning {
 					continue
 				}
 			}
@@ -380,8 +383,8 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 				continue
 			}
 			delete(readsFailingSince, runID)
-			if previous == nil || next.RunStatus != previous.RunStatus {
-				fmt.Fprintf(progress, "Run %s of %s is %s.\n", next.Id, next.AutomationName, next.RunStatus)
+			if previous == nil || next.Value.RunStatus != previous.Value.RunStatus {
+				fmt.Fprintf(progress, "Run %s of %s is %s.\n", next.Value.Id, next.Value.AutomationName, next.Value.RunStatus)
 			}
 			runs[index] = next
 		}
@@ -392,12 +395,12 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 				pending = true
 				continue
 			}
-			switch string(run.RunStatus) {
+			switch string(run.Value.RunStatus) {
 			case automationRunStatusCompleted, automationRunStatusFailed, automationRunStatusCancelled, automationRunStatusFilteredOut:
 			case automationRunStatusCollectingEvents, automationRunStatusQueued, automationRunStatusRunning:
 				pending = true
 			default:
-				return nil, "", fmt.Errorf("run %s has status %q, which this CLI doesn't know: run 'revyl upgrade'", run.Id, run.RunStatus)
+				return nil, "", fmt.Errorf("run %s has status %q, which this CLI doesn't know: run 'revyl upgrade'", run.Value.Id, run.Value.RunStatus)
 			}
 		}
 		if !pending {
@@ -417,7 +420,7 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 
 // finishAutomationRunWait prints the runs and turns how the wait ended into
 // the command's exit status. entityID is the run this command started, if any.
-func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api.AutomationRunDetailResponse, end automationRunWaitEnd, entityID string) error {
+func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api.AutomationResult[api.AutomationRunDetailResponse], end automationRunWaitEnd, entityID string) error {
 	if automationJSONOutput(cmd) {
 		var output any = runs
 		if entityID != "" {
@@ -432,22 +435,22 @@ func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api
 			if index > 0 {
 				fmt.Fprintln(cmd.OutOrStdout())
 			}
-			printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
+			printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), &run.Value, devMode)
 		}
 	}
 
 	var runIDs, pendingIDs, failedIDs, cancelledIDs, filteredOutIDs []string
 	for _, run := range runs {
-		runIDs = append(runIDs, run.Id.String())
-		switch string(run.RunStatus) {
+		runIDs = append(runIDs, run.Value.Id.String())
+		switch string(run.Value.RunStatus) {
 		case automationRunStatusFailed:
-			failedIDs = append(failedIDs, run.Id.String())
+			failedIDs = append(failedIDs, run.Value.Id.String())
 		case automationRunStatusCancelled:
-			cancelledIDs = append(cancelledIDs, run.Id.String())
+			cancelledIDs = append(cancelledIDs, run.Value.Id.String())
 		case automationRunStatusFilteredOut:
-			filteredOutIDs = append(filteredOutIDs, run.Id.String())
+			filteredOutIDs = append(filteredOutIDs, run.Value.Id.String())
 		case automationRunStatusCollectingEvents, automationRunStatusQueued, automationRunStatusRunning:
-			pendingIDs = append(pendingIDs, run.Id.String())
+			pendingIDs = append(pendingIDs, run.Value.Id.String())
 		}
 	}
 	completion := analytics.CommandCompletion{Domain: automationRunAnalyticsDomain}
@@ -518,7 +521,7 @@ func runAutomationRunGet(cmd *cobra.Command, args []string) error {
 		return writeAutomationJSON(cmd, run)
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
-	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
+	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), &run.Value, devMode)
 	return nil
 }
 
@@ -533,10 +536,7 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 	for _, runStatus := range runStatuses {
 		query.Add("run_status", strings.TrimSpace(runStatus))
 	}
-	triggerTypes, _ := flags.GetStringArray("trigger-type")
-	for _, triggerType := range triggerTypes {
-		query.Add("trigger_type", strings.TrimSpace(triggerType))
-	}
+	addAutomationTriggerFilters(cmd, query)
 	if flags.Changed("automation-trigger-id") {
 		triggerID, err := parseAutomationRecordID("trigger", automationStringFlag(cmd, "automation-trigger-id"))
 		if err != nil {
@@ -573,7 +573,7 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 		if err != nil {
 			return err
 		}
-		query.Set("automation_id", automation.Id.String())
+		query.Set("automation_id", automation.Value.Id.String())
 	}
 	page, err := client.ListAutomationRuns(cmd.Context(), query)
 	if err != nil {
@@ -584,8 +584,8 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 	}
 
 	var items []api.AutomationRunListItemResponse
-	if page.Items != nil {
-		items = *page.Items
+	if page.Value.Items != nil {
+		items = *page.Value.Items
 	}
 	if len(items) == 0 {
 		fmt.Fprintln(cmd.OutOrStdout(), "No runs match.")
@@ -600,10 +600,10 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 		if run.ProducedAgentRunId != nil {
 			produced = "agent run " + run.ProducedAgentRunId.String()
 		}
-		rows = append(rows, []string{run.Id.String(), run.AutomationName, string(run.RunStatus), string(run.TriggerType), strconv.Itoa(run.TriggerEventCount), formatAutomationTime(run.CreatedAt), produced})
+		rows = append(rows, []string{run.Id.String(), run.AutomationName, string(run.RunStatus), describeTriggerTypeAndEvent(run.Trigger.Type, run.Trigger.Event), stringValue(run.FilteredOutBy), strconv.Itoa(run.TriggerEventCount), formatAutomationTime(run.CreatedAt), produced})
 	}
-	printAutomationTable(cmd.OutOrStdout(), []string{"RUN", "AUTOMATION", "STATUS", "TRIGGER", "EVENTS", "CREATED", "PRODUCED"}, rows)
-	if nextCursor := stringValue(page.NextCursor); nextCursor != "" {
+	printAutomationTable(cmd.OutOrStdout(), []string{"RUN", "AUTOMATION", "STATUS", "TRIGGER", "FILTERED OUT BY", "EVENTS", "CREATED", "PRODUCED"}, rows)
+	if nextCursor := stringValue(page.Value.NextCursor); nextCursor != "" {
 		fmt.Fprintf(automationProgress(cmd), "\nMore runs: add --cursor '%s'\n", nextCursor)
 	}
 	return nil
@@ -639,8 +639,8 @@ func runAutomationRunCancel(cmd *cobra.Command, args []string) error {
 		return writeAutomationJSON(cmd, run)
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
-	fmt.Fprintf(cmd.OutOrStdout(), "Cancelled run %s, along with anything it started that was still running.\n\n", run.Id)
-	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
+	fmt.Fprintf(cmd.OutOrStdout(), "Cancelled run %s, along with anything it started that was still running.\n\n", run.Value.Id)
+	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), &run.Value, devMode)
 	return nil
 }
 
@@ -660,12 +660,12 @@ func runAutomationRunCloseEventCollection(cmd *cobra.Command, args []string) err
 	if err != nil {
 		return analytics.WithSafeDiagnostic(fmt.Errorf("close event collection: %w", err), "close event collection failed")
 	}
-	recordAutomationOutcome(cmd, automationRunAnalyticsDomain, string(run.RunStatus), "")
+	recordAutomationOutcome(cmd, automationRunAnalyticsDomain, string(run.Value.RunStatus), "")
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, run)
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Closed event collection for run %s and queued its events.\n\n", run.Id)
+	fmt.Fprintf(cmd.OutOrStdout(), "Closed event collection for run %s and queued its events.\n\n", run.Value.Id)
 	devMode, _ := cmd.Flags().GetBool("dev")
-	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), run, devMode)
+	printAutomationRunSummary(cmd.Context(), client, cmd.OutOrStdout(), &run.Value, devMode)
 	return nil
 }

@@ -11,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 	"gopkg.in/yaml.v3"
 
 	"github.com/revyl/cli/internal/api"
@@ -44,6 +46,9 @@ tags: [smoke, nightly], or objects with a name, as 'get --json' prints. A new
 name creates the tag in your organization; tags: [] removes every tag from
 the automation. Without tags, an existing automation keeps its tags.
 
+A trigger has a type and, where applicable, an event and conditions. If a
+trigger has both current and legacy fields, its type and current fields win.
+
 Its triggers end up matching the file: one with an id is changed in place, one
 identical to an existing trigger is left alone, any other is added, and an
 existing trigger the file leaves out is removed. The manual trigger always
@@ -57,10 +62,13 @@ stays. Each incoming webhook trigger the file added gets its URL printed, once.`
   action_config:
     test_id: <test-id>
   triggers:
-    - trigger_type: schedule
-      trigger_config:
-        cron_expression: "0 9 * * 1-5"
-        iana_timezone: America/Los_Angeles
+    - type: schedule
+      cron_expression: "0 9 * * 1-5"
+      iana_timezone: America/Los_Angeles
+    - type: github
+      event: pull_request_merged
+      conditions:
+        branches: [main]
   EOF`,
 		Args: cobra.ExactArgs(1),
 		RunE: runAutomationApply,
@@ -109,13 +117,14 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 	var existing *api.AutomationResponse
 	matchedByID := false
 	if fileID != "" {
-		existing, err = client.GetAutomation(cmd.Context(), fileID)
+		found, err := client.GetAutomation(cmd.Context(), fileID)
 		switch {
 		case isAutomationResourceNotFound(err):
 			existing = nil
 		case err != nil:
 			return automationRequestError(cmd, automationAnalyticsDomain, "read automation", err)
 		default:
+			existing = &found.Value
 			matchedByID = true
 		}
 	}
@@ -124,8 +133,8 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return automationRequestError(cmd, automationAnalyticsDomain, "find automation", err)
 		}
-		if page.Items != nil && len(*page.Items) > 0 && strings.EqualFold((*page.Items)[0].Name, name) {
-			existing = &(*page.Items)[0]
+		if page.Value.Items != nil && len(*page.Value.Items) > 0 && strings.EqualFold((*page.Value.Items)[0].Name, name) {
+			existing = &(*page.Value.Items)[0]
 		}
 	}
 	if !matchedByID {
@@ -135,10 +144,11 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 	}
 
 	var (
-		automation  api.AutomationResponse
-		webhookURLs []api.AutomationIncomingWebhookUrl
-		verb        string
-		tagErr      error
+		automation     api.AutomationResponse
+		automationJSON json.RawMessage
+		webhookURLs    []api.AutomationIncomingWebhookUrl
+		verb           string
+		tagErr         error
 	)
 	if existing == nil {
 		var request api.AutomationCreateRequest
@@ -152,9 +162,10 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return automationRequestError(cmd, automationAnalyticsDomain, "create automation", err)
 		}
-		automation, verb = created.Automation, "Created"
-		if created.IncomingWebhookUrls != nil {
-			webhookURLs = *created.IncomingWebhookUrls
+		automation, verb = created.Value.Automation, "Created"
+		automationJSON = json.RawMessage(gjson.GetBytes(created.JSON, "automation").Raw)
+		if created.Value.IncomingWebhookUrls != nil {
+			webhookURLs = *created.Value.IncomingWebhookUrls
 		}
 		recordAutomationOutcome(cmd, automationAnalyticsDomain, "created", automation.Id.String())
 	} else {
@@ -175,16 +186,17 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return automationRequestError(cmd, automationAnalyticsDomain, "update automation", err)
 		}
-		automation, verb = updated.Automation, "Updated"
-		if updated.IncomingWebhookUrls != nil {
-			webhookURLs = *updated.IncomingWebhookUrls
+		automation, verb = updated.Value.Automation, "Updated"
+		automationJSON = json.RawMessage(gjson.GetBytes(updated.JSON, "automation").Raw)
+		if updated.Value.IncomingWebhookUrls != nil {
+			webhookURLs = *updated.Value.IncomingWebhookUrls
 		}
 		if tagNames != nil {
 			tagged, err := client.ReplaceAutomationTags(cmd.Context(), automation.Id.String(), api.AutomationTagsReplaceRequest{TagNames: tagNames})
 			if err != nil {
 				tagErr = automationRequestError(cmd, automationAnalyticsDomain, "update automation tags", err)
 			} else {
-				automation = *tagged
+				automation, automationJSON = tagged.Value, tagged.JSON
 			}
 		}
 		if tagErr == nil {
@@ -193,7 +205,7 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 	}
 
 	if automationJSONOutput(cmd) {
-		output, err := automationWithIncomingWebhookURLs(automation, webhookURLs)
+		output, err := automationWithIncomingWebhookURLs(automationJSON, webhookURLs)
 		if err != nil {
 			return err
 		}
@@ -269,15 +281,16 @@ func automationDocumentTriggers(document map[string]any) ([]map[string]any, erro
 	for index, item := range items {
 		trigger, ok := item.(map[string]any)
 		if !ok {
-			return nil, usageErrorf("trigger %d in the file must be a mapping with trigger_type and trigger_config", index+1)
+			return nil, usageErrorf("trigger %d in the file must be a mapping with a type", index+1)
 		}
 		for _, field := range automationTriggerServerSetFields {
 			delete(trigger, field)
 		}
-		if trigger["trigger_type"] != nil && trigger["trigger_config"] != nil {
-			for _, field := range []string{"type", "event", "conditions", "cron_expression", "iana_timezone", "event_grouping"} {
-				delete(trigger, field)
-			}
+		if trigger["type"] == "" {
+			delete(trigger, "type")
+		} else if _, hasType := trigger["type"]; hasType {
+			delete(trigger, "trigger_type")
+			delete(trigger, "trigger_config")
 		}
 		triggers = append(triggers, trigger)
 	}
@@ -322,26 +335,21 @@ func decodeAutomationDocument(document map[string]any, request any) error {
 
 // automationWithIncomingWebhookURLs is the automation object with each added
 // incoming webhook trigger carrying the URL Revyl shows only this once.
-func automationWithIncomingWebhookURLs(automation api.AutomationResponse, webhookURLs []api.AutomationIncomingWebhookUrl) (any, error) {
+func automationWithIncomingWebhookURLs(automation json.RawMessage, webhookURLs []api.AutomationIncomingWebhookUrl) (json.RawMessage, error) {
 	if len(webhookURLs) == 0 {
 		return automation, nil
 	}
-	encoded, err := json.Marshal(automation)
-	if err != nil {
-		return nil, fmt.Errorf("encode automation: %w", err)
-	}
-	var output map[string]any
-	if err := json.Unmarshal(encoded, &output); err != nil {
-		return nil, fmt.Errorf("encode automation: %w", err)
-	}
-	triggers, _ := output["triggers"].([]any)
-	for _, item := range triggers {
-		trigger, _ := item.(map[string]any)
+	for index, trigger := range gjson.GetBytes(automation, "triggers").Array() {
 		for _, webhook := range webhookURLs {
-			if trigger != nil && trigger["id"] == webhook.TriggerId.String() {
-				trigger["incoming_webhook_url"] = webhook.Url
+			if trigger.Get("id").Str == webhook.TriggerId.String() {
+				path := fmt.Sprintf("triggers.%d.incoming_webhook_url", index)
+				updated, err := sjson.SetBytes(automation, path, webhook.Url)
+				if err != nil {
+					return nil, fmt.Errorf("encode automation: %w", err)
+				}
+				automation = updated
 			}
 		}
 	}
-	return output, nil
+	return automation, nil
 }

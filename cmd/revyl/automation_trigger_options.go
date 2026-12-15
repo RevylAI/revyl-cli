@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -8,14 +10,28 @@ import (
 	"unicode/utf8"
 
 	"github.com/spf13/cobra"
+	"github.com/tidwall/gjson"
 
 	"github.com/revyl/cli/internal/api"
 )
 
-var requestBodyFilterFlags = []automationTriggerFilterFlag{
-	{flag: "request-body-contains", filterType: "request_body_contains_any_of", usage: "Webhook: run only when the body contains one of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
-	{flag: "request-body-excludes", filterType: "request_body_contains_none_of", usage: "Webhook: filter out a request whose body contains any of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
-	{flag: "request-body-matches", filterType: "request_body_matches_pattern", usage: "Webhook: run only when the body matches this RE2 pattern, case-sensitive unless it opens with (?i); 1 to 1,000 characters"},
+type automationConditionFlag struct {
+	flag             string
+	condition        string
+	triggerTypes     []api.AutomationTriggerResponseType
+	legacyFlag       string
+	legacyFilterType string
+	usage            string
+}
+
+var automationConditionFlags = []automationConditionFlag{
+	{flag: "repository", condition: "repositories", triggerTypes: []api.AutomationTriggerResponseType{"github"}, legacyFlag: "pull-request-repository", legacyFilterType: "pull_request_repository_is_any_of", usage: "GitHub: only pull requests in this repository, as owner/name; repeat for several"},
+	{flag: "branch", condition: "branches", triggerTypes: []api.AutomationTriggerResponseType{"github"}, legacyFlag: "pull-request-base-branch", legacyFilterType: "pull_request_base_branch_is_any_of", usage: "GitHub: only pull requests into this base branch; repeat for several"},
+	{flag: "author", condition: "authors", triggerTypes: []api.AutomationTriggerResponseType{"github"}, legacyFlag: "pull-request-author", legacyFilterType: "pull_request_author_is_any_of", usage: "GitHub: only pull requests opened by this GitHub login; repeat for several"},
+	{flag: "label", condition: "labels", triggerTypes: []api.AutomationTriggerResponseType{"github"}, legacyFlag: "pull-request-label", legacyFilterType: "pull_request_has_any_label", usage: "GitHub: only pull requests carrying this label; repeat for several"},
+	{flag: "contains", condition: "contains", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, legacyFlag: "request-body-contains", legacyFilterType: "request_body_contains_any_of", usage: "Webhook: run only when the raw body contains one of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
+	{flag: "excludes", condition: "excludes", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, legacyFlag: "request-body-excludes", legacyFilterType: "request_body_contains_none_of", usage: "Webhook: skip a request whose raw body contains any of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
+	{flag: "regex", condition: "regex", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, legacyFlag: "request-body-matches", legacyFilterType: "request_body_matches_pattern", usage: "Webhook: run only when the raw body matches this RE2 pattern, case-sensitive unless it opens with (?i); 1 to 1,000 characters"},
 }
 
 var eventGroupingFlagNames = []string{"group-events-max-count", "group-events-max-wait", "group-events-quiet-period", "group-events-by"}
@@ -24,12 +40,24 @@ var webhookGroupByPointerPattern = regexp.MustCompile(`^(/([^~/]|~[01])*)+$`)
 var webhookGroupByHeaderPattern = regexp.MustCompile("^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$")
 
 func addAutomationTriggerOptionFlags(cmd *cobra.Command, update bool) {
-	for _, filter := range requestBodyFilterFlags {
-		if filter.flag == "request-body-matches" {
-			cmd.Flags().String(filter.flag, "", filter.usage)
+	flags := cmd.Flags()
+	var conditionNames []string
+	for _, option := range automationConditionFlags {
+		conditionNames = append(conditionNames, option.condition)
+		if option.condition == "regex" {
+			flags.String(option.flag, "", option.usage)
 		} else {
-			cmd.Flags().StringArray(filter.flag, nil, filter.usage)
+			flags.StringArray(option.flag, nil, option.usage)
 		}
+		if option.legacyFlag != "" {
+			flags.Var(flags.Lookup(option.flag).Value, option.legacyFlag, option.usage)
+			_ = flags.MarkHidden(option.legacyFlag)
+		}
+	}
+	if update {
+		flags.StringArray("remove-condition", nil, "Drop one condition: "+strings.Join(conditionNames, ", ")+"; repeat for several")
+		flags.StringArray("remove-filter", nil, "Drop a filter by its legacy name")
+		_ = flags.MarkHidden("remove-filter")
 	}
 	cmd.Flags().Int("group-events-max-count", 0, "Turn grouping on and close a batch at this many events, 2 to 100")
 	cmd.Flags().String("group-events-max-wait", "", "Close a batch this long after its first event, 10s to 1h; required when turning grouping on")
@@ -44,84 +72,89 @@ func addAutomationTriggerOptionFlags(cmd *cobra.Command, update bool) {
 	cmd.Flags().StringArray("group-events-by", nil, groupUsage)
 }
 
-func changedRequestBodyFilters(cmd *cobra.Command) (map[string]api.IncomingWebhookTriggerConfig_Filters_Item, error) {
-	filters := map[string]api.IncomingWebhookTriggerConfig_Filters_Item{}
-	for _, filter := range requestBodyFilterFlags {
-		if !cmd.Flags().Changed(filter.flag) {
+func changedAutomationConditions(cmd *cobra.Command, triggerType api.AutomationTriggerResponseType, currentJSON json.RawMessage) (map[string]api.JsonValue, error) {
+	flags := cmd.Flags()
+	removed, _ := flags.GetStringArray("remove-condition")
+	legacyRemoved, _ := flags.GetStringArray("remove-filter")
+	for _, filterType := range legacyRemoved {
+		filterType = strings.TrimSpace(filterType)
+		index := slices.IndexFunc(automationConditionFlags, func(option automationConditionFlag) bool {
+			return option.legacyFilterType == filterType && filterType != ""
+		})
+		if index < 0 {
+			return nil, usageErrorf("unknown filter: use --remove-condition with a name from 'revyl automation trigger-types'")
+		}
+		removed = append(removed, automationConditionFlags[index].condition)
+	}
+	conditions := make(map[string]api.JsonValue)
+	for name, condition := range gjson.GetBytes(currentJSON, "conditions").Map() {
+		conditions[name] = json.RawMessage(condition.Raw)
+	}
+	for index, name := range removed {
+		name = strings.TrimSpace(name)
+		removed[index] = name
+		if !slices.ContainsFunc(automationConditionFlags, func(option automationConditionFlag) bool {
+			return option.condition == name && slices.Contains(option.triggerTypes, triggerType)
+		}) {
+			return nil, usageErrorf("--remove-condition needs a condition for this trigger; see 'revyl automation trigger-types'")
+		}
+		delete(conditions, name)
+	}
+	changed := len(removed) != 0
+	for _, option := range automationConditionFlags {
+		if !flags.Changed(option.flag) && !flags.Changed(option.legacyFlag) {
 			continue
 		}
-		var item api.IncomingWebhookTriggerConfig_Filters_Item
-		var err error
-		if filter.flag == "request-body-matches" {
-			pattern := automationStringFlag(cmd, filter.flag)
-			if utf8.RuneCountInString(pattern) < 1 || utf8.RuneCountInString(pattern) > 1000 || strings.ContainsRune(pattern, '\x00') {
-				return nil, usageErrorf("--request-body-matches needs a pattern of 1 to 1,000 characters without NUL")
-			}
-			err = item.FromRequestBodyMatchesPatternFilter(api.RequestBodyMatchesPatternFilter{Pattern: pattern})
-		} else {
-			phrases, _ := cmd.Flags().GetStringArray(filter.flag)
-			if len(phrases) < 1 || len(phrases) > 20 {
-				return nil, usageErrorf("--%s takes 1 to 20 phrases", filter.flag)
-			}
-			for _, phrase := range phrases {
-				if strings.TrimSpace(phrase) == "" || utf8.RuneCountInString(phrase) > 200 || strings.ContainsRune(phrase, '\x00') {
-					return nil, usageErrorf("--%s needs nonblank phrases of 1 to 200 characters without NUL", filter.flag)
-				}
-			}
-			if filter.flag == "request-body-contains" {
-				err = item.FromRequestBodyContainsAnyOfFilter(api.RequestBodyContainsAnyOfFilter{Phrases: phrases})
-			} else {
-				err = item.FromRequestBodyContainsNoneOfFilter(api.RequestBodyContainsNoneOfFilter{Phrases: phrases})
-			}
+		if !slices.Contains(option.triggerTypes, triggerType) {
+			return nil, usageErrorf("--%s doesn't apply to this trigger; see 'revyl automation trigger-types' for its conditions", option.flag)
 		}
+		if slices.Contains(removed, option.condition) {
+			return nil, usageErrorf("can't set --%s and remove %s at the same time", option.flag, option.condition)
+		}
+		value, err := option.readCondition(cmd, triggerType)
 		if err != nil {
 			return nil, err
 		}
-		filters[filter.filterType] = item
+		conditions[option.condition] = value
+		changed = true
 	}
-	return filters, nil
+	if !changed {
+		return nil, nil
+	}
+	return conditions, nil
 }
 
-func mergeRequestBodyFilters(current api.IncomingWebhookTriggerConfig, replaced map[string]api.IncomingWebhookTriggerConfig_Filters_Item, removed []string) (api.IncomingWebhookTriggerConfig, error) {
-	if len(replaced) == 0 && len(removed) == 0 {
-		return current, nil
-	}
-	var existing []api.IncomingWebhookTriggerConfig_Filters_Item
-	if current.Filters != nil {
-		existing = *current.Filters
-	}
-	for _, filterType := range removed {
-		if _, alsoReplaced := replaced[filterType]; alsoReplaced {
-			return current, usageErrorf("--remove-filter drops a filter its own flag sets: pass one or the other")
+func (option automationConditionFlag) readCondition(cmd *cobra.Command, triggerType api.AutomationTriggerResponseType) (api.JsonValue, error) {
+	if option.condition == "regex" {
+		pattern := automationStringFlag(cmd, option.flag)
+		if pattern == "" || utf8.RuneCountInString(pattern) > 1000 || strings.ContainsRune(pattern, '\x00') {
+			return nil, usageErrorf("--regex needs a pattern of 1 to 1,000 characters without NUL")
 		}
-		onTrigger := slices.ContainsFunc(existing, func(item api.IncomingWebhookTriggerConfig_Filters_Item) bool {
-			itemType, _ := item.Discriminator()
-			return itemType == filterType
-		})
-		if !onTrigger && !slices.ContainsFunc(requestBodyFilterFlags, func(filter automationTriggerFilterFlag) bool { return filter.filterType == filterType }) {
-			return current, usageErrorf("--remove-filter needs a webhook filter type: request_body_contains_any_of, request_body_contains_none_of or request_body_matches_pattern")
-		}
+		return pattern, nil
 	}
-	merged := make([]api.IncomingWebhookTriggerConfig_Filters_Item, 0, len(existing)+len(replaced))
-	placed := map[string]bool{}
-	for _, item := range existing {
-		filterType, _ := item.Discriminator()
-		if slices.Contains(removed, filterType) {
-			continue
+	values, _ := cmd.Flags().GetStringArray(option.flag)
+	if triggerType == api.AutomationTriggerResponseTypeIncomingWebhook {
+		if len(values) < 1 || len(values) > 20 {
+			return nil, usageErrorf("--%s takes 1 to 20 phrases", option.flag)
 		}
-		if replacement, ok := replaced[filterType]; ok {
-			item = replacement
-			placed[filterType] = true
+		for _, phrase := range values {
+			if strings.TrimSpace(phrase) == "" || utf8.RuneCountInString(phrase) > 200 || strings.ContainsRune(phrase, '\x00') {
+				return nil, usageErrorf("--%s needs nonblank phrases of 1 to 200 characters without NUL", option.flag)
+			}
 		}
-		merged = append(merged, item)
+		return values, nil
 	}
-	for _, filter := range requestBodyFilterFlags {
-		if item, ok := replaced[filter.filterType]; ok && !placed[filter.filterType] {
-			merged = append(merged, item)
+	unique := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			return nil, usageErrorf("--%s takes a nonblank value", option.flag)
+		}
+		if !slices.Contains(unique, value) {
+			unique = append(unique, value)
 		}
 	}
-	current.Filters = &merged
-	return current, nil
+	return unique, nil
 }
 
 func eventGroupingFlagsChanged(cmd *cobra.Command) bool {
@@ -212,15 +245,14 @@ func applyEventGroupingLimits(cmd *cobra.Command, maxEventCount, maxWaitSeconds 
 	return nil
 }
 
-func applyGithubEventGrouping(cmd *cobra.Command, current *api.GithubPullRequestEventGrouping) (*api.GithubPullRequestEventGrouping, error) {
-	if disabled, _ := cmd.Flags().GetBool("no-group-events"); disabled {
-		return nil, nil
-	}
-	if !eventGroupingFlagsChanged(cmd) {
-		return current, nil
-	}
-	if current == nil {
-		current = &api.GithubPullRequestEventGrouping{}
+func applyGithubEventGrouping(cmd *cobra.Command, grouping *api.AutomationTriggerResponse_EventGrouping) (*api.AutomationTriggerConfigUpdateRequest_EventGrouping, error) {
+	var current api.GithubPullRequestEventGrouping
+	if grouping != nil {
+		var err error
+		current, err = grouping.AsGithubPullRequestEventGrouping()
+		if err != nil {
+			return nil, fmt.Errorf("read event grouping: %w", err)
+		}
 	}
 	if err := applyEventGroupingLimits(cmd, &current.MaxEventCount, &current.MaxWaitSeconds, &current.QuietPeriodSeconds); err != nil {
 		return nil, err
@@ -239,18 +271,21 @@ func applyGithubEventGrouping(cmd *cobra.Command, current *api.GithubPullRequest
 		}
 		current.GroupBy = &groupBy
 	}
-	return current, nil
+	var updated api.AutomationTriggerConfigUpdateRequest_EventGrouping
+	if err := updated.FromGithubPullRequestEventGrouping(current); err != nil {
+		return nil, err
+	}
+	return &updated, nil
 }
 
-func applyWebhookEventGrouping(cmd *cobra.Command, current *api.IncomingWebhookEventGrouping) (*api.IncomingWebhookEventGrouping, error) {
-	if disabled, _ := cmd.Flags().GetBool("no-group-events"); disabled {
-		return nil, nil
-	}
-	if !eventGroupingFlagsChanged(cmd) {
-		return current, nil
-	}
-	if current == nil {
-		current = &api.IncomingWebhookEventGrouping{}
+func applyWebhookEventGrouping(cmd *cobra.Command, grouping *api.AutomationTriggerResponse_EventGrouping) (*api.AutomationTriggerConfigUpdateRequest_EventGrouping, error) {
+	var current api.IncomingWebhookEventGrouping
+	if grouping != nil {
+		var err error
+		current, err = grouping.AsIncomingWebhookEventGrouping()
+		if err != nil {
+			return nil, fmt.Errorf("read event grouping: %w", err)
+		}
 	}
 	if err := applyEventGroupingLimits(cmd, &current.MaxEventCount, &current.MaxWaitSeconds, &current.QuietPeriodSeconds); err != nil {
 		return nil, err
@@ -278,5 +313,9 @@ func applyWebhookEventGrouping(cmd *cobra.Command, current *api.IncomingWebhookE
 		}
 		current.GroupBy = &groupBy
 	}
-	return current, nil
+	var updated api.AutomationTriggerConfigUpdateRequest_EventGrouping
+	if err := updated.FromIncomingWebhookEventGrouping(current); err != nil {
+		return nil, err
+	}
+	return &updated, nil
 }

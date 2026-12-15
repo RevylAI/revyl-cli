@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
+	"github.com/tidwall/gjson"
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
@@ -114,8 +115,8 @@ A name your organization doesn't have creates that tag; repeat for several.`,
 	get := &cobra.Command{
 		Use:   "get <automation-name|id>",
 		Short: "Read one automation, with its triggers and last run",
-		Long: `Read one automation: whether it's on or pinned, its tags, its action, each
-trigger with its ID, type, config and next fire time, and its last run.
+		Long: `Read one automation: whether it's on or pinned, its tags, its action, its last
+run and each trigger's ID, type, event, conditions, settings and next fire time.
 
 With --json, stdout is the automation object, in the shape
 'revyl automation apply' takes back.`,
@@ -130,12 +131,13 @@ With --json, stdout is the automation object, in the shape
 		Short: "List automations, pinned first, then newest first",
 		Long: `List your organization's automations, pinned first, then newest first.
 
+Use --trigger-type to select a source and --trigger-event to narrow it.
 Every filter applies before the page is cut, so a page holds up to --limit
 matching automations. When there are more, the command prints the cursor that
 reads the next page.`,
 		Example: `  revyl automation list
   revyl automation list --only-pinned --tag smoke --tag nightly
-  revyl automation list --only-enabled --trigger-type schedule
+  revyl automation list --only-enabled --trigger-type github --trigger-event pull_request_opened
   revyl automation list --search smoke --limit 50 --json`,
 		Args: cobra.NoArgs,
 		RunE: runAutomationList,
@@ -145,7 +147,8 @@ reads the next page.`,
 	list.Flags().Bool("only-disabled", false, "Only the automations that are off")
 	list.Flags().Bool("only-pinned", false, "Only pinned automations")
 	list.Flags().StringArray("tag", nil, "Only automations with any of these tags, matched in any case; repeat for several")
-	list.Flags().StringArray("trigger-type", nil, "Only automations with a trigger of this type, e.g. schedule; repeat for any of several")
+	list.Flags().StringArray("trigger-type", nil, "Only automations with a trigger of this type, e.g. github; repeat for any of several")
+	list.Flags().StringArray("trigger-event", nil, "Narrow triggers by event, e.g. pull_request_opened; repeat for any of several")
 	list.Flags().Int("limit", automationListDefaultLimit, "Page size, 1 to 100")
 	list.Flags().String("cursor", "", "The next_cursor from the previous page")
 	list.MarkFlagsMutuallyExclusive("only-enabled", "only-disabled")
@@ -392,7 +395,7 @@ func whoCanEditAutomation(apiErr *api.APIError) string {
 
 // resolveAutomation reads the automation a command argument names: its ID, or
 // else its name, matched exactly and ignoring case.
-func resolveAutomation(cmd *cobra.Command, client *api.Client, domain, reference string) (*api.AutomationResponse, error) {
+func resolveAutomation(cmd *cobra.Command, client *api.Client, domain, reference string) (*api.AutomationResult[api.AutomationResponse], error) {
 	reference = strings.TrimSpace(reference)
 	if reference == "" {
 		return nil, usageErrorf("pass an automation's name or ID")
@@ -411,8 +414,8 @@ func resolveAutomation(cmd *cobra.Command, client *api.Client, domain, reference
 	if err != nil {
 		return nil, automationRequestError(cmd, domain, "find automation", err)
 	}
-	if page.Items != nil && len(*page.Items) > 0 && strings.EqualFold((*page.Items)[0].Name, reference) {
-		return &(*page.Items)[0], nil
+	if page.Value.Items != nil && len(*page.Value.Items) > 0 && strings.EqualFold((*page.Value.Items)[0].Name, reference) {
+		return &api.AutomationResult[api.AutomationResponse]{Value: (*page.Value.Items)[0], JSON: json.RawMessage(gjson.GetBytes(page.JSON, "items.0").Raw)}, nil
 	}
 	return nil, analytics.WithSafeDiagnostic(
 		usageErrorf("no automation named %q in your organization; list them with 'revyl automation list'", reference),
@@ -547,8 +550,8 @@ func readAutomationRunAs(cmd *cobra.Command, client *api.Client) (string, *uuid.
 	}
 	var match *api.AutomationRunAsMemberChoice
 	var members []api.AutomationRunAsMemberChoice
-	if choices.Members != nil {
-		members = *choices.Members
+	if choices.Value.Members != nil {
+		members = *choices.Value.Members
 	}
 	for index := range members {
 		member := &members[index]
@@ -633,10 +636,10 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return automationRequestError(cmd, automationAnalyticsDomain, "create automation", err)
 	}
-	automation := created.Automation
+	automation := created.Value.Automation
 	recordAutomationOutcome(cmd, automationAnalyticsDomain, "created", automation.Id.String())
 	if automationJSONOutput(cmd) {
-		return writeAutomationJSON(cmd, automation)
+		return writeAutomationJSON(cmd, json.RawMessage(gjson.GetBytes(created.JSON, "automation").Raw))
 	}
 	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), &automation)
 	fmt.Fprintf(automationProgress(cmd), "\nStart a run now: revyl automation run start %s\nAdd a trigger:   revyl automation trigger add %s --trigger-type schedule --cron \"0 9 * * 1-5\" --timezone <iana-timezone>\n", automation.Id, automation.Id)
@@ -655,7 +658,7 @@ func runAutomationGet(cmd *cobra.Command, args []string) error {
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, automation)
 	}
-	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), automation)
+	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), &automation.Value)
 	return nil
 }
 
@@ -665,7 +668,6 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 	onlyDisabled, _ := cmd.Flags().GetBool("only-disabled")
 	onlyPinned, _ := cmd.Flags().GetBool("only-pinned")
 	tagNames, _ := cmd.Flags().GetStringArray("tag")
-	triggerTypes, _ := cmd.Flags().GetStringArray("trigger-type")
 	limit, _ := cmd.Flags().GetInt("limit")
 	cursor, _ := cmd.Flags().GetString("cursor")
 	if limit < 1 || limit > automationListMaxLimit {
@@ -682,9 +684,7 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 	case onlyDisabled:
 		query.Set("is_enabled", "false")
 	}
-	for _, triggerType := range triggerTypes {
-		query.Add("trigger_type", strings.TrimSpace(triggerType))
-	}
+	addAutomationTriggerFilters(cmd, query)
 	if onlyPinned {
 		query.Set("only_pinned", "true")
 	}
@@ -708,15 +708,15 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 	}
 
 	var items []api.AutomationResponse
-	if page.Items != nil {
-		items = *page.Items
+	if page.Value.Items != nil {
+		items = *page.Value.Items
 	}
 	if len(items) == 0 {
 		fmt.Fprintln(cmd.OutOrStdout(), "No automations match.")
 		return nil
 	}
 	printAutomationList(cmd.OutOrStdout(), items)
-	if nextCursor := stringValue(page.NextCursor); nextCursor != "" {
+	if nextCursor := stringValue(page.Value.NextCursor); nextCursor != "" {
 		fmt.Fprintf(automationProgress(cmd), "\nMore automations: add --cursor '%s'\n", nextCursor)
 	}
 	return nil
@@ -759,7 +759,7 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 	}
 	if actionFlagsChanged {
 		actionTypeChanged := flags.Changed("action-type")
-		actionType := string(automation.ActionType)
+		actionType := string(automation.Value.ActionType)
 		if actionTypeChanged {
 			actionType, _ = flags.GetString("action-type")
 			actionType = strings.TrimSpace(actionType)
@@ -767,11 +767,11 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 		if actionType == automationActionTypeRunTest && (flags.Changed("prompt") || flags.Changed("prompt-file") || flags.Changed("repository-url") || flags.Changed("repository-branch") || flags.Changed("no-repository")) {
 			return usageErrorf("run_test does not accept run_agent flags such as --prompt or --repository-url")
 		}
-		requireConfig := actionTypeChanged && actionType == automationActionTypeRunAgent && string(automation.ActionType) != automationActionTypeRunAgent
+		requireConfig := actionTypeChanged && actionType == automationActionTypeRunAgent && string(automation.Value.ActionType) != automationActionTypeRunAgent
 		if actionType == automationActionTypeRunAgent && !actionTypeChanged && (flags.Changed("prompt") || flags.Changed("prompt-file")) {
 			requireConfig = false
 		}
-		action, err := readAutomationAction(cmd, client, automation, requireConfig)
+		action, err := readAutomationAction(cmd, client, &automation.Value, requireConfig)
 		if err != nil {
 			return err
 		}
@@ -830,7 +830,7 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 		}
 	}
 	if flags.Changed("run-as") {
-		if string(automation.ActionType) != automationActionTypeRunAgent && !flags.Changed("action-type") {
+		if string(automation.Value.ActionType) != automationActionTypeRunAgent && !flags.Changed("action-type") {
 			return usageErrorf("--run-as applies only to a run_agent automation")
 		}
 		kind, userID, err := readAutomationRunAs(cmd, client)
@@ -845,8 +845,8 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 	if tagsChanged {
 		addedTagNames, _ := flags.GetStringArray("add-tag")
 		removedTagNames, _ := flags.GetStringArray("remove-tag")
-		tagNames = make([]string, 0, len(automation.Tags)+len(addedTagNames))
-		for _, tag := range automation.Tags {
+		tagNames = make([]string, 0, len(automation.Value.Tags)+len(addedTagNames))
+		for _, tag := range automation.Value.Tags {
 			tagNames = append(tagNames, tag.Name)
 		}
 		for _, tagName := range addedTagNames {
@@ -865,17 +865,17 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 
 	updated := automation
 	if automationFieldsChanged {
-		updated, err = client.PatchAutomation(cmd.Context(), automation.Id.String(), request, clearDescription)
+		updated, err = client.PatchAutomation(cmd.Context(), automation.Value.Id.String(), request, clearDescription)
 		if err != nil {
 			return automationRequestError(cmd, automationAnalyticsDomain, "update automation", err)
 		}
 	}
 	if tagsChanged {
-		tagged, err := client.ReplaceAutomationTags(cmd.Context(), automation.Id.String(), api.AutomationTagsReplaceRequest{TagNames: tagNames})
+		tagged, err := client.ReplaceAutomationTags(cmd.Context(), automation.Value.Id.String(), api.AutomationTagsReplaceRequest{TagNames: tagNames})
 		if err != nil {
 			tagErr := automationRequestError(cmd, automationAnalyticsDomain, "update automation tags", err)
 			if automationFieldsChanged {
-				return fmt.Errorf("updated automation %s, but not its tags: %w; retry them with only --add-tag and --remove-tag", updated.Name, tagErr)
+				return fmt.Errorf("updated automation %s, but not its tags: %w; retry them with only --add-tag and --remove-tag", updated.Value.Name, tagErr)
 			}
 			return tagErr
 		}
@@ -885,7 +885,7 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, updated)
 	}
-	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), updated)
+	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), &updated.Value)
 	return nil
 }
 
@@ -912,13 +912,13 @@ func runAutomationSetPinned(cmd *cobra.Command, reference string, pinned bool) e
 	if err != nil {
 		return err
 	}
-	var updated *api.AutomationResponse
+	var updated *api.AutomationResult[api.AutomationResponse]
 	action, status := "unpin automation", "unpinned"
 	if pinned {
 		action, status = "pin automation", "pinned"
-		updated, err = client.PinAutomation(cmd.Context(), automation.Id.String())
+		updated, err = client.PinAutomation(cmd.Context(), automation.Value.Id.String())
 	} else {
-		updated, err = client.UnpinAutomation(cmd.Context(), automation.Id.String())
+		updated, err = client.UnpinAutomation(cmd.Context(), automation.Value.Id.String())
 	}
 	if err != nil {
 		return automationRequestError(cmd, automationAnalyticsDomain, action, err)
@@ -927,7 +927,7 @@ func runAutomationSetPinned(cmd *cobra.Command, reference string, pinned bool) e
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, updated)
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is %s for everyone in the organization.\n", updated.Name, status)
+	fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is %s for everyone in the organization.\n", updated.Value.Name, status)
 	return nil
 }
 
@@ -940,7 +940,7 @@ func runAutomationSetEnabled(cmd *cobra.Command, reference string, enabled bool)
 	if err != nil {
 		return err
 	}
-	updated, err := client.PatchAutomation(cmd.Context(), automation.Id.String(), api.AutomationPatchRequest{IsEnabled: &enabled}, false)
+	updated, err := client.PatchAutomation(cmd.Context(), automation.Value.Id.String(), api.AutomationPatchRequest{IsEnabled: &enabled}, false)
 	if err != nil {
 		action := "turn automation off"
 		if enabled {
@@ -957,9 +957,9 @@ func runAutomationSetEnabled(cmd *cobra.Command, reference string, enabled bool)
 		return writeAutomationJSON(cmd, updated)
 	}
 	if enabled {
-		fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is on. Its schedules count from now.\n", updated.Name)
+		fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is on. Its schedules count from now.\n", updated.Value.Name)
 	} else {
-		fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is off: its triggers stop starting runs, its incoming webhook URLs answer 404, and its collecting and queued runs were cancelled. Starting a run by hand still works.\n", updated.Name)
+		fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is off: its triggers stop starting runs, its incoming webhook URLs answer 404, and its collecting and queued runs were cancelled. Starting a run by hand still works.\n", updated.Value.Name)
 	}
 	return nil
 }
@@ -979,7 +979,7 @@ func runAutomationDelete(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if !yes {
-		confirmed, err := ui.PromptConfirm(fmt.Sprintf("Delete automation %s? Its triggers stop and its collecting and queued runs are cancelled.", automation.Name), false)
+		confirmed, err := ui.PromptConfirm(fmt.Sprintf("Delete automation %s? Its triggers stop and its collecting and queued runs are cancelled.", automation.Value.Name), false)
 		if err != nil {
 			return fmt.Errorf("confirm delete: %w", err)
 		}
@@ -989,14 +989,14 @@ func runAutomationDelete(cmd *cobra.Command, args []string) error {
 			return nil
 		}
 	}
-	if err := client.DeleteAutomation(cmd.Context(), automation.Id.String()); err != nil {
+	if err := client.DeleteAutomation(cmd.Context(), automation.Value.Id.String()); err != nil {
 		return automationRequestError(cmd, automationAnalyticsDomain, "delete automation", err)
 	}
 	recordAutomationOutcome(cmd, automationAnalyticsDomain, "deleted", "")
 	if automationJSONOutput(cmd) {
-		return writeAutomationJSON(cmd, automationDeletedOutput{ID: automation.Id.String(), Deleted: true})
+		return writeAutomationJSON(cmd, automationDeletedOutput{ID: automation.Value.Id.String(), Deleted: true})
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Deleted automation %s (%s). Its name is free to use again.\n", automation.Name, automation.Id)
+	fmt.Fprintf(cmd.OutOrStdout(), "Deleted automation %s (%s). Its name is free to use again.\n", automation.Value.Name, automation.Value.Id)
 	return nil
 }
 
@@ -1035,8 +1035,8 @@ func runAutomationActionTypes(cmd *cobra.Command, _ []string) error {
 	if automationJSONOutput(cmd) {
 		return writeAutomationJSON(cmd, actionTypes)
 	}
-	rows := make([][]string, 0, len(actionTypes))
-	for _, actionType := range actionTypes {
+	rows := make([][]string, 0, len(actionTypes.Value))
+	for _, actionType := range actionTypes.Value {
 		rows = append(rows, []string{string(actionType.ActionType), describeJSONSchemaFields(actionType.ActionConfigJsonSchema), strings.ReplaceAll(string(actionType.ProducedResourceType), "_", " ")})
 	}
 	printAutomationTable(cmd.OutOrStdout(), []string{"ACTION TYPE", "CONFIG", "A RUN PRODUCES"}, rows)
