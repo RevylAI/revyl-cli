@@ -622,7 +622,6 @@ func TestRelayRuntimeExportsLocalMetroSpanFromEnvelopeTraceparent(t *testing.T) 
 }
 
 func TestRelayReconnectDelayAfterDisconnect(t *testing.T) {
-	const restartJitter = 137 * time.Millisecond
 	tests := []struct {
 		name          string
 		dropFirstConn func(*websocket.Conn)
@@ -633,19 +632,19 @@ func TestRelayReconnectDelayAfterDisconnect(t *testing.T) {
 			dropFirstConn: func(conn *websocket.Conn) {
 				_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseServiceRestart, "relay restarting"), time.Now().Add(time.Second))
 			},
-			wantWaits: []time.Duration{restartJitter, relayReconnectBackoff},
+			wantWaits: []time.Duration{0, 250 * time.Millisecond},
 		},
 		{
 			name: "going away close keeps backoff",
 			dropFirstConn: func(conn *websocket.Conn) {
 				_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseGoingAway, ""), time.Now().Add(time.Second))
 			},
-			wantWaits: []time.Duration{relayReconnectBackoff, relayReconnectBackoff},
+			wantWaits: []time.Duration{125 * time.Millisecond, 250 * time.Millisecond},
 		},
 		{
 			name:          "abnormal closure keeps backoff",
 			dropFirstConn: func(conn *websocket.Conn) { _ = conn.Close() },
-			wantWaits:     []time.Duration{relayReconnectBackoff, relayReconnectBackoff},
+			wantWaits:     []time.Duration{125 * time.Millisecond, 250 * time.Millisecond},
 		},
 	}
 	for _, test := range tests {
@@ -681,10 +680,10 @@ func TestRelayReconnectDelayAfterDisconnect(t *testing.T) {
 					RelayID:    "a-test",
 					ConnectURL: "ws" + strings.TrimPrefix(relayServer.URL, "http") + "/connect",
 				},
-				localPort:              freePort(t),
-				failures:               make(chan RuntimeFailure, 1),
-				disconnects:            make(chan error, 1),
-				restartReconnectJitter: func() time.Duration { return restartJitter },
+				localPort:       freePort(t),
+				failures:        make(chan RuntimeFailure, 1),
+				disconnects:     make(chan error, 1),
+				reconnectJitter: func(time.Duration) time.Duration { return 0 },
 				reconnectAfter: func(d time.Duration) <-chan time.Time {
 					select {
 					case waits <- d:

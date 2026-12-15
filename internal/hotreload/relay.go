@@ -27,22 +27,32 @@ const relayChunkSize = 32 * 1024
 
 var (
 	relayHeartbeatEvery               = 30 * time.Second
-	relayReconnectBackoff             = 2 * time.Second
 	relayHeartbeatFailuresBeforeFatal = 5
 	relayReconnectFailureTimeout      = 90 * time.Second
 )
 
-const relayRestartReconnectJitterMax = 250 * time.Millisecond
+const (
+	relayRestartReconnectJitterMax = 250 * time.Millisecond
+	relayReconnectBackoffMin       = 250 * time.Millisecond
+	relayReconnectBackoffMax       = 2 * time.Second
+)
 
 // A relay pod that is draining sends relayDrainHintKind to agents that list
 // relayDrainHintCapability in relayAgentCapabilitiesHeader; the agent then
 // reattaches through another pod while the old connection finishes its
-// in-flight streams.
+// in-flight streams. The relay pings an agent that lists
+// relayLivenessCapability and closes it after 20 s with nothing received, so
+// the read loop must never block on one stream.
 const (
 	relayAgentCapabilitiesHeader = "X-Relay-Agent-Capabilities"
 	relayDrainHintCapability     = "drain-hint"
+	relayLivenessCapability      = "liveness"
 	relayDrainHintKind           = "relay.drain"
 )
+
+// relayRequestBodyQueueChunks bounds one stream's undelivered request body:
+// 16 MiB at the relay's 32 KiB chunks.
+const relayRequestBodyQueueChunks = 512
 
 var errRelayDrainHint = errors.New("relay pod is draining and asked this agent to reattach")
 
@@ -126,7 +136,10 @@ func boundedRelayResponseWindow(responseWindow int) int {
 }
 
 type relayHTTPStream struct {
-	bodyWriter      *io.PipeWriter
+	bodyWriter *io.PipeWriter
+	// body and bodyDone are touched only by the read loop.
+	body            chan []byte
+	bodyDone        bool
 	cancel          context.CancelFunc
 	responseCredits chan struct{}
 }
@@ -378,6 +391,7 @@ func (r *relayRuntime) handleHTTPRequestStart(env relayEnvelope) {
 
 	ctx, cancel := context.WithCancel(r.ctx)
 	bodyReader, bodyWriter := io.Pipe()
+	context.AfterFunc(ctx, func() { _ = bodyReader.CloseWithError(context.Canceled) })
 	req, err := http.NewRequestWithContext(ctx, env.Method, targetURL.String(), bodyReader)
 	if err != nil {
 		cancel()
@@ -400,8 +414,10 @@ func (r *relayRuntime) handleHTTPRequestStart(env relayEnvelope) {
 		}
 	}
 	r.streamMu.Lock()
-	r.httpStreams[env.StreamID] = &relayHTTPStream{bodyWriter: bodyWriter, cancel: cancel, responseCredits: responseCredits}
+	stream := &relayHTTPStream{bodyWriter: bodyWriter, body: make(chan []byte, relayRequestBodyQueueChunks), cancel: cancel, responseCredits: responseCredits}
+	r.httpStreams[env.StreamID] = stream
 	r.streamMu.Unlock()
+	go pumpRelayRequestBody(ctx, stream.body, bodyWriter)
 
 	go func() {
 		statusCode := 0
@@ -429,11 +445,13 @@ func (r *relayRuntime) handleHTTPRequestStart(env relayEnvelope) {
 					Err:    err,
 				})
 			}
-			_ = r.sendEnvelope(relayEnvelope{
-				Kind:     "stream.error",
-				StreamID: env.StreamID,
-				Message:  fmt.Sprintf("local dev server request failed: %v", err),
-			})
+			if ctx.Err() == nil {
+				_ = r.sendEnvelope(relayEnvelope{
+					Kind:     "stream.error",
+					StreamID: env.StreamID,
+					Message:  fmt.Sprintf("local dev server request failed: %v", err),
+				})
+			}
 			return
 		}
 		defer resp.Body.Close()
@@ -540,30 +558,59 @@ func relayEnvelopePlatform(env relayEnvelope) string {
 	return strings.TrimSpace(http.Header(env.Headers).Get("expo-platform"))
 }
 
+func pumpRelayRequestBody(ctx context.Context, body <-chan []byte, writer *io.PipeWriter) {
+	for {
+		select {
+		case <-ctx.Done():
+			_ = writer.CloseWithError(ctx.Err())
+			return
+		case chunk, ok := <-body:
+			if !ok {
+				_ = writer.Close()
+				return
+			}
+			if _, err := writer.Write(chunk); err != nil {
+				return
+			}
+		}
+	}
+}
+
 func (r *relayRuntime) handleHTTPRequestBody(env relayEnvelope) {
 	r.streamMu.Lock()
 	stream := r.httpStreams[env.StreamID]
 	r.streamMu.Unlock()
-	if stream == nil {
+	if stream == nil || stream.bodyDone {
 		return
 	}
 	chunk, err := base64.StdEncoding.DecodeString(env.BodyChunkB64)
 	if err != nil {
-		stream.cancel()
-		_ = stream.bodyWriter.CloseWithError(err)
+		r.failHTTPRequestBody(env.StreamID, stream, "invalid request body chunk")
 		return
 	}
-	_, _ = stream.bodyWriter.Write(chunk)
+	select {
+	case stream.body <- chunk:
+	default:
+		r.failHTTPRequestBody(env.StreamID, stream, "local dev server is not reading the request body")
+	}
+}
+
+func (r *relayRuntime) failHTTPRequestBody(streamID string, stream *relayHTTPStream, message string) {
+	stream.bodyDone = true
+	stream.cancel()
+	r.log("[relay] request failed: %s", message)
+	go func() { _ = r.sendEnvelope(relayEnvelope{Kind: "stream.error", StreamID: streamID, Message: message}) }()
 }
 
 func (r *relayRuntime) handleHTTPRequestEnd(env relayEnvelope) {
 	r.streamMu.Lock()
 	stream := r.httpStreams[env.StreamID]
 	r.streamMu.Unlock()
-	if stream == nil {
+	if stream == nil || stream.bodyDone {
 		return
 	}
-	_ = stream.bodyWriter.Close()
+	stream.bodyDone = true
+	close(stream.body)
 }
 
 func (r *relayRuntime) handleHTTPResponseCredit(env relayEnvelope) {
@@ -858,8 +905,8 @@ type RelayTunnelBackend struct {
 	disconnects     chan error
 	tcpBridge       *TCPBridge
 
-	restartReconnectJitter func() time.Duration
-	reconnectAfter         func(time.Duration) <-chan time.Time
+	reconnectJitter func(n time.Duration) time.Duration
+	reconnectAfter  func(time.Duration) <-chan time.Time
 }
 
 func NewRelayTunnelBackend(client *api.Client, provider string) TunnelBackend {
@@ -1018,7 +1065,7 @@ func (r *RelayTunnelBackend) connectRuntime(ctx context.Context, localPort int) 
 	if authHeader := session.ConnectAuthHeader(); authHeader != "" {
 		headers.Set("Authorization", authHeader)
 	}
-	headers.Set(relayAgentCapabilitiesHeader, relayDrainHintCapability)
+	headers.Set(relayAgentCapabilitiesHeader, relayDrainHintCapability+","+relayLivenessCapability)
 	conn, _, err := dialer.DialContext(ctx, wsURL, headers)
 	if err != nil {
 		return fmt.Errorf("failed to connect relay websocket; check sandbox network permissions, HTTP_PROXY/HTTPS_PROXY, and trusted CA certificates: %w", err)
@@ -1244,9 +1291,10 @@ func (r *RelayTunnelBackend) reconnectLoop(ctx context.Context) {
 			if reconnectAfter == nil {
 				reconnectAfter = time.After
 			}
-			reconnectDelay := relayReconnectBackoff
+			failedAttempts := 0
+			reconnectDelay := r.reconnectBackoff(failedAttempts)
 			if isRelayServiceRestart(err) {
-				reconnectDelay = r.restartReconnectDelay()
+				reconnectDelay = r.drawReconnectJitter(relayRestartReconnectJitterMax)
 			}
 			for {
 				select {
@@ -1277,7 +1325,8 @@ func (r *RelayTunnelBackend) reconnectLoop(ctx context.Context) {
 						})
 						return
 					}
-					reconnectDelay = relayReconnectBackoff
+					failedAttempts++
+					reconnectDelay = r.reconnectBackoff(failedAttempts)
 					continue
 				}
 				currentRelayID := r.currentRelayID()
@@ -1291,11 +1340,19 @@ func (r *RelayTunnelBackend) reconnectLoop(ctx context.Context) {
 	}
 }
 
-func (r *RelayTunnelBackend) restartReconnectDelay() time.Duration {
-	if r.restartReconnectJitter != nil {
-		return r.restartReconnectJitter()
+// reconnectBackoff draws uniformly from [ceiling/2, ceiling], where the
+// ceiling doubles from 250 ms to 2 s as failed redials accumulate, as
+// relay-agent does, so agents dropped together by a relay crash stay spread out.
+func (r *RelayTunnelBackend) reconnectBackoff(failedAttempts int) time.Duration {
+	ceiling := min(relayReconnectBackoffMin<<min(failedAttempts, 3), relayReconnectBackoffMax)
+	return ceiling/2 + r.drawReconnectJitter(ceiling/2+1)
+}
+
+func (r *RelayTunnelBackend) drawReconnectJitter(n time.Duration) time.Duration {
+	if r.reconnectJitter != nil {
+		return r.reconnectJitter(n)
 	}
-	return rand.N(relayRestartReconnectJitterMax) // #nosec G404 -- jitter only spreads reconnect timing; it is not a security value
+	return rand.N(n) // #nosec G404 -- jitter only spreads reconnect timing; it is not a security value
 }
 
 func (r *RelayTunnelBackend) currentRelayID() string {
