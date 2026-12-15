@@ -3183,48 +3183,6 @@ func (e ComputerAPIErrorDetail2) Valid() bool {
 	}
 }
 
-// Defines values for ComputerAPIErrorMessage.
-const (
-	ComputerAPIErrorMessageAPersistentComputerStopsToSaveItsDisk180SecondsBeforeItsLifetimeEndsAfterAStartThatCanTake360SecondsSoItNeedsTimeoutSecondsOfAtLeast5409MinutesSeeMinTimeoutSeconds ComputerAPIErrorMessage = "A persistent computer stops to save its disk 180 seconds before its lifetime ends, after a start that can take 360 seconds, so it needs timeout_seconds of at least 540 (9 minutes); see min_timeout_seconds."
-	ComputerAPIErrorMessageATemporaryProblemOnRevylsSideStoppedThisRequestSoNothingWasCreatedOrChangedTryAgainInAFewMinutes                                                                    ComputerAPIErrorMessage = "A temporary problem on Revyl's side stopped this request, so nothing was created or changed. Try again in a few minutes."
-	ComputerAPIErrorMessageLocalInferenceNeedsAPaidPlanUpgradeThisOrganizationsPlanToUseIt                                                                                                     ComputerAPIErrorMessage = "Local inference needs a paid plan. Upgrade this organization's plan to use it."
-	ComputerAPIErrorMessageNoComputerHostCanApplyADisplaySizeYetOmitDisplayToStartAtTheDefault1280x800                                                                                         ComputerAPIErrorMessage = "No computer host can apply a display size yet; omit --display to start at the default 1280x800."
-	ComputerAPIErrorMessageNoComputerHostCanRunThatLongYetSeeMaxTimeoutSeconds                                                                                                                 ComputerAPIErrorMessage = "No computer host can run that long yet; see max_timeout_seconds."
-	ComputerAPIErrorMessagePersistentComputersNeedAPaidPlanUpgradeThisOrganizationsPlanToUseThem                                                                                               ComputerAPIErrorMessage = "Persistent computers need a paid plan. Upgrade this organization's plan to use them."
-	ComputerAPIErrorMessagePlainArgvpathAreNoLongerAcceptedUpgradeYourClientToSendArgvB64pathB64                                                                                               ComputerAPIErrorMessage = "Plain argv/path are no longer accepted; upgrade your client to send argv_b64/path_b64."
-	ComputerAPIErrorMessageTheComputerFailedToStartOnRevylsSideStartItAgainContactSupportIfThisKeepsHappening                                                                                  ComputerAPIErrorMessage = "The computer failed to start on Revyl's side. Start it again; contact support if this keeps happening."
-	ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To345600                                                                                                                      ComputerAPIErrorMessage = "timeout_seconds must be whole seconds from 60 to 345600."
-	ComputerAPIErrorMessageYourOrganizationIsUsingEveryDeviceSlotItHasSoNoComputerWasCreatedASlotFreesUpWhenOneOfItsComputersPhoneSessionsOrBuildsEndsSeeDeviceLimitAndDevicesInUse            ComputerAPIErrorMessage = "Your organization is using every device slot it has, so no computer was created. A slot frees up when one of its computers, phone sessions or builds ends; see device_limit and devices_in_use."
-)
-
-// Valid indicates whether the value is a known member of the ComputerAPIErrorMessage enum.
-func (e ComputerAPIErrorMessage) Valid() bool {
-	switch e {
-	case ComputerAPIErrorMessageAPersistentComputerStopsToSaveItsDisk180SecondsBeforeItsLifetimeEndsAfterAStartThatCanTake360SecondsSoItNeedsTimeoutSecondsOfAtLeast5409MinutesSeeMinTimeoutSeconds:
-		return true
-	case ComputerAPIErrorMessageATemporaryProblemOnRevylsSideStoppedThisRequestSoNothingWasCreatedOrChangedTryAgainInAFewMinutes:
-		return true
-	case ComputerAPIErrorMessageLocalInferenceNeedsAPaidPlanUpgradeThisOrganizationsPlanToUseIt:
-		return true
-	case ComputerAPIErrorMessageNoComputerHostCanApplyADisplaySizeYetOmitDisplayToStartAtTheDefault1280x800:
-		return true
-	case ComputerAPIErrorMessageNoComputerHostCanRunThatLongYetSeeMaxTimeoutSeconds:
-		return true
-	case ComputerAPIErrorMessagePersistentComputersNeedAPaidPlanUpgradeThisOrganizationsPlanToUseThem:
-		return true
-	case ComputerAPIErrorMessagePlainArgvpathAreNoLongerAcceptedUpgradeYourClientToSendArgvB64pathB64:
-		return true
-	case ComputerAPIErrorMessageTheComputerFailedToStartOnRevylsSideStartItAgainContactSupportIfThisKeepsHappening:
-		return true
-	case ComputerAPIErrorMessageTimeoutSecondsMustBeWholeSecondsFrom60To345600:
-		return true
-	case ComputerAPIErrorMessageYourOrganizationIsUsingEveryDeviceSlotItHasSoNoComputerWasCreatedASlotFreesUpWhenOneOfItsComputersPhoneSessionsOrBuildsEndsSeeDeviceLimitAndDevicesInUse:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ComputerAPIErrorPhase.
 const (
 	ComputerAPIErrorPhaseComputerStarting  ComputerAPIErrorPhase = "computer_starting"
@@ -11792,8 +11750,10 @@ type ComputerAPIError struct {
 	GitBranchName *string `json:"git_branch_name,omitempty"`
 
 	// MaxTimeoutSeconds With lifetime_unsupported, the longest timeout_seconds any live host serves for this request.
-	MaxTimeoutSeconds *int                     `json:"max_timeout_seconds,omitempty"`
-	Message           *ComputerAPIErrorMessage `json:"message,omitempty"`
+	MaxTimeoutSeconds *int `json:"max_timeout_seconds,omitempty"`
+
+	// Message Human-readable explanation for selected refusals such as computer_limit, runtime_unavailable, start_failed, or invalid_request.
+	Message *string `json:"message,omitempty"`
 
 	// MinTimeoutSeconds With invalid_request for a persistent computer's lifetime too short, the shortest timeout_seconds a persistent computer accepts.
 	MinTimeoutSeconds *int `json:"min_timeout_seconds,omitempty"`
@@ -11839,9 +11799,6 @@ type ComputerAPIErrorDetail2 string
 type ComputerAPIError_Detail struct {
 	union json.RawMessage
 }
-
-// ComputerAPIErrorMessage defines model for ComputerAPIError.Message.
-type ComputerAPIErrorMessage string
 
 // ComputerAPIErrorPhase defines model for ComputerAPIError.Phase.
 type ComputerAPIErrorPhase string
