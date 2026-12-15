@@ -196,7 +196,7 @@ command agent
 command agent proof --all-branches --branch= --build-id= --build-selection= --no-wait --platform= --prompt= --prompt-file= --timeout=
 command agent status
 command agent cancel
-command agent run --conversation-id= --idempotency-key= --input= --inputs-file= --max-duration= --no-wait --prompt= --prompt-file= --repository-branch= --repository-commit-sha= --repository-url= --template= --wait-timeout=
+command agent run --conversation-id= --effort= --fast --idempotency-key= --input= --inputs-file= --max-duration= --model= --no-fast --no-wait --prompt= --prompt-file= --repository-branch= --repository-commit-sha= --repository-url= --template= --wait-timeout=
 command agent wait --children --wait-timeout=
 command agent get
 command agent list --agent-run-status= --conversation-id= --cursor= --limit= --parent-agent-run-id= --root-agent-run-id= --template=
@@ -204,6 +204,7 @@ command agent stop
 command agent resources --conversation-id= --cursor= --limit= --only-active --only-this-run --resource-type=
 command agent evidence
 command agent templates
+command agent models
 command automation
 command automation create --action-type= --description= --name= --no-enable --prompt= --prompt-file= --repository-branch= --repository-url= --run-as= --tag= --test=
 command automation get
@@ -299,7 +300,7 @@ command shiptok
 command shiptok upload --pr= --repo=
 command docs
 command mcp
-command mcp serve --experimental-computer --experimental-workspace --tool-profile=
+command mcp serve
 command schema --format= --help
 command tools
 command tools search
@@ -499,6 +500,8 @@ command skill revyl-mcp-analyze
 command skill revyl-mcp-analyze install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill revyl-mcp-dev-loop
 command skill revyl-mcp-dev-loop install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
+command skill revyl-mcp-artifacts
+command skill revyl-mcp-artifacts install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill revstack
 command skill revstack install --agent= --all --claude --cli --codex --copy --cursor --force --global --json --mcp --opencode --yes
 command skill update --consolidate --global --json --no-agents-md
