@@ -194,7 +194,11 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 		return err
 	}
 	opts.ResolvedWebArtifact = &artifact
-	if opts.ComputerSessionID != "" || (opts.DefaultComputerSessionID != "" && artifact.ArtifactKind != "web_bundle") {
+	hostedComputerID := strings.TrimSpace(opts.ComputerSessionID)
+	if hostedComputerID == "" && artifact.ArtifactKind != "web_bundle" {
+		hostedComputerID = strings.TrimSpace(opts.DefaultComputerSessionID)
+	}
+	if hostedComputerID != "" {
 		if cookiesState != nil {
 			return errCookiesFileInsideComputer
 		}
@@ -222,12 +226,28 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 			return err
 		}
 	}
+	jsonOutput, _ := cmd.Flags().GetBool("json")
 	var queueNotice *billingstatus.QueueNotice
-	opts.OnQueued = func(notice *billingstatus.QueueNotice) {
-		queueNotice = notice
-		printQueueNotice(notice)
+	var session *devicesession.DeviceSession
+	if jsonOutput {
+		opts.OnQueued = func(notice *billingstatus.QueueNotice) {
+			queueNotice = notice
+			printQueueNotice(notice)
+		}
+		_, session, err = mgr.StartSession(ctx, opts)
+	} else {
+		if hostedComputerID != "" {
+			opts.OnStartAccepted = func(sessionID string) {
+				if sessionID == "" {
+					return
+				}
+				ui.StopSpinner()
+				defer ui.StartSpinner("Waiting for web app session inside computer...")
+				ui.PrintInfo("Started app session %s inside computer %s; waiting for it to be ready.", sessionID, hostedComputerID)
+			}
+		}
+		_, session, err = startDevSessionWithProgress(ctx, mgr, opts, 30*time.Second, nil)
 	}
-	_, session, err := mgr.StartSession(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -237,18 +257,24 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 		Properties:   map[string]interface{}{"entity_id": session.SessionID},
 	})
 	devSessionProfile.rememberAppliedProfile(mgr.WorkDir(), session.SessionID)
-	jsonOutput, _ := cmd.Flags().GetBool("json")
 	if jsonOutput {
 		output := struct {
 			*devicesession.DeviceSession
-			QueueNotice    *billingstatus.QueueNotice `json:"queue_notice,omitempty"`
-			SessionProfile string                     `json:"session_profile,omitempty"`
-		}{session, queueNotice, devSessionProfile.appliedProfileName()}
+			ComputerSessionID *string                    `json:"computer_session_id,omitempty"`
+			QueueNotice       *billingstatus.QueueNotice `json:"queue_notice,omitempty"`
+			SessionProfile    string                     `json:"session_profile,omitempty"`
+		}{DeviceSession: session, QueueNotice: queueNotice, SessionProfile: devSessionProfile.appliedProfileName()}
+		if hostedComputerID != "" {
+			output.ComputerSessionID = &hostedComputerID
+		}
 		if err := json.NewEncoder(cmd.OutOrStdout()).Encode(withAppliedDefaults(cmd, output)); err != nil {
 			return err
 		}
 	} else {
 		ui.PrintSuccess("Device ready! Session %d (web)", session.Index)
+		if hostedComputerID != "" {
+			ui.PrintLink("Computer", hostedComputerID)
+		}
 		ui.PrintLink("Session", session.SessionID)
 		ui.PrintLink("Live View", session.ViewerURL)
 	}
