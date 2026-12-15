@@ -1,6 +1,6 @@
 {
   "name": "@revyl/cli",
-  "version": "0.3.27",
+  "version": "0.3.28",
   "description": "Verification infrastructure for cloud agents",
   "keywords": [
     "revyl",

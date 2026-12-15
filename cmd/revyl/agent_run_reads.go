@@ -541,8 +541,36 @@ func agentRunStartedFromLabel(startedFrom *api.AgentRunAgentRunStartedFrom) stri
 		return "automation"
 	case api.AgentRunAgentRunStartedFromAgentRun:
 		return "subagent"
+	case api.AgentRunAgentRunStartedFromProductPipeline:
+		return "Revyl"
 	}
 	return string(*startedFrom)
+}
+
+// agentRunRequesterCredential names the credential with no person of its own
+// that asked for a run: its own name with its kind, or its kind alone when it
+// has no name, as a dev computer's key doesn't. Empty when none asked.
+func agentRunRequesterCredential(run *api.AgentRunObject) string {
+	if run.AgentRunRequestedByCredentialKind == nil {
+		return stringValue(run.AgentRunRequestedByCredentialDisplayName)
+	}
+	kind := string(*run.AgentRunRequestedByCredentialKind)
+	switch *run.AgentRunRequestedByCredentialKind {
+	case api.AgentRunAgentRunRequestedByCredentialKindPartnerConnection:
+		kind = "partner connection"
+	case api.AgentRunAgentRunRequestedByCredentialKindCiRunner:
+		kind = "CI runner"
+	case api.AgentRunAgentRunRequestedByCredentialKindAgentOutpost:
+		kind = "Agent Outpost"
+	case api.AgentRunAgentRunRequestedByCredentialKindDevComputer:
+		kind = "dev computer"
+	case api.AgentRunAgentRunRequestedByCredentialKindOauthApp:
+		kind = "OAuth app"
+	}
+	if name := stringValue(run.AgentRunRequestedByCredentialDisplayName); name != "" {
+		return name + " (" + kind + ")"
+	}
+	return kind
 }
 
 func printAgentRunSummary(w io.Writer, run *api.AgentRunObject, describeMember func(userID string) string) {
@@ -562,8 +590,14 @@ func printAgentRunSummary(w io.Writer, run *api.AgentRunObject, describeMember f
 		}
 		line("Model", model+string(*run.Speed)+" speed")
 	}
-	if run.AgentRunRequestedByUserId != nil {
+	credential := agentRunRequesterCredential(run)
+	switch {
+	case run.AgentRunRequestedByUserId != nil && credential != "":
+		line("Requested by", describeMember(run.AgentRunRequestedByUserId.String())+" through "+credential)
+	case run.AgentRunRequestedByUserId != nil:
 		line("Requested by", describeMember(run.AgentRunRequestedByUserId.String()))
+	case credential != "":
+		line("Requested by", credential)
 	}
 	line("Started from", agentRunStartedFromLabel(run.AgentRunStartedFrom))
 	if repositoryURL := stringValue(run.RepositoryUrl); repositoryURL != "" {

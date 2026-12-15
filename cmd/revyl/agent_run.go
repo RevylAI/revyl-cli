@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -18,7 +19,10 @@ import (
 	"github.com/revyl/cli/internal/api"
 )
 
-const agentRunTemplateInputsMaxBytes = 256 * 1024
+const (
+	agentRunTemplateInputsMaxBytes = 256 * 1024
+	agentRunAskAgainTimeout        = 90 * time.Minute
+)
 
 func newAgentRunCommands() []*cobra.Command {
 	commands := []*cobra.Command{
@@ -54,24 +58,35 @@ direction on top of the template's task.
 reasons and whether its provider serves it fast;
 'revyl agent models' lists what each model offers. A turn that leaves one out
 keeps its conversation's previous turn's, else takes your organization's
-default, else the model's. A subagent always runs on the model, effort and
-speed of the run that started it.
+default, else the model's. They apply only to a run the command starts: a run
+that already existed, which the command returns instead, keeps its own. A
+subagent can't set them: it runs on the model, effort and speed of the run that
+started it or, started on a template, on what a new conversation on that
+template would take.
 
 The new run's IDs go to stderr as soon as Revyl accepts it. Waiting, stdout has
 only the agent's final message, or the run object with --json. With --no-wait,
 stdout has the run's ID, or the run object with --json.
 
 A retry with the same --idempotency-key and the same request returns the run
-Revyl already accepted instead of starting another. The CLI makes up a key when
-you leave it out and reuses it only for its own network retries, so running the
-command again starts a new run.
+Revyl already accepted instead of starting another. A template may answer a
+start with a run already going instead, which records no key, so a retry of
+that start asks the template again. The CLI makes up a key when you leave it out
+and reuses it only for the command's own retries, after a network failure or a
+refusal, so running the command again starts a new run.
+
+Waiting, a refusal that clears on its own, which carries
+detail.retry_after_seconds, is asked again with the same request and key after
+that long, with each refusal's sentence on stderr, until --wait-timeout runs
+out, or 90 minutes after the first request without it. A refusal still standing
+then ends the command with exit 1. With --no-wait a refusal returns at once.
 
 Ctrl-C stops waiting and leaves the run going; stop a run with
 'revyl agent stop <agent-run-id>'.
 
 Exit codes when it waits:
   0    the run completed
-  1    the command failed, for example a busy conversation
+  1    the command failed or Revyl refused the start, for example a busy conversation
   2    the run was stopped
   3    the run failed
   124  --wait-timeout passed first; the run keeps going
@@ -94,15 +109,15 @@ Exit codes when it waits:
 	flags.String("repository-url", "", "Clones this repository into the sandbox before the agent starts, for example https://github.com/acme/notes. It must be a repository the organization connected to Revyl. Accepted only when a conversation starts, and not with a template that picks its own checkout, such as proof.")
 	flags.String("repository-branch", "", "Checks out this branch's newest commit, resolved once when Revyl accepts the run. A branch name such as fix/note-title. Needs --repository-url. With neither this nor --repository-commit-sha, the repository's default branch.")
 	flags.String("repository-commit-sha", "", "Checks out exactly this commit, 40 hex characters. Needs --repository-url, and can't be combined with --repository-branch.")
-	flags.String("model", "", "Run the turn on this model, one that 'revyl agent models' lists, for example claude-opus-5-5 (default: the conversation's previous turn's model, else your organization's default, else Revyl's)")
+	flags.String("model", "", "Run the turn on this model, one that 'revyl agent models' lists, for example claude-opus-5-5 (default: the conversation's previous turn's model, else your organization's default, else Revyl's); a run that already existed keeps its own")
 	flags.String("effort", "", "How hard the model reasons on the turn, one of its efforts in 'revyl agent models', for example high (default: the previous turn's effort, else your organization's default, when the model accepts it, else the model's default)")
 	flags.Bool("fast", false, "Have the model's provider serve the turn fast, using 2x compute credits, on a model 'revyl agent models' shows offers it; --fast=false serves it at standard speed, as --no-fast does (default: the previous turn's speed, else your organization's default, when the model offers it, else standard)")
 	flags.Bool("no-fast", false, "Serve the turn at standard speed")
 	flags.Duration("max-duration", 0, "End the run after this long, for example 45m; it can only shorten the template's limit or, for a subagent, the limit of the run that started it")
-	flags.String("idempotency-key", "", "Makes a retry safe: the same key and request return the run already accepted")
-	flags.Bool("no-wait", false, "Return as soon as Revyl accepts the run")
+	flags.String("idempotency-key", "", "Makes a retry safe: the same key and request return the run already accepted; the command's own retries use it too (default: a key made up for this command)")
+	flags.Bool("no-wait", false, "Return as soon as Revyl accepts the run, or with its refusal without asking again")
 	command.MarkFlagsMutuallyExclusive("fast", "no-fast")
-	flags.Duration("wait-timeout", 0, "Stop waiting after this long, counted from when Revyl accepts the run, and exit 124, cutting off a read still going; the first read and the one when it runs out get up to 30s, so 0s checks once, and the run keeps going (default: until it ends, or 110m inside an agent sandbox)")
+	flags.Duration("wait-timeout", 0, "Stop waiting after this long, counted from the first request, and exit 124, cutting off a read still going, or exit 1 if Revyl still refuses the start; the first read and the one when it runs out get up to 30s, so 0s checks once, and the run keeps going (default: until it ends, or 110m inside an agent sandbox, and a refused start is asked again for up to 90m)")
 	return command
 }
 
@@ -130,15 +145,51 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	waitTimeoutGiven := cmd.Flags().Changed("wait-timeout")
 	jsonOutput, _ := cmd.Flags().GetBool("json")
 	client, err := agentRunsClient(cmd)
 	if err != nil {
 		return err
 	}
+	progress := agentRunsProgressWriter(cmd)
+	if noWait && jsonOutput {
+		progress = io.Discard
+	}
 
 	ctx, stopSignals := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
-	run, replayed, err := client.CreateAgentRun(ctx, request, idempotencyKey, "")
+	firstRequestAt := time.Now()
+	deadline := waitLimit.deadlineFrom(firstRequestAt)
+	askAgainUntil := firstRequestAt.Add(agentRunAskAgainTimeout)
+	if waitTimeoutGiven {
+		askAgainUntil = deadline
+	}
+	run, replayed, err := client.CreateAgentRun(ctx, request, idempotencyKey, "", time.Time{})
+	for !noWait && err != nil && ctx.Err() == nil {
+		retryAfter, clearsOnItsOwn := api.AgentRunStartRetryAfter(err)
+		if !clearsOnItsOwn {
+			break
+		}
+		if time.Now().Add(retryAfter).After(askAgainUntil) {
+			return agentRunAskingAgainEndedError(err, retryAfter, waitTimeoutGiven)
+		}
+		fmt.Fprintf(progress, "%s Asking again in %.0fs.\n", agentRunRefusalSentence(err), retryAfter.Seconds())
+		select {
+		case <-ctx.Done():
+			completion := analytics.CommandCompletion{Domain: agentRunAnalyticsDomain, DomainStatus: string(agentRunsWaitInterrupted), ExitCode: agentRunExitInterrupted}
+			interrupted := &agentRunsCommandError{
+				message:  fmt.Sprintf("start agent run: interrupted while waiting to ask again; Revyl's last answer: %v", err),
+				cause:    analytics.WithSafeDiagnostic(err, "start agent run interrupted while waiting to ask again"),
+				nextStep: "No run was started; run the command again to ask again",
+			}
+			return &commandExitError{code: agentRunExitInterrupted, err: analytics.CompletedWithExitCode(interrupted, completion)}
+		case <-time.After(retryAfter):
+		}
+		if !time.Now().Before(askAgainUntil) {
+			return agentRunAskingAgainEndedError(err, 0, waitTimeoutGiven)
+		}
+		run, replayed, err = client.CreateAgentRun(ctx, request, idempotencyKey, "", askAgainUntil)
+	}
 	if err != nil && ctx.Err() != nil {
 		completion := analytics.CommandCompletion{Domain: agentRunAnalyticsDomain, DomainStatus: string(agentRunsWaitInterrupted), ExitCode: agentRunExitInterrupted}
 		interrupted := agentRunCreateError(errors.New("interrupted before Revyl answered"), idempotencyKey, keyGiven)
@@ -158,14 +209,9 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return agentRunCreateError(err, idempotencyKey, keyGiven)
 	}
-	deadline := waitLimit.deadlineFromNow()
 	agentRunID := run.AgentRunId.String()
-	progress := agentRunsProgressWriter(cmd)
-	if noWait && jsonOutput {
-		progress = io.Discard
-	}
 	if replayed {
-		fmt.Fprintf(progress, "Revyl had already accepted this request: agent run %s in conversation %s.\n", agentRunID, run.AgentConversationId)
+		fmt.Fprintf(progress, "Agent run %s already existed, in conversation %s.\n", agentRunID, run.AgentConversationId)
 	} else {
 		fmt.Fprintf(progress, "Agent run %s started in conversation %s.\n", agentRunID, run.AgentConversationId)
 	}
@@ -416,6 +462,41 @@ func agentRunCreateError(err error, idempotencyKey string, keyGiven bool) error 
 		message:  fmt.Sprintf("start agent run: %v", err),
 		cause:    analytics.WithSafeDiagnostic(err, "start agent run failed"),
 		nextStep: "Revyl may have accepted the run anyway. To get it without starting a second one, " + retry,
+	}
+}
+
+// agentRunRefusalSentence is a refused start's sentence, which says why
+// Revyl hasn't started the run yet.
+func agentRunRefusalSentence(err error) string {
+	var refusal *api.AgentRunsAPIError
+	if errors.As(err, &refusal) && refusal.Message != "" {
+		return refusal.Message
+	}
+	return err.Error()
+}
+
+// agentRunAskingAgainEndedError ends a waiting start that Revyl still refused
+// when asking again would come too late.
+func agentRunAskingAgainEndedError(err error, retryAfter time.Duration, waitTimeoutGiven bool) error {
+	limit := "90 minutes from the first request"
+	nextStep := "Run the command again to keep asking"
+	if waitTimeoutGiven {
+		limit = "--wait-timeout"
+		nextStep += ", with a longer --wait-timeout"
+	}
+	diagnostic := "start agent run refused until the wait ran out"
+	var apiErr *api.APIError
+	if errors.As(err, &apiErr) {
+		diagnostic = fmt.Sprintf("%s (HTTP %d %s)", diagnostic, apiErr.StatusCode, apiErr.Code)
+	}
+	askingAgain := fmt.Sprintf("in %.0fs", retryAfter.Seconds())
+	if retryAfter <= 0 {
+		askingAgain = "now"
+	}
+	return &agentRunsCommandError{
+		message:  fmt.Sprintf("start agent run: %v\nAsking again %s would pass %s, so the wait ends with no run started", err, askingAgain, limit),
+		cause:    analytics.WithSafeDiagnostic(err, diagnostic),
+		nextStep: nextStep,
 	}
 }
 

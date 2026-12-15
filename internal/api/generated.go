@@ -134,6 +134,10 @@ const (
 	AgentApiErrorCodeAgentTemplateInputsTooLarge                                 AgentApiErrorCode = "agent_template_inputs_too_large"
 	AgentApiErrorCodeAgentTemplateNotAvailableThroughAgentRunsApi                AgentApiErrorCode = "agent_template_not_available_through_agent_runs_api"
 	AgentApiErrorCodeAgentTemplateNotFound                                       AgentApiErrorCode = "agent_template_not_found"
+	AgentApiErrorCodeAgentTemplateStartForbidden                                 AgentApiErrorCode = "agent_template_start_forbidden"
+	AgentApiErrorCodeAgentTemplateStartRateLimited                               AgentApiErrorCode = "agent_template_start_rate_limited"
+	AgentApiErrorCodeAgentTemplateStartRefused                                   AgentApiErrorCode = "agent_template_start_refused"
+	AgentApiErrorCodeAgentTemplateStartUnavailable                               AgentApiErrorCode = "agent_template_start_unavailable"
 	AgentApiErrorCodeApiKeyValidationUnavailable                                 AgentApiErrorCode = "api_key_validation_unavailable"
 	AgentApiErrorCodeAutomationNoLongerRunsAgent                                 AgentApiErrorCode = "automation_no_longer_runs_agent"
 	AgentApiErrorCodeAutomationRunAsChanged                                      AgentApiErrorCode = "automation_run_as_changed"
@@ -203,6 +207,14 @@ func (e AgentApiErrorCode) Valid() bool {
 	case AgentApiErrorCodeAgentTemplateNotAvailableThroughAgentRunsApi:
 		return true
 	case AgentApiErrorCodeAgentTemplateNotFound:
+		return true
+	case AgentApiErrorCodeAgentTemplateStartForbidden:
+		return true
+	case AgentApiErrorCodeAgentTemplateStartRateLimited:
+		return true
+	case AgentApiErrorCodeAgentTemplateStartRefused:
+		return true
+	case AgentApiErrorCodeAgentTemplateStartUnavailable:
 		return true
 	case AgentApiErrorCodeApiKeyValidationUnavailable:
 		return true
@@ -579,14 +591,42 @@ func (e AgentRunAgentRunErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for AgentRunAgentRunRequestedByCredentialKind.
+const (
+	AgentRunAgentRunRequestedByCredentialKindAgentOutpost      AgentRunAgentRunRequestedByCredentialKind = "agent_outpost"
+	AgentRunAgentRunRequestedByCredentialKindCiRunner          AgentRunAgentRunRequestedByCredentialKind = "ci_runner"
+	AgentRunAgentRunRequestedByCredentialKindDevComputer       AgentRunAgentRunRequestedByCredentialKind = "dev_computer"
+	AgentRunAgentRunRequestedByCredentialKindOauthApp          AgentRunAgentRunRequestedByCredentialKind = "oauth_app"
+	AgentRunAgentRunRequestedByCredentialKindPartnerConnection AgentRunAgentRunRequestedByCredentialKind = "partner_connection"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunAgentRunRequestedByCredentialKind enum.
+func (e AgentRunAgentRunRequestedByCredentialKind) Valid() bool {
+	switch e {
+	case AgentRunAgentRunRequestedByCredentialKindAgentOutpost:
+		return true
+	case AgentRunAgentRunRequestedByCredentialKindCiRunner:
+		return true
+	case AgentRunAgentRunRequestedByCredentialKindDevComputer:
+		return true
+	case AgentRunAgentRunRequestedByCredentialKindOauthApp:
+		return true
+	case AgentRunAgentRunRequestedByCredentialKindPartnerConnection:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentRunAgentRunStartedFrom.
 const (
-	AgentRunAgentRunStartedFromAgentRun   AgentRunAgentRunStartedFrom = "agent_run"
-	AgentRunAgentRunStartedFromApi        AgentRunAgentRunStartedFrom = "api"
-	AgentRunAgentRunStartedFromAutomation AgentRunAgentRunStartedFrom = "automation"
-	AgentRunAgentRunStartedFromCli        AgentRunAgentRunStartedFrom = "cli"
-	AgentRunAgentRunStartedFromMcp        AgentRunAgentRunStartedFrom = "mcp"
-	AgentRunAgentRunStartedFromUi         AgentRunAgentRunStartedFrom = "ui"
+	AgentRunAgentRunStartedFromAgentRun        AgentRunAgentRunStartedFrom = "agent_run"
+	AgentRunAgentRunStartedFromApi             AgentRunAgentRunStartedFrom = "api"
+	AgentRunAgentRunStartedFromAutomation      AgentRunAgentRunStartedFrom = "automation"
+	AgentRunAgentRunStartedFromCli             AgentRunAgentRunStartedFrom = "cli"
+	AgentRunAgentRunStartedFromMcp             AgentRunAgentRunStartedFrom = "mcp"
+	AgentRunAgentRunStartedFromProductPipeline AgentRunAgentRunStartedFrom = "product_pipeline"
+	AgentRunAgentRunStartedFromUi              AgentRunAgentRunStartedFrom = "ui"
 )
 
 // Valid indicates whether the value is a known member of the AgentRunAgentRunStartedFrom enum.
@@ -601,6 +641,8 @@ func (e AgentRunAgentRunStartedFrom) Valid() bool {
 	case AgentRunAgentRunStartedFromCli:
 		return true
 	case AgentRunAgentRunStartedFromMcp:
+		return true
+	case AgentRunAgentRunStartedFromProductPipeline:
 		return true
 	case AgentRunAgentRunStartedFromUi:
 		return true
@@ -8044,9 +8086,15 @@ type AgentRun struct {
 	AgentRunErrorMessage               *string                                 `json:"agent_run_error_message"`
 	AgentRunId                         openapi_types.UUID                      `json:"agent_run_id"`
 	AgentRunOutput                     JsonValue                               `json:"agent_run_output"`
-	AgentRunRequestedByUserId          *openapi_types.UUID                     `json:"agent_run_requested_by_user_id"`
 
-	// AgentRunStartedFrom Where the run was started from: the web app (ui), the CLI, MCP, the API, an automation, or for a subagent the run that started it (agent_run). A declared label, never a security or billing fact; null for runs started before it was recorded, except an Atlas Chat turn, which reads ui.
+	// AgentRunRequestedByCredentialDisplayName That credential's name, where it has one: the partner's, the OAuth app's, the CI job's repository, run and job, or the agent outpost's vendor. Absent otherwise.
+	AgentRunRequestedByCredentialDisplayName *string `json:"agent_run_requested_by_credential_display_name,omitempty"`
+
+	// AgentRunRequestedByCredentialKind The credential with no person of its own that asked for the run, when one did: a partner connection, a CI runner, an agent outpost, a dev computer or an OAuth app, whose person is agent_run_requested_by_user_id. Absent otherwise.
+	AgentRunRequestedByCredentialKind *AgentRunAgentRunRequestedByCredentialKind `json:"agent_run_requested_by_credential_kind,omitempty"`
+	AgentRunRequestedByUserId         *openapi_types.UUID                        `json:"agent_run_requested_by_user_id"`
+
+	// AgentRunStartedFrom Where the run was started from: the web app (ui), the CLI, MCP, the API, an automation, a Revyl product that starts runs itself (product_pipeline), or for a subagent the run that started it (agent_run). A label describing the request, never a security or billing fact, except product_pipeline, which only Revyl's own product admission writes and Revyl trusts. Null for runs started before it was recorded, except an Atlas Chat turn, which reads ui.
 	AgentRunStartedFrom *AgentRunAgentRunStartedFrom `json:"agent_run_started_from"`
 	AgentRunStatus      AgentRunAgentRunStatus       `json:"agent_run_status"`
 	AgentRunUrl         *string                      `json:"agent_run_url"`
@@ -8080,7 +8128,10 @@ type AgentRunAgentRunCredentialPrincipalKind string
 // AgentRunAgentRunErrorCode defines model for AgentRun.AgentRunErrorCode.
 type AgentRunAgentRunErrorCode string
 
-// AgentRunAgentRunStartedFrom Where the run was started from: the web app (ui), the CLI, MCP, the API, an automation, or for a subagent the run that started it (agent_run). A declared label, never a security or billing fact; null for runs started before it was recorded, except an Atlas Chat turn, which reads ui.
+// AgentRunAgentRunRequestedByCredentialKind The credential with no person of its own that asked for the run, when one did: a partner connection, a CI runner, an agent outpost, a dev computer or an OAuth app, whose person is agent_run_requested_by_user_id. Absent otherwise.
+type AgentRunAgentRunRequestedByCredentialKind string
+
+// AgentRunAgentRunStartedFrom Where the run was started from: the web app (ui), the CLI, MCP, the API, an automation, a Revyl product that starts runs itself (product_pipeline), or for a subagent the run that started it (agent_run). A label describing the request, never a security or billing fact, except product_pipeline, which only Revyl's own product admission writes and Revyl trusts. Null for runs started before it was recorded, except an Atlas Chat turn, which reads ui.
 type AgentRunAgentRunStartedFrom string
 
 // AgentRunAgentRunStatus defines model for AgentRun.AgentRunStatus.
@@ -8099,24 +8150,24 @@ type AgentRunCreateRequest struct {
 	AgentTemplateName   *string               `json:"agent_template_name,omitempty"`
 	MaxDurationSeconds  *int                  `json:"max_duration_seconds,omitempty"`
 
-	// Model The model this turn runs on, one of GET /api/v1/agent-models. When omitted, the turn takes its conversation's previous turn's model, else the organization's default, else Revyl's.
+	// Model The model this turn runs on, one of GET /api/v1/agent-models. When omitted, the turn takes its conversation's previous turn's model, else the organization's default, else Revyl's. It applies only to a run the request starts: a run that already existed, returned instead, keeps its own.
 	Model  *string `json:"model,omitempty"`
 	Prompt *string `json:"prompt,omitempty"`
 
-	// ReasoningEffort How hard the model reasons on this turn, one of its reasoning_efforts. When omitted, the turn takes its conversation's previous turn's effort, else the organization's default, when the model accepts it, else the model's default_reasoning_effort.
+	// ReasoningEffort How hard the model reasons on this turn, one of its reasoning_efforts. When omitted, the turn takes its conversation's previous turn's effort, else the organization's default, when the model accepts it, else the model's default_reasoning_effort. It applies only to a run the request starts: a run that already existed, returned instead, keeps its own.
 	ReasoningEffort     *AgentRunCreateRequestReasoningEffort `json:"reasoning_effort,omitempty"`
 	RepositoryBranch    *string                               `json:"repository_branch,omitempty"`
 	RepositoryCommitSha *string                               `json:"repository_commit_sha,omitempty"`
 	RepositoryUrl       *string                               `json:"repository_url,omitempty"`
 
-	// Speed How fast the model's provider serves this turn, one of its speeds; fast uses 2x compute credits. When omitted, the turn takes its conversation's previous turn's speed, else the organization's default, when it has one the model offers, else the model's default_speed, which is standard.
+	// Speed How fast the model's provider serves this turn, one of its speeds; fast uses 2x compute credits. When omitted, the turn takes its conversation's previous turn's speed, else the organization's default, when it has one the model offers, else the model's default_speed, which is standard. It applies only to a run the request starts: a run that already existed, returned instead, keeps its own.
 	Speed *AgentRunCreateRequestSpeed `json:"speed,omitempty"`
 }
 
-// AgentRunCreateRequestReasoningEffort How hard the model reasons on this turn, one of its reasoning_efforts. When omitted, the turn takes its conversation's previous turn's effort, else the organization's default, when the model accepts it, else the model's default_reasoning_effort.
+// AgentRunCreateRequestReasoningEffort How hard the model reasons on this turn, one of its reasoning_efforts. When omitted, the turn takes its conversation's previous turn's effort, else the organization's default, when the model accepts it, else the model's default_reasoning_effort. It applies only to a run the request starts: a run that already existed, returned instead, keeps its own.
 type AgentRunCreateRequestReasoningEffort string
 
-// AgentRunCreateRequestSpeed How fast the model's provider serves this turn, one of its speeds; fast uses 2x compute credits. When omitted, the turn takes its conversation's previous turn's speed, else the organization's default, when it has one the model offers, else the model's default_speed, which is standard.
+// AgentRunCreateRequestSpeed How fast the model's provider serves this turn, one of its speeds; fast uses 2x compute credits. When omitted, the turn takes its conversation's previous turn's speed, else the organization's default, when it has one the model offers, else the model's default_speed, which is standard. It applies only to a run the request starts: a run that already existed, returned instead, keeps its own.
 type AgentRunCreateRequestSpeed string
 
 // AgentRunPage defines model for AgentRunPage.
@@ -18656,6 +18707,7 @@ type ListAgentRunsApiV1AgentRunsGetParamsAgentRunStatus string
 
 // CreateAgentRunApiV1AgentRunsPostParams defines parameters for CreateAgentRunApiV1AgentRunsPost.
 type CreateAgentRunApiV1AgentRunsPostParams struct {
+	// IdempotencyKey Makes a retry safe: the same key with the same request returns the run already accepted, with 200, instead of starting another. A template that answers with a run already going records no key, so a retry asks it again. Without one, every request starts a new run.
 	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
 }
 

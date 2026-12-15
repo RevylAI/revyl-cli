@@ -212,10 +212,15 @@ func readAgentRunWaitLimit(cmd *cobra.Command) (agentRunWaitLimit, error) {
 // deadlineFromNow starts the wait's clock; the zero time waits until
 // everything ends.
 func (limit agentRunWaitLimit) deadlineFromNow() time.Time {
+	return limit.deadlineFrom(time.Now())
+}
+
+// deadlineFrom is the wait's deadline on a clock that started at start.
+func (limit agentRunWaitLimit) deadlineFrom(start time.Time) time.Time {
 	if !limit.limited {
 		return time.Time{}
 	}
-	return time.Now().Add(limit.timeout)
+	return start.Add(limit.timeout)
 }
 
 func agentRunCallingRunID() (string, error) {

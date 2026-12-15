@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 const (
@@ -145,8 +147,8 @@ func parseAgentRunsResponse(resp *http.Response, target any) error {
 }
 
 // AgentRunNotStarted reports whether a failed start's answer proves Revyl
-// started no run: a refusal other than a 429, or a 5xx whose code says the run
-// wasn't started. Any other failure may have started it, and the same
+// started no run: a refusal other than a 429, or a 429 or 5xx whose code says
+// the run wasn't started. Any other failure may have started it, and the same
 // idempotency key gets that run back.
 func AgentRunNotStarted(err error) bool {
 	var apiErr *APIError
@@ -159,29 +161,64 @@ func AgentRunNotStarted(err error) bool {
 	return apiErr.StatusCode < http.StatusInternalServerError && apiErr.StatusCode != http.StatusTooManyRequests
 }
 
-// AgentRunNotStartedCode reports whether a 5xx answer's code says the run
-// wasn't started, so the failure is a refusal rather than an unknown outcome.
+// AgentRunNotStartedCode reports whether a 429 or 5xx answer's code says the
+// run wasn't started, so the failure is a refusal rather than an unknown
+// outcome.
 func AgentRunNotStartedCode(code string) bool {
 	switch AgentApiErrorCode(code) {
-	case AgentApiErrorCodeCreditCheckUnavailable, AgentApiErrorCodeRepositoryProviderUnavailable, AgentApiErrorCodeApiKeyValidationUnavailable, AgentApiErrorCodeOrganizationRolesUnavailable:
+	case AgentApiErrorCodeCreditCheckUnavailable, AgentApiErrorCodeRepositoryProviderUnavailable, AgentApiErrorCodeApiKeyValidationUnavailable, AgentApiErrorCodeOrganizationRolesUnavailable,
+		AgentApiErrorCodeAgentTemplateStartRateLimited, AgentApiErrorCodeAgentTemplateStartUnavailable:
 		return true
 	}
 	return false
 }
 
-// CreateAgentRun starts an agent run. Network failures and 5xx answers are
-// retried under the same idempotency key, so a retry returns the run Revyl
-// already accepted instead of starting another; replayed reports that answer.
-// CreateAgentRun starts a run. A non-empty revylClient replaces the client
-// surface the run records as started_from, which is otherwise cli.
-func (c *Client) CreateAgentRun(ctx context.Context, request *AgentRunCreateRequest, idempotencyKey, revylClient string) (*AgentRunObject, bool, error) {
+// agentTemplateStartRefusal reports whether a code is a template's refusal of
+// a start, which sending the same request again at once won't change.
+func agentTemplateStartRefusal(code string) bool {
+	switch AgentApiErrorCode(code) {
+	case AgentApiErrorCodeAgentTemplateStartRefused, AgentApiErrorCodeAgentTemplateStartForbidden, AgentApiErrorCodeAgentTemplateStartRateLimited, AgentApiErrorCodeAgentTemplateStartUnavailable:
+		return true
+	}
+	return false
+}
+
+// agentRunStartRetryAfterLongest bounds detail.retry_after_seconds so the
+// conversion to a duration can't overflow; any wait this long ends a waiting
+// start anyway.
+const agentRunStartRetryAfterLongest = 24 * time.Hour
+
+// AgentRunStartRetryAfter reads how long a refused start says to wait before
+// asking again with the same request and key: its detail.retry_after_seconds,
+// which only a refusal that clears on its own carries.
+func AgentRunStartRetryAfter(err error) (time.Duration, bool) {
+	var refusal *AgentRunsAPIError
+	if !errors.As(err, &refusal) || !AgentRunNotStarted(err) {
+		return 0, false
+	}
+	seconds, ok := refusal.DetailObject["retry_after_seconds"].(float64)
+	if !ok || seconds < 0 {
+		return 0, false
+	}
+	seconds = math.Ceil(min(seconds, agentRunStartRetryAfterLongest.Seconds()))
+	return time.Duration(seconds) * time.Second, true
+}
+
+// CreateAgentRun starts an agent run. Network failures and 429 and 5xx answers
+// are retried under the same idempotency key, so a retry returns the run Revyl
+// already accepted instead of starting another, except a template's refusal,
+// which is returned at once; replayed reports a run that already existed. A
+// non-empty revylClient replaces the client surface the run records as
+// started_from, which is otherwise cli. A non-zero retryUntil sends no retry
+// from that time on and returns the last answer instead.
+func (c *Client) CreateAgentRun(ctx context.Context, request *AgentRunCreateRequest, idempotencyKey, revylClient string, retryUntil time.Time) (*AgentRunObject, bool, error) {
 	httpClient := *c.httpClient
 	attempts := &agentRunStartAttempts{next: httpClient.Transport}
 	if attempts.next == nil {
 		attempts.next = http.DefaultTransport
 	}
 	httpClient.Transport = attempts
-	resp, err := c.doRequestWithRetryClient(ctx, http.MethodPost, agentRunsPath, request, &httpClient, map[string]string{"Idempotency-Key": idempotencyKey, "X-Revyl-Client": revylClient})
+	resp, err := c.doRequestWithRetryClientUntil(ctx, http.MethodPost, agentRunsPath, request, &httpClient, func(*http.Response) bool { return attempts.lastRefusedByTemplate }, retryUntil, map[string]string{"Idempotency-Key": idempotencyKey, "X-Revyl-Client": revylClient})
 	if err != nil {
 		return nil, false, err
 	}
@@ -197,16 +234,19 @@ func (c *Client) CreateAgentRun(ctx context.Context, request *AgentRunCreateRequ
 }
 
 // agentRunStartAttempts records whether any attempt at a start got an answer,
-// or none, that doesn't prove Revyl started no run. It sends each attempt
-// without GetBody, so the transport can't resend a start whose answer it lost
-// on a reused connection: that loss reaches CreateAgentRun's own retries,
-// which see every answer and keep the idempotency key.
+// or none, that doesn't prove Revyl started no run, and whether the last
+// answer was a template's refusal. It sends each attempt without GetBody, so
+// the transport can't resend a start whose answer it lost on a reused
+// connection: that loss reaches CreateAgentRun's own retries, which see every
+// answer and keep the idempotency key.
 type agentRunStartAttempts struct {
-	next           http.RoundTripper
-	mayHaveStarted bool
+	next                  http.RoundTripper
+	mayHaveStarted        bool
+	lastRefusedByTemplate bool
 }
 
 func (a *agentRunStartAttempts) RoundTrip(req *http.Request) (*http.Response, error) {
+	a.lastRefusedByTemplate = false
 	req = req.Clone(req.Context())
 	req.GetBody = nil
 	resp, err := a.next.RoundTrip(req)
@@ -224,7 +264,9 @@ func (a *agentRunStartAttempts) RoundTrip(req *http.Request) (*http.Response, er
 		return nil, err
 	}
 	resp.Body = io.NopCloser(bytes.NewReader(body))
-	if !AgentRunNotStarted(parseAPIErrorBody(resp.StatusCode, body)) {
+	answer := parseAPIErrorBody(resp.StatusCode, body)
+	a.lastRefusedByTemplate = agentTemplateStartRefusal(answer.Code)
+	if !AgentRunNotStarted(answer) {
 		a.mayHaveStarted = true
 	}
 	return resp, nil

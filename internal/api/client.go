@@ -739,6 +739,15 @@ func (c *Client) doRequestWithRetry(ctx context.Context, method, path string, bo
 }
 
 func (c *Client) doRequestWithRetryClient(ctx context.Context, method, path string, body interface{}, client *http.Client, extraHeaders ...map[string]string) (*http.Response, error) {
+	return c.doRequestWithRetryClientUntil(ctx, method, path, body, client, nil, time.Time{}, extraHeaders...)
+}
+
+// doRequestWithRetryClientUntil retries as doRequestWithRetryClient does, but
+// returns at once an answer that isFinal says another attempt won't change.
+// A non-zero retryUntil sends no retry from that time on: the last attempt's
+// outcome is returned instead, even when the process wakes from the backoff
+// after that time.
+func (c *Client) doRequestWithRetryClientUntil(ctx context.Context, method, path string, body interface{}, client *http.Client, isFinal func(*http.Response) bool, retryUntil time.Time, extraHeaders ...map[string]string) (*http.Response, error) {
 	headers := map[string]string(nil)
 	if len(extraHeaders) > 0 {
 		headers = extraHeaders[0]
@@ -751,8 +760,11 @@ func (c *Client) doRequestWithRetryClient(ctx context.Context, method, path stri
 		attempts = 1
 	}
 
+	var lastResp *http.Response
+	var lastErr error
 	for attempt := 0; attempt < attempts; attempt++ {
 		if ctx.Err() != nil {
+			closeResponseBody(lastResp)
 			return nil, ctx.Err()
 		}
 
@@ -760,9 +772,14 @@ func (c *Client) doRequestWithRetryClient(ctx context.Context, method, path stri
 			delay := calculateBackoff(attempt-1, c.retryBaseDelay, c.retryMaxDelay)
 			select {
 			case <-ctx.Done():
+				closeResponseBody(lastResp)
 				return nil, ctx.Err()
 			case <-time.After(delay):
 			}
+			if !retryUntil.IsZero() && !time.Now().Before(retryUntil) {
+				return requestOutcome(lastResp, lastErr)
+			}
+			closeResponseBody(lastResp)
 		}
 
 		reqURL := c.baseURL + path
@@ -807,19 +824,32 @@ func (c *Client) doRequestWithRetryClient(ctx context.Context, method, path stri
 			statusCode = resp.StatusCode
 		}
 
-		if !isRetryableError(err, statusCode) || attempt == attempts-1 {
-			if err != nil {
-				return nil, fmt.Errorf("request failed: %w", err)
-			}
-			return resp, nil
+		retryTooLate := !retryUntil.IsZero() && !time.Now().Add(calculateBackoff(attempt, c.retryBaseDelay, c.retryMaxDelay)).Before(retryUntil)
+		if !isRetryableError(err, statusCode) || attempt == attempts-1 || retryTooLate || (err == nil && isFinal != nil && isFinal(resp)) {
+			return requestOutcome(resp, err)
 		}
 
-		if resp != nil {
-			resp.Body.Close()
+		if retryUntil.IsZero() {
+			closeResponseBody(resp)
+			continue
 		}
+		lastResp, lastErr = resp, err
 	}
 
 	return nil, fmt.Errorf("request failed: retry loop ended unexpectedly")
+}
+
+func requestOutcome(resp *http.Response, err error) (*http.Response, error) {
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	return resp, nil
+}
+
+func closeResponseBody(resp *http.Response) {
+	if resp != nil {
+		resp.Body.Close()
+	}
 }
 
 func parseResponse(resp *http.Response, target interface{}) error {
