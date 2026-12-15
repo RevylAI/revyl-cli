@@ -1007,19 +1007,17 @@ model can't check.
 computer's own host, which code inside the computer can prompt only through
 `revyl computer inference`'s endpoint; only a
 computer created with `--inference` has one (see
-[Local inference](#local-inference)). `hosted` is Revyl's hosted
-grounding, the same lookup as `click --target`. `auto`, the default, tries the
-local model first and falls back to hosted grounding where one exists. Only
-instructions have a hosted path today: `validation` and `extract` run only on
-the local model, so on a computer without one they fail with
-`step_engine_unavailable`, and `--engine hosted` fails that way for them on any
-computer. An instruction with `--engine local` on a computer without a model
-fails the same way, and nothing is clicked. A computer's model answers one step
-at a time, shared with the app sessions inside it. A validation or extract waits
-up to 13 seconds for its turn, and an instruction up to 5 before `auto` falls
-back to hosted grounding; a step still waiting then fails with
-`step_engine_busy` (HTTP 409), so send one computer's steps one at a time. A
-description is 1 to 2,000 characters.
+[Local inference](#local-inference)). `hosted` is Revyl's hosted vision model
+(grounding for `instruction`, hosted vision for `validation` and `extract`).
+`auto`, the default, tries the local model first when the computer has one and
+falls back to Revyl's hosted model otherwise, so `instruction`, `validation`,
+`extract`, and `wait` all work on any computer — with or without `--inference`.
+A step with `--engine local` on a computer without a model fails with
+`step_engine_unavailable` (HTTP 409), and nothing is clicked. A computer's
+model answers one step at a time, shared with the app sessions inside it. With
+`--engine local`, a step still waiting past its turn fails with
+`step_engine_busy` (HTTP 409); under `auto`, a busy or unavailable host model
+falls back to hosted. A description is 1 to 2,000 characters.
 
 The result has the device verbs' fields, `success`, `step_type`, `status`
 (`passed`, `failed` or `uncertain`), `status_reason`, `validation_result` and
@@ -1056,9 +1054,9 @@ whose `attempts` and `seconds` add up, because the proxy in front of Revyl's
 API ends a response at about 100s. The result
 has `status` (`passed` or `timed_out`), `attempts` (the checks it made),
 `seconds`, and `last`, the last check's full step result. The command exits 1
-unless it passed. It needs the computer's model as `validation` does, so a
-computer without one refuses with `step_engine_unavailable`; an older backend
-answers HTTP 404.
+unless it passed. Like `validation`, it uses the computer's local model when
+available and falls back to Revyl's hosted model on computers without
+`--inference`; an older backend answers HTTP 404.
 
 ### Opening apps and pages
 
@@ -1180,7 +1178,7 @@ meter.
 | --- | --- | --- | --- |
 | `inference_not_enabled` | 403 | `create --inference` in an organization that isn't on a paid plan. | Create without `--inference`, or upgrade the organization's plan. |
 | `inference_unavailable` | 409 | `create --inference`, or `start` of a persistent computer created with it, when no host with a model is up. Nothing is created or started. | Retry later; create without `--inference`, or `start --no-inference` to run once without the model. The refusal names Enterprise, which gets dedicated local inference capacity, and its contact link; in `--json` that link is `billing_url` with `billing_action` `contact_sales`. |
-| `step_engine_unavailable` | 409 | A step that needs the model, such as `validation`, `extract` or `--engine local`, when the computer has none or its model isn't answering. Also `validation` or `extract` with `--engine hosted`. | Check `inference` with `get`; use an `instruction` with `auto` or `hosted` where a click is enough. |
+| `step_engine_unavailable` | 409 | A step with `--engine local` when the computer has no model or its model isn't answering, or when the hosted vision engine cannot answer. | Check `inference` with `get`, retry, or omit `--engine local` to allow hosted fallback. |
 | `step_engine_busy` | 409 | A step that needs the model stayed waiting past its turn while the model answered another step. | Send one computer's steps one at a time, then retry. |
 | `computer_local_inference_unavailable` | 409 | `device start --inference local` in a computer without a model. | Start without `--inference local`, or use a computer created with `--inference` whose `inference` reads `ready`. |
 | `screen_target_not_found` | 422 | `click --target` found nothing that matches. Nothing is clicked. | Describe the target differently, or click by coordinates. |

@@ -67,10 +67,9 @@ refusal.
    may already have clicked or typed. The command exits 1 unless the status is `passed`.
 
    `--engine` picks who answers: `auto` (the default) tries the computer's
-   model first and falls back to hosted grounding where there is one, `local`
-   uses only the model, and `hosted` uses only hosted grounding. Only
-   instructions have hosted grounding, so `validation` and `extract` need the
-   computer's model.
+   model first and falls back to Revyl's hosted model when the computer has no
+   local model or it cannot answer, `local` uses only the computer's model, and
+   `hosted` uses only Revyl's hosted model.
 
 4. **Click by description.**
 
@@ -240,7 +239,7 @@ The table lists the HTTP errors a request gets before its answer starts.
 | --- | --- | --- |
 | `inference_not_enabled` | 403 | Your organization isn't on a paid plan. Create without `--inference`, or upgrade the organization's plan. |
 | `inference_unavailable` | 409 | No host with a model is up; nothing was created or started. Retry later, create without `--inference`, or `start --no-inference` to run a persistent computer once without the model. The refusal names Enterprise, which gets dedicated local inference capacity, and its contact link; in `--json` that link is `billing_url` with `billing_action` `contact_sales`. |
-| `step_engine_unavailable` | 409 | The step needed the model and the computer has none or it isn't answering, or you asked for `validation` or `extract` with `--engine hosted`. Check `Inference` with `get`; use an `instruction` with `auto` or `hosted` where a click is enough. |
+| `step_engine_unavailable` | 409 | The step asked for `--engine local` on a computer without a model or whose model isn't answering, or the hosted engine couldn't answer. Check `Inference` with `get`, retry, or use `--engine auto`. |
 | `step_engine_busy` | 409 | The model was answering another step for too long. Send one computer's steps one at a time, then retry. |
 | `computer_local_inference_unavailable` | 409 | `device start --inference local` in a computer without a model. Start without `--inference local`, or use a computer created with `--inference` whose `Inference` reads `ready`. |
 | `screen_target_not_found` | 422 | `click --target` found nothing that matches, and nothing was clicked. Describe the target differently, or click by coordinates. |

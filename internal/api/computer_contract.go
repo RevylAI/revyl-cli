@@ -327,8 +327,8 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 					refusal.Hint = "Click it, then type with no ref, or use --replace."
 				}
 				if refusal.Code == "step_engine_unavailable" {
-					refusal.Message = "this computer's own vision model is not answering, so nothing was clicked: validation, extract and --engine local need it"
-					refusal.Hint = "Check its model with revyl computer get; an instruction without --engine local falls back to hosted grounding."
+					refusal.Message = "this computer's own vision model is not answering, and no hosted answer was available"
+					refusal.Hint = "Check its model with revyl computer get, or omit --engine local to fall back to Revyl's hosted model."
 				}
 				if refusal.Code == "step_engine_busy" {
 					refusal.Message = "this computer's own vision model is answering another step, so this step did nothing"
