@@ -2749,8 +2749,9 @@ type workerHealthResponse struct {
 	ScreenWidth     int    `json:"screen_width"`
 	ScreenHeight    int    `json:"screen_height"`
 
-	SupportsHardwareKeys    bool `json:"supports_hardware_keys"`
-	SupportsPerLaunchValues bool `json:"supports_per_launch_values"`
+	SupportsHardwareKeys        bool `json:"supports_hardware_keys"`
+	SupportsPerLaunchValues     bool `json:"supports_per_launch_values"`
+	SupportsCameraFeedDownloads bool `json:"supports_camera_feed_downloads"`
 }
 
 func (m *DeviceSessionManager) healthCheckSession(session *DeviceSession) (workerHealthResponse, error) {
@@ -3968,10 +3969,11 @@ func workerProxyActionFromPath(path string) (string, error) {
 }
 
 var compoundPathActions = map[string]bool{
-	"step_status":    true,
-	"step_cancel":    true,
-	"install_status": true,
-	"device_state":   true,
+	"step_status":        true,
+	"step_cancel":        true,
+	"install_status":     true,
+	"device_state":       true,
+	"camera_feed_status": true,
 }
 
 // proxyWorkerRequestForSession forwards a worker action through the backend

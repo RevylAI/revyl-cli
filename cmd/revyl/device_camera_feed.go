@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
@@ -20,8 +21,9 @@ func newDeviceSetCameraFeedCommand() *cobra.Command {
 Apps that use AVFoundation or UIImagePickerController see it as a live camera:
 preview, video frames, photo capture and QR or barcode scanning.
 
-Accepts .jpg, .jpeg, .png, .mp4, .mov and .m4v files up to 25 MiB. Videos loop
-and are cut to their first 30 seconds. A running app sees the new feed at
+Accepts .jpg, .jpeg, .png, .mp4, .mov and .m4v files up to 500 MiB. A file over
+25 MiB is uploaded to Revyl storage and fetched by the session's worker, which
+needs an up-to-date worker. Videos loop and are cut to their first 30 seconds. A running app sees the new feed at
 once; an app that already decided there was no camera sees it after it
 reopens its camera view or relaunches. --clear removes the feed.`,
 		Example: `  revyl device set-camera-feed receipt.jpg
@@ -42,13 +44,20 @@ reopens its camera view or relaunches. --clear removes the feed.`,
 				return err
 			}
 			var resp *api.DeviceCameraFeedResponse
+			transport := ""
 			if clearFeed {
 				resp, err = mgr.ClearCameraFeedOnSession(cmd.Context(), session)
 			} else {
+				if info, statErr := os.Stat(args[0]); statErr == nil {
+					transport = devicesession.CameraFeedTransport(info.Size())
+				}
 				resp, err = mgr.SetCameraFeedOnSession(cmd.Context(), session, args[0])
 			}
-			if errors.Is(err, devicesession.ErrCameraFeedUnsupported) {
+			switch {
+			case errors.Is(err, devicesession.ErrCameraFeedUnsupported):
 				analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "device_camera_feed", DomainStatus: "unsupported_worker"})
+			case errors.Is(err, devicesession.ErrCameraFeedLargeUnsupported):
+				analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "device_camera_feed", DomainStatus: "upload_unsupported_worker", Properties: map[string]interface{}{"transport": transport}})
 			}
 			if err != nil {
 				return err
@@ -57,10 +66,14 @@ reopens its camera view or relaunches. --clear removes the feed.`,
 			if !clearFeed {
 				status = "set_" + resp.Kind
 			}
+			properties := map[string]interface{}{"applied_to_running_app": resp.AppliedToRunningApp, "truncated": resp.Truncated}
+			if transport != "" {
+				properties["transport"] = transport
+			}
 			analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{
 				Domain:       "device_camera_feed",
 				DomainStatus: status,
-				Properties:   map[string]interface{}{"applied_to_running_app": resp.AppliedToRunningApp, "truncated": resp.Truncated},
+				Properties:   properties,
 			})
 			jsonOrPrint(cmd, resp, cameraFeedSummary(resp))
 			return nil
