@@ -7992,7 +7992,7 @@ type AgentModelCatalogEntry struct {
 	// AtlasChatDefaultSpeed The speed an Atlas Chat turn on the model takes when neither the turn, its conversation nor the organization names one it offers: fast where the model offers it, else standard.
 	AtlasChatDefaultSpeed AgentModelCatalogEntryAtlasChatDefaultSpeed `json:"atlas_chat_default_speed"`
 
-	// ContextWindowTokens How many tokens of conversation a run on the model keeps in context; Revyl gives every model the same window, which can be smaller than its provider's maximum.
+	// ContextWindowTokens How many tokens of conversation a run on the model keeps in context, which can be smaller than its provider's maximum. A run compacts its conversation before a model call would pass it.
 	ContextWindowTokens    int                                          `json:"context_window_tokens"`
 	DefaultReasoningEffort AgentModelCatalogEntryDefaultReasoningEffort `json:"default_reasoning_effort"`
 
