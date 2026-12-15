@@ -140,7 +140,7 @@ func describeDeviceAccessibilityAudit(audit api.DeviceAccessibilityAudit) string
 		return "Not audited: " + reason + "\nThis is not a clean result; the screen's accessibility tree could not support the rules."
 	}
 	if len(audit.Findings) == 0 {
-		return fmt.Sprintf("Audited: no accessibility findings on this screen (%d tree nodes).", nodes)
+		return fmt.Sprintf("Audited: no accessibility findings on this screen (%s).", countNoun(nodes, "tree node", "tree nodes"))
 	}
 	lines := []string{describeDeviceAccessibilityFindingCounts(audit, nodes)}
 	unit := deviceAccessibilityUnit(audit.Platform)
@@ -164,10 +164,13 @@ func describeDeviceAccessibilityAudit(audit api.DeviceAccessibilityAudit) string
 		if len(finding.WCAG) > 0 {
 			line += ", WCAG " + strings.Join(finding.WCAG, ", ")
 		}
+		if reason := finding.SeverityReason; reason != nil {
+			line += ", " + describeDeviceAccessibilitySeverityReason(*reason, finding.Measured, unit)
+		}
 		lines = append(lines, line)
 	}
 	if audit.OmittedFindingCount > 0 {
-		lines = append(lines, fmt.Sprintf("  %d more findings are not listed.", audit.OmittedFindingCount))
+		lines = append(lines, fmt.Sprintf("  %s not listed.", countNoun(audit.OmittedFindingCount, "more finding is", "more findings are")))
 	}
 	for _, skipped := range audit.SkippedRules {
 		lines = append(lines, fmt.Sprintf("Skipped %s: %s.", skipped.Rule, strings.ReplaceAll(skipped.Reason, "_", " ")))
@@ -185,11 +188,22 @@ func describeDeviceAccessibilityFindingCounts(audit api.DeviceAccessibilityAudit
 			bestPractice++
 		}
 	}
-	counts := fmt.Sprintf("%d accessibility findings", len(audit.Findings)-bestPractice)
+	counts := countNoun(len(audit.Findings)-bestPractice, "accessibility finding", "accessibility findings")
 	if bestPractice > 0 {
-		counts += fmt.Sprintf(", plus %d best-practice findings", bestPractice)
+		counts += ", plus " + countNoun(bestPractice, "best-practice finding", "best-practice findings")
 	}
-	return fmt.Sprintf("Audited: %s (%d tree nodes).", counts, nodes)
+	return fmt.Sprintf("Audited: %s (%s).", counts, countNoun(nodes, "tree node", "tree nodes"))
+}
+
+func roundToTenth(value float64) float64 {
+	return math.Round(value*10) / 10
+}
+
+func countNoun(count int, singular string, plural string) string {
+	if count == 1 {
+		return "1 " + singular
+	}
+	return fmt.Sprintf("%d %s", count, plural)
 }
 
 func deviceAccessibilityUnit(platform string) string {
@@ -212,6 +226,76 @@ func describeDeviceAccessibilityMeasurements(measured []api.DeviceAccessibilityM
 		}
 	}
 	return ""
+}
+
+func describeDeviceAccessibilitySeverityReason(reason api.DeviceAccessibilitySeverityReason, measured []api.DeviceAccessibilityMeasurement, unit string) string {
+	switch reason.Code {
+	case "touch_area_unconfirmed":
+		return "lowered from serious: touch area unconfirmed"
+	case "contrast_unbounded":
+		return "lowered from serious: contrast ratio or text size unconfirmed"
+	}
+	diameter := reason.SpacingDiameterPt
+	spacingCode := reason.Code == "spacing_exception" || reason.Code == "spacing_failed"
+	if !spacingCode || diameter == nil || reason.NearbyTargetCount == nil {
+		return "severity reason: " + strings.ReplaceAll(reason.Code, "_", " ")
+	}
+	if reason.Code == "spacing_failed" {
+		return describeDeviceAccessibilitySpacingFailure(reason, *diameter, unit)
+	}
+	shownDiameter := roundToTenth(*diameter)
+	explanation := fmt.Sprintf("passes the configured %g %s spacing", shownDiameter, unit)
+	if len(reason.PassedWCAG) > 0 {
+		explanation = fmt.Sprintf("passes WCAG %s by spacing", strings.Join(reason.PassedWCAG, ", "))
+	}
+	var distances []string
+	if edge := reason.NearestTargetEdgeDistancePt; *reason.NearbyTargetCount > 0 && edge != nil {
+		distances = append(distances, fmt.Sprintf("nearest target %g %s from center, needs %g", *edge, unit, roundToTenth(*diameter/2)))
+	}
+	if center := reason.NearestSmallTargetCenterDistancePt; center != nil {
+		distances = append(distances, fmt.Sprintf("nearest small target %g %s, needs %g", *center, unit, shownDiameter))
+	}
+	if len(distances) == 0 {
+		explanation += fmt.Sprintf(" (nothing within %g %s)", shownDiameter, unit)
+	} else {
+		explanation += " (" + strings.Join(distances, "; ") + ")"
+	}
+	for _, measurement := range measured {
+		if measurement.Metric == "target_width" || measurement.Metric == "target_height" {
+			return explanation + fmt.Sprintf("; %g %s is best practice", measurement.Required, unit)
+		}
+	}
+	return explanation
+}
+
+func describeDeviceAccessibilitySpacingFailure(reason api.DeviceAccessibilitySeverityReason, diameter float64, unit string) string {
+	shownDiameter := roundToTenth(diameter)
+	explanation := "fails spacing"
+	if shownDiameter < 24 {
+		explanation = fmt.Sprintf("fails the configured %g %s spacing", shownDiameter, unit)
+	}
+	var measuredParts, failedParts []string
+	if edge := reason.NearestTargetEdgeDistancePt; *reason.NearbyTargetCount > 0 && edge != nil {
+		part := fmt.Sprintf("nearest target %g %s from center, needs %g", *edge, unit, roundToTenth(diameter/2))
+		measuredParts = append(measuredParts, part)
+		if *edge < diameter/2 {
+			failedParts = append(failedParts, part)
+		}
+	}
+	if center := reason.NearestSmallTargetCenterDistancePt; center != nil {
+		part := fmt.Sprintf("nearest small target %g %s, needs %g", *center, unit, shownDiameter)
+		measuredParts = append(measuredParts, part)
+		if *center < diameter {
+			failedParts = append(failedParts, part)
+		}
+	}
+	if len(failedParts) == 0 {
+		failedParts = measuredParts
+	}
+	if len(failedParts) == 0 {
+		return explanation
+	}
+	return explanation + " (" + strings.Join(failedParts, "; ") + ")"
 }
 
 func valueOr(value *string, fallback string) string {

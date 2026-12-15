@@ -24,17 +24,27 @@ type DeviceAccessibilityEngine struct {
 }
 
 type DeviceAccessibilityFinding struct {
-	ID               string                           `json:"id"`
-	Rule             string                           `json:"rule"`
-	Category         string                           `json:"category"`
-	WCAG             []string                         `json:"wcag"`
-	Level            string                           `json:"level"`
-	Severity         string                           `json:"severity"`
-	PlatformSeverity *string                          `json:"platform_severity"`
-	Element          DeviceAccessibilityAuditElement  `json:"element"`
-	Measured         []DeviceAccessibilityMeasurement `json:"measured"`
-	Suggestion       *string                          `json:"suggestion"`
-	HelpURL          *string                          `json:"help_url"`
+	ID               string                             `json:"id"`
+	Rule             string                             `json:"rule"`
+	Category         string                             `json:"category"`
+	WCAG             []string                           `json:"wcag"`
+	Level            string                             `json:"level"`
+	Severity         string                             `json:"severity"`
+	PlatformSeverity *string                            `json:"platform_severity"`
+	Element          DeviceAccessibilityAuditElement    `json:"element"`
+	Measured         []DeviceAccessibilityMeasurement   `json:"measured"`
+	Suggestion       *string                            `json:"suggestion"`
+	HelpURL          *string                            `json:"help_url"`
+	SeverityReason   *DeviceAccessibilitySeverityReason `json:"severity_reason"`
+}
+
+type DeviceAccessibilitySeverityReason struct {
+	Code                               string   `json:"code"`
+	PassedWCAG                         []string `json:"passed_wcag"`
+	SpacingDiameterPt                  *float64 `json:"spacing_diameter_pt"`
+	NearbyTargetCount                  *int     `json:"nearby_target_count"`
+	NearestTargetEdgeDistancePt        *float64 `json:"nearest_target_edge_distance_pt"`
+	NearestSmallTargetCenterDistancePt *float64 `json:"nearest_small_target_center_distance_pt"`
 }
 
 type DeviceAccessibilityAuditElement struct {

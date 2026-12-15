@@ -746,8 +746,41 @@ device's default unless set; `0` turns it off) are a `minor` warning at level
 `best-practice` that cites no WCAG criterion, and the human summary counts
 `best-practice` findings apart from the WCAG findings. Target sizes are the
 elements' accessibility frames, which can be smaller than the area that
-responds to touch, which is why the larger size is only a warning. Rules a
-screen cannot support, which neither pass nor fail, are listed in
+responds to touch, which is why the larger size is only a warning. Findings
+are listed most severe first, and within a severity, touch targets are listed
+smallest first: shortest side, then smaller area. A target
+smaller than `--min-target-size` that passes 2.5.8 only by the spacing
+exception is such a warning, and its `severity_reason` says why: `code`
+`spacing_exception`, `passed_wcag` `["2.5.8"]`, and the measurements, in
+points (dp on Android). The test is WCAG's: no other target closer to the
+target's center than half of `spacing_diameter_pt` (the minimum size the check
+used), and no other target smaller than that diameter with its center closer
+than the full diameter. `nearby_target_count` counts other targets whose edge
+is within the diameter of the target's center; `nearest_target_edge_distance_pt` is the
+nearest of those edges, and `nearest_small_target_center_distance_pt` the
+nearest of those targets' centers among the ones smaller than the diameter.
+Each distance is null when there is no such target within the diameter. The
+human line gives the measured values against the limits, for example `passes
+WCAG 2.5.8 by spacing (nearest target 23.1 dp from center, needs 12); 48 dp is
+best practice`; with a smaller target nearby it adds `nearest small target
+37.3 dp, needs 24`, and with nothing inside the circle it reads `passes WCAG
+2.5.8 by spacing (nothing within 24 dp)`. A distance equal to the limit passes.
+Under a `--min-target-size` below WCAG's 24, `passed_wcag` is empty and the
+line starts `passes the configured 20 dp spacing` instead.
+On Android, two more codes mark a 2.5.8 or 1.4.3 failure lowered from serious
+to moderate because ATF could not settle it: `touch_area_unconfirmed` (ATF
+could not confirm the touch area; a parent, touch delegate or web content may
+handle the touch) and `contrast_unbounded` (ATF could not bound the ratio or
+tell the text size). Their lines end `lowered from serious: touch area
+unconfirmed` and `lowered from serious: contrast ratio or text size
+unconfirmed`.
+A touch target that fails 2.5.8 by spacing carries `code` `spacing_failed`, an
+empty `passed_wcag` and the same measurements, and its line names only the
+failed part, for example `fails spacing (nearest target 10 dp from center,
+needs 12; nearest small target 20 dp, needs 24)`.
+`severity_reason` is null when the rule alone explains a finding's severity,
+and a reader should treat a `code` it does not know as information only. Rules
+a screen cannot support, which neither pass nor fail, are listed in
 `skipped_rules`.
 
 `status` is `audited` or `not_audited`. A screen whose tree exposes too few
