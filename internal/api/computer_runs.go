@@ -83,6 +83,7 @@ func (c *Client) CreateComputerRunOnHostWaiting(ctx context.Context, request Com
 	if waitSeconds > 0 {
 		timeout = max(timeout, time.Duration(waitSeconds)*time.Second+DefaultTimeout)
 	}
+	warmComputerResponseSchema("ComputerReport")
 	response, err := c.doComputerMutationOnce(ctx, computerCreatePath("/api/v1/computer-runs", host, waitSeconds), request, request.ComputerSessionId.String(), timeout)
 	return readComputerReport(response, err, request.ComputerSessionId)
 }
