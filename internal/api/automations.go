@@ -72,14 +72,20 @@ func (c *Client) AddAutomationTrigger(ctx context.Context, automationID string, 
 // Trigger is the added or rotated trigger without its one-time webhook URL.
 func (r AutomationTriggerMutationResponse) Trigger() AutomationTriggerResponse {
 	return AutomationTriggerResponse{
-		AutomationId:  r.AutomationId,
-		CreatedAt:     r.CreatedAt,
-		Id:            r.Id,
-		NextFireAt:    r.NextFireAt,
-		OrgId:         r.OrgId,
-		TriggerConfig: AutomationTriggerResponse_TriggerConfig{union: r.TriggerConfig.union},
-		TriggerType:   AutomationTriggerResponseTriggerType(r.TriggerType),
-		UpdatedAt:     r.UpdatedAt,
+		AutomationId:   r.AutomationId,
+		Conditions:     r.Conditions,
+		CreatedAt:      r.CreatedAt,
+		CronExpression: r.CronExpression,
+		Event:          (*AutomationTriggerResponseEvent)(r.Event),
+		EventGrouping:  (*AutomationTriggerResponse_EventGrouping)(r.EventGrouping),
+		IanaTimezone:   r.IanaTimezone,
+		Id:             r.Id,
+		NextFireAt:     r.NextFireAt,
+		OrgId:          r.OrgId,
+		TriggerConfig:  AutomationTriggerResponse_TriggerConfig{union: r.TriggerConfig.union},
+		TriggerType:    AutomationTriggerResponseTriggerType(r.TriggerType),
+		Type:           AutomationTriggerResponseType(r.Type),
+		UpdatedAt:      r.UpdatedAt,
 	}
 }
 

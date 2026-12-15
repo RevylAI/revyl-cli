@@ -1689,6 +1689,27 @@ func (e AutomationManualRunResponseActionType) Valid() bool {
 	}
 }
 
+// Defines values for AutomationManualRunResponseFilteredOutBy.
+const (
+	AutomationManualRunResponseFilteredOutByContains AutomationManualRunResponseFilteredOutBy = "contains"
+	AutomationManualRunResponseFilteredOutByExcludes AutomationManualRunResponseFilteredOutBy = "excludes"
+	AutomationManualRunResponseFilteredOutByRegex    AutomationManualRunResponseFilteredOutBy = "regex"
+)
+
+// Valid indicates whether the value is a known member of the AutomationManualRunResponseFilteredOutBy enum.
+func (e AutomationManualRunResponseFilteredOutBy) Valid() bool {
+	switch e {
+	case AutomationManualRunResponseFilteredOutByContains:
+		return true
+	case AutomationManualRunResponseFilteredOutByExcludes:
+		return true
+	case AutomationManualRunResponseFilteredOutByRegex:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutomationManualRunResponseOutcome.
 const (
 	AutomationManualRunResponseOutcomeAccepted  AutomationManualRunResponseOutcome = "accepted"
@@ -1929,6 +1950,27 @@ func (e AutomationRunDetailResponseActionType) Valid() bool {
 	}
 }
 
+// Defines values for AutomationRunDetailResponseFilteredOutBy.
+const (
+	AutomationRunDetailResponseFilteredOutByContains AutomationRunDetailResponseFilteredOutBy = "contains"
+	AutomationRunDetailResponseFilteredOutByExcludes AutomationRunDetailResponseFilteredOutBy = "excludes"
+	AutomationRunDetailResponseFilteredOutByRegex    AutomationRunDetailResponseFilteredOutBy = "regex"
+)
+
+// Valid indicates whether the value is a known member of the AutomationRunDetailResponseFilteredOutBy enum.
+func (e AutomationRunDetailResponseFilteredOutBy) Valid() bool {
+	switch e {
+	case AutomationRunDetailResponseFilteredOutByContains:
+		return true
+	case AutomationRunDetailResponseFilteredOutByExcludes:
+		return true
+	case AutomationRunDetailResponseFilteredOutByRegex:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutomationRunDetailResponseRunAsPrincipalKind.
 const (
 	AutomationRunDetailResponseRunAsPrincipalKindOrganizationRuntimePrincipal AutomationRunDetailResponseRunAsPrincipalKind = "organization_runtime_principal"
@@ -2019,6 +2061,27 @@ func (e AutomationRunListItemResponseActionType) Valid() bool {
 	case AutomationRunListItemResponseActionTypeRunAgent:
 		return true
 	case AutomationRunListItemResponseActionTypeRunTest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationRunListItemResponseFilteredOutBy.
+const (
+	AutomationRunListItemResponseFilteredOutByContains AutomationRunListItemResponseFilteredOutBy = "contains"
+	AutomationRunListItemResponseFilteredOutByExcludes AutomationRunListItemResponseFilteredOutBy = "excludes"
+	AutomationRunListItemResponseFilteredOutByRegex    AutomationRunListItemResponseFilteredOutBy = "regex"
+)
+
+// Valid indicates whether the value is a known member of the AutomationRunListItemResponseFilteredOutBy enum.
+func (e AutomationRunListItemResponseFilteredOutBy) Valid() bool {
+	switch e {
+	case AutomationRunListItemResponseFilteredOutByContains:
+		return true
+	case AutomationRunListItemResponseFilteredOutByExcludes:
+		return true
+	case AutomationRunListItemResponseFilteredOutByRegex:
 		return true
 	default:
 		return false
@@ -2130,6 +2193,24 @@ func (e AutomationTriggerEventResponseTriggerType) Valid() bool {
 	}
 }
 
+// Defines values for AutomationTriggerMutationResponseEvent.
+const (
+	AutomationTriggerMutationResponseEventPullRequestMerged AutomationTriggerMutationResponseEvent = "pull_request_merged"
+	AutomationTriggerMutationResponseEventPullRequestOpened AutomationTriggerMutationResponseEvent = "pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerMutationResponseEvent enum.
+func (e AutomationTriggerMutationResponseEvent) Valid() bool {
+	switch e {
+	case AutomationTriggerMutationResponseEventPullRequestMerged:
+		return true
+	case AutomationTriggerMutationResponseEventPullRequestOpened:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutomationTriggerMutationResponseTriggerType.
 const (
 	AutomationTriggerMutationResponseTriggerTypeGithubPullRequestMerged AutomationTriggerMutationResponseTriggerType = "github_pull_request_merged"
@@ -2151,6 +2232,48 @@ func (e AutomationTriggerMutationResponseTriggerType) Valid() bool {
 	case AutomationTriggerMutationResponseTriggerTypeManual:
 		return true
 	case AutomationTriggerMutationResponseTriggerTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerMutationResponseType.
+const (
+	AutomationTriggerMutationResponseTypeGithub          AutomationTriggerMutationResponseType = "github"
+	AutomationTriggerMutationResponseTypeIncomingWebhook AutomationTriggerMutationResponseType = "incoming_webhook"
+	AutomationTriggerMutationResponseTypeManual          AutomationTriggerMutationResponseType = "manual"
+	AutomationTriggerMutationResponseTypeSchedule        AutomationTriggerMutationResponseType = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerMutationResponseType enum.
+func (e AutomationTriggerMutationResponseType) Valid() bool {
+	switch e {
+	case AutomationTriggerMutationResponseTypeGithub:
+		return true
+	case AutomationTriggerMutationResponseTypeIncomingWebhook:
+		return true
+	case AutomationTriggerMutationResponseTypeManual:
+		return true
+	case AutomationTriggerMutationResponseTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerResponseEvent.
+const (
+	AutomationTriggerResponseEventPullRequestMerged AutomationTriggerResponseEvent = "pull_request_merged"
+	AutomationTriggerResponseEventPullRequestOpened AutomationTriggerResponseEvent = "pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerResponseEvent enum.
+func (e AutomationTriggerResponseEvent) Valid() bool {
+	switch e {
+	case AutomationTriggerResponseEventPullRequestMerged:
+		return true
+	case AutomationTriggerResponseEventPullRequestOpened:
 		return true
 	default:
 		return false
@@ -2184,6 +2307,90 @@ func (e AutomationTriggerResponseTriggerType) Valid() bool {
 	}
 }
 
+// Defines values for AutomationTriggerResponseType.
+const (
+	AutomationTriggerResponseTypeGithub          AutomationTriggerResponseType = "github"
+	AutomationTriggerResponseTypeIncomingWebhook AutomationTriggerResponseType = "incoming_webhook"
+	AutomationTriggerResponseTypeManual          AutomationTriggerResponseType = "manual"
+	AutomationTriggerResponseTypeSchedule        AutomationTriggerResponseType = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerResponseType enum.
+func (e AutomationTriggerResponseType) Valid() bool {
+	switch e {
+	case AutomationTriggerResponseTypeGithub:
+		return true
+	case AutomationTriggerResponseTypeIncomingWebhook:
+		return true
+	case AutomationTriggerResponseTypeManual:
+		return true
+	case AutomationTriggerResponseTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerTypeAndEventEvent.
+const (
+	AutomationTriggerTypeAndEventEventPullRequestMerged AutomationTriggerTypeAndEventEvent = "pull_request_merged"
+	AutomationTriggerTypeAndEventEventPullRequestOpened AutomationTriggerTypeAndEventEvent = "pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerTypeAndEventEvent enum.
+func (e AutomationTriggerTypeAndEventEvent) Valid() bool {
+	switch e {
+	case AutomationTriggerTypeAndEventEventPullRequestMerged:
+		return true
+	case AutomationTriggerTypeAndEventEventPullRequestOpened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerTypeAndEventType.
+const (
+	AutomationTriggerTypeAndEventTypeGithub          AutomationTriggerTypeAndEventType = "github"
+	AutomationTriggerTypeAndEventTypeIncomingWebhook AutomationTriggerTypeAndEventType = "incoming_webhook"
+	AutomationTriggerTypeAndEventTypeManual          AutomationTriggerTypeAndEventType = "manual"
+	AutomationTriggerTypeAndEventTypeSchedule        AutomationTriggerTypeAndEventType = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerTypeAndEventType enum.
+func (e AutomationTriggerTypeAndEventType) Valid() bool {
+	switch e {
+	case AutomationTriggerTypeAndEventTypeGithub:
+		return true
+	case AutomationTriggerTypeAndEventTypeIncomingWebhook:
+		return true
+	case AutomationTriggerTypeAndEventTypeManual:
+		return true
+	case AutomationTriggerTypeAndEventTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerTypeAvailabilityEvent.
+const (
+	AutomationTriggerTypeAvailabilityEventPullRequestMerged AutomationTriggerTypeAvailabilityEvent = "pull_request_merged"
+	AutomationTriggerTypeAvailabilityEventPullRequestOpened AutomationTriggerTypeAvailabilityEvent = "pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerTypeAvailabilityEvent enum.
+func (e AutomationTriggerTypeAvailabilityEvent) Valid() bool {
+	switch e {
+	case AutomationTriggerTypeAvailabilityEventPullRequestMerged:
+		return true
+	case AutomationTriggerTypeAvailabilityEventPullRequestOpened:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutomationTriggerTypeAvailabilityTriggerType.
 const (
 	AutomationTriggerTypeAvailabilityTriggerTypeGithubPullRequestMerged AutomationTriggerTypeAvailabilityTriggerType = "github_pull_request_merged"
@@ -2205,6 +2412,30 @@ func (e AutomationTriggerTypeAvailabilityTriggerType) Valid() bool {
 	case AutomationTriggerTypeAvailabilityTriggerTypeManual:
 		return true
 	case AutomationTriggerTypeAvailabilityTriggerTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerTypeAvailabilityType.
+const (
+	AutomationTriggerTypeAvailabilityTypeGithub          AutomationTriggerTypeAvailabilityType = "github"
+	AutomationTriggerTypeAvailabilityTypeIncomingWebhook AutomationTriggerTypeAvailabilityType = "incoming_webhook"
+	AutomationTriggerTypeAvailabilityTypeManual          AutomationTriggerTypeAvailabilityType = "manual"
+	AutomationTriggerTypeAvailabilityTypeSchedule        AutomationTriggerTypeAvailabilityType = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerTypeAvailabilityType enum.
+func (e AutomationTriggerTypeAvailabilityType) Valid() bool {
+	switch e {
+	case AutomationTriggerTypeAvailabilityTypeGithub:
+		return true
+	case AutomationTriggerTypeAvailabilityTypeIncomingWebhook:
+		return true
+	case AutomationTriggerTypeAvailabilityTypeManual:
+		return true
+	case AutomationTriggerTypeAvailabilityTypeSchedule:
 		return true
 	default:
 		return false
@@ -5403,6 +5634,42 @@ func (e GithubPullRequestEventGroupingGroupBy) Valid() bool {
 	}
 }
 
+// Defines values for GithubTriggerEvent.
+const (
+	GithubTriggerEventPullRequestMerged GithubTriggerEvent = "pull_request_merged"
+	GithubTriggerEventPullRequestOpened GithubTriggerEvent = "pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the GithubTriggerEvent enum.
+func (e GithubTriggerEvent) Valid() bool {
+	switch e {
+	case GithubTriggerEventPullRequestMerged:
+		return true
+	case GithubTriggerEventPullRequestOpened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GithubTriggerUpdateEvent.
+const (
+	GithubTriggerUpdateEventPullRequestMerged GithubTriggerUpdateEvent = "pull_request_merged"
+	GithubTriggerUpdateEventPullRequestOpened GithubTriggerUpdateEvent = "pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the GithubTriggerUpdateEvent enum.
+func (e GithubTriggerUpdateEvent) Valid() bool {
+	switch e {
+	case GithubTriggerUpdateEventPullRequestMerged:
+		return true
+	case GithubTriggerUpdateEventPullRequestOpened:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GooglePlayDeployInputsReleaseStatus.
 const (
 	GooglePlayDeployInputsReleaseStatusCompleted  GooglePlayDeployInputsReleaseStatus = "completed"
@@ -7481,6 +7748,7 @@ func (e GetAtlasV2NodeDetailsApiV1AtlasV2AppsAppIdNodesNodeIdDetailsGetParamsDet
 
 // Defines values for ListAutomationsParamsTriggerType.
 const (
+	ListAutomationsParamsTriggerTypeGithub                  ListAutomationsParamsTriggerType = "github"
 	ListAutomationsParamsTriggerTypeGithubPullRequestMerged ListAutomationsParamsTriggerType = "github_pull_request_merged"
 	ListAutomationsParamsTriggerTypeGithubPullRequestOpened ListAutomationsParamsTriggerType = "github_pull_request_opened"
 	ListAutomationsParamsTriggerTypeIncomingWebhook         ListAutomationsParamsTriggerType = "incoming_webhook"
@@ -7491,6 +7759,8 @@ const (
 // Valid indicates whether the value is a known member of the ListAutomationsParamsTriggerType enum.
 func (e ListAutomationsParamsTriggerType) Valid() bool {
 	switch e {
+	case ListAutomationsParamsTriggerTypeGithub:
+		return true
 	case ListAutomationsParamsTriggerTypeGithubPullRequestMerged:
 		return true
 	case ListAutomationsParamsTriggerTypeGithubPullRequestOpened:
@@ -7500,6 +7770,24 @@ func (e ListAutomationsParamsTriggerType) Valid() bool {
 	case ListAutomationsParamsTriggerTypeManual:
 		return true
 	case ListAutomationsParamsTriggerTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAutomationsParamsTriggerEvent.
+const (
+	ListAutomationsParamsTriggerEventPullRequestMerged ListAutomationsParamsTriggerEvent = "pull_request_merged"
+	ListAutomationsParamsTriggerEventPullRequestOpened ListAutomationsParamsTriggerEvent = "pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the ListAutomationsParamsTriggerEvent enum.
+func (e ListAutomationsParamsTriggerEvent) Valid() bool {
+	switch e {
+	case ListAutomationsParamsTriggerEventPullRequestMerged:
+		return true
+	case ListAutomationsParamsTriggerEventPullRequestOpened:
 		return true
 	default:
 		return false
@@ -7541,6 +7829,7 @@ func (e ListAutomationRunsParamsRunStatus) Valid() bool {
 
 // Defines values for ListAutomationRunsParamsTriggerType.
 const (
+	ListAutomationRunsParamsTriggerTypeGithub                  ListAutomationRunsParamsTriggerType = "github"
 	ListAutomationRunsParamsTriggerTypeGithubPullRequestMerged ListAutomationRunsParamsTriggerType = "github_pull_request_merged"
 	ListAutomationRunsParamsTriggerTypeGithubPullRequestOpened ListAutomationRunsParamsTriggerType = "github_pull_request_opened"
 	ListAutomationRunsParamsTriggerTypeIncomingWebhook         ListAutomationRunsParamsTriggerType = "incoming_webhook"
@@ -7551,6 +7840,8 @@ const (
 // Valid indicates whether the value is a known member of the ListAutomationRunsParamsTriggerType enum.
 func (e ListAutomationRunsParamsTriggerType) Valid() bool {
 	switch e {
+	case ListAutomationRunsParamsTriggerTypeGithub:
+		return true
 	case ListAutomationRunsParamsTriggerTypeGithubPullRequestMerged:
 		return true
 	case ListAutomationRunsParamsTriggerTypeGithubPullRequestOpened:
@@ -7560,6 +7851,24 @@ func (e ListAutomationRunsParamsTriggerType) Valid() bool {
 	case ListAutomationRunsParamsTriggerTypeManual:
 		return true
 	case ListAutomationRunsParamsTriggerTypeSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAutomationRunsParamsTriggerEvent.
+const (
+	ListAutomationRunsParamsTriggerEventPullRequestMerged ListAutomationRunsParamsTriggerEvent = "pull_request_merged"
+	ListAutomationRunsParamsTriggerEventPullRequestOpened ListAutomationRunsParamsTriggerEvent = "pull_request_opened"
+)
+
+// Valid indicates whether the value is a known member of the ListAutomationRunsParamsTriggerEvent enum.
+func (e ListAutomationRunsParamsTriggerEvent) Valid() bool {
+	switch e {
+	case ListAutomationRunsParamsTriggerEventPullRequestMerged:
+		return true
+	case ListAutomationRunsParamsTriggerEventPullRequestOpened:
 		return true
 	default:
 		return false
@@ -10154,7 +10463,9 @@ type AutomationCreateRequest struct {
 	RunAsUserId        *openapi_types.UUID                        `json:"run_as_user_id,omitempty"`
 
 	// TagNames Tags to put on the automation, matched to the organization's tags in any case; a name the organization doesn't have creates that tag.
-	TagNames *[]string                                `json:"tag_names,omitempty"`
+	TagNames *[]string `json:"tag_names,omitempty"`
+
+	// Triggers Each trigger as type, event and conditions; the flat trigger_type and trigger_config shape is still accepted.
 	Triggers *[]AutomationCreateRequest_Triggers_Item `json:"triggers,omitempty"`
 }
 
@@ -10168,6 +10479,16 @@ type AutomationCreateRequestActionType string
 
 // AutomationCreateRequestRunAsPrincipalKind defines model for AutomationCreateRequest.RunAsPrincipalKind.
 type AutomationCreateRequestRunAsPrincipalKind string
+
+// AutomationCreateRequestTriggers0 defines model for .
+type AutomationCreateRequestTriggers0 struct {
+	union json.RawMessage
+}
+
+// AutomationCreateRequestTriggers1 defines model for .
+type AutomationCreateRequestTriggers1 struct {
+	union json.RawMessage
+}
 
 // AutomationCreateRequest_Triggers_Item defines model for AutomationCreateRequest.triggers.Item.
 type AutomationCreateRequest_Triggers_Item struct {
@@ -10188,17 +10509,22 @@ type AutomationIncomingWebhookUrl struct {
 
 // AutomationLastRunResponse defines model for AutomationLastRunResponse.
 type AutomationLastRunResponse struct {
-	CreatedAt   time.Time                            `json:"created_at"`
-	FinishedAt  *time.Time                           `json:"finished_at"`
-	Id          openapi_types.UUID                   `json:"id"`
-	RunStatus   AutomationLastRunResponseRunStatus   `json:"run_status"`
+	CreatedAt  time.Time                          `json:"created_at"`
+	FinishedAt *time.Time                         `json:"finished_at"`
+	Id         openapi_types.UUID                 `json:"id"`
+	RunStatus  AutomationLastRunResponseRunStatus `json:"run_status"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
+
+	// TriggerType Deprecated: the flat type older clients read. Use trigger.
 	TriggerType AutomationLastRunResponseTriggerType `json:"trigger_type"`
 }
 
 // AutomationLastRunResponseRunStatus defines model for AutomationLastRunResponse.RunStatus.
 type AutomationLastRunResponseRunStatus string
 
-// AutomationLastRunResponseTriggerType defines model for AutomationLastRunResponse.TriggerType.
+// AutomationLastRunResponseTriggerType Deprecated: the flat type older clients read. Use trigger.
 type AutomationLastRunResponseTriggerType string
 
 // AutomationListResponse defines model for AutomationListResponse.
@@ -10220,7 +10546,10 @@ type AutomationManualRunResponse struct {
 	FailureCode             *string    `json:"failure_code"`
 	FailureMessage          *string    `json:"failure_message"`
 
-	// FilteredOutByFilterType The first of its trigger's filters a filtered_out run's request failed; null for any other run.
+	// FilteredOutBy The condition a filtered_out run's event failed first; null for any other run.
+	FilteredOutBy *AutomationManualRunResponseFilteredOutBy `json:"filtered_out_by,omitempty"`
+
+	// FilteredOutByFilterType Deprecated: the flat filter type older clients read. Use filtered_out_by.
 	FilteredOutByFilterType *string                                        `json:"filtered_out_by_filter_type"`
 	FinishedAt              *time.Time                                     `json:"finished_at"`
 	Id                      openapi_types.UUID                             `json:"id"`
@@ -10232,8 +10561,13 @@ type AutomationManualRunResponse struct {
 	RunAsUserId             *openapi_types.UUID                            `json:"run_as_user_id"`
 	RunStatus               AutomationManualRunResponseRunStatus           `json:"run_status"`
 	StartedAt               *time.Time                                     `json:"started_at"`
-	TriggerType             AutomationManualRunResponseTriggerType         `json:"trigger_type"`
-	UpdatedAt               time.Time                                      `json:"updated_at"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
+
+	// TriggerType Deprecated: the flat type older clients read. Use trigger.
+	TriggerType AutomationManualRunResponseTriggerType `json:"trigger_type"`
+	UpdatedAt   time.Time                              `json:"updated_at"`
 }
 
 // AutomationManualRunResponse_ActionConfig defines model for AutomationManualRunResponse.ActionConfig.
@@ -10244,6 +10578,9 @@ type AutomationManualRunResponse_ActionConfig struct {
 // AutomationManualRunResponseActionType defines model for AutomationManualRunResponse.ActionType.
 type AutomationManualRunResponseActionType string
 
+// AutomationManualRunResponseFilteredOutBy The condition a filtered_out run's event failed first; null for any other run.
+type AutomationManualRunResponseFilteredOutBy string
+
 // AutomationManualRunResponseOutcome defines model for AutomationManualRunResponse.Outcome.
 type AutomationManualRunResponseOutcome string
 
@@ -10253,7 +10590,7 @@ type AutomationManualRunResponseRunAsPrincipalKind string
 // AutomationManualRunResponseRunStatus defines model for AutomationManualRunResponse.RunStatus.
 type AutomationManualRunResponseRunStatus string
 
-// AutomationManualRunResponseTriggerType defines model for AutomationManualRunResponse.TriggerType.
+// AutomationManualRunResponseTriggerType Deprecated: the flat type older clients read. Use trigger.
 type AutomationManualRunResponseTriggerType string
 
 // AutomationPatchRequest defines model for AutomationPatchRequest.
@@ -10353,7 +10690,10 @@ type AutomationRunDetailResponse struct {
 	FailureCode             *string    `json:"failure_code"`
 	FailureMessage          *string    `json:"failure_message"`
 
-	// FilteredOutByFilterType The first of its trigger's filters a filtered_out run's request failed; null for any other run.
+	// FilteredOutBy The condition a filtered_out run's event failed first; null for any other run.
+	FilteredOutBy *AutomationRunDetailResponseFilteredOutBy `json:"filtered_out_by,omitempty"`
+
+	// FilteredOutByFilterType Deprecated: the flat filter type older clients read. Use filtered_out_by.
 	FilteredOutByFilterType *string                                        `json:"filtered_out_by_filter_type"`
 	FinishedAt              *time.Time                                     `json:"finished_at"`
 	Id                      openapi_types.UUID                             `json:"id"`
@@ -10365,11 +10705,16 @@ type AutomationRunDetailResponse struct {
 	RunStatus               AutomationRunDetailResponseRunStatus           `json:"run_status"`
 	StartedAt               *time.Time                                     `json:"started_at"`
 
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
+
 	// TriggerEventCount How many trigger events the run carries; more than one when its trigger groups events.
-	TriggerEventCount int                                    `json:"trigger_event_count"`
-	TriggerEvents     *[]AutomationTriggerEventResponse      `json:"trigger_events,omitempty"`
-	TriggerType       AutomationRunDetailResponseTriggerType `json:"trigger_type"`
-	UpdatedAt         time.Time                              `json:"updated_at"`
+	TriggerEventCount int                               `json:"trigger_event_count"`
+	TriggerEvents     *[]AutomationTriggerEventResponse `json:"trigger_events,omitempty"`
+
+	// TriggerType Deprecated: the flat type older clients read. Use trigger.
+	TriggerType AutomationRunDetailResponseTriggerType `json:"trigger_type"`
+	UpdatedAt   time.Time                              `json:"updated_at"`
 }
 
 // AutomationRunDetailResponse_ActionConfig defines model for AutomationRunDetailResponse.ActionConfig.
@@ -10380,13 +10725,16 @@ type AutomationRunDetailResponse_ActionConfig struct {
 // AutomationRunDetailResponseActionType defines model for AutomationRunDetailResponse.ActionType.
 type AutomationRunDetailResponseActionType string
 
+// AutomationRunDetailResponseFilteredOutBy The condition a filtered_out run's event failed first; null for any other run.
+type AutomationRunDetailResponseFilteredOutBy string
+
 // AutomationRunDetailResponseRunAsPrincipalKind defines model for AutomationRunDetailResponse.RunAsPrincipalKind.
 type AutomationRunDetailResponseRunAsPrincipalKind string
 
 // AutomationRunDetailResponseRunStatus defines model for AutomationRunDetailResponse.RunStatus.
 type AutomationRunDetailResponseRunStatus string
 
-// AutomationRunDetailResponseTriggerType defines model for AutomationRunDetailResponse.TriggerType.
+// AutomationRunDetailResponseTriggerType Deprecated: the flat type older clients read. Use trigger.
 type AutomationRunDetailResponseTriggerType string
 
 // AutomationRunListItemResponse defines model for AutomationRunListItemResponse.
@@ -10403,7 +10751,10 @@ type AutomationRunListItemResponse struct {
 	FailureCode             *string    `json:"failure_code"`
 	FailureMessage          *string    `json:"failure_message"`
 
-	// FilteredOutByFilterType The first of its trigger's filters a filtered_out run's request failed; null for any other run.
+	// FilteredOutBy The condition a filtered_out run's event failed first; null for any other run.
+	FilteredOutBy *AutomationRunListItemResponseFilteredOutBy `json:"filtered_out_by,omitempty"`
+
+	// FilteredOutByFilterType Deprecated: the flat filter type older clients read. Use filtered_out_by.
 	FilteredOutByFilterType *string            `json:"filtered_out_by_filter_type"`
 	FinishedAt              *time.Time         `json:"finished_at"`
 	Id                      openapi_types.UUID `json:"id"`
@@ -10424,10 +10775,15 @@ type AutomationRunListItemResponse struct {
 	RunStatus          AutomationRunListItemResponseRunStatus           `json:"run_status"`
 	StartedAt          *time.Time                                       `json:"started_at"`
 
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
+
 	// TriggerEventCount How many trigger events the run carries; more than one when its trigger groups events.
-	TriggerEventCount int                                      `json:"trigger_event_count"`
-	TriggerType       AutomationRunListItemResponseTriggerType `json:"trigger_type"`
-	UpdatedAt         time.Time                                `json:"updated_at"`
+	TriggerEventCount int `json:"trigger_event_count"`
+
+	// TriggerType Deprecated: the flat type older clients read. Use trigger.
+	TriggerType AutomationRunListItemResponseTriggerType `json:"trigger_type"`
+	UpdatedAt   time.Time                                `json:"updated_at"`
 }
 
 // AutomationRunListItemResponse_ActionConfig defines model for AutomationRunListItemResponse.ActionConfig.
@@ -10437,6 +10793,9 @@ type AutomationRunListItemResponse_ActionConfig struct {
 
 // AutomationRunListItemResponseActionType defines model for AutomationRunListItemResponse.ActionType.
 type AutomationRunListItemResponseActionType string
+
+// AutomationRunListItemResponseFilteredOutBy The condition a filtered_out run's event failed first; null for any other run.
+type AutomationRunListItemResponseFilteredOutBy string
 
 // AutomationRunListItemResponse_MaskedTriggerEvent The run's first event, as its agent run's prompt shows it: allowlisted fields with credentials masked. Null when the stored event can't be read.
 type AutomationRunListItemResponse_MaskedTriggerEvent struct {
@@ -10449,7 +10808,7 @@ type AutomationRunListItemResponseRunAsPrincipalKind string
 // AutomationRunListItemResponseRunStatus defines model for AutomationRunListItemResponse.RunStatus.
 type AutomationRunListItemResponseRunStatus string
 
-// AutomationRunListItemResponseTriggerType defines model for AutomationRunListItemResponse.TriggerType.
+// AutomationRunListItemResponseTriggerType Deprecated: the flat type older clients read. Use trigger.
 type AutomationRunListItemResponseTriggerType string
 
 // AutomationRunListResponse defines model for AutomationRunListResponse.
@@ -10471,72 +10830,196 @@ type AutomationTagsReplaceRequest struct {
 	TagNames []string `json:"tag_names"`
 }
 
-// AutomationTriggerConfigUpdateRequest defines model for AutomationTriggerConfigUpdateRequest.
+// AutomationTriggerConditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset.
+type AutomationTriggerConditions struct {
+	// Authors Only pull requests these GitHub logins opened.
+	Authors *[]string `json:"authors,omitempty"`
+
+	// Branches Only pull requests into these base branches.
+	Branches *[]string `json:"branches,omitempty"`
+
+	// Contains Run only when the raw request body contains one of these, in any case.
+	Contains *[]string `json:"contains,omitempty"`
+
+	// Excludes Skip a request whose raw body contains any of these, in any case.
+	Excludes *[]string `json:"excludes,omitempty"`
+
+	// Labels Only pull requests carrying any of these labels.
+	Labels *[]string `json:"labels,omitempty"`
+
+	// Regex Run only when the raw request body matches this RE2 pattern, case-sensitive unless it opens with (?i).
+	Regex *string `json:"regex,omitempty"`
+
+	// Repositories Only pull requests in these repositories, as owner/name.
+	Repositories *[]string `json:"repositories,omitempty"`
+}
+
+// AutomationTriggerConfigUpdateRequest Changes one trigger in place; its type and event never change.
+//
+// Each field present replaces that part of the trigger (conditions replaces the
+// whole object), a field left out keeps it, and null clears event_grouping. The
+// deprecated trigger_config replaces conditions and settings in the flat shape
+// and can't be combined with the other fields.
 type AutomationTriggerConfigUpdateRequest struct {
-	TriggerConfig map[string]JsonValue `json:"trigger_config"`
+	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset.
+	Conditions     *AutomationTriggerConditions                        `json:"conditions,omitempty"`
+	CronExpression *string                                             `json:"cron_expression,omitempty"`
+	EventGrouping  *AutomationTriggerConfigUpdateRequest_EventGrouping `json:"event_grouping,omitempty"`
+	IanaTimezone   *string                                             `json:"iana_timezone,omitempty"`
+
+	// TriggerConfig Deprecated: the whole flat-type config. Use the fields beside it.
+	TriggerConfig *map[string]JsonValue `json:"trigger_config,omitempty"`
+}
+
+// AutomationTriggerConfigUpdateRequest_EventGrouping defines model for AutomationTriggerConfigUpdateRequest.EventGrouping.
+type AutomationTriggerConfigUpdateRequest_EventGrouping struct {
+	union json.RawMessage
 }
 
 // AutomationTriggerEventResponse defines model for AutomationTriggerEventResponse.
 type AutomationTriggerEventResponse struct {
-	CreatedAt    time.Time                                 `json:"created_at"`
-	EventPayload JsonValue                                 `json:"event_payload"`
-	TriggerType  AutomationTriggerEventResponseTriggerType `json:"trigger_type"`
+	CreatedAt    time.Time `json:"created_at"`
+	EventPayload JsonValue `json:"event_payload"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
+
+	// TriggerType Deprecated: the flat type older clients read. Use trigger.
+	TriggerType AutomationTriggerEventResponseTriggerType `json:"trigger_type"`
 }
 
-// AutomationTriggerEventResponseTriggerType defines model for AutomationTriggerEventResponse.TriggerType.
+// AutomationTriggerEventResponseTriggerType Deprecated: the flat type older clients read. Use trigger.
 type AutomationTriggerEventResponseTriggerType string
 
 // AutomationTriggerMutationResponse defines model for AutomationTriggerMutationResponse.
 type AutomationTriggerMutationResponse struct {
-	AutomationId       openapi_types.UUID                              `json:"automation_id"`
-	CreatedAt          time.Time                                       `json:"created_at"`
-	Id                 openapi_types.UUID                              `json:"id"`
-	IncomingWebhookUrl *string                                         `json:"incoming_webhook_url,omitempty"`
-	NextFireAt         *time.Time                                      `json:"next_fire_at"`
-	OrgId              openapi_types.UUID                              `json:"org_id"`
-	TriggerConfig      AutomationTriggerMutationResponse_TriggerConfig `json:"trigger_config"`
-	TriggerType        AutomationTriggerMutationResponseTriggerType    `json:"trigger_type"`
-	UpdatedAt          time.Time                                       `json:"updated_at"`
+	AutomationId openapi_types.UUID `json:"automation_id"`
+
+	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset.
+	Conditions     *AutomationTriggerConditions `json:"conditions,omitempty"`
+	CreatedAt      time.Time                    `json:"created_at"`
+	CronExpression *string                      `json:"cron_expression,omitempty"`
+
+	// Event What happened at the source; absent for schedule, manual and incoming_webhook.
+	Event              *AutomationTriggerMutationResponseEvent          `json:"event,omitempty"`
+	EventGrouping      *AutomationTriggerMutationResponse_EventGrouping `json:"event_grouping,omitempty"`
+	IanaTimezone       *string                                          `json:"iana_timezone,omitempty"`
+	Id                 openapi_types.UUID                               `json:"id"`
+	IncomingWebhookUrl *string                                          `json:"incoming_webhook_url,omitempty"`
+	NextFireAt         *time.Time                                       `json:"next_fire_at"`
+	OrgId              openapi_types.UUID                               `json:"org_id"`
+
+	// TriggerConfig Deprecated: the flat-type config older clients read. Use conditions and the fields beside it.
+	TriggerConfig AutomationTriggerMutationResponse_TriggerConfig `json:"trigger_config"`
+
+	// TriggerType Deprecated: the flat type older clients read. Use type and event.
+	TriggerType AutomationTriggerMutationResponseTriggerType `json:"trigger_type"`
+	Type        AutomationTriggerMutationResponseType        `json:"type"`
+	UpdatedAt   time.Time                                    `json:"updated_at"`
 }
 
-// AutomationTriggerMutationResponse_TriggerConfig defines model for AutomationTriggerMutationResponse.TriggerConfig.
+// AutomationTriggerMutationResponseEvent What happened at the source; absent for schedule, manual and incoming_webhook.
+type AutomationTriggerMutationResponseEvent string
+
+// AutomationTriggerMutationResponse_EventGrouping defines model for AutomationTriggerMutationResponse.EventGrouping.
+type AutomationTriggerMutationResponse_EventGrouping struct {
+	union json.RawMessage
+}
+
+// AutomationTriggerMutationResponse_TriggerConfig Deprecated: the flat-type config older clients read. Use conditions and the fields beside it.
 type AutomationTriggerMutationResponse_TriggerConfig struct {
 	union json.RawMessage
 }
 
-// AutomationTriggerMutationResponseTriggerType defines model for AutomationTriggerMutationResponse.TriggerType.
+// AutomationTriggerMutationResponseTriggerType Deprecated: the flat type older clients read. Use type and event.
 type AutomationTriggerMutationResponseTriggerType string
+
+// AutomationTriggerMutationResponseType defines model for AutomationTriggerMutationResponse.Type.
+type AutomationTriggerMutationResponseType string
 
 // AutomationTriggerResponse defines model for AutomationTriggerResponse.
 type AutomationTriggerResponse struct {
-	AutomationId  openapi_types.UUID                      `json:"automation_id"`
-	CreatedAt     time.Time                               `json:"created_at"`
-	Id            openapi_types.UUID                      `json:"id"`
-	NextFireAt    *time.Time                              `json:"next_fire_at"`
-	OrgId         openapi_types.UUID                      `json:"org_id"`
+	AutomationId openapi_types.UUID `json:"automation_id"`
+
+	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset.
+	Conditions     *AutomationTriggerConditions `json:"conditions,omitempty"`
+	CreatedAt      time.Time                    `json:"created_at"`
+	CronExpression *string                      `json:"cron_expression,omitempty"`
+
+	// Event What happened at the source; absent for schedule, manual and incoming_webhook.
+	Event         *AutomationTriggerResponseEvent          `json:"event,omitempty"`
+	EventGrouping *AutomationTriggerResponse_EventGrouping `json:"event_grouping,omitempty"`
+	IanaTimezone  *string                                  `json:"iana_timezone,omitempty"`
+	Id            openapi_types.UUID                       `json:"id"`
+	NextFireAt    *time.Time                               `json:"next_fire_at"`
+	OrgId         openapi_types.UUID                       `json:"org_id"`
+
+	// TriggerConfig Deprecated: the flat-type config older clients read. Use conditions and the fields beside it.
 	TriggerConfig AutomationTriggerResponse_TriggerConfig `json:"trigger_config"`
-	TriggerType   AutomationTriggerResponseTriggerType    `json:"trigger_type"`
-	UpdatedAt     time.Time                               `json:"updated_at"`
+
+	// TriggerType Deprecated: the flat type older clients read. Use type and event.
+	TriggerType AutomationTriggerResponseTriggerType `json:"trigger_type"`
+	Type        AutomationTriggerResponseType        `json:"type"`
+	UpdatedAt   time.Time                            `json:"updated_at"`
 }
 
-// AutomationTriggerResponse_TriggerConfig defines model for AutomationTriggerResponse.TriggerConfig.
+// AutomationTriggerResponseEvent What happened at the source; absent for schedule, manual and incoming_webhook.
+type AutomationTriggerResponseEvent string
+
+// AutomationTriggerResponse_EventGrouping defines model for AutomationTriggerResponse.EventGrouping.
+type AutomationTriggerResponse_EventGrouping struct {
+	union json.RawMessage
+}
+
+// AutomationTriggerResponse_TriggerConfig Deprecated: the flat-type config older clients read. Use conditions and the fields beside it.
 type AutomationTriggerResponse_TriggerConfig struct {
 	union json.RawMessage
 }
 
-// AutomationTriggerResponseTriggerType defines model for AutomationTriggerResponse.TriggerType.
+// AutomationTriggerResponseTriggerType Deprecated: the flat type older clients read. Use type and event.
 type AutomationTriggerResponseTriggerType string
+
+// AutomationTriggerResponseType defines model for AutomationTriggerResponse.Type.
+type AutomationTriggerResponseType string
+
+// AutomationTriggerTypeAndEvent Which kind of trigger started a run or recorded an event.
+type AutomationTriggerTypeAndEvent struct {
+	// Event What happened at the source; null for schedule, manual and incoming_webhook.
+	Event *AutomationTriggerTypeAndEventEvent `json:"event,omitempty"`
+	Type  AutomationTriggerTypeAndEventType   `json:"type"`
+}
+
+// AutomationTriggerTypeAndEventEvent What happened at the source; null for schedule, manual and incoming_webhook.
+type AutomationTriggerTypeAndEventEvent string
+
+// AutomationTriggerTypeAndEventType defines model for AutomationTriggerTypeAndEvent.Type.
+type AutomationTriggerTypeAndEventType string
 
 // AutomationTriggerTypeAvailability defines model for AutomationTriggerTypeAvailability.
 type AutomationTriggerTypeAvailability struct {
-	IsAvailable             bool                                         `json:"is_available"`
-	TriggerConfigJsonSchema map[string]JsonValue                         `json:"trigger_config_json_schema"`
-	TriggerType             AutomationTriggerTypeAvailabilityTriggerType `json:"trigger_type"`
-	UnavailableReason       *string                                      `json:"unavailable_reason,omitempty"`
+	Event       *AutomationTriggerTypeAvailabilityEvent `json:"event"`
+	IsAvailable bool                                    `json:"is_available"`
+
+	// TriggerConfigJsonSchema Deprecated: the flat-type config's JSON Schema.
+	TriggerConfigJsonSchema map[string]JsonValue `json:"trigger_config_json_schema"`
+
+	// TriggerJsonSchema The JSON Schema of this type and event's trigger object.
+	TriggerJsonSchema map[string]JsonValue `json:"trigger_json_schema"`
+
+	// TriggerType Deprecated: the flat type older clients read. Use type and event.
+	TriggerType       AutomationTriggerTypeAvailabilityTriggerType `json:"trigger_type"`
+	Type              AutomationTriggerTypeAvailabilityType        `json:"type"`
+	UnavailableReason *string                                      `json:"unavailable_reason,omitempty"`
 }
 
-// AutomationTriggerTypeAvailabilityTriggerType defines model for AutomationTriggerTypeAvailability.TriggerType.
+// AutomationTriggerTypeAvailabilityEvent defines model for AutomationTriggerTypeAvailability.Event.
+type AutomationTriggerTypeAvailabilityEvent string
+
+// AutomationTriggerTypeAvailabilityTriggerType Deprecated: the flat type older clients read. Use type and event.
 type AutomationTriggerTypeAvailabilityTriggerType string
+
+// AutomationTriggerTypeAvailabilityType defines model for AutomationTriggerTypeAvailability.Type.
+type AutomationTriggerTypeAvailabilityType string
 
 // AutomationUpdateRequest defines model for AutomationUpdateRequest.
 type AutomationUpdateRequest struct {
@@ -10547,7 +11030,9 @@ type AutomationUpdateRequest struct {
 	Name               string                                     `json:"name"`
 	RunAsPrincipalKind *AutomationUpdateRequestRunAsPrincipalKind `json:"run_as_principal_kind,omitempty"`
 	RunAsUserId        *openapi_types.UUID                        `json:"run_as_user_id,omitempty"`
-	Triggers           *[]AutomationUpdateRequest_Triggers_Item   `json:"triggers,omitempty"`
+
+	// Triggers The automation's whole set of triggers, each as type, event and conditions with its id when it already exists; the flat trigger_type and trigger_config shape is still accepted.
+	Triggers *[]AutomationUpdateRequest_Triggers_Item `json:"triggers,omitempty"`
 }
 
 // AutomationUpdateRequest_ActionConfig defines model for AutomationUpdateRequest.ActionConfig.
@@ -10560,6 +11045,16 @@ type AutomationUpdateRequestActionType string
 
 // AutomationUpdateRequestRunAsPrincipalKind defines model for AutomationUpdateRequest.RunAsPrincipalKind.
 type AutomationUpdateRequestRunAsPrincipalKind string
+
+// AutomationUpdateRequestTriggers0 defines model for .
+type AutomationUpdateRequestTriggers0 struct {
+	union json.RawMessage
+}
+
+// AutomationUpdateRequestTriggers1 defines model for .
+type AutomationUpdateRequestTriggers1 struct {
+	union json.RawMessage
+}
 
 // AutomationUpdateRequest_Triggers_Item defines model for AutomationUpdateRequest.triggers.Item.
 type AutomationUpdateRequest_Triggers_Item struct {
@@ -14228,6 +14723,46 @@ type GithubPullRequestTriggerConfig_Filters_Item struct {
 	union json.RawMessage
 }
 
+// GithubTrigger defines model for GithubTrigger.
+type GithubTrigger struct {
+	// Conditions Narrows which pull requests start a run: every condition set must match, any one of its values.
+	Conditions    *GithubTriggerConditions        `json:"conditions,omitempty"`
+	Event         GithubTriggerEvent              `json:"event"`
+	EventGrouping *GithubPullRequestEventGrouping `json:"event_grouping,omitempty"`
+	Type          string                          `json:"type"`
+}
+
+// GithubTriggerEvent defines model for GithubTrigger.Event.
+type GithubTriggerEvent string
+
+// GithubTriggerConditions Narrows which pull requests start a run: every condition set must match, any one of its values.
+type GithubTriggerConditions struct {
+	// Authors Only pull requests these GitHub logins opened.
+	Authors *[]string `json:"authors,omitempty"`
+
+	// Branches Only pull requests into these base branches.
+	Branches *[]string `json:"branches,omitempty"`
+
+	// Labels Only pull requests carrying any of these labels.
+	Labels *[]string `json:"labels,omitempty"`
+
+	// Repositories Only pull requests in these repositories, as owner/name.
+	Repositories *[]string `json:"repositories,omitempty"`
+}
+
+// GithubTriggerUpdate defines model for GithubTriggerUpdate.
+type GithubTriggerUpdate struct {
+	// Conditions Narrows which pull requests start a run: every condition set must match, any one of its values.
+	Conditions    *GithubTriggerConditions        `json:"conditions,omitempty"`
+	Event         GithubTriggerUpdateEvent        `json:"event"`
+	EventGrouping *GithubPullRequestEventGrouping `json:"event_grouping,omitempty"`
+	Id            *openapi_types.UUID             `json:"id,omitempty"`
+	Type          string                          `json:"type"`
+}
+
+// GithubTriggerUpdateEvent defines model for GithubTriggerUpdate.Event.
+type GithubTriggerUpdateEvent string
+
 // GitlabConnectRequest defines model for GitlabConnectRequest.
 type GitlabConnectRequest struct {
 	AccessToken *string `json:"access_token,omitempty"`
@@ -14581,6 +15116,26 @@ type IncomingWebhookRequestHeaderSelector struct {
 	RequestHeaderName string `json:"request_header_name"`
 }
 
+// IncomingWebhookTrigger defines model for IncomingWebhookTrigger.
+type IncomingWebhookTrigger struct {
+	// Conditions Narrows which requests start a run, by their raw body: every condition set must match.
+	Conditions    *IncomingWebhookTriggerConditions `json:"conditions,omitempty"`
+	EventGrouping *IncomingWebhookEventGrouping     `json:"event_grouping,omitempty"`
+	Type          string                            `json:"type"`
+}
+
+// IncomingWebhookTriggerConditions Narrows which requests start a run, by their raw body: every condition set must match.
+type IncomingWebhookTriggerConditions struct {
+	// Contains Run only when the raw request body contains one of these, in any case.
+	Contains *[]string `json:"contains,omitempty"`
+
+	// Excludes Skip a request whose raw body contains any of these, in any case.
+	Excludes *[]string `json:"excludes,omitempty"`
+
+	// Regex Run only when the raw request body matches this RE2 pattern, case-sensitive unless it opens with (?i).
+	Regex *string `json:"regex,omitempty"`
+}
+
 // IncomingWebhookTriggerConfig defines model for IncomingWebhookTriggerConfig.
 type IncomingWebhookTriggerConfig struct {
 	EventGrouping *IncomingWebhookEventGrouping                `json:"event_grouping,omitempty"`
@@ -14596,6 +15151,15 @@ type IncomingWebhookTriggerConfig_Filters_Item struct {
 type IncomingWebhookTriggerTypeAndConfig struct {
 	TriggerConfig IncomingWebhookTriggerConfig `json:"trigger_config"`
 	TriggerType   string                       `json:"trigger_type"`
+}
+
+// IncomingWebhookTriggerUpdate defines model for IncomingWebhookTriggerUpdate.
+type IncomingWebhookTriggerUpdate struct {
+	// Conditions Narrows which requests start a run, by their raw body: every condition set must match.
+	Conditions    *IncomingWebhookTriggerConditions `json:"conditions,omitempty"`
+	EventGrouping *IncomingWebhookEventGrouping     `json:"event_grouping,omitempty"`
+	Id            *openapi_types.UUID               `json:"id,omitempty"`
+	Type          string                            `json:"type"`
 }
 
 // IncomingWebhookTriggerUpdateTypeAndConfig defines model for IncomingWebhookTriggerUpdateTypeAndConfig.
@@ -14798,6 +15362,11 @@ type ManualConfigurationSource struct {
 	Kind string `json:"kind"`
 }
 
+// ManualTrigger defines model for ManualTrigger.
+type ManualTrigger struct {
+	Type string `json:"type"`
+}
+
 // ManualTriggerConfig A manual trigger has no configuration.
 type ManualTriggerConfig = map[string]interface{}
 
@@ -14806,6 +15375,12 @@ type ManualTriggerTypeAndConfig struct {
 	// TriggerConfig A manual trigger has no configuration.
 	TriggerConfig ManualTriggerConfig `json:"trigger_config"`
 	TriggerType   string              `json:"trigger_type"`
+}
+
+// ManualTriggerUpdate defines model for ManualTriggerUpdate.
+type ManualTriggerUpdate struct {
+	Id   *openapi_types.UUID `json:"id,omitempty"`
+	Type string              `json:"type"`
 }
 
 // ManualTriggerUpdateTypeAndConfig defines model for ManualTriggerUpdateTypeAndConfig.
@@ -14819,19 +15394,22 @@ type ManualTriggerUpdateTypeAndConfig struct {
 
 // MaskedGithubPullRequestTriggerEvent defines model for MaskedGithubPullRequestTriggerEvent.
 type MaskedGithubPullRequestTriggerEvent struct {
-	AuthorGithubLogin  string                                         `json:"author_github_login"`
-	BaseBranchName     string                                         `json:"base_branch_name"`
-	HeadBranchName     string                                         `json:"head_branch_name"`
-	HeadCommitSha      *string                                        `json:"head_commit_sha"`
-	IsDraft            bool                                           `json:"is_draft"`
-	IsFromFork         *bool                                          `json:"is_from_fork"`
-	LabelNames         []string                                       `json:"label_names"`
-	MergeCommitSha     *string                                        `json:"merge_commit_sha"`
-	PullRequestNumber  int                                            `json:"pull_request_number"`
-	PullRequestTitle   string                                         `json:"pull_request_title"`
-	PullRequestUrl     string                                         `json:"pull_request_url"`
-	RepositoryFullName string                                         `json:"repository_full_name"`
-	TriggerType        MaskedGithubPullRequestTriggerEventTriggerType `json:"trigger_type"`
+	AuthorGithubLogin  string   `json:"author_github_login"`
+	BaseBranchName     string   `json:"base_branch_name"`
+	HeadBranchName     string   `json:"head_branch_name"`
+	HeadCommitSha      *string  `json:"head_commit_sha"`
+	IsDraft            bool     `json:"is_draft"`
+	IsFromFork         *bool    `json:"is_from_fork"`
+	LabelNames         []string `json:"label_names"`
+	MergeCommitSha     *string  `json:"merge_commit_sha"`
+	PullRequestNumber  int      `json:"pull_request_number"`
+	PullRequestTitle   string   `json:"pull_request_title"`
+	PullRequestUrl     string   `json:"pull_request_url"`
+	RepositoryFullName string   `json:"repository_full_name"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger     AutomationTriggerTypeAndEvent                  `json:"trigger"`
+	TriggerType MaskedGithubPullRequestTriggerEventTriggerType `json:"trigger_type"`
 }
 
 // MaskedGithubPullRequestTriggerEventTriggerType defines model for MaskedGithubPullRequestTriggerEvent.TriggerType.
@@ -14843,19 +15421,28 @@ type MaskedIncomingWebhookTriggerEvent struct {
 	IsRequestBodyTruncated bool      `json:"is_request_body_truncated"`
 	RequestBodyJson        JsonValue `json:"request_body_json"`
 	RequestBodyText        *string   `json:"request_body_text"`
-	TriggerType            string    `json:"trigger_type"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger     AutomationTriggerTypeAndEvent `json:"trigger"`
+	TriggerType string                        `json:"trigger_type"`
 }
 
 // MaskedManualTriggerEvent defines model for MaskedManualTriggerEvent.
 type MaskedManualTriggerEvent struct {
 	RequestedByUserId *openapi_types.UUID `json:"requested_by_user_id"`
-	TriggerType       string              `json:"trigger_type"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger     AutomationTriggerTypeAndEvent `json:"trigger"`
+	TriggerType string                        `json:"trigger_type"`
 }
 
 // MaskedScheduleTriggerEvent defines model for MaskedScheduleTriggerEvent.
 type MaskedScheduleTriggerEvent struct {
 	ScheduledFor time.Time `json:"scheduled_for"`
-	TriggerType  string    `json:"trigger_type"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger     AutomationTriggerTypeAndEvent `json:"trigger"`
+	TriggerType string                        `json:"trigger_type"`
 }
 
 // MobileTarget Persisted device target for a test (from “test_mobile_targets“).
@@ -16626,6 +17213,16 @@ type RunTestActionConfig struct {
 	TestId openapi_types.UUID `json:"test_id"`
 }
 
+// ScheduleTrigger defines model for ScheduleTrigger.
+type ScheduleTrigger struct {
+	// CronExpression Five cron fields: minute, hour, day of month, month, day of week.
+	CronExpression string `json:"cron_expression"`
+
+	// IanaTimezone The IANA timezone the cron expression is read in.
+	IanaTimezone string `json:"iana_timezone"`
+	Type         string `json:"type"`
+}
+
 // ScheduleTriggerConfig defines model for ScheduleTriggerConfig.
 type ScheduleTriggerConfig struct {
 	CronExpression string `json:"cron_expression"`
@@ -16636,6 +17233,17 @@ type ScheduleTriggerConfig struct {
 type ScheduleTriggerTypeAndConfig struct {
 	TriggerConfig ScheduleTriggerConfig `json:"trigger_config"`
 	TriggerType   string                `json:"trigger_type"`
+}
+
+// ScheduleTriggerUpdate defines model for ScheduleTriggerUpdate.
+type ScheduleTriggerUpdate struct {
+	// CronExpression Five cron fields: minute, hour, day of month, month, day of week.
+	CronExpression string `json:"cron_expression"`
+
+	// IanaTimezone The IANA timezone the cron expression is read in.
+	IanaTimezone string              `json:"iana_timezone"`
+	Id           *openapi_types.UUID `json:"id,omitempty"`
+	Type         string              `json:"type"`
 }
 
 // ScheduleTriggerUpdateTypeAndConfig defines model for ScheduleTriggerUpdateTypeAndConfig.
@@ -19233,13 +19841,14 @@ type CreateSessionGroundedAnnotationThreadParams struct {
 
 // ListAutomationsParams defines parameters for ListAutomations.
 type ListAutomationsParams struct {
-	Limit       *int                                `form:"limit,omitempty" json:"limit,omitempty"`
-	Cursor      *string                             `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Search      *string                             `form:"search,omitempty" json:"search,omitempty"`
-	Name        *string                             `form:"name,omitempty" json:"name,omitempty"`
-	IsEnabled   *bool                               `form:"is_enabled,omitempty" json:"is_enabled,omitempty"`
-	TriggerType *[]ListAutomationsParamsTriggerType `form:"trigger_type,omitempty" json:"trigger_type,omitempty"`
-	OnlyPinned  *bool                               `form:"only_pinned,omitempty" json:"only_pinned,omitempty"`
+	Limit        *int                                 `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor       *string                              `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Search       *string                              `form:"search,omitempty" json:"search,omitempty"`
+	Name         *string                              `form:"name,omitempty" json:"name,omitempty"`
+	IsEnabled    *bool                                `form:"is_enabled,omitempty" json:"is_enabled,omitempty"`
+	TriggerType  *[]ListAutomationsParamsTriggerType  `form:"trigger_type,omitempty" json:"trigger_type,omitempty"`
+	TriggerEvent *[]ListAutomationsParamsTriggerEvent `form:"trigger_event,omitempty" json:"trigger_event,omitempty"`
+	OnlyPinned   *bool                                `form:"only_pinned,omitempty" json:"only_pinned,omitempty"`
 
 	// TagNames Only automations with any of these tags, matched in any case.
 	TagNames *[]string `form:"tag_names,omitempty" json:"tag_names,omitempty"`
@@ -19247,6 +19856,9 @@ type ListAutomationsParams struct {
 
 // ListAutomationsParamsTriggerType defines parameters for ListAutomations.
 type ListAutomationsParamsTriggerType string
+
+// ListAutomationsParamsTriggerEvent defines parameters for ListAutomations.
+type ListAutomationsParamsTriggerEvent string
 
 // ListAutomationRunAsChoicesParams defines parameters for ListAutomationRunAsChoices.
 type ListAutomationRunAsChoicesParams struct {
@@ -19256,14 +19868,15 @@ type ListAutomationRunAsChoicesParams struct {
 
 // ListAutomationRunsParams defines parameters for ListAutomationRuns.
 type ListAutomationRunsParams struct {
-	Limit                   *int                                   `form:"limit,omitempty" json:"limit,omitempty"`
-	Cursor                  *string                                `form:"cursor,omitempty" json:"cursor,omitempty"`
-	AutomationId            *openapi_types.UUID                    `form:"automation_id,omitempty" json:"automation_id,omitempty"`
-	AutomationTriggerId     *openapi_types.UUID                    `form:"automation_trigger_id,omitempty" json:"automation_trigger_id,omitempty"`
-	ProducedTestExecutionId *openapi_types.UUID                    `form:"produced_test_execution_id,omitempty" json:"produced_test_execution_id,omitempty"`
-	ProducedAgentRunId      *openapi_types.UUID                    `form:"produced_agent_run_id,omitempty" json:"produced_agent_run_id,omitempty"`
-	RunStatus               *[]ListAutomationRunsParamsRunStatus   `form:"run_status,omitempty" json:"run_status,omitempty"`
-	TriggerType             *[]ListAutomationRunsParamsTriggerType `form:"trigger_type,omitempty" json:"trigger_type,omitempty"`
+	Limit                   *int                                    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor                  *string                                 `form:"cursor,omitempty" json:"cursor,omitempty"`
+	AutomationId            *openapi_types.UUID                     `form:"automation_id,omitempty" json:"automation_id,omitempty"`
+	AutomationTriggerId     *openapi_types.UUID                     `form:"automation_trigger_id,omitempty" json:"automation_trigger_id,omitempty"`
+	ProducedTestExecutionId *openapi_types.UUID                     `form:"produced_test_execution_id,omitempty" json:"produced_test_execution_id,omitempty"`
+	ProducedAgentRunId      *openapi_types.UUID                     `form:"produced_agent_run_id,omitempty" json:"produced_agent_run_id,omitempty"`
+	RunStatus               *[]ListAutomationRunsParamsRunStatus    `form:"run_status,omitempty" json:"run_status,omitempty"`
+	TriggerType             *[]ListAutomationRunsParamsTriggerType  `form:"trigger_type,omitempty" json:"trigger_type,omitempty"`
+	TriggerEvent            *[]ListAutomationRunsParamsTriggerEvent `form:"trigger_event,omitempty" json:"trigger_event,omitempty"`
 }
 
 // ListAutomationRunsParamsRunStatus defines parameters for ListAutomationRuns.
@@ -19272,6 +19885,9 @@ type ListAutomationRunsParamsRunStatus string
 // ListAutomationRunsParamsTriggerType defines parameters for ListAutomationRuns.
 type ListAutomationRunsParamsTriggerType string
 
+// ListAutomationRunsParamsTriggerEvent defines parameters for ListAutomationRuns.
+type ListAutomationRunsParamsTriggerEvent string
+
 // RunAutomationParams defines parameters for RunAutomation.
 type RunAutomationParams struct {
 	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
@@ -19279,6 +19895,16 @@ type RunAutomationParams struct {
 
 // CreateAutomationTriggerJSONBody defines parameters for CreateAutomationTrigger.
 type CreateAutomationTriggerJSONBody struct {
+	union json.RawMessage
+}
+
+// CreateAutomationTriggerJSONBody0 defines parameters for CreateAutomationTrigger.
+type CreateAutomationTriggerJSONBody0 struct {
+	union json.RawMessage
+}
+
+// CreateAutomationTriggerJSONBody1 defines parameters for CreateAutomationTrigger.
+type CreateAutomationTriggerJSONBody1 struct {
 	union json.RawMessage
 }
 
@@ -23795,23 +24421,172 @@ func (t *AutomationCreateRequest_ActionConfig) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsScheduleTriggerTypeAndConfig returns the union data inside the AutomationCreateRequest_Triggers_Item as a ScheduleTriggerTypeAndConfig
-func (t AutomationCreateRequest_Triggers_Item) AsScheduleTriggerTypeAndConfig() (ScheduleTriggerTypeAndConfig, error) {
+// AsScheduleTrigger returns the union data inside the AutomationCreateRequestTriggers0 as a ScheduleTrigger
+func (t AutomationCreateRequestTriggers0) AsScheduleTrigger() (ScheduleTrigger, error) {
+	var body ScheduleTrigger
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromScheduleTrigger overwrites any union data inside the AutomationCreateRequestTriggers0 as the provided ScheduleTrigger
+func (t *AutomationCreateRequestTriggers0) FromScheduleTrigger(v ScheduleTrigger) error {
+	v.Type = "schedule"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeScheduleTrigger performs a merge with any union data inside the AutomationCreateRequestTriggers0, using the provided ScheduleTrigger
+func (t *AutomationCreateRequestTriggers0) MergeScheduleTrigger(v ScheduleTrigger) error {
+	v.Type = "schedule"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsManualTrigger returns the union data inside the AutomationCreateRequestTriggers0 as a ManualTrigger
+func (t AutomationCreateRequestTriggers0) AsManualTrigger() (ManualTrigger, error) {
+	var body ManualTrigger
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromManualTrigger overwrites any union data inside the AutomationCreateRequestTriggers0 as the provided ManualTrigger
+func (t *AutomationCreateRequestTriggers0) FromManualTrigger(v ManualTrigger) error {
+	v.Type = "manual"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeManualTrigger performs a merge with any union data inside the AutomationCreateRequestTriggers0, using the provided ManualTrigger
+func (t *AutomationCreateRequestTriggers0) MergeManualTrigger(v ManualTrigger) error {
+	v.Type = "manual"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIncomingWebhookTrigger returns the union data inside the AutomationCreateRequestTriggers0 as a IncomingWebhookTrigger
+func (t AutomationCreateRequestTriggers0) AsIncomingWebhookTrigger() (IncomingWebhookTrigger, error) {
+	var body IncomingWebhookTrigger
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIncomingWebhookTrigger overwrites any union data inside the AutomationCreateRequestTriggers0 as the provided IncomingWebhookTrigger
+func (t *AutomationCreateRequestTriggers0) FromIncomingWebhookTrigger(v IncomingWebhookTrigger) error {
+	v.Type = "incoming_webhook"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIncomingWebhookTrigger performs a merge with any union data inside the AutomationCreateRequestTriggers0, using the provided IncomingWebhookTrigger
+func (t *AutomationCreateRequestTriggers0) MergeIncomingWebhookTrigger(v IncomingWebhookTrigger) error {
+	v.Type = "incoming_webhook"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGithubTrigger returns the union data inside the AutomationCreateRequestTriggers0 as a GithubTrigger
+func (t AutomationCreateRequestTriggers0) AsGithubTrigger() (GithubTrigger, error) {
+	var body GithubTrigger
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGithubTrigger overwrites any union data inside the AutomationCreateRequestTriggers0 as the provided GithubTrigger
+func (t *AutomationCreateRequestTriggers0) FromGithubTrigger(v GithubTrigger) error {
+	v.Type = "github"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGithubTrigger performs a merge with any union data inside the AutomationCreateRequestTriggers0, using the provided GithubTrigger
+func (t *AutomationCreateRequestTriggers0) MergeGithubTrigger(v GithubTrigger) error {
+	v.Type = "github"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationCreateRequestTriggers0) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AutomationCreateRequestTriggers0) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "github":
+		return t.AsGithubTrigger()
+	case "incoming_webhook":
+		return t.AsIncomingWebhookTrigger()
+	case "manual":
+		return t.AsManualTrigger()
+	case "schedule":
+		return t.AsScheduleTrigger()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AutomationCreateRequestTriggers0) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationCreateRequestTriggers0) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsScheduleTriggerTypeAndConfig returns the union data inside the AutomationCreateRequestTriggers1 as a ScheduleTriggerTypeAndConfig
+func (t AutomationCreateRequestTriggers1) AsScheduleTriggerTypeAndConfig() (ScheduleTriggerTypeAndConfig, error) {
 	var body ScheduleTriggerTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromScheduleTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequest_Triggers_Item as the provided ScheduleTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) FromScheduleTriggerTypeAndConfig(v ScheduleTriggerTypeAndConfig) error {
+// FromScheduleTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequestTriggers1 as the provided ScheduleTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) FromScheduleTriggerTypeAndConfig(v ScheduleTriggerTypeAndConfig) error {
 	v.TriggerType = "schedule"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeScheduleTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequest_Triggers_Item, using the provided ScheduleTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) MergeScheduleTriggerTypeAndConfig(v ScheduleTriggerTypeAndConfig) error {
+// MergeScheduleTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequestTriggers1, using the provided ScheduleTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) MergeScheduleTriggerTypeAndConfig(v ScheduleTriggerTypeAndConfig) error {
 	v.TriggerType = "schedule"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -23823,23 +24598,23 @@ func (t *AutomationCreateRequest_Triggers_Item) MergeScheduleTriggerTypeAndConfi
 	return err
 }
 
-// AsManualTriggerTypeAndConfig returns the union data inside the AutomationCreateRequest_Triggers_Item as a ManualTriggerTypeAndConfig
-func (t AutomationCreateRequest_Triggers_Item) AsManualTriggerTypeAndConfig() (ManualTriggerTypeAndConfig, error) {
+// AsManualTriggerTypeAndConfig returns the union data inside the AutomationCreateRequestTriggers1 as a ManualTriggerTypeAndConfig
+func (t AutomationCreateRequestTriggers1) AsManualTriggerTypeAndConfig() (ManualTriggerTypeAndConfig, error) {
 	var body ManualTriggerTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromManualTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequest_Triggers_Item as the provided ManualTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) FromManualTriggerTypeAndConfig(v ManualTriggerTypeAndConfig) error {
+// FromManualTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequestTriggers1 as the provided ManualTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) FromManualTriggerTypeAndConfig(v ManualTriggerTypeAndConfig) error {
 	v.TriggerType = "manual"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeManualTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequest_Triggers_Item, using the provided ManualTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) MergeManualTriggerTypeAndConfig(v ManualTriggerTypeAndConfig) error {
+// MergeManualTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequestTriggers1, using the provided ManualTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) MergeManualTriggerTypeAndConfig(v ManualTriggerTypeAndConfig) error {
 	v.TriggerType = "manual"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -23851,23 +24626,23 @@ func (t *AutomationCreateRequest_Triggers_Item) MergeManualTriggerTypeAndConfig(
 	return err
 }
 
-// AsIncomingWebhookTriggerTypeAndConfig returns the union data inside the AutomationCreateRequest_Triggers_Item as a IncomingWebhookTriggerTypeAndConfig
-func (t AutomationCreateRequest_Triggers_Item) AsIncomingWebhookTriggerTypeAndConfig() (IncomingWebhookTriggerTypeAndConfig, error) {
+// AsIncomingWebhookTriggerTypeAndConfig returns the union data inside the AutomationCreateRequestTriggers1 as a IncomingWebhookTriggerTypeAndConfig
+func (t AutomationCreateRequestTriggers1) AsIncomingWebhookTriggerTypeAndConfig() (IncomingWebhookTriggerTypeAndConfig, error) {
 	var body IncomingWebhookTriggerTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromIncomingWebhookTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequest_Triggers_Item as the provided IncomingWebhookTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) FromIncomingWebhookTriggerTypeAndConfig(v IncomingWebhookTriggerTypeAndConfig) error {
+// FromIncomingWebhookTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequestTriggers1 as the provided IncomingWebhookTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) FromIncomingWebhookTriggerTypeAndConfig(v IncomingWebhookTriggerTypeAndConfig) error {
 	v.TriggerType = "incoming_webhook"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeIncomingWebhookTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequest_Triggers_Item, using the provided IncomingWebhookTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) MergeIncomingWebhookTriggerTypeAndConfig(v IncomingWebhookTriggerTypeAndConfig) error {
+// MergeIncomingWebhookTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequestTriggers1, using the provided IncomingWebhookTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) MergeIncomingWebhookTriggerTypeAndConfig(v IncomingWebhookTriggerTypeAndConfig) error {
 	v.TriggerType = "incoming_webhook"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -23879,23 +24654,23 @@ func (t *AutomationCreateRequest_Triggers_Item) MergeIncomingWebhookTriggerTypeA
 	return err
 }
 
-// AsGithubPullRequestMergedTriggerTypeAndConfig returns the union data inside the AutomationCreateRequest_Triggers_Item as a GithubPullRequestMergedTriggerTypeAndConfig
-func (t AutomationCreateRequest_Triggers_Item) AsGithubPullRequestMergedTriggerTypeAndConfig() (GithubPullRequestMergedTriggerTypeAndConfig, error) {
+// AsGithubPullRequestMergedTriggerTypeAndConfig returns the union data inside the AutomationCreateRequestTriggers1 as a GithubPullRequestMergedTriggerTypeAndConfig
+func (t AutomationCreateRequestTriggers1) AsGithubPullRequestMergedTriggerTypeAndConfig() (GithubPullRequestMergedTriggerTypeAndConfig, error) {
 	var body GithubPullRequestMergedTriggerTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGithubPullRequestMergedTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequest_Triggers_Item as the provided GithubPullRequestMergedTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) FromGithubPullRequestMergedTriggerTypeAndConfig(v GithubPullRequestMergedTriggerTypeAndConfig) error {
+// FromGithubPullRequestMergedTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequestTriggers1 as the provided GithubPullRequestMergedTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) FromGithubPullRequestMergedTriggerTypeAndConfig(v GithubPullRequestMergedTriggerTypeAndConfig) error {
 	v.TriggerType = "github_pull_request_merged"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeGithubPullRequestMergedTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequest_Triggers_Item, using the provided GithubPullRequestMergedTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) MergeGithubPullRequestMergedTriggerTypeAndConfig(v GithubPullRequestMergedTriggerTypeAndConfig) error {
+// MergeGithubPullRequestMergedTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequestTriggers1, using the provided GithubPullRequestMergedTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) MergeGithubPullRequestMergedTriggerTypeAndConfig(v GithubPullRequestMergedTriggerTypeAndConfig) error {
 	v.TriggerType = "github_pull_request_merged"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -23907,23 +24682,23 @@ func (t *AutomationCreateRequest_Triggers_Item) MergeGithubPullRequestMergedTrig
 	return err
 }
 
-// AsGithubPullRequestOpenedTriggerTypeAndConfig returns the union data inside the AutomationCreateRequest_Triggers_Item as a GithubPullRequestOpenedTriggerTypeAndConfig
-func (t AutomationCreateRequest_Triggers_Item) AsGithubPullRequestOpenedTriggerTypeAndConfig() (GithubPullRequestOpenedTriggerTypeAndConfig, error) {
+// AsGithubPullRequestOpenedTriggerTypeAndConfig returns the union data inside the AutomationCreateRequestTriggers1 as a GithubPullRequestOpenedTriggerTypeAndConfig
+func (t AutomationCreateRequestTriggers1) AsGithubPullRequestOpenedTriggerTypeAndConfig() (GithubPullRequestOpenedTriggerTypeAndConfig, error) {
 	var body GithubPullRequestOpenedTriggerTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGithubPullRequestOpenedTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequest_Triggers_Item as the provided GithubPullRequestOpenedTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) FromGithubPullRequestOpenedTriggerTypeAndConfig(v GithubPullRequestOpenedTriggerTypeAndConfig) error {
+// FromGithubPullRequestOpenedTriggerTypeAndConfig overwrites any union data inside the AutomationCreateRequestTriggers1 as the provided GithubPullRequestOpenedTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) FromGithubPullRequestOpenedTriggerTypeAndConfig(v GithubPullRequestOpenedTriggerTypeAndConfig) error {
 	v.TriggerType = "github_pull_request_opened"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeGithubPullRequestOpenedTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequest_Triggers_Item, using the provided GithubPullRequestOpenedTriggerTypeAndConfig
-func (t *AutomationCreateRequest_Triggers_Item) MergeGithubPullRequestOpenedTriggerTypeAndConfig(v GithubPullRequestOpenedTriggerTypeAndConfig) error {
+// MergeGithubPullRequestOpenedTriggerTypeAndConfig performs a merge with any union data inside the AutomationCreateRequestTriggers1, using the provided GithubPullRequestOpenedTriggerTypeAndConfig
+func (t *AutomationCreateRequestTriggers1) MergeGithubPullRequestOpenedTriggerTypeAndConfig(v GithubPullRequestOpenedTriggerTypeAndConfig) error {
 	v.TriggerType = "github_pull_request_opened"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -23935,7 +24710,7 @@ func (t *AutomationCreateRequest_Triggers_Item) MergeGithubPullRequestOpenedTrig
 	return err
 }
 
-func (t AutomationCreateRequest_Triggers_Item) Discriminator() (string, error) {
+func (t AutomationCreateRequestTriggers1) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"trigger_type"`
 	}
@@ -23943,7 +24718,7 @@ func (t AutomationCreateRequest_Triggers_Item) Discriminator() (string, error) {
 	return discriminator.Discriminator, err
 }
 
-func (t AutomationCreateRequest_Triggers_Item) ValueByDiscriminator() (interface{}, error) {
+func (t AutomationCreateRequestTriggers1) ValueByDiscriminator() (interface{}, error) {
 	discriminator, err := t.Discriminator()
 	if err != nil {
 		return nil, err
@@ -23962,6 +24737,68 @@ func (t AutomationCreateRequest_Triggers_Item) ValueByDiscriminator() (interface
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
+}
+
+func (t AutomationCreateRequestTriggers1) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationCreateRequestTriggers1) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsAutomationCreateRequestTriggers0 returns the union data inside the AutomationCreateRequest_Triggers_Item as a AutomationCreateRequestTriggers0
+func (t AutomationCreateRequest_Triggers_Item) AsAutomationCreateRequestTriggers0() (AutomationCreateRequestTriggers0, error) {
+	var body AutomationCreateRequestTriggers0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAutomationCreateRequestTriggers0 overwrites any union data inside the AutomationCreateRequest_Triggers_Item as the provided AutomationCreateRequestTriggers0
+func (t *AutomationCreateRequest_Triggers_Item) FromAutomationCreateRequestTriggers0(v AutomationCreateRequestTriggers0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAutomationCreateRequestTriggers0 performs a merge with any union data inside the AutomationCreateRequest_Triggers_Item, using the provided AutomationCreateRequestTriggers0
+func (t *AutomationCreateRequest_Triggers_Item) MergeAutomationCreateRequestTriggers0(v AutomationCreateRequestTriggers0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAutomationCreateRequestTriggers1 returns the union data inside the AutomationCreateRequest_Triggers_Item as a AutomationCreateRequestTriggers1
+func (t AutomationCreateRequest_Triggers_Item) AsAutomationCreateRequestTriggers1() (AutomationCreateRequestTriggers1, error) {
+	var body AutomationCreateRequestTriggers1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAutomationCreateRequestTriggers1 overwrites any union data inside the AutomationCreateRequest_Triggers_Item as the provided AutomationCreateRequestTriggers1
+func (t *AutomationCreateRequest_Triggers_Item) FromAutomationCreateRequestTriggers1(v AutomationCreateRequestTriggers1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAutomationCreateRequestTriggers1 performs a merge with any union data inside the AutomationCreateRequest_Triggers_Item, using the provided AutomationCreateRequestTriggers1
+func (t *AutomationCreateRequest_Triggers_Item) MergeAutomationCreateRequestTriggers1(v AutomationCreateRequestTriggers1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
 }
 
 func (t AutomationCreateRequest_Triggers_Item) MarshalJSON() ([]byte, error) {
@@ -24427,6 +25264,130 @@ func (t *AutomationRunListItemResponse_MaskedTriggerEvent) UnmarshalJSON(b []byt
 	return err
 }
 
+// AsIncomingWebhookEventGrouping returns the union data inside the AutomationTriggerConfigUpdateRequest_EventGrouping as a IncomingWebhookEventGrouping
+func (t AutomationTriggerConfigUpdateRequest_EventGrouping) AsIncomingWebhookEventGrouping() (IncomingWebhookEventGrouping, error) {
+	var body IncomingWebhookEventGrouping
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIncomingWebhookEventGrouping overwrites any union data inside the AutomationTriggerConfigUpdateRequest_EventGrouping as the provided IncomingWebhookEventGrouping
+func (t *AutomationTriggerConfigUpdateRequest_EventGrouping) FromIncomingWebhookEventGrouping(v IncomingWebhookEventGrouping) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIncomingWebhookEventGrouping performs a merge with any union data inside the AutomationTriggerConfigUpdateRequest_EventGrouping, using the provided IncomingWebhookEventGrouping
+func (t *AutomationTriggerConfigUpdateRequest_EventGrouping) MergeIncomingWebhookEventGrouping(v IncomingWebhookEventGrouping) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGithubPullRequestEventGrouping returns the union data inside the AutomationTriggerConfigUpdateRequest_EventGrouping as a GithubPullRequestEventGrouping
+func (t AutomationTriggerConfigUpdateRequest_EventGrouping) AsGithubPullRequestEventGrouping() (GithubPullRequestEventGrouping, error) {
+	var body GithubPullRequestEventGrouping
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGithubPullRequestEventGrouping overwrites any union data inside the AutomationTriggerConfigUpdateRequest_EventGrouping as the provided GithubPullRequestEventGrouping
+func (t *AutomationTriggerConfigUpdateRequest_EventGrouping) FromGithubPullRequestEventGrouping(v GithubPullRequestEventGrouping) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGithubPullRequestEventGrouping performs a merge with any union data inside the AutomationTriggerConfigUpdateRequest_EventGrouping, using the provided GithubPullRequestEventGrouping
+func (t *AutomationTriggerConfigUpdateRequest_EventGrouping) MergeGithubPullRequestEventGrouping(v GithubPullRequestEventGrouping) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationTriggerConfigUpdateRequest_EventGrouping) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationTriggerConfigUpdateRequest_EventGrouping) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIncomingWebhookEventGrouping returns the union data inside the AutomationTriggerMutationResponse_EventGrouping as a IncomingWebhookEventGrouping
+func (t AutomationTriggerMutationResponse_EventGrouping) AsIncomingWebhookEventGrouping() (IncomingWebhookEventGrouping, error) {
+	var body IncomingWebhookEventGrouping
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIncomingWebhookEventGrouping overwrites any union data inside the AutomationTriggerMutationResponse_EventGrouping as the provided IncomingWebhookEventGrouping
+func (t *AutomationTriggerMutationResponse_EventGrouping) FromIncomingWebhookEventGrouping(v IncomingWebhookEventGrouping) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIncomingWebhookEventGrouping performs a merge with any union data inside the AutomationTriggerMutationResponse_EventGrouping, using the provided IncomingWebhookEventGrouping
+func (t *AutomationTriggerMutationResponse_EventGrouping) MergeIncomingWebhookEventGrouping(v IncomingWebhookEventGrouping) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGithubPullRequestEventGrouping returns the union data inside the AutomationTriggerMutationResponse_EventGrouping as a GithubPullRequestEventGrouping
+func (t AutomationTriggerMutationResponse_EventGrouping) AsGithubPullRequestEventGrouping() (GithubPullRequestEventGrouping, error) {
+	var body GithubPullRequestEventGrouping
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGithubPullRequestEventGrouping overwrites any union data inside the AutomationTriggerMutationResponse_EventGrouping as the provided GithubPullRequestEventGrouping
+func (t *AutomationTriggerMutationResponse_EventGrouping) FromGithubPullRequestEventGrouping(v GithubPullRequestEventGrouping) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGithubPullRequestEventGrouping performs a merge with any union data inside the AutomationTriggerMutationResponse_EventGrouping, using the provided GithubPullRequestEventGrouping
+func (t *AutomationTriggerMutationResponse_EventGrouping) MergeGithubPullRequestEventGrouping(v GithubPullRequestEventGrouping) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationTriggerMutationResponse_EventGrouping) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationTriggerMutationResponse_EventGrouping) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsScheduleTriggerConfig returns the union data inside the AutomationTriggerMutationResponse_TriggerConfig as a ScheduleTriggerConfig
 func (t AutomationTriggerMutationResponse_TriggerConfig) AsScheduleTriggerConfig() (ScheduleTriggerConfig, error) {
 	var body ScheduleTriggerConfig
@@ -24537,6 +25498,68 @@ func (t AutomationTriggerMutationResponse_TriggerConfig) MarshalJSON() ([]byte, 
 }
 
 func (t *AutomationTriggerMutationResponse_TriggerConfig) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIncomingWebhookEventGrouping returns the union data inside the AutomationTriggerResponse_EventGrouping as a IncomingWebhookEventGrouping
+func (t AutomationTriggerResponse_EventGrouping) AsIncomingWebhookEventGrouping() (IncomingWebhookEventGrouping, error) {
+	var body IncomingWebhookEventGrouping
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIncomingWebhookEventGrouping overwrites any union data inside the AutomationTriggerResponse_EventGrouping as the provided IncomingWebhookEventGrouping
+func (t *AutomationTriggerResponse_EventGrouping) FromIncomingWebhookEventGrouping(v IncomingWebhookEventGrouping) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIncomingWebhookEventGrouping performs a merge with any union data inside the AutomationTriggerResponse_EventGrouping, using the provided IncomingWebhookEventGrouping
+func (t *AutomationTriggerResponse_EventGrouping) MergeIncomingWebhookEventGrouping(v IncomingWebhookEventGrouping) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGithubPullRequestEventGrouping returns the union data inside the AutomationTriggerResponse_EventGrouping as a GithubPullRequestEventGrouping
+func (t AutomationTriggerResponse_EventGrouping) AsGithubPullRequestEventGrouping() (GithubPullRequestEventGrouping, error) {
+	var body GithubPullRequestEventGrouping
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGithubPullRequestEventGrouping overwrites any union data inside the AutomationTriggerResponse_EventGrouping as the provided GithubPullRequestEventGrouping
+func (t *AutomationTriggerResponse_EventGrouping) FromGithubPullRequestEventGrouping(v GithubPullRequestEventGrouping) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGithubPullRequestEventGrouping performs a merge with any union data inside the AutomationTriggerResponse_EventGrouping, using the provided GithubPullRequestEventGrouping
+func (t *AutomationTriggerResponse_EventGrouping) MergeGithubPullRequestEventGrouping(v GithubPullRequestEventGrouping) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationTriggerResponse_EventGrouping) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationTriggerResponse_EventGrouping) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -24717,23 +25740,172 @@ func (t *AutomationUpdateRequest_ActionConfig) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsScheduleTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequest_Triggers_Item as a ScheduleTriggerUpdateTypeAndConfig
-func (t AutomationUpdateRequest_Triggers_Item) AsScheduleTriggerUpdateTypeAndConfig() (ScheduleTriggerUpdateTypeAndConfig, error) {
+// AsScheduleTriggerUpdate returns the union data inside the AutomationUpdateRequestTriggers0 as a ScheduleTriggerUpdate
+func (t AutomationUpdateRequestTriggers0) AsScheduleTriggerUpdate() (ScheduleTriggerUpdate, error) {
+	var body ScheduleTriggerUpdate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromScheduleTriggerUpdate overwrites any union data inside the AutomationUpdateRequestTriggers0 as the provided ScheduleTriggerUpdate
+func (t *AutomationUpdateRequestTriggers0) FromScheduleTriggerUpdate(v ScheduleTriggerUpdate) error {
+	v.Type = "schedule"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeScheduleTriggerUpdate performs a merge with any union data inside the AutomationUpdateRequestTriggers0, using the provided ScheduleTriggerUpdate
+func (t *AutomationUpdateRequestTriggers0) MergeScheduleTriggerUpdate(v ScheduleTriggerUpdate) error {
+	v.Type = "schedule"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsManualTriggerUpdate returns the union data inside the AutomationUpdateRequestTriggers0 as a ManualTriggerUpdate
+func (t AutomationUpdateRequestTriggers0) AsManualTriggerUpdate() (ManualTriggerUpdate, error) {
+	var body ManualTriggerUpdate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromManualTriggerUpdate overwrites any union data inside the AutomationUpdateRequestTriggers0 as the provided ManualTriggerUpdate
+func (t *AutomationUpdateRequestTriggers0) FromManualTriggerUpdate(v ManualTriggerUpdate) error {
+	v.Type = "manual"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeManualTriggerUpdate performs a merge with any union data inside the AutomationUpdateRequestTriggers0, using the provided ManualTriggerUpdate
+func (t *AutomationUpdateRequestTriggers0) MergeManualTriggerUpdate(v ManualTriggerUpdate) error {
+	v.Type = "manual"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIncomingWebhookTriggerUpdate returns the union data inside the AutomationUpdateRequestTriggers0 as a IncomingWebhookTriggerUpdate
+func (t AutomationUpdateRequestTriggers0) AsIncomingWebhookTriggerUpdate() (IncomingWebhookTriggerUpdate, error) {
+	var body IncomingWebhookTriggerUpdate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIncomingWebhookTriggerUpdate overwrites any union data inside the AutomationUpdateRequestTriggers0 as the provided IncomingWebhookTriggerUpdate
+func (t *AutomationUpdateRequestTriggers0) FromIncomingWebhookTriggerUpdate(v IncomingWebhookTriggerUpdate) error {
+	v.Type = "incoming_webhook"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIncomingWebhookTriggerUpdate performs a merge with any union data inside the AutomationUpdateRequestTriggers0, using the provided IncomingWebhookTriggerUpdate
+func (t *AutomationUpdateRequestTriggers0) MergeIncomingWebhookTriggerUpdate(v IncomingWebhookTriggerUpdate) error {
+	v.Type = "incoming_webhook"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGithubTriggerUpdate returns the union data inside the AutomationUpdateRequestTriggers0 as a GithubTriggerUpdate
+func (t AutomationUpdateRequestTriggers0) AsGithubTriggerUpdate() (GithubTriggerUpdate, error) {
+	var body GithubTriggerUpdate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGithubTriggerUpdate overwrites any union data inside the AutomationUpdateRequestTriggers0 as the provided GithubTriggerUpdate
+func (t *AutomationUpdateRequestTriggers0) FromGithubTriggerUpdate(v GithubTriggerUpdate) error {
+	v.Type = "github"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGithubTriggerUpdate performs a merge with any union data inside the AutomationUpdateRequestTriggers0, using the provided GithubTriggerUpdate
+func (t *AutomationUpdateRequestTriggers0) MergeGithubTriggerUpdate(v GithubTriggerUpdate) error {
+	v.Type = "github"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AutomationUpdateRequestTriggers0) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AutomationUpdateRequestTriggers0) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "github":
+		return t.AsGithubTriggerUpdate()
+	case "incoming_webhook":
+		return t.AsIncomingWebhookTriggerUpdate()
+	case "manual":
+		return t.AsManualTriggerUpdate()
+	case "schedule":
+		return t.AsScheduleTriggerUpdate()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AutomationUpdateRequestTriggers0) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationUpdateRequestTriggers0) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsScheduleTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequestTriggers1 as a ScheduleTriggerUpdateTypeAndConfig
+func (t AutomationUpdateRequestTriggers1) AsScheduleTriggerUpdateTypeAndConfig() (ScheduleTriggerUpdateTypeAndConfig, error) {
 	var body ScheduleTriggerUpdateTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromScheduleTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequest_Triggers_Item as the provided ScheduleTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) FromScheduleTriggerUpdateTypeAndConfig(v ScheduleTriggerUpdateTypeAndConfig) error {
+// FromScheduleTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequestTriggers1 as the provided ScheduleTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) FromScheduleTriggerUpdateTypeAndConfig(v ScheduleTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "schedule"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeScheduleTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequest_Triggers_Item, using the provided ScheduleTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) MergeScheduleTriggerUpdateTypeAndConfig(v ScheduleTriggerUpdateTypeAndConfig) error {
+// MergeScheduleTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequestTriggers1, using the provided ScheduleTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) MergeScheduleTriggerUpdateTypeAndConfig(v ScheduleTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "schedule"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -24745,23 +25917,23 @@ func (t *AutomationUpdateRequest_Triggers_Item) MergeScheduleTriggerUpdateTypeAn
 	return err
 }
 
-// AsManualTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequest_Triggers_Item as a ManualTriggerUpdateTypeAndConfig
-func (t AutomationUpdateRequest_Triggers_Item) AsManualTriggerUpdateTypeAndConfig() (ManualTriggerUpdateTypeAndConfig, error) {
+// AsManualTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequestTriggers1 as a ManualTriggerUpdateTypeAndConfig
+func (t AutomationUpdateRequestTriggers1) AsManualTriggerUpdateTypeAndConfig() (ManualTriggerUpdateTypeAndConfig, error) {
 	var body ManualTriggerUpdateTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromManualTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequest_Triggers_Item as the provided ManualTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) FromManualTriggerUpdateTypeAndConfig(v ManualTriggerUpdateTypeAndConfig) error {
+// FromManualTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequestTriggers1 as the provided ManualTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) FromManualTriggerUpdateTypeAndConfig(v ManualTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "manual"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeManualTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequest_Triggers_Item, using the provided ManualTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) MergeManualTriggerUpdateTypeAndConfig(v ManualTriggerUpdateTypeAndConfig) error {
+// MergeManualTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequestTriggers1, using the provided ManualTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) MergeManualTriggerUpdateTypeAndConfig(v ManualTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "manual"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -24773,23 +25945,23 @@ func (t *AutomationUpdateRequest_Triggers_Item) MergeManualTriggerUpdateTypeAndC
 	return err
 }
 
-// AsIncomingWebhookTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequest_Triggers_Item as a IncomingWebhookTriggerUpdateTypeAndConfig
-func (t AutomationUpdateRequest_Triggers_Item) AsIncomingWebhookTriggerUpdateTypeAndConfig() (IncomingWebhookTriggerUpdateTypeAndConfig, error) {
+// AsIncomingWebhookTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequestTriggers1 as a IncomingWebhookTriggerUpdateTypeAndConfig
+func (t AutomationUpdateRequestTriggers1) AsIncomingWebhookTriggerUpdateTypeAndConfig() (IncomingWebhookTriggerUpdateTypeAndConfig, error) {
 	var body IncomingWebhookTriggerUpdateTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromIncomingWebhookTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequest_Triggers_Item as the provided IncomingWebhookTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) FromIncomingWebhookTriggerUpdateTypeAndConfig(v IncomingWebhookTriggerUpdateTypeAndConfig) error {
+// FromIncomingWebhookTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequestTriggers1 as the provided IncomingWebhookTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) FromIncomingWebhookTriggerUpdateTypeAndConfig(v IncomingWebhookTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "incoming_webhook"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeIncomingWebhookTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequest_Triggers_Item, using the provided IncomingWebhookTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) MergeIncomingWebhookTriggerUpdateTypeAndConfig(v IncomingWebhookTriggerUpdateTypeAndConfig) error {
+// MergeIncomingWebhookTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequestTriggers1, using the provided IncomingWebhookTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) MergeIncomingWebhookTriggerUpdateTypeAndConfig(v IncomingWebhookTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "incoming_webhook"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -24801,23 +25973,23 @@ func (t *AutomationUpdateRequest_Triggers_Item) MergeIncomingWebhookTriggerUpdat
 	return err
 }
 
-// AsGithubPullRequestMergedTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequest_Triggers_Item as a GithubPullRequestMergedTriggerUpdateTypeAndConfig
-func (t AutomationUpdateRequest_Triggers_Item) AsGithubPullRequestMergedTriggerUpdateTypeAndConfig() (GithubPullRequestMergedTriggerUpdateTypeAndConfig, error) {
+// AsGithubPullRequestMergedTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequestTriggers1 as a GithubPullRequestMergedTriggerUpdateTypeAndConfig
+func (t AutomationUpdateRequestTriggers1) AsGithubPullRequestMergedTriggerUpdateTypeAndConfig() (GithubPullRequestMergedTriggerUpdateTypeAndConfig, error) {
 	var body GithubPullRequestMergedTriggerUpdateTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGithubPullRequestMergedTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequest_Triggers_Item as the provided GithubPullRequestMergedTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) FromGithubPullRequestMergedTriggerUpdateTypeAndConfig(v GithubPullRequestMergedTriggerUpdateTypeAndConfig) error {
+// FromGithubPullRequestMergedTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequestTriggers1 as the provided GithubPullRequestMergedTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) FromGithubPullRequestMergedTriggerUpdateTypeAndConfig(v GithubPullRequestMergedTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "github_pull_request_merged"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeGithubPullRequestMergedTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequest_Triggers_Item, using the provided GithubPullRequestMergedTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) MergeGithubPullRequestMergedTriggerUpdateTypeAndConfig(v GithubPullRequestMergedTriggerUpdateTypeAndConfig) error {
+// MergeGithubPullRequestMergedTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequestTriggers1, using the provided GithubPullRequestMergedTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) MergeGithubPullRequestMergedTriggerUpdateTypeAndConfig(v GithubPullRequestMergedTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "github_pull_request_merged"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -24829,23 +26001,23 @@ func (t *AutomationUpdateRequest_Triggers_Item) MergeGithubPullRequestMergedTrig
 	return err
 }
 
-// AsGithubPullRequestOpenedTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequest_Triggers_Item as a GithubPullRequestOpenedTriggerUpdateTypeAndConfig
-func (t AutomationUpdateRequest_Triggers_Item) AsGithubPullRequestOpenedTriggerUpdateTypeAndConfig() (GithubPullRequestOpenedTriggerUpdateTypeAndConfig, error) {
+// AsGithubPullRequestOpenedTriggerUpdateTypeAndConfig returns the union data inside the AutomationUpdateRequestTriggers1 as a GithubPullRequestOpenedTriggerUpdateTypeAndConfig
+func (t AutomationUpdateRequestTriggers1) AsGithubPullRequestOpenedTriggerUpdateTypeAndConfig() (GithubPullRequestOpenedTriggerUpdateTypeAndConfig, error) {
 	var body GithubPullRequestOpenedTriggerUpdateTypeAndConfig
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGithubPullRequestOpenedTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequest_Triggers_Item as the provided GithubPullRequestOpenedTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) FromGithubPullRequestOpenedTriggerUpdateTypeAndConfig(v GithubPullRequestOpenedTriggerUpdateTypeAndConfig) error {
+// FromGithubPullRequestOpenedTriggerUpdateTypeAndConfig overwrites any union data inside the AutomationUpdateRequestTriggers1 as the provided GithubPullRequestOpenedTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) FromGithubPullRequestOpenedTriggerUpdateTypeAndConfig(v GithubPullRequestOpenedTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "github_pull_request_opened"
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeGithubPullRequestOpenedTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequest_Triggers_Item, using the provided GithubPullRequestOpenedTriggerUpdateTypeAndConfig
-func (t *AutomationUpdateRequest_Triggers_Item) MergeGithubPullRequestOpenedTriggerUpdateTypeAndConfig(v GithubPullRequestOpenedTriggerUpdateTypeAndConfig) error {
+// MergeGithubPullRequestOpenedTriggerUpdateTypeAndConfig performs a merge with any union data inside the AutomationUpdateRequestTriggers1, using the provided GithubPullRequestOpenedTriggerUpdateTypeAndConfig
+func (t *AutomationUpdateRequestTriggers1) MergeGithubPullRequestOpenedTriggerUpdateTypeAndConfig(v GithubPullRequestOpenedTriggerUpdateTypeAndConfig) error {
 	v.TriggerType = "github_pull_request_opened"
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -24857,7 +26029,7 @@ func (t *AutomationUpdateRequest_Triggers_Item) MergeGithubPullRequestOpenedTrig
 	return err
 }
 
-func (t AutomationUpdateRequest_Triggers_Item) Discriminator() (string, error) {
+func (t AutomationUpdateRequestTriggers1) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"trigger_type"`
 	}
@@ -24865,7 +26037,7 @@ func (t AutomationUpdateRequest_Triggers_Item) Discriminator() (string, error) {
 	return discriminator.Discriminator, err
 }
 
-func (t AutomationUpdateRequest_Triggers_Item) ValueByDiscriminator() (interface{}, error) {
+func (t AutomationUpdateRequestTriggers1) ValueByDiscriminator() (interface{}, error) {
 	discriminator, err := t.Discriminator()
 	if err != nil {
 		return nil, err
@@ -24884,6 +26056,68 @@ func (t AutomationUpdateRequest_Triggers_Item) ValueByDiscriminator() (interface
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
+}
+
+func (t AutomationUpdateRequestTriggers1) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AutomationUpdateRequestTriggers1) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsAutomationUpdateRequestTriggers0 returns the union data inside the AutomationUpdateRequest_Triggers_Item as a AutomationUpdateRequestTriggers0
+func (t AutomationUpdateRequest_Triggers_Item) AsAutomationUpdateRequestTriggers0() (AutomationUpdateRequestTriggers0, error) {
+	var body AutomationUpdateRequestTriggers0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAutomationUpdateRequestTriggers0 overwrites any union data inside the AutomationUpdateRequest_Triggers_Item as the provided AutomationUpdateRequestTriggers0
+func (t *AutomationUpdateRequest_Triggers_Item) FromAutomationUpdateRequestTriggers0(v AutomationUpdateRequestTriggers0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAutomationUpdateRequestTriggers0 performs a merge with any union data inside the AutomationUpdateRequest_Triggers_Item, using the provided AutomationUpdateRequestTriggers0
+func (t *AutomationUpdateRequest_Triggers_Item) MergeAutomationUpdateRequestTriggers0(v AutomationUpdateRequestTriggers0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAutomationUpdateRequestTriggers1 returns the union data inside the AutomationUpdateRequest_Triggers_Item as a AutomationUpdateRequestTriggers1
+func (t AutomationUpdateRequest_Triggers_Item) AsAutomationUpdateRequestTriggers1() (AutomationUpdateRequestTriggers1, error) {
+	var body AutomationUpdateRequestTriggers1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAutomationUpdateRequestTriggers1 overwrites any union data inside the AutomationUpdateRequest_Triggers_Item as the provided AutomationUpdateRequestTriggers1
+func (t *AutomationUpdateRequest_Triggers_Item) FromAutomationUpdateRequestTriggers1(v AutomationUpdateRequestTriggers1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAutomationUpdateRequestTriggers1 performs a merge with any union data inside the AutomationUpdateRequest_Triggers_Item, using the provided AutomationUpdateRequestTriggers1
+func (t *AutomationUpdateRequest_Triggers_Item) MergeAutomationUpdateRequestTriggers1(v AutomationUpdateRequestTriggers1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
 }
 
 func (t AutomationUpdateRequest_Triggers_Item) MarshalJSON() ([]byte, error) {

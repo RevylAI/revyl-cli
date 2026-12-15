@@ -274,6 +274,11 @@ func automationDocumentTriggers(document map[string]any) ([]map[string]any, erro
 		for _, field := range automationTriggerServerSetFields {
 			delete(trigger, field)
 		}
+		if trigger["trigger_type"] != nil && trigger["trigger_config"] != nil {
+			for _, field := range []string{"type", "event", "conditions", "cron_expression", "iana_timezone", "event_grouping"} {
+				delete(trigger, field)
+			}
+		}
 		triggers = append(triggers, trigger)
 	}
 	return triggers, nil

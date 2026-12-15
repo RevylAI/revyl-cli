@@ -267,7 +267,7 @@ func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 	}
 	scheduleFlagsPassed := flags.Changed("cron") || flags.Changed("timezone")
 
-	var request api.AutomationCreateRequest_Triggers_Item
+	var legacyTrigger api.AutomationCreateRequestTriggers1
 	switch {
 	case triggerType == string(api.AutomationTriggerResponseTriggerTypeSchedule):
 		if len(bodyFilters) > 0 || eventGroupingFlagsChanged(cmd) {
@@ -280,7 +280,7 @@ func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 		if cron == "" || timezone == "" {
 			return usageErrorf("a schedule trigger needs both --cron <cron-expression> and --timezone <iana-timezone>, e.g. --cron \"0 9 * * 1-5\" --timezone America/Los_Angeles")
 		}
-		err = request.FromScheduleTriggerTypeAndConfig(api.ScheduleTriggerTypeAndConfig{TriggerConfig: api.ScheduleTriggerConfig{CronExpression: cron, IanaTimezone: timezone}})
+		err = legacyTrigger.FromScheduleTriggerTypeAndConfig(api.ScheduleTriggerTypeAndConfig{TriggerConfig: api.ScheduleTriggerConfig{CronExpression: cron, IanaTimezone: timezone}})
 	case triggerType == string(api.AutomationTriggerResponseTriggerTypeIncomingWebhook):
 		if scheduleFlagsPassed || len(filters) > 0 {
 			return usageErrorf("--cron, --timezone and --pull-request-* don't configure a webhook trigger")
@@ -294,7 +294,7 @@ func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		err = request.FromIncomingWebhookTriggerTypeAndConfig(api.IncomingWebhookTriggerTypeAndConfig{TriggerConfig: config})
+		err = legacyTrigger.FromIncomingWebhookTriggerTypeAndConfig(api.IncomingWebhookTriggerTypeAndConfig{TriggerConfig: config})
 	case isPullRequestTriggerType(triggerType):
 		if len(bodyFilters) > 0 {
 			return usageErrorf("--request-body-* flags configure a webhook trigger, not a GitHub pull request trigger")
@@ -323,9 +323,9 @@ func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 			config.Filters = &items
 		}
 		if triggerType == string(api.AutomationTriggerResponseTriggerTypeGithubPullRequestOpened) {
-			err = request.FromGithubPullRequestOpenedTriggerTypeAndConfig(api.GithubPullRequestOpenedTriggerTypeAndConfig{TriggerConfig: config})
+			err = legacyTrigger.FromGithubPullRequestOpenedTriggerTypeAndConfig(api.GithubPullRequestOpenedTriggerTypeAndConfig{TriggerConfig: config})
 		} else {
-			err = request.FromGithubPullRequestMergedTriggerTypeAndConfig(api.GithubPullRequestMergedTriggerTypeAndConfig{TriggerConfig: config})
+			err = legacyTrigger.FromGithubPullRequestMergedTriggerTypeAndConfig(api.GithubPullRequestMergedTriggerTypeAndConfig{TriggerConfig: config})
 		}
 	case triggerType == string(api.AutomationTriggerResponseTriggerTypeManual):
 		return usageErrorf("every automation already has its one manual trigger: start a run with 'revyl automation run start <automation-name|id>'")
@@ -334,6 +334,10 @@ func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 	}
 	if err != nil {
 		return fmt.Errorf("build trigger: %w", err)
+	}
+	var request api.AutomationCreateRequest_Triggers_Item
+	if err := request.FromAutomationCreateRequestTriggers1(legacyTrigger); err != nil {
+		return fmt.Errorf("encode trigger: %w", err)
 	}
 
 	client, err := automationClient(cmd)
@@ -525,7 +529,7 @@ func runAutomationTriggerUpdate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("build trigger config: %w", err)
 	}
 	if disabled, _ := flags.GetBool("no-group-events"); disabled {
-		request.TriggerConfig["event_grouping"] = nil
+		(*request.TriggerConfig)["event_grouping"] = nil
 	}
 	updated, err := client.UpdateAutomationTrigger(cmd.Context(), trigger.Id.String(), request)
 	if err != nil {
