@@ -10631,14 +10631,12 @@ type BlocksCreationRequest_Blocks_Item struct {
 	union json.RawMessage
 }
 
-// BonusCredits Compute credits granted once outside the plan, such as a manual grant.
-//
-// They never reset, Autumn spends them after the plan's recurring allowance,
-// and they are priced at the list rates in the compute-credit conversions.
+// BonusCredits One-off compute credits outside the plan, including the cards below.
 type BonusCredits struct {
-	Granted   float32 `json:"granted"`
-	Remaining float32 `json:"remaining"`
-	Usage     float32 `json:"usage"`
+	Cards     *[]RevylCardBalance `json:"cards,omitempty"`
+	Granted   float32             `json:"granted"`
+	Remaining float32             `json:"remaining"`
+	Usage     float32             `json:"usage"`
 }
 
 // BranchSource Where the branch a run, session, or resolution used came from.
@@ -15469,10 +15467,7 @@ type PlanInfo struct {
 	AvailablePlans *[]BillingPlanTerms    `json:"available_plans,omitempty"`
 	BillingPeriod  *PlanInfoBillingPeriod `json:"billing_period,omitempty"`
 
-	// BonusCredits Compute credits granted once outside the plan, such as a manual grant.
-	//
-	// They never reset, Autumn spends them after the plan's recurring allowance,
-	// and they are priced at the list rates in the compute-credit conversions.
+	// BonusCredits One-off compute credits outside the plan, including the cards below.
 	BonusCredits *BonusCredits `json:"bonus_credits,omitempty"`
 
 	// BuildPromo An active promo code that discounts cloud build credits.
@@ -16534,6 +16529,12 @@ type RevokeCLIApiKeyResponse struct {
 
 	// Success Whether the CLI API key was revoked.
 	Success bool `json:"success"`
+}
+
+// RevylCardBalance Unspent compute credits on one Revyl card, with UTC expiration in Unix milliseconds.
+type RevylCardBalance struct {
+	ExpiresAtMs *int    `json:"expires_at_ms"`
+	Remaining   float32 `json:"remaining"`
 }
 
 // RevylProofHarness Revyl's own step agent driving a device session (the default).
