@@ -704,6 +704,7 @@ its pixels; the audit taps nothing and changes nothing:
 ```bash
 revyl device audit --a11y --session-id "$SESSION_ID" --json
 revyl device audit --a11y --min-target-size 24 --warn-target-size 48 --session-id "$SESSION_ID"
+revyl device audit --a11y --include-hidden --session-id "$SESSION_ID" --json
 ```
 
 Each finding in `findings` names its `rule`, its `rule_source` (the engine that
@@ -782,6 +783,26 @@ needs 12; nearest small target 20 dp, needs 24)`.
 and a reader should treat a `code` it does not know as information only. Rules
 a screen cannot support, which neither pass nor fail, are listed in
 `skipped_rules`.
+
+Findings on elements that are not fully on screen are left out by default.
+The rules measure only what the screen shows, so on an element partly covered
+by a sheet, bar or dialog drawn on top, or cut off by a screen or scrolling
+edge, they would judge only the visible slice: contrast against the covering
+sheet, or the size of what is left. An element counts as fully on screen when
+at most 2% of it, or a 1-point (1 dp) hairline along it, is hidden, and an
+element larger than the screen or its scrolling area counts once it fills it.
+`hidden_findings` gives `omitted_count` and `listed`, up to 10 of them
+most severe first, each with its `rule`, `severity`, `element_key`,
+`label` and `visibility`; scroll those elements into view or move what
+covers them, then audit again.
+`--include-hidden` returns them all in `findings`, each with `visibility`:
+`visible_fraction` (0 to 1, or null on an Android Compose screen, where
+Compose trims the hidden part from an element's bounds and the tree does not
+say how much it trimmed), `causes` (`covered`; `cut_off`, by a screen,
+scrolling or clipping edge; or `off_screen`, wholly outside the screen) and
+`covered_by`, the type and label of what covers most of it. `hidden_findings` is absent with `--include-hidden`, and from a session
+whose worker predates it, which leaves nothing out and which the CLI notes on
+stderr.
 
 `status` is `audited` or `not_audited`. A screen whose tree exposes too few
 elements, or covers too little of the screen, to support the rules, such as an

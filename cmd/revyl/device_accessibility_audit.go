@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 
@@ -39,13 +40,22 @@ criterion; the device's default applies unless it is set (44 pt on iOS,
 elements' accessibility frames, which can be smaller than the area that
 responds to touch, so the warning is counted apart from the WCAG findings.
 
+The rules measure what the screen shows, so on an element that is partly
+covered (by a sheet, bar or dialog drawn on top), cut off by a screen or
+scrolling edge, or off screen they would measure only the visible part.
+Findings on elements that are not fully on screen are left out: the output
+counts them and lists the most severe with how much of each element shows and
+why. Scroll those elements into view or move what covers them, then audit
+again. --include-hidden returns them all, each with its visibility.
+
 A screen whose accessibility tree is too sparse, or covers too little of the
 screen, to support the rules comes back with status not_audited and a reason,
 never as a clean result. The device decides whether it can audit; physical
 devices and Web sessions cannot.`,
 	Example: `  revyl device audit --a11y --session-id <session-id>
   revyl device audit --a11y --json -s 0
-  revyl device audit --a11y --min-target-size 24 --warn-target-size 48 --json`,
+  revyl device audit --a11y --min-target-size 24 --warn-target-size 48 --json
+  revyl device audit --a11y --include-hidden --json`,
 	Args: cobra.NoArgs,
 	RunE: runDeviceAudit,
 }
@@ -80,6 +90,8 @@ func runDeviceAudit(cmd *cobra.Command, _ []string) error {
 	if warnTargetSizeSet {
 		query.Set("warn_target_size", strconv.FormatFloat(warnTargetSize, 'f', -1, 64))
 	}
+	includeHidden, _ := cmd.Flags().GetBool("include-hidden")
+	query.Set("include_hidden", strconv.FormatBool(includeHidden))
 	body, err := mgr.WorkerRequestOnSession(cmd.Context(), session, "/accessibility_audit?"+query.Encode(), nil)
 	if err != nil {
 		return fmt.Errorf("auditing the screen failed: %w", explainDeviceAuditWorkerError(err))
@@ -92,6 +104,9 @@ func runDeviceAudit(cmd *cobra.Command, _ []string) error {
 		Domain:       "accessibility_audit",
 		DomainStatus: deviceAuditDomainStatus(audit),
 	})
+	if !includeHidden && audit.Status == "audited" && audit.HiddenFindings == nil {
+		fmt.Fprintln(os.Stderr, "This session's device worker predates leaving out findings on elements not fully on screen, so every finding is listed; start a new session to have them left out.")
+	}
 	if jsonOutput, _ := cmd.Flags().GetBool("json"); jsonOutput {
 		jsonOrPrint(cmd, json.RawMessage(body), "")
 		return nil
@@ -139,7 +154,11 @@ func describeDeviceAccessibilityAudit(audit api.DeviceAccessibilityAudit) string
 		reason := valueOr(audit.NotAuditedDetail, valueOr(audit.NotAuditedReason, "no reason given"))
 		return "Not audited: " + reason + "\nThis is not a clean result; the screen's accessibility tree could not support the rules."
 	}
+	hidden := describeDeviceAccessibilityHiddenFindings(audit.HiddenFindings)
 	if len(audit.Findings) == 0 {
+		if len(hidden) > 0 {
+			return strings.Join(append([]string{fmt.Sprintf("Audited: no accessibility findings on the elements fully on screen (%s).", countNoun(nodes, "tree node", "tree nodes"))}, hidden...), "\n")
+		}
 		return fmt.Sprintf("Audited: no accessibility findings on this screen (%s).", countNoun(nodes, "tree node", "tree nodes"))
 	}
 	lines := []string{describeDeviceAccessibilityFindingCounts(audit, nodes)}
@@ -167,11 +186,15 @@ func describeDeviceAccessibilityAudit(audit api.DeviceAccessibilityAudit) string
 		if reason := finding.SeverityReason; reason != nil {
 			line += ", " + describeDeviceAccessibilitySeverityReason(*reason, finding.Measured, unit)
 		}
+		if visibility := finding.Visibility; visibility != nil {
+			line += ", " + describeDeviceAccessibilityVisibility(*visibility)
+		}
 		lines = append(lines, line)
 	}
 	if audit.OmittedFindingCount > 0 {
 		lines = append(lines, fmt.Sprintf("  %s not listed.", countNoun(audit.OmittedFindingCount, "more finding is", "more findings are")))
 	}
+	lines = append(lines, hidden...)
 	for _, skipped := range audit.SkippedRules {
 		lines = append(lines, fmt.Sprintf("Skipped %s: %s.", skipped.Rule, strings.ReplaceAll(skipped.Reason, "_", " ")))
 	}
@@ -268,6 +291,64 @@ func describeDeviceAccessibilitySeverityReason(reason api.DeviceAccessibilitySev
 	return explanation
 }
 
+func describeDeviceAccessibilityVisibility(visibility api.DeviceAccessibilityVisibility) string {
+	causes := make([]string, 0, len(visibility.Causes))
+	for _, cause := range visibility.Causes {
+		if cause == "covered" && visibility.CoveredBy != nil {
+			causes = append(causes, "covered by "+*visibility.CoveredBy)
+			continue
+		}
+		causes = append(causes, strings.ReplaceAll(cause, "_", " "))
+	}
+	text := "partly hidden"
+	if visibility.VisibleFraction != nil {
+		text = fmt.Sprintf("%.0f%% visible", *visibility.VisibleFraction*100)
+	}
+	if len(causes) > 0 {
+		text += " (" + strings.Join(causes, ", ") + ")"
+	}
+	return text
+}
+
+func describeDeviceAccessibilityHiddenFindings(hidden *api.DeviceAccessibilityHiddenFindings) []string {
+	if hidden == nil || hidden.OmittedCount == 0 {
+		return nil
+	}
+	header := "Left out %d findings on elements not fully on screen; scroll them into view or move what covers them, then audit again, or pass --include-hidden:"
+	if hidden.OmittedCount == 1 {
+		header = "Left out %d finding on an element not fully on screen; scroll it into view or move what covers it, then audit again, or pass --include-hidden:"
+	}
+	lines := []string{fmt.Sprintf(header, hidden.OmittedCount)}
+	for _, finding := range hidden.Listed {
+		element := describeDeviceAccessibilityUnlabelledKey(finding.ElementKey)
+		if finding.Label != nil {
+			element = fmt.Sprintf("%q", *finding.Label)
+		}
+		lines = append(lines, fmt.Sprintf("  %-8s %-28s %s, %s", finding.Severity, finding.Rule, element, describeDeviceAccessibilityVisibility(finding.Visibility)))
+	}
+	if more := hidden.OmittedCount - len(hidden.Listed); more > 0 {
+		lines = append(lines, fmt.Sprintf("  and %d more.", more))
+	}
+	return lines
+}
+
+func describeDeviceAccessibilityUnlabelledKey(key string) string {
+	if identifier, ok := strings.CutPrefix(key, "id:"); ok {
+		if at := strings.LastIndex(identifier, "@"); at > 0 {
+			identifier = identifier[:at]
+		}
+		if unescaped, err := url.PathUnescape(identifier); err == nil && unescaped != "" {
+			return "unlabelled element with id " + unescaped
+		}
+		return "unlabelled element"
+	}
+	step := strings.TrimPrefix(key[strings.LastIndex(key, "/")+1:], "path:")
+	if open := strings.LastIndex(step, "["); open > 0 && strings.HasSuffix(step, "]") {
+		return "unlabelled " + strings.ToLower(step[:open])
+	}
+	return "unlabelled element"
+}
+
 func describeDeviceAccessibilitySpacingFailure(reason api.DeviceAccessibilitySeverityReason, diameter float64, unit string) string {
 	shownDiameter := roundToTenth(diameter)
 	explanation := "fails spacing"
@@ -331,6 +412,7 @@ func init() {
 	deviceAuditCmd.Flags().Bool("a11y", false, "Run the accessibility audit (required)")
 	deviceAuditCmd.Flags().Float64("min-target-size", defaultMinTargetSizePt, "Touch targets smaller than this many points (dp on Android) fail, unless WCAG's spacing exception applies")
 	deviceAuditCmd.Flags().Float64("warn-target-size", 0, "Touch targets smaller than this many points (dp on Android) are a minor best-practice warning outside WCAG (default: the device's, 44 pt on iOS, 48 dp on Android); 0 turns it off")
+	deviceAuditCmd.Flags().Bool("include-hidden", false, "Also return findings on elements not fully on screen, each with how much of the element shows and why, instead of leaving them out")
 	deviceAuditCmd.Flags().Bool("json", false, "Output as JSON")
 	registerSessionTargetFlags(deviceAuditCmd)
 	deviceCmd.AddCommand(deviceAuditCmd)

@@ -1,21 +1,35 @@
 package api
 
 type DeviceAccessibilityAudit struct {
-	Status                string                            `json:"status"`
-	NotAuditedReason      *string                           `json:"not_audited_reason"`
-	NotAuditedDetail      *string                           `json:"not_audited_detail"`
-	Platform              string                            `json:"platform"`
-	ScreenKey             *string                           `json:"screen_key"`
-	ScreenName            *string                           `json:"screen_name"`
-	Engine                DeviceAccessibilityEngine         `json:"engine"`
-	NodeCount             *int                              `json:"node_count"`
-	TreeCoverageRatio     *float64                          `json:"tree_coverage_ratio"`
-	CaptureMs             *int                              `json:"capture_ms"`
-	EvaluateMs            *int                              `json:"evaluate_ms"`
-	ScreenshotScaleFactor *float64                          `json:"screenshot_scale_factor"`
-	OmittedFindingCount   int                               `json:"omitted_finding_count"`
-	Findings              []DeviceAccessibilityFinding      `json:"findings"`
-	SkippedRules          []DeviceAccessibilityAuditSkipped `json:"skipped_rules"`
+	Status                string                             `json:"status"`
+	NotAuditedReason      *string                            `json:"not_audited_reason"`
+	NotAuditedDetail      *string                            `json:"not_audited_detail"`
+	Platform              string                             `json:"platform"`
+	ScreenKey             *string                            `json:"screen_key"`
+	ScreenName            *string                            `json:"screen_name"`
+	Engine                DeviceAccessibilityEngine          `json:"engine"`
+	NodeCount             *int                               `json:"node_count"`
+	TreeCoverageRatio     *float64                           `json:"tree_coverage_ratio"`
+	CaptureMs             *int                               `json:"capture_ms"`
+	EvaluateMs            *int                               `json:"evaluate_ms"`
+	ScreenshotScaleFactor *float64                           `json:"screenshot_scale_factor"`
+	OmittedFindingCount   int                                `json:"omitted_finding_count"`
+	Findings              []DeviceAccessibilityFinding       `json:"findings"`
+	SkippedRules          []DeviceAccessibilityAuditSkipped  `json:"skipped_rules"`
+	HiddenFindings        *DeviceAccessibilityHiddenFindings `json:"hidden_findings"`
+}
+
+type DeviceAccessibilityHiddenFindings struct {
+	OmittedCount int                                `json:"omitted_count"`
+	Listed       []DeviceAccessibilityHiddenFinding `json:"listed"`
+}
+
+type DeviceAccessibilityHiddenFinding struct {
+	Rule       string                        `json:"rule"`
+	Severity   string                        `json:"severity"`
+	ElementKey string                        `json:"element_key"`
+	Label      *string                       `json:"label"`
+	Visibility DeviceAccessibilityVisibility `json:"visibility"`
 }
 
 type DeviceAccessibilityEngine struct {
@@ -36,6 +50,13 @@ type DeviceAccessibilityFinding struct {
 	Suggestion       *string                            `json:"suggestion"`
 	HelpURL          *string                            `json:"help_url"`
 	SeverityReason   *DeviceAccessibilitySeverityReason `json:"severity_reason"`
+	Visibility       *DeviceAccessibilityVisibility     `json:"visibility"`
+}
+
+type DeviceAccessibilityVisibility struct {
+	VisibleFraction *float64 `json:"visible_fraction"`
+	Causes          []string `json:"causes"`
+	CoveredBy       *string  `json:"covered_by"`
 }
 
 type DeviceAccessibilitySeverityReason struct {
