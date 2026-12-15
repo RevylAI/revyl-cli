@@ -18,8 +18,10 @@ import (
 )
 
 const (
-	defaultMinTargetSizePt = 24.0
-	maxTargetSizePt        = 200.0
+	defaultMinTargetSizePt       = 24.0
+	maxTargetSizePt              = 200.0
+	partlyDescribedCoverageUnder = 0.25
+	fewMeaningfulElementsUnder   = 3
 )
 
 var deviceAuditCmd = &cobra.Command{
@@ -48,13 +50,20 @@ counts them and lists the most severe with how much of each element shows and
 why. Scroll those elements into view or move what covers them, then audit
 again. --include-hidden returns them all, each with its visibility.
 
-A screen whose accessibility tree is too sparse, or covers too little of the
-screen, to support the rules comes back with status not_audited and a reason,
-never as a clean result. The device decides whether it can audit; physical
-devices and Web sessions cannot.`,
+Every screen is audited, however little of it the app's accessibility tree
+describes. Every result reports how much of the screen the tree describes
+(tree_coverage_ratio), the cutoff applied (min_tree_coverage_ratio, 0 for
+none) and how many meaningful elements it found (meaningful_element_count).
+When the tree describes less than 25% of an audited screen, or the screen has
+fewer than 3 meaningful elements, the summary says the rest of the screen has no elements the audit can check.
+--min-coverage <percent> refuses a screen whose tree describes less than that
+percentage instead: it comes back with status not_audited (low_tree_coverage)
+and no findings, never as a clean result. The device decides whether it can
+audit; physical devices and Web sessions cannot.`,
 	Example: `  revyl device audit --a11y --session-id <session-id>
   revyl device audit --a11y --json -s 0
   revyl device audit --a11y --min-target-size 24 --warn-target-size 48 --json
+  revyl device audit --a11y --min-coverage 25
   revyl device audit --a11y --include-hidden --json`,
 	Args: cobra.NoArgs,
 	RunE: runDeviceAudit,
@@ -76,6 +85,12 @@ func runDeviceAudit(cmd *cobra.Command, _ []string) error {
 	if warnTargetSizeSet && warnTargetSize != 0 && warnTargetSize < minTargetSize {
 		return errors.New("--warn-target-size must be at least --min-target-size, or 0 to turn the warning off")
 	}
+	minCoverageSet := cmd.Flags().Changed("min-coverage")
+	minCoverageText, _ := cmd.Flags().GetString("min-coverage")
+	minCoveragePercent, err := parseCoveragePercent(minCoverageText)
+	if minCoverageSet && err != nil {
+		return err
+	}
 
 	mgr, err := getDeviceSessionMgr(cmd)
 	if err != nil {
@@ -92,6 +107,9 @@ func runDeviceAudit(cmd *cobra.Command, _ []string) error {
 	}
 	includeHidden, _ := cmd.Flags().GetBool("include-hidden")
 	query.Set("include_hidden", strconv.FormatBool(includeHidden))
+	if minCoverageSet {
+		query.Set("min_tree_coverage_ratio", strconv.FormatFloat(minCoveragePercent/100, 'f', -1, 64))
+	}
 	body, err := mgr.WorkerRequestOnSession(cmd.Context(), session, "/accessibility_audit?"+query.Encode(), nil)
 	if err != nil {
 		return fmt.Errorf("auditing the screen failed: %w", explainDeviceAuditWorkerError(err))
@@ -107,12 +125,23 @@ func runDeviceAudit(cmd *cobra.Command, _ []string) error {
 	if !includeHidden && audit.Status == "audited" && audit.HiddenFindings == nil {
 		fmt.Fprintln(os.Stderr, "This session's device worker predates leaving out findings on elements not fully on screen, so every finding is listed; start a new session to have them left out.")
 	}
+	if minCoverageSet && audit.MinTreeCoverageRatio == nil {
+		return errors.New(deviceAuditCutoffUnsupported)
+	}
 	if jsonOutput, _ := cmd.Flags().GetBool("json"); jsonOutput {
 		jsonOrPrint(cmd, json.RawMessage(body), "")
 		return nil
 	}
 	fmt.Println(describeDeviceAccessibilityAudit(audit))
 	return nil
+}
+
+func parseCoveragePercent(text string) (float64, error) {
+	percent, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(text), "%")), 64)
+	if err != nil || math.IsNaN(percent) || percent < 0 || percent > 100 {
+		return 0, fmt.Errorf("--min-coverage must be a percentage from 0 to 100, such as 25 or 25%%, not %q", text)
+	}
+	return percent, nil
 }
 
 func isTargetSizeInRange(sizePt float64) bool {
@@ -150,18 +179,38 @@ func describeDeviceAccessibilityAudit(audit api.DeviceAccessibilityAudit) string
 	if audit.NodeCount != nil {
 		nodes = *audit.NodeCount
 	}
+	described := describeDeviceAccessibilityDescribedShare(audit, partlyDescribedCoverageUnder)
 	if audit.Status != "audited" {
+		lowCoverage := valueOr(audit.NotAuditedReason, "") == "low_tree_coverage"
+		if cutoff := audit.MinTreeCoverageRatio; lowCoverage && cutoff != nil && described != "" {
+			return "Not audited: " + describeDeviceAccessibilityDescribedShare(audit, *cutoff) +
+				", under your --min-coverage of " + strconv.FormatFloat(math.Round(*cutoff*10000)/100, 'f', -1, 64) + "%.\n" +
+				"No rules ran, so this is not a clean result."
+		}
 		reason := valueOr(audit.NotAuditedDetail, valueOr(audit.NotAuditedReason, "no reason given"))
-		return "Not audited: " + reason + "\nThis is not a clean result; the screen's accessibility tree could not support the rules."
+		lines := []string{"Not audited: " + reason}
+		if described != "" && !lowCoverage {
+			lines = append(lines, described+".")
+		}
+		lines = append(lines, "This is not a clean result; the screen's accessibility tree could not support the rules.")
+		return strings.Join(lines, "\n")
 	}
 	hidden := describeDeviceAccessibilityHiddenFindings(audit.HiddenFindings)
-	if len(audit.Findings) == 0 {
-		if len(hidden) > 0 {
-			return strings.Join(append([]string{fmt.Sprintf("Audited: no accessibility findings on the elements fully on screen (%s).", countNoun(nodes, "tree node", "tree nodes"))}, hidden...), "\n")
-		}
-		return fmt.Sprintf("Audited: no accessibility findings on this screen (%s).", countNoun(nodes, "tree node", "tree nodes"))
+	var lines []string
+	switch {
+	case len(audit.Findings) > 0:
+		lines = append(lines, describeDeviceAccessibilityFindingCounts(audit, nodes))
+	case len(hidden) > 0:
+		lines = append(lines, fmt.Sprintf("Audited: no accessibility findings on the elements fully on screen (%s).", countNoun(nodes, "tree node", "tree nodes")))
+	default:
+		lines = append(lines, fmt.Sprintf("Audited: no accessibility findings on this screen (%s).", countNoun(nodes, "tree node", "tree nodes")))
 	}
-	lines := []string{describeDeviceAccessibilityFindingCounts(audit, nodes)}
+	if described != "" && isDeviceAccessibilityScreenPartlyDescribed(audit) {
+		lines = append(lines, described+"; the rest of the screen has no elements the audit can check.")
+	}
+	if len(audit.Findings) == 0 {
+		return strings.Join(append(lines, hidden...), "\n")
+	}
 	unit := deviceAccessibilityUnit(audit.Platform)
 	touchTargets := false
 	for _, finding := range audit.Findings {
@@ -202,6 +251,32 @@ func describeDeviceAccessibilityAudit(audit api.DeviceAccessibilityAudit) string
 		lines = append(lines, "Touch target sizes are accessibility frames, which can be smaller than the area that responds to touch.")
 	}
 	return strings.Join(lines, "\n")
+}
+
+const deviceAuditCutoffUnsupported = "this session's device runs an older audit that ignores --min-coverage and always refuses screens under 25% coverage or with fewer than 3 elements, so your cutoff was not applied; run without --min-coverage, or try again in a new session"
+
+func describeDeviceAccessibilityDescribedShare(audit api.DeviceAccessibilityAudit, threshold float64) string {
+	if audit.TreeCoverageRatio == nil {
+		return ""
+	}
+	described := "The app's accessibility tree describes " + formatCoveragePercent(*audit.TreeCoverageRatio, threshold) + " of this screen"
+	if count := audit.MeaningfulElements; count != nil {
+		described += " (" + countNoun(*count, "element", "elements") + ")"
+	}
+	return described
+}
+
+func formatCoveragePercent(ratio, threshold float64) string {
+	percent := ratio * 100
+	if ratio < threshold && math.Round(percent) >= threshold*100 {
+		return strconv.FormatFloat(math.Floor(percent*10)/10, 'f', -1, 64) + "%"
+	}
+	return strconv.FormatFloat(math.Round(percent), 'f', -1, 64) + "%"
+}
+
+func isDeviceAccessibilityScreenPartlyDescribed(audit api.DeviceAccessibilityAudit) bool {
+	return (audit.TreeCoverageRatio != nil && *audit.TreeCoverageRatio < partlyDescribedCoverageUnder) ||
+		(audit.MeaningfulElements != nil && *audit.MeaningfulElements < fewMeaningfulElementsUnder)
 }
 
 func describeDeviceAccessibilityFindingCounts(audit api.DeviceAccessibilityAudit, nodes int) string {
@@ -413,6 +488,7 @@ func init() {
 	deviceAuditCmd.Flags().Float64("min-target-size", defaultMinTargetSizePt, "Touch targets smaller than this many points (dp on Android) fail, unless WCAG's spacing exception applies")
 	deviceAuditCmd.Flags().Float64("warn-target-size", 0, "Touch targets smaller than this many points (dp on Android) are a minor best-practice warning outside WCAG (default: the device's, 44 pt on iOS, 48 dp on Android); 0 turns it off")
 	deviceAuditCmd.Flags().Bool("include-hidden", false, "Also return findings on elements not fully on screen, each with how much of the element shows and why, instead of leaving them out")
+	deviceAuditCmd.Flags().String("min-coverage", "", "Refuse a screen as not audited (low_tree_coverage) when its accessibility tree describes less than this percentage of it, from 0 to 100, such as 25 or 25% (default: audit every screen)")
 	deviceAuditCmd.Flags().Bool("json", false, "Output as JSON")
 	registerSessionTargetFlags(deviceAuditCmd)
 	deviceCmd.AddCommand(deviceAuditCmd)

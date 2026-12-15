@@ -705,6 +705,7 @@ its pixels; the audit taps nothing and changes nothing:
 revyl device audit --a11y --session-id "$SESSION_ID" --json
 revyl device audit --a11y --min-target-size 24 --warn-target-size 48 --session-id "$SESSION_ID"
 revyl device audit --a11y --include-hidden --session-id "$SESSION_ID" --json
+revyl device audit --a11y --min-coverage 25 --session-id "$SESSION_ID"
 ```
 
 Each finding in `findings` names its `rule`, its `rule_source` (the engine that
@@ -804,12 +805,24 @@ scrolling or clipping edge; or `off_screen`, wholly outside the screen) and
 whose worker predates it, which leaves nothing out and which the CLI notes on
 stderr.
 
-`status` is `audited` or `not_audited`. A screen whose tree exposes too few
-elements, or covers too little of the screen, to support the rules, such as an
-app drawing into a canvas, is `not_audited` with a `not_audited_reason` and
-`not_audited_detail`, and `findings` is `[]`: that is not a clean result. A
-large unlabelled element with nothing described inside it, such as a
-full-screen map, counts as uncovered. A device without an audit, such as a
+`status` is `audited` or `not_audited`. Every screen is audited, however
+little of it the app's accessibility tree describes, and every result reports
+`tree_coverage_ratio`, the share of the screen the tree's elements describe;
+`min_tree_coverage_ratio`, the cutoff applied (`0` for none); and
+`meaningful_element_count`, the on-screen elements that are labelled,
+interactive, editable, text or an image. The two measurements are null only
+when no tree was read. A large unlabelled element with nothing described
+inside it, such as a full-screen map or a game canvas, counts as undescribed.
+When the tree describes less than 25% of an audited screen, or the screen has
+fewer than 3 meaningful elements, the human summary says the rest of the screen has no elements the audit can check,
+for example `The app's accessibility tree describes 4% of this screen
+(2 elements); the rest of the screen has no elements the audit can check.` `--min-coverage <percent>` (0 to 100, such as `25` or `25%`) refuses
+a screen whose tree describes less than that instead: it is `not_audited`
+with `not_audited_reason` `low_tree_coverage` and a `not_audited_detail`, and
+`findings` is `[]`, which is not a clean result. Workers released before
+`--min-coverage` ignore it and always refuse screens under 25%, or with fewer
+than 3 meaningful elements (`sparse_tree`); their results have no
+`min_tree_coverage_ratio`, and the CLI fails with an error when it asked for a cutoff, since that cutoff was not applied. A device without an audit, such as a
 physical device, and Web sessions refuse the audit, and a session whose worker
 predates it refuses with an error that says to start a new session.
 
@@ -824,9 +837,9 @@ the check's help page. Sizes and frames are in dp: touch targets under
 applies, and under `--warn-target-size` (48 by default on Android) are a
 `minor` warning. Android measures the area that responds to touch, including a
 touch delegate, and reports it as the element's `touch_frame`. A screen that
-does not settle, a foreground app that changes during the audit, or a tree that
-covers too little of the screen, such as a Flutter or game canvas, is
-`not_audited`; so is a screen another UI Automation client such as Appium or
+does not settle, a foreground app that changes during the audit, or, with
+`--min-coverage`, a tree that describes less of the screen than that, such as
+a Flutter or game canvas, is `not_audited`; so is a screen another UI Automation client such as Appium or
 Maestro holds (`preempted`), which the audit leaves alone. Physical Android
 phones refuse the audit.
 

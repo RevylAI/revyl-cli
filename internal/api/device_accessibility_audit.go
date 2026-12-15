@@ -10,6 +10,8 @@ type DeviceAccessibilityAudit struct {
 	Engine                DeviceAccessibilityEngine          `json:"engine"`
 	NodeCount             *int                               `json:"node_count"`
 	TreeCoverageRatio     *float64                           `json:"tree_coverage_ratio"`
+	MinTreeCoverageRatio  *float64                           `json:"min_tree_coverage_ratio"`
+	MeaningfulElements    *int                               `json:"meaningful_element_count"`
 	CaptureMs             *int                               `json:"capture_ms"`
 	EvaluateMs            *int                               `json:"evaluate_ms"`
 	ScreenshotScaleFactor *float64                           `json:"screenshot_scale_factor"`
