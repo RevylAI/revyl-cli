@@ -34,29 +34,20 @@ type CIContext struct {
 
 type uploadSCMContextKey struct{}
 
+// ciSystemSCMProvider names the provider the server reads from a run's
+// X-CI-System header, which overrides the provider in the upload's metadata.
+var ciSystemSCMProvider = map[string]string{"github-actions": "github", "gitlab-ci": "gitlab"}
+
 // WithUploadSCMContext validates explicit upload identity independently of the runner.
 func WithUploadSCMContext(ctx context.Context, repository, commitSHA string, reviewNumber int) (context.Context, error) {
-	repository = strings.TrimSpace(repository)
 	commitSHA = strings.TrimSpace(commitSHA)
 	detected, detectedCI := DetectCIContext()
-	origin := "https://github.com"
-	if detected.SCMProvider == "gitlab" {
-		projectURL := firstNonEmpty(os.Getenv("CI_MERGE_REQUEST_PROJECT_URL"), os.Getenv("CI_PROJECT_URL"))
-		parsed, err := url.Parse(projectURL)
-		if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
-			return nil, fmt.Errorf("GitLab CI must provide a credential-free HTTPS project URL")
-		}
-		origin = parsed.Scheme + "://" + parsed.Host
-	} else if cwd, err := os.Getwd(); err == nil {
-		if reference, err := gitremote.ResolveRepository(cwd); err == nil && reference.InstanceURL != nil {
-			origin = *reference.InstanceURL
-		}
-	}
-	reference, err := gitremote.ParseRepositoryRemote(origin + "/" + repository)
-	if err != nil || repository != reference.Namespace+"/"+reference.Name {
-		return nil, fmt.Errorf("invalid --repo: use the review's base repository in namespace/name format")
+	reference, origin, err := resolveUploadRepository(strings.TrimSpace(repository), detected)
+	if err != nil {
+		return nil, err
 	}
 	namespace, project := reference.Namespace, reference.Name
+	repository = namespace + "/" + project
 	if len(commitSHA) != 40 && len(commitSHA) != 64 {
 		return nil, fmt.Errorf("invalid --commit: supply the full PR head commit SHA (40 or 64 hexadecimal characters)")
 	}
@@ -67,7 +58,7 @@ func WithUploadSCMContext(ctx context.Context, repository, commitSHA string, rev
 		return nil, fmt.Errorf("invalid --pr: supply a positive PR number or omit the flag to match by commit")
 	}
 	system := "external"
-	if detectedCI {
+	if provider, named := ciSystemSCMProvider[detected.System]; detectedCI && (!named || provider == reference.Provider) {
 		system = detected.System
 	}
 	ci := CIContext{
@@ -84,6 +75,41 @@ func WithUploadSCMContext(ctx context.Context, repository, commitSHA string, rev
 		ci.ReviewURL = origin + "/" + repository + reviewPath + strconv.Itoa(reviewNumber)
 	}
 	return context.WithValue(ctx, uploadSCMContextKey{}, ci), nil
+}
+
+// resolveUploadRepository reads --repo as a repository URL, whose host names
+// the provider, or as namespace/name on the GitLab CI project's instance, this
+// checkout's GitLab origin, or github.com.
+func resolveUploadRepository(repository string, detected CIContext) (gitremote.RepositoryReference, string, error) {
+	if strings.Contains(repository, "://") || strings.HasPrefix(repository, "git@") {
+		reference, err := gitremote.ParseRepositoryRemote(repository)
+		if err != nil {
+			return gitremote.RepositoryReference{}, "", fmt.Errorf("invalid --repo: use the repository's credential-free HTTPS or Git SSH URL, or namespace/name")
+		}
+		origin := "https://github.com"
+		if reference.InstanceURL != nil {
+			origin = *reference.InstanceURL
+		}
+		return reference, origin, nil
+	}
+	origin := "https://github.com"
+	if detected.SCMProvider == "gitlab" {
+		projectURL := firstNonEmpty(os.Getenv("CI_MERGE_REQUEST_PROJECT_URL"), os.Getenv("CI_PROJECT_URL"))
+		parsed, err := url.Parse(projectURL)
+		if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+			return gitremote.RepositoryReference{}, "", fmt.Errorf("GitLab CI must provide a credential-free HTTPS project URL")
+		}
+		origin = parsed.Scheme + "://" + parsed.Host
+	} else if cwd, err := os.Getwd(); err == nil {
+		if reference, err := gitremote.ResolveRepository(cwd); err == nil && reference.InstanceURL != nil {
+			origin = *reference.InstanceURL
+		}
+	}
+	reference, err := gitremote.ParseRepositoryRemote(origin + "/" + repository)
+	if err != nil || repository != reference.Namespace+"/"+reference.Name {
+		return gitremote.RepositoryReference{}, "", fmt.Errorf("invalid --repo: use the review's base repository as namespace/name, or as its URL (for GitLab outside its checkout or GitLab CI, such as https://gitlab.com/group/project)")
+	}
+	return reference, origin, nil
 }
 
 // CIContextFromContext gives explicit upload identity precedence over runner detection.

@@ -125,7 +125,7 @@ func ParseRepositoryRemote(remote string) (RepositoryReference, error) {
 	}
 	host := strings.ToLower(parsed.Hostname())
 	result := RepositoryReference{Provider: "gitlab", Namespace: strings.Join(parts[:len(parts)-1], "/"), Name: parts[len(parts)-1]}
-	if host == "github.com" {
+	if host == "github.com" || host == "www.github.com" {
 		if len(parts) != 2 || parsed.Scheme == "https" && parsed.Port() != "" && parsed.Port() != "443" {
 			return RepositoryReference{}, fmt.Errorf("GitHub origin must identify owner/repository")
 		}
