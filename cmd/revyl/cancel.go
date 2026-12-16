@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/ui"
@@ -253,9 +254,7 @@ func getAPIKey() (string, error) {
 	mgr := auth.NewManager()
 	token, err := mgr.GetActiveToken()
 	if err != nil || token == "" {
-		ui.PrintError("Not authenticated")
-		ui.PrintInfo("Run 'revyl auth login' to authenticate")
-		return "", fmt.Errorf("not authenticated")
+		return "", agentstart.ErrNotAuthenticated
 	}
 	return token, nil
 }

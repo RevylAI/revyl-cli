@@ -1,6 +1,7 @@
 # See usage and upgrade to Pro
 
 ```bash
+revyl billing plans --json           # Every plan's terms and rates; no sign-in needed
 revyl billing status                 # Plan, card, free minutes, devices, usage, limits, rates
 revyl billing status --json          # The same as JSON
 revyl billing add-card               # Upgrade to Pro: open Billing to add a card
@@ -31,6 +32,13 @@ revyl billing add-card --no-open     # Print the link instead
 - **Computer storage:** saved disks and snapshots of persistent computers, with no free allowance. See [Storage pricing](computer-runs.md#storage-pricing).
 - **Devices at once:** iOS and Android devices and Revyl computers share them; Web sessions don't use them. Need more than 10? [Talk to us](https://cal.com/landseer-enga/book-a-demo).
 - **Organizations created earlier** keep the free minutes and rates shown on their Billing page.
+
+`revyl billing plans` works before you sign in. It reads each self-serve
+plan's terms from Revyl's billing catalog: what Free includes, what needs a
+card, the free minutes and the rates after them. `--json` returns `plans`, each
+with `id`, `summary`, `card_required`, `monthly_fee_usd`,
+`free_minutes_per_month`, `concurrent_devices`, `mac_computers`,
+`starting_credit_usd` and `rates`, plus `pricing_url`.
 
 Owners and admins change billing in Billing settings. On an older paid plan,
 such as Starter (legacy), `revyl billing status` shows that plan's own terms.

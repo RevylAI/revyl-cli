@@ -6300,6 +6300,24 @@ func (e ProofRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for PublicBillingPlanId.
+const (
+	PublicBillingPlanIdFree PublicBillingPlanId = "free"
+	PublicBillingPlanIdPro  PublicBillingPlanId = "pro"
+)
+
+// Valid indicates whether the value is a known member of the PublicBillingPlanId enum.
+func (e PublicBillingPlanId) Valid() bool {
+	switch e {
+	case PublicBillingPlanIdFree:
+		return true
+	case PublicBillingPlanIdPro:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RecipeStepType.
 const (
 	RecipeStepTypeAndroidSigning        RecipeStepType = "android-signing"
@@ -16089,6 +16107,62 @@ type ProofRunCreateRequest struct {
 	AppId   openapi_types.UUID `json:"app_id"`
 	BuildId openapi_types.UUID `json:"build_id"`
 	Prompt  string             `json:"prompt"`
+}
+
+// PublicBillingPlan One self-serve plan's public terms, read from the billing catalog.
+type PublicBillingPlan struct {
+	CardRequired bool `json:"card_required"`
+
+	// ConcurrentDevices Devices the plan runs at once; null when unset.
+	ConcurrentDevices *int `json:"concurrent_devices,omitempty"`
+
+	// FreeMinutesPerMonth A plan's monthly allowance as minutes of one kind of device used alone.
+	//
+	// Every kind draws on one shared allowance, so these are alternatives, not a
+	// sum. A kind the plan does not include is null.
+	FreeMinutesPerMonth PublicPlanFreeMinutes `json:"free_minutes_per_month"`
+	Id                  PublicBillingPlanId   `json:"id"`
+
+	// MacComputers Whether the plan includes Revyl Macs.
+	MacComputers  bool    `json:"mac_computers"`
+	MonthlyFeeUsd float32 `json:"monthly_fee_usd"`
+	Name          string  `json:"name"`
+
+	// Rates Per-minute rates after the free minutes; empty on a plan that stops there.
+	Rates *[]PublicPlanDeviceRate `json:"rates,omitempty"`
+
+	// StartingCreditUsd Prepaid credit charged when the card is added; null on a plan without a card.
+	StartingCreditUsd *int `json:"starting_credit_usd,omitempty"`
+
+	// Summary The plan's terms in one or two sentences.
+	Summary string `json:"summary"`
+}
+
+// PublicBillingPlanId defines model for PublicBillingPlan.Id.
+type PublicBillingPlanId string
+
+// PublicBillingPlans The self-serve plans anyone may read before signing in.
+type PublicBillingPlans struct {
+	Plans      *[]PublicBillingPlan `json:"plans,omitempty"`
+	PricingUrl string               `json:"pricing_url"`
+}
+
+// PublicPlanDeviceRate What one minute of a device costs on a plan once its free minutes are used.
+type PublicPlanDeviceRate struct {
+	DeviceType   string  `json:"device_type"`
+	Platform     string  `json:"platform"`
+	UsdPerMinute float32 `json:"usd_per_minute"`
+}
+
+// PublicPlanFreeMinutes A plan's monthly allowance as minutes of one kind of device used alone.
+//
+// Every kind draws on one shared allowance, so these are alternatives, not a
+// sum. A kind the plan does not include is null.
+type PublicPlanFreeMinutes struct {
+	AndroidEmulator *int `json:"android_emulator,omitempty"`
+	IosSimulator    *int `json:"ios_simulator,omitempty"`
+	MacComputer     *int `json:"mac_computer,omitempty"`
+	WebBrowser      *int `json:"web_browser,omitempty"`
 }
 
 // RateCardItem defines model for RateCardItem.

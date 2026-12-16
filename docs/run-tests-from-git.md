@@ -1163,7 +1163,11 @@ older work there again.
 - `revyl test run` and `revyl workflow run` send the checkout's files when the
   setting is on. `--from-checkout` sends them in a repository without the
   setting, and `--from-checkout=false` sends none, so the run reads the files
-  at the head of the run's branch in Git.
+  at the head of the run's branch in Git. A run from a checkout also sends its
+  session profiles, with or without the setting, unless you pass
+  `--from-checkout=false`, as
+  [Session profiles in test runs](https://docs.revyl.com/devices/session-profiles-in-test-runs#which-commit-a-test-run-reads)
+  describes.
 - `--branch` picks the Revyl branch the run takes its build from. Use it to
   choose a build, not to choose which Git branch's files run: to have Revyl
   read a feature branch's files from Git, run

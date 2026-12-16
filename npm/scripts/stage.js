@@ -13,6 +13,8 @@ const PLATFORMS = [
   { os: 'win32', cpu: 'x64', asset: 'revyl-windows-amd64.exe' },
 ];
 
+const WRAPPERS = ['revyl', 'mcp'];
+
 const npmDir = path.join(__dirname, '..');
 const cliDir = path.join(npmDir, '..');
 
@@ -77,9 +79,29 @@ function stagePackages(releaseDir, outDir) {
   fs.copyFileSync(path.join(npmDir, 'README.md'), path.join(mainDir, 'README.md'));
   fs.copyFileSync(path.join(cliDir, 'LICENSE'), path.join(mainDir, 'LICENSE'));
   writeManifest(mainDir, { ...mainManifest, optionalDependencies });
+
+  for (const wrapper of WRAPPERS) {
+    const sourceDir = path.join(npmDir, wrapper);
+    const wrapperDir = path.join(outDir, wrapper);
+    fs.cpSync(sourceDir, wrapperDir, { recursive: true });
+    fs.copyFileSync(path.join(cliDir, 'LICENSE'), path.join(wrapperDir, 'LICENSE'));
+    const wrapperManifest = JSON.parse(fs.readFileSync(path.join(sourceDir, 'package.json'), 'utf8'));
+    writeManifest(wrapperDir, {
+      name: wrapperManifest.name,
+      version,
+      ...wrapperManifest,
+      homepage: mainManifest.homepage,
+      repository: { ...mainManifest.repository, directory: `npm/${wrapper}` },
+      license: mainManifest.license,
+      author: mainManifest.author,
+      dependencies: { [mainManifest.name]: version },
+      engines: mainManifest.engines,
+      publishConfig: mainManifest.publishConfig,
+    });
+  }
 }
 
-module.exports = { PLATFORMS, stagePackages };
+module.exports = { PLATFORMS, WRAPPERS, stagePackages };
 
 if (require.main === module) {
   const [releaseDir, outDir] = process.argv.slice(2);

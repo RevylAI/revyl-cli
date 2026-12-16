@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/config"
@@ -61,7 +62,7 @@ func createRemoteTest(
 	selectors ...*api.SavedBuildSelection,
 ) (*api.CreateTestResponse, error) {
 	if client == nil {
-		return nil, fmt.Errorf("not authenticated")
+		return nil, agentstart.ErrNotAuthenticated
 	}
 	if tasks == nil {
 		tasks = []interface{}{}
@@ -184,13 +185,11 @@ func runCreateTest(cmd *cobra.Command, args []string) error {
 	authMgr := auth.NewManager()
 	creds, err := authMgr.GetCredentials()
 	if err != nil || creds == nil || !creds.HasValidAuth() {
-		ui.PrintError("Not authenticated. Run 'revyl auth login' first.")
-		return fmt.Errorf("not authenticated")
+		return agentstart.ErrNotAuthenticated
 	}
 	apiKey, err := authMgr.GetActiveToken()
 	if err != nil || apiKey == "" {
-		ui.PrintError("Not authenticated. Run 'revyl auth login' first.")
-		return fmt.Errorf("not authenticated")
+		return agentstart.ErrNotAuthenticated
 	}
 
 	// Get current directory
@@ -639,13 +638,11 @@ func runCreateWorkflow(cmd *cobra.Command, args []string) error {
 	authMgr := auth.NewManager()
 	creds, err := authMgr.GetCredentials()
 	if err != nil || creds == nil || !creds.HasValidAuth() {
-		ui.PrintError("Not authenticated. Run 'revyl auth login' first.")
-		return fmt.Errorf("not authenticated")
+		return agentstart.ErrNotAuthenticated
 	}
 	apiKey, err := authMgr.GetActiveToken()
 	if err != nil || apiKey == "" {
-		ui.PrintError("Not authenticated. Run 'revyl auth login' first.")
-		return fmt.Errorf("not authenticated")
+		return agentstart.ErrNotAuthenticated
 	}
 
 	// Create API client with dev mode support
@@ -764,13 +761,11 @@ func runCreateTestInteractive(cmd *cobra.Command, args []string) error {
 	authMgr := auth.NewManager()
 	creds, err := authMgr.GetCredentials()
 	if err != nil || creds == nil || !creds.HasValidAuth() {
-		ui.PrintError("Not authenticated. Run 'revyl auth login' first.")
-		return fmt.Errorf("not authenticated")
+		return agentstart.ErrNotAuthenticated
 	}
 	apiKey, err := authMgr.GetActiveToken()
 	if err != nil || apiKey == "" {
-		ui.PrintError("Not authenticated. Run 'revyl auth login' first.")
-		return fmt.Errorf("not authenticated")
+		return agentstart.ErrNotAuthenticated
 	}
 
 	// Get current directory

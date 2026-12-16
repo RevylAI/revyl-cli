@@ -503,7 +503,7 @@ func agentRunAskingAgainEndedError(err error, retryAfter time.Duration, waitTime
 func agentRunsClient(cmd *cobra.Command) (*api.Client, error) {
 	apiKey, err := getAPIKey()
 	if err != nil {
-		return nil, &agentRunsCommandError{message: "not authenticated", cause: err, nextStep: "Run 'revyl auth login', or set REVYL_API_KEY"}
+		return nil, &agentRunsCommandError{message: "not authenticated", cause: err, nextStep: notSignedInNextStep(cmd.Context(), err)}
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
 	return api.NewClientWithDevMode(apiKey, devMode), nil

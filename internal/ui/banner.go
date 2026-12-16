@@ -16,7 +16,8 @@ const banner = `
   ██║  ██║███████╗ ╚████╔╝    ██║   ███████╗
   ╚═╝  ╚═╝╚══════╝  ╚═══╝     ╚═╝   ╚══════╝`
 
-const tagline = "Proactive Reliability for Your Apps"
+// Tagline says what Revyl gives an agent in the words agents search with.
+const Tagline = "Cloud iOS simulators, Android emulators, browsers and Macs for coding agents"
 
 const DocsURL = "https://docs.revyl.com"
 
@@ -42,7 +43,7 @@ func PrintBanner(version string) {
 		Foreground(lipgloss.Color("245")).
 		Italic(true).
 		PaddingLeft(2)
-	fmt.Fprintln(os.Stderr, taglineStyle.Render(tagline))
+	fmt.Fprintln(os.Stderr, taglineStyle.Render(Tagline))
 	fmt.Fprintln(os.Stderr)
 
 	infoStyle := lipgloss.NewStyle().
@@ -54,49 +55,48 @@ func PrintBanner(version string) {
 	fmt.Fprintln(os.Stderr)
 }
 
+type helpRow struct{ command, description string }
+
+// helpSection renders a heading and its rows with the descriptions aligned.
+func helpSection(heading string, rows []helpRow) string {
+	purple := lipgloss.NewStyle().Foreground(Purple).Bold(true)
+	width := 0
+	for _, row := range rows {
+		width = max(width, len(row.command))
+	}
+	lines := []string{purple.Render(heading)}
+	for _, row := range rows {
+		padding := strings.Repeat(" ", width-len(row.command)+2)
+		lines = append(lines, "  "+purple.Render(row.command)+padding+row.description)
+	}
+	return strings.Join(lines, "\n")
+}
+
+var agentHelpRows = []helpRow{
+	{"revyl billing plans", "Free plan, Pro rates and what needs a card; no sign-in"},
+	{"revyl skill install", "Add Revyl's skills to Claude Code, Codex or Cursor"},
+	{"revyl mcp", "Connect MCP hosts to Revyl's hosted MCP server"},
+	{"revyl schema", "Machine-readable CLI schema"},
+}
+
+var startHelpRows = []helpRow{
+	{"revyl auth login", "Sign in; a person approves in a browser"},
+	{"revyl init", "Detect your app and write .revyl/config.yaml"},
+	{"revyl dev", "Run your app on a cloud simulator or emulator with a live viewer"},
+	{"revyl device start", "Start a cloud device or browser and drive it"},
+	{"revyl test run <name>", "Run a Revyl test"},
+}
+
 // GetCondensedHelp returns the compact CLI help shown by root revyl when not launching the TUI.
 func GetCondensedHelp() string {
 	purple := lipgloss.NewStyle().Foreground(Purple).Bold(true)
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
 	hint := lipgloss.NewStyle().Foreground(lipgloss.Color("245")).Italic(true)
 
-	return fmt.Sprintf(`%s
-
-%s
-  %s            Authenticate with your Revyl account
-  %s                Initialize project configuration
-  %s     Run a test
-  %s  Run a workflow
-  %s   Build an Atlas map
-
-%s
-  %s                    List and manage tests
-  %s                List and manage workflows
-  %s                   List and manage app builds
-
-%s
-  %s              Machine-readable CLI schema for LLM agents
-  %s           Start MCP server for AI integration
-
-%s  %s
-%s  support@revyl.ai
-
-%s
-`,
-		purple.Render("Revyl")+" - "+dim.Render(tagline),
-		purple.Render("Getting Started:"),
-		purple.Render("revyl auth login"),
-		purple.Render("revyl init"),
-		purple.Render("revyl test run <name>"),
-		purple.Render("revyl workflow run <name>"),
-		purple.Render("revyl explore run [app]"),
-		purple.Render("Manage:"),
-		purple.Render("revyl test"),
-		purple.Render("revyl workflow"),
-		purple.Render("revyl build"),
-		purple.Render("AI/Tooling:"),
-		purple.Render("revyl schema"),
-		purple.Render("revyl mcp"),
+	return fmt.Sprintf("%s\n\n%s\n\n%s\n\n%s  %s\n%s  support@revyl.ai\n\n%s\n",
+		purple.Render("Revyl")+" - "+dim.Render(Tagline),
+		helpSection("Getting Started:", startHelpRows),
+		helpSection("For coding agents:", agentHelpRows),
 		purple.Render("Docs: "),
 		DocsURL,
 		purple.Render("Help: "),
@@ -107,47 +107,15 @@ func GetCondensedHelp() string {
 func GetHelpText() string {
 	purple := lipgloss.NewStyle().Foreground(Purple).Bold(true)
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
+	quickStart := append(append([]helpRow{}, startHelpRows...),
+		helpRow{"revyl workflow run <name>", "Run a workflow"},
+		helpRow{"revyl explore run [app]", "Build an Atlas map of your app"},
+	)
 
-	return fmt.Sprintf(`%s
-
-%s
-  %s            Authenticate with your Revyl account
-  %s                Initialize project configuration
-  %s      Run a test
-  %s   Run a test with build
-  %s  Run a workflow
-  %s   Build an Atlas map
-
-%s
-  %s      Create a new test
-  %s  Create a new workflow
-  %s         Open a test in browser
-  %s              List and manage test definitions
-  %s            List and manage app builds
-
-%s
-  %s         Start MCP server for AI agent integration
-  %s              Output machine-readable CLI schema
-
-%s  %s
-%s  support@revyl.ai`,
-		dim.Render(tagline+". Catch bugs before your users do."),
-		purple.Render("Quick Start:"),
-		purple.Render("revyl auth login"),
-		purple.Render("revyl init"),
-		purple.Render("revyl test run <name>"),
-		purple.Render("revyl test run <name> --build"),
-		purple.Render("revyl workflow run <name>"),
-		purple.Render("revyl explore run [app]"),
-		purple.Render("More:"),
-		purple.Render("revyl test create <name>"),
-		purple.Render("revyl workflow create <name>"),
-		purple.Render("revyl test open <name>"),
-		purple.Render("revyl test"),
-		purple.Render("revyl build"),
-		purple.Render("AI/LLM:"),
-		purple.Render("revyl mcp"),
-		purple.Render("revyl schema"),
+	return fmt.Sprintf("%s\n\n%s\n\n%s\n\n%s  %s\n%s  support@revyl.ai",
+		dim.Render(Tagline+". Run, see and test your app on Revyl's cloud devices from Claude Code, Codex, Cursor or a terminal."),
+		helpSection("Quick Start:", quickStart),
+		helpSection("For coding agents:", agentHelpRows),
 		purple.Render("Docs: "),
 		DocsURL,
 		purple.Render("Help: "),

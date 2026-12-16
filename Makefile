@@ -27,7 +27,7 @@ COMPUTER_CMD_DIR := ./cmd/revyl-computer
 BUILD_DIR := ./build
 SCRIPTS_DIR := ./scripts
 
-.PHONY: all build build-all build-linux-amd64 clean test lint fmt deps dev generate check-openapi-allowlist install help check vet-all setup-merge-drivers version bump-patch bump-minor bump-major device-prod-smoke device-prod-smoke-ios device-prod-smoke-android e2e e2e-quick e2e-device e2e-local
+.PHONY: all build build-all build-linux-amd64 clean test lint fmt deps dev generate check-openapi-allowlist install help check vet-all setup-merge-drivers version bump-patch bump-minor bump-major device-prod-smoke device-prod-smoke-ios device-prod-smoke-android fresh-box-readiness e2e e2e-quick e2e-device e2e-local
 
 ## help: Show this help message
 help:
@@ -203,6 +203,10 @@ device-prod-smoke-ios: build
 ## device-prod-smoke-android: Build the local CLI and run the Android prod device smoke script
 device-prod-smoke-android: build
 	@REVYL_BIN=$(BUILD_DIR)/$(BINARY) $(SCRIPTS_DIR)/device_prod_smoke.sh --platform android $(ARGS)
+
+## fresh-box-readiness: From an empty Linux container, install the released CLI and reach a live iOS and Android device
+fresh-box-readiness:
+	@$(SCRIPTS_DIR)/fresh_box_readiness.sh $(ARGS)
 
 # ---------- Version management ----------
 

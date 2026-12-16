@@ -188,6 +188,12 @@ func (c *Client) BillingRates(ctx context.Context) (*RateCardResponse, error) {
 	return getBillingJSON[RateCardResponse](ctx, c, "/api/v1/execution/billing/rates")
 }
 
+// PublicBillingPlans reads the self-serve plans' public terms, which need no
+// sign-in, so a client without a credential can call it.
+func (c *Client) PublicBillingPlans(ctx context.Context) (*PublicBillingPlans, error) {
+	return getBillingJSON[PublicBillingPlans](ctx, c, "/api/v1/execution/billing/public-plans")
+}
+
 func (c *Client) BillingUsageCap(ctx context.Context) (*UsageCap, error) {
 	return getBillingJSON[UsageCap](ctx, c, "/api/v1/execution/billing/usage-cap")
 }

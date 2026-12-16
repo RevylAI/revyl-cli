@@ -32,20 +32,6 @@ func fromCheckoutChoice(cmd *cobra.Command) *bool {
 	return nil
 }
 
-func resolveFromCheckoutProject(cmd *cobra.Command) (*config.ProjectContext, error) {
-	project, err := resolveCheckoutProject(cmd)
-	if err != nil {
-		return nil, err
-	}
-	runProject, err := checkoutdefinitions.RunProject(project, fromCheckoutChoice(cmd))
-	if err == nil {
-		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{
-			Properties: map[string]interface{}{"from_checkout": runProject != nil},
-		})
-	}
-	return runProject, err
-}
-
 func resolveCheckoutProject(cmd *cobra.Command) (*config.ProjectContext, error) {
 	fromCheckout := fromCheckoutChoice(cmd)
 	if fromCheckout != nil && !*fromCheckout {
@@ -74,19 +60,6 @@ func resolveCheckoutProject(cmd *cobra.Command) (*config.ProjectContext, error) 
 		)
 	}
 	return project, nil
-}
-
-// collectCheckoutUpload gathers what a run from the checkout sends for testIDs
-// and sessionProfiles, and prints the warnings it found.
-func collectCheckoutUpload(cmd *cobra.Command, project *config.ProjectContext, testIDs []string, sessionProfiles checkoutdefinitions.CheckoutSessionProfiles) (*checkoutdefinitions.Upload, error) {
-	upload, err := checkoutdefinitions.CollectUpload(cmd.Context(), project, testIDs, sessionProfiles, "rerun with --from-checkout=false")
-	if err != nil {
-		return nil, err
-	}
-	for _, warning := range upload.Warnings {
-		ui.PrintWarning("%s", warning)
-	}
-	return upload, nil
 }
 
 func collectRunCheckoutUpload(cmd *cobra.Command, client *api.Client, project *config.ProjectContext, testIDs []string) (*checkoutdefinitions.Upload, error) {

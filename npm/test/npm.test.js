@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { PLATFORMS, stagePackages } = require('../scripts/stage.js');
+const { PLATFORMS, WRAPPERS, stagePackages } = require('../scripts/stage.js');
 
 const npmDir = path.join(__dirname, '..');
 const version = require('../package.json').version;
@@ -28,7 +28,7 @@ function writeRelease(directory, corruptAsset) {
   fs.writeFileSync(path.join(directory, 'checksums.txt'), `${lines.join('\n')}\n`);
 }
 
-test('stagePackages pins every platform package to the CLI version', (t) => {
+test('stagePackages pins every platform and wrapper package to the CLI version', (t) => {
   const root = temporaryDirectory(t);
   writeRelease(root);
 
@@ -49,6 +49,11 @@ test('stagePackages pins every platform package to the CLI version', (t) => {
     assert.deepEqual([manifest.os, manifest.cpu], [[platformOs], [cpu]]);
     const binary = path.join(packageDir, 'bin', platformOs === 'win32' ? 'revyl.exe' : 'revyl');
     assert.equal(fs.readFileSync(binary, 'utf8'), `binary ${asset}`);
+  }
+  for (const wrapper of WRAPPERS) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'out', wrapper, 'package.json'), 'utf8'));
+    assert.equal(manifest.version, version);
+    assert.deepEqual(manifest.dependencies, { '@revyl/cli': version });
   }
 });
 

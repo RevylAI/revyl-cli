@@ -1083,26 +1083,31 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	checkoutProject, err := resolveFromCheckoutProject(cmd)
+	checkoutProject, err := resolveCheckoutProject(cmd)
 	if err != nil {
 		ui.PrintError("%v", err)
 		return err
 	}
-	var checkoutUpload *checkoutdefinitions.Upload
-	if checkoutProject != nil {
+	definitionProject, err := checkoutdefinitions.RunProject(checkoutProject, fromCheckoutChoice(cmd))
+	if err != nil {
+		return err
+	}
+	var testIDs []string
+	if definitionProject != nil {
 		workflowInfo, err := client.GetWorkflowInfo(cmd.Context(), workflowID)
 		if err != nil {
 			ui.PrintError("could not read workflow '%s' tests: %v", workflowNameOrID, err)
 			return analytics.WithSafeDiagnostic(fmt.Errorf("read workflow tests: %w", err), lookupFailureDiagnostic("workflow", err))
 		}
-		testIDs := make([]string, 0, len(workflowInfo.TestInfo))
+		testIDs = make([]string, 0, len(workflowInfo.TestInfo))
 		for _, test := range workflowInfo.TestInfo {
 			testIDs = append(testIDs, test.ID)
 		}
-		if checkoutUpload, err = collectCheckoutUpload(cmd, checkoutProject, testIDs, checkoutdefinitions.CheckoutSessionProfiles{}); err != nil {
-			ui.PrintError("%v", err)
-			return err
-		}
+	}
+	checkoutUpload, err := collectRunCheckoutUpload(cmd, client, checkoutProject, testIDs)
+	if err != nil {
+		ui.PrintError("%v", err)
+		return err
 	}
 	var sessionProfileByTestID map[string]api.SessionProfilePick
 	if len(runWorkflowSessionProfiles) > 0 {

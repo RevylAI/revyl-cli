@@ -661,15 +661,12 @@ var authStatusCmd = &cobra.Command{
 
 		creds, err := mgr.GetCredentials()
 		if err != nil || creds == nil || !creds.HasValidAuth() {
+			devMode, _ := cmd.Flags().GetBool("dev")
+			guidance := notSignedInGuidance(cmd.Context(), devMode, true)
 			if jsonOutput {
-				data, _ := json.MarshalIndent(map[string]interface{}{
-					"authenticated": false,
-				}, "", "  ")
-				fmt.Println(string(data))
-				return nil
+				return writeIndentedJSON(cmd.OutOrStdout(), guidance)
 			}
-			ui.PrintWarning("Not authenticated")
-			ui.PrintInfo("Run 'revyl auth login' to authenticate")
+			fmt.Fprintln(cmd.ErrOrStderr(), guidance.Text())
 			return nil
 		}
 

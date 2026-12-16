@@ -1,0 +1,29 @@
+{
+  "name": "@revyl/mcp",
+  "mcpName": "com.revyl/revyl",
+  "description": "MCP server for cloud iOS simulators, Android emulators, web browsers and Macs, for Claude Code, Codex, Cursor and other coding agents. A stdio relay to Revyl's hosted MCP server.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "mobile-mcp",
+    "ios-simulator",
+    "android-emulator",
+    "cloud-devices",
+    "device-cloud",
+    "mobile-testing",
+    "e2e",
+    "coding-agent",
+    "ai-agent",
+    "claude-code",
+    "codex",
+    "cursor",
+    "revyl"
+  ],
+  "bin": {
+    "revyl-mcp": "bin/revyl-mcp.js"
+  },
+  "files": [
+    "bin"
+  ]
+}

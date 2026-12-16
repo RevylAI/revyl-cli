@@ -72,6 +72,7 @@ GET /api/v1/entity/users/get_dashboard_metrics
 GET /api/v1/entity/users/get_user_uuid
 GET /api/v1/execution/billing/credits
 GET /api/v1/execution/billing/plan
+GET /api/v1/execution/billing/public-plans
 GET /api/v1/execution/billing/rates
 GET /api/v1/execution/billing/summary
 GET /api/v1/execution/billing/usage-cap

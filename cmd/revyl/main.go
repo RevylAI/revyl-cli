@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/pflag"
 	"go.opentelemetry.io/otel"
 
+	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
@@ -35,7 +36,7 @@ var (
 // rootCmd represents the base command when called without any subcommands.
 var rootCmd = &cobra.Command{
 	Use:   "revyl",
-	Short: "Proactive reliability for your apps",
+	Short: ui.Tagline,
 	Long:  ui.GetHelpText(),
 	// Never dump usage/help after a runtime error: agents parse output, and a
 	// help dump buries the actual error. `revyl <cmd> --help` still works.
@@ -57,6 +58,9 @@ var rootCmd = &cobra.Command{
 		}
 
 		fmt.Print(ui.GetCondensedHelp())
+		if !isSignedIn() {
+			fmt.Printf("\n%s\n", notSignedInGuidance(cmd.Context(), devMode, false).Text())
+		}
 	},
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		// Honor -C/--chdir before anything reads the working directory, so
@@ -109,6 +113,7 @@ func Execute() {
 	installAnalytics(rootCmd)
 	acceptAppIDForAppFlags(rootCmd)
 	installAgentToolingHelp(rootCmd)
+	installNotSignedInHelp(rootCmd)
 
 	err := executeWithNotices(rootCmd)
 	timing.RecordProcess()
@@ -209,6 +214,7 @@ func executeWithNotices(root *cobra.Command) error {
 	writeBillingErrorJSON(root.OutOrStdout(), cmd, err)
 	writeTargetNotFoundJSON(root.OutOrStdout(), cmd, err)
 	printBillingRefusalGuidance(root.ErrOrStderr(), cmd, err)
+	writeNotSignedInGuidance(root.OutOrStdout(), root.ErrOrStderr(), cmd, err)
 	printVersionWarning(cmd)
 	printUncommittedConfigMigrationReminder(cmd)
 	printAgentFrictionHint(root.ErrOrStderr(), cmd)
@@ -403,25 +409,35 @@ var versionCmd = &cobra.Command{
 	Short: "Show version information",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		jsonOutput, _ := cmd.Root().PersistentFlags().GetBool("json")
+		devMode, _ := cmd.Flags().GetBool("dev")
+		signedIn := isSignedIn()
 		if jsonOutput {
-			data, err := json.MarshalIndent(map[string]string{
-				"version": version,
-				"commit":  commit,
-				"date":    date,
-			}, "", "  ")
-			if err != nil {
-				return fmt.Errorf("failed to marshal version info: %w", err)
+			output := versionOutput{Version: version, Commit: commit, Date: date}
+			if !signedIn {
+				guidance := notSignedInGuidance(cmd.Context(), devMode, false)
+				output.NotSignedIn = &guidance
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), string(data))
-			return nil
+			return writeIndentedJSON(cmd.OutOrStdout(), output)
 		}
 
 		ui.PrintBanner(version)
 		fmt.Fprintf(cmd.OutOrStdout(), "revyl version %s\n", version)
 		ui.PrintInfo("Commit: %s", commit)
 		ui.PrintInfo("Built: %s", date)
+		if !signedIn {
+			fmt.Fprintf(cmd.ErrOrStderr(), "\n%s\n", notSignedInGuidance(cmd.Context(), devMode, false).Text())
+		}
 		return nil
 	},
+}
+
+// versionOutput is the stable --json contract of revyl version. While the CLI
+// is not signed in it also carries the guidance an agent needs to sign in.
+type versionOutput struct {
+	Version string `json:"version"`
+	Commit  string `json:"commit"`
+	Date    string `json:"date"`
+	*agentstart.NotSignedIn
 }
 
 // docsCmd opens the documentation in the browser.

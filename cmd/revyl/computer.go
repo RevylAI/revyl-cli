@@ -1598,7 +1598,7 @@ func sessionProfileCommitSHA(ctx context.Context, projectRoot, commit string) (s
 func computerClient(cmd *cobra.Command) (*api.Client, error) {
 	key, err := getAPIKey()
 	if err != nil {
-		return nil, errors.New("not authenticated; run revyl auth login")
+		return nil, err
 	}
 	return api.NewClientWithDevMode(key, commandDevMode(cmd)), nil
 }
@@ -1675,9 +1675,13 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 					invocation.NextStep = computerNoCapacityNextStep
 				}
 			}
+			if invocation.NextStep == "" {
+				invocation.NextStep = notSignedInNextStep(cmd.Context(), err)
+			}
 			if outputErr := writeComputerJSON(cmd.OutOrStdout(), invocation, api.ComputerMaxResponseJSON); outputErr != nil {
 				return outputErr
 			}
+			return stdoutJSONErrorWritten{analytics.WithSafeDiagnostic(err, "computer request failed")}
 		}
 		return analytics.WithSafeDiagnostic(err, "computer request failed")
 	}

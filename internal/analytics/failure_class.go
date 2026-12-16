@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/build"
@@ -129,7 +130,8 @@ func classifyFailure(err error, completion CommandCompletion) FailureClass {
 		}
 	}
 	var orgMismatchErr *orgguard.MismatchError
-	if errors.Is(err, auth.ErrDeviceAuthorizationDenied) || errors.Is(err, auth.ErrDeviceAuthorizationExpired) ||
+	if errors.Is(err, agentstart.ErrNotAuthenticated) ||
+		errors.Is(err, auth.ErrDeviceAuthorizationDenied) || errors.Is(err, auth.ErrDeviceAuthorizationExpired) ||
 		errors.As(err, &orgMismatchErr) {
 		return FailureClassAuth
 	}

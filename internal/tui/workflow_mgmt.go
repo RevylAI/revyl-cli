@@ -16,6 +16,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/checkoutdefinitions"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/sync"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -152,18 +153,19 @@ func executeWorkflowCmd(client *api.Client, workflowID string, selections ...api
 		var configErr *config.ConfigError
 		switch {
 		case err == nil:
+			var testIDs []string
 			if runProject, _ := checkoutdefinitions.RunProject(project, nil); runProject != nil {
 				workflowInfo, err := client.GetWorkflowInfo(ctx, workflowID)
 				if err != nil {
 					return WorkflowExecStartedMsg{Err: fmt.Errorf("read the workflow's tests: %w", err)}
 				}
-				testIDs := make([]string, 0, len(workflowInfo.TestInfo))
+				testIDs = make([]string, 0, len(workflowInfo.TestInfo))
 				for _, test := range workflowInfo.TestInfo {
 					testIDs = append(testIDs, test.ID)
 				}
-				if checkoutUpload, err = checkoutdefinitions.CollectUpload(ctx, runProject, testIDs, checkoutdefinitions.CheckoutSessionProfiles{}, "run it with revyl workflow run --from-checkout=false"); err != nil {
-					return WorkflowExecStartedMsg{Err: err}
-				}
+			}
+			if checkoutUpload, err = sessionprofile.CollectRunUpload(ctx, client, project, nil, testIDs, "run it with revyl workflow run --from-checkout=false"); err != nil {
+				return WorkflowExecStartedMsg{Err: err}
 			}
 		case !errors.As(err, &configErr) || (configErr.Code != "config_not_found" && configErr.Code != "git_worktree_unavailable"):
 			configNotice = fmt.Sprintf("Running the saved tests, because .revyl/config.yaml can't be read: %v", err)

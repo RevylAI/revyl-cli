@@ -184,7 +184,13 @@ func artifactRunE(run func(cmd *cobra.Command, args []string) error) func(cmd *c
 					envelope.ErrorCode = code
 				}
 			}
+			if envelope.NextStep == "" {
+				envelope.NextStep = notSignedInNextStep(cmd.Context(), err)
+			}
 			_ = writeIndentedJSON(cmd.OutOrStdout(), envelope)
+		}
+		if artifactJSONOutput(cmd) {
+			err = stdoutJSONErrorWritten{err}
 		}
 		if isCommandErr && commandErr.exitCode != 0 {
 			return &commandExitError{code: commandErr.exitCode, err: analytics.CompletedWithExitCode(err, analytics.CommandCompletion{ExitCode: commandErr.exitCode})}

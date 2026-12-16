@@ -624,7 +624,7 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 			ErrorMessage: sessionprofile.RefusalMessage(err),
 		}, nil
 	}
-	if params.TestDefinitionFiles != nil && resp.TestCountByDefinitionSource == nil {
+	if params.TestDefinitionFiles != nil && len(params.TestDefinitionFiles.Files) > 0 && resp.TestCountByDefinitionSource == nil {
 		return nil, cancelRunThatIgnoredLocalDefinitions(ctx, resp.TaskID, func(cancelCtx context.Context) error {
 			_, err := client.CancelWorkflow(cancelCtx, resp.TaskID)
 			return err

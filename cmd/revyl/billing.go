@@ -24,6 +24,7 @@ var billingCmd = &cobra.Command{
 	Long: `See your plan, free minutes, usage and rates, or upgrade to Pro.
 
 EXAMPLES:
+  revyl billing plans --json
   revyl billing status
   revyl billing status --json
   revyl billing add-card
@@ -35,6 +36,21 @@ var billingStatusCmd = &cobra.Command{
 	Short: "Show plan, card, free minutes, usage, limits and rates",
 	Args:  cobra.NoArgs,
 	RunE:  runBillingStatus,
+}
+
+var billingPlansCmd = &cobra.Command{
+	Use:   "plans",
+	Short: "Show Revyl's plans, free minutes and rates; no sign-in needed",
+	Long: `Show what each self-serve plan includes and costs, read live from Revyl's
+billing catalog. Works before you sign in.
+
+Free needs no card. Revyl Macs need Pro, which you get by adding a card.
+
+EXAMPLES:
+  revyl billing plans
+  revyl billing plans --json`,
+	Args: cobra.NoArgs,
+	RunE: runBillingPlans,
 }
 
 var billingAddCardCmd = &cobra.Command{
@@ -58,6 +74,7 @@ Use --no-open to print the link and the per-minute rates instead.`,
 
 func init() {
 	billingAddCardCmd.Flags().Bool("no-open", false, "Print the link without opening a browser")
+	billingCmd.AddCommand(billingPlansCmd)
 	billingCmd.AddCommand(billingStatusCmd)
 	billingCmd.AddCommand(billingAddCardCmd)
 }
@@ -80,6 +97,56 @@ func runBillingStatus(cmd *cobra.Command, _ []string) error {
 	}
 	billingstatus.Write(cmd.OutOrStdout(), status)
 	return nil
+}
+
+func runBillingPlans(cmd *cobra.Command, _ []string) error {
+	jsonOutput, _ := cmd.Flags().GetBool("json")
+	devMode, _ := cmd.Flags().GetBool("dev")
+	ctx, cancel := context.WithTimeout(cmd.Context(), 20*time.Second)
+	defer cancel()
+	plans, err := api.NewClientWithDevMode("", devMode).PublicBillingPlans(ctx)
+	if err != nil {
+		return fmt.Errorf("read Revyl's plans: %w; see %s", err, billingPlansPageURL)
+	}
+	if jsonOutput {
+		return writeIndentedJSON(cmd.OutOrStdout(), withPresentPlanLists(*plans))
+	}
+	writeBillingPlans(cmd.OutOrStdout(), plans)
+	return nil
+}
+
+// withPresentPlanLists keeps plans and each plan's rates in --json as [] when
+// empty, which the generated types would otherwise drop.
+func withPresentPlanLists(plans api.PublicBillingPlans) api.PublicBillingPlans {
+	list := []api.PublicBillingPlan{}
+	if plans.Plans != nil {
+		list = append(list, *plans.Plans...)
+	}
+	for i := range list {
+		if list[i].Rates == nil {
+			list[i].Rates = &[]api.PublicPlanDeviceRate{}
+		}
+	}
+	plans.Plans = &list
+	return plans
+}
+
+const billingPlansPageURL = "https://revyl.com/pricing/"
+
+func writeBillingPlans(w io.Writer, plans *api.PublicBillingPlans) {
+	if plans.Plans != nil {
+		for _, plan := range *plans.Plans {
+			fmt.Fprintf(w, "%s\n  %s\n", plan.Name, plan.Summary)
+			if plan.Rates == nil || len(*plan.Rates) == 0 {
+				continue
+			}
+			fmt.Fprintln(w, "  Per minute after the free minutes:")
+			for _, rate := range *plan.Rates {
+				fmt.Fprintf(w, "    %-8s %-12s $%.3f\n", rate.Platform, rate.DeviceType, rate.UsdPerMinute)
+			}
+		}
+	}
+	fmt.Fprintf(w, "Pricing: %s\n", plans.PricingUrl)
 }
 
 // billingAddCardOutput is the stable --json contract of revyl billing add-card.

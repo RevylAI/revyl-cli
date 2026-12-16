@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
@@ -53,6 +54,10 @@ type DoctorResult struct {
 
 	// Healthy is true if no errors were found.
 	Healthy bool `json:"healthy"`
+
+	// NotSignedIn is set while the CLI is not signed in: what Revyl gives an
+	// agent and how a person signs it in.
+	*agentstart.NotSignedIn
 }
 
 var doctorOutputJSON bool
@@ -146,6 +151,8 @@ func runDoctor(cmd *cobra.Command, args []string) error {
 	if authCheck.Status == "error" {
 		result.Healthy = false
 		result.Issues++
+		guidance := notSignedInGuidance(cmd.Context(), devMode, true)
+		result.NotSignedIn = &guidance
 	}
 
 	// Check 3: API Connectivity
@@ -195,6 +202,9 @@ func runDoctor(cmd *cobra.Command, args []string) error {
 		fmt.Println(string(data))
 	} else {
 		printDoctorResults(result)
+		if result.NotSignedIn != nil {
+			fmt.Printf("\n%s\n", result.NotSignedIn.Text())
+		}
 	}
 
 	if !result.Healthy {
@@ -290,7 +300,7 @@ func checkAuthentication() DoctorCheck {
 	if err != nil || creds == nil || !creds.HasValidAuth() {
 		check.Status = "error"
 		check.Message = "Not authenticated"
-		check.Details = "Run 'revyl auth login' to authenticate"
+		check.Details = "Run '" + agentLoginCommand() + "'; a person approves the sign-in in a browser"
 		return check
 	}
 
@@ -547,7 +557,7 @@ func printDoctorResults(result DoctorResult) {
 	for _, check := range result.Checks {
 		switch {
 		case check.Name == "Authentication" && check.Status == "error":
-			steps = append(steps, ui.NextStep{Label: "Authenticate:", Command: "revyl auth login"})
+			steps = append(steps, ui.NextStep{Label: "Sign in:", Command: agentLoginCommand()})
 		case check.Name == "Project Config" && (check.Status == "error" || check.Status == "warning"):
 			if len(check.nextSteps) > 0 {
 				steps = append(steps, check.nextSteps...)

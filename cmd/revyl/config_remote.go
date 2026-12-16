@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
@@ -277,9 +278,7 @@ func requireProjectConfigurationToken() (string, error) {
 		return "", fmt.Errorf("Revyl authentication could not be read; run %q, then run %q and retry the configuration command", cliRecoveryCommand("auth", "status"), cliRecoveryCommand("auth", "login"))
 	}
 	if strings.TrimSpace(token) == "" {
-		ui.PrintError("Not authenticated")
-		ui.PrintInfo("Run %q to authenticate", cliRecoveryCommand("auth", "login"))
-		return "", fmt.Errorf("not authenticated")
+		return "", agentstart.ErrNotAuthenticated
 	}
 	return token, nil
 }

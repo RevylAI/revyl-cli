@@ -196,6 +196,15 @@ var authBypassLeafAliases = []string{
 	"revyl-cli-auth-bypass-flutter",
 }
 
+// jobAliases are the job-named skills in skills/ that skill directories list,
+// such as ios-simulator-from-linux. Each is an entry to the dev loop, so
+// installing one by name installs the router skill that carries it.
+var jobAliases = []string{
+	"ios-simulator-from-linux",
+	"cloud-android-emulator",
+	"verify-mobile-change",
+}
+
 // All returns a copy of all embedded skills in deterministic install order.
 func All() []Skill {
 	return catalog()
@@ -274,10 +283,16 @@ func canonicalSkillName(name string) string {
 			return skills.RevylCLIAuthBypassName
 		}
 	}
+	for _, alias := range jobAliases {
+		if name == alias {
+			return skills.RevylCLIName
+		}
+	}
 	return name
 }
 
-// Get returns one skill by exact name or retired auth-bypass leaf alias.
+// Get returns one skill by exact name, retired auth-bypass leaf alias, or
+// job-named alias.
 //
 // Parameters:
 //   - name: Requested skill name.

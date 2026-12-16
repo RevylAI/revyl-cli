@@ -142,6 +142,15 @@ backend to enrich account details and can wait up to 10 seconds if egress is
 blocked. Neither command provisions a device, builds an app, or changes cloud
 state.
 
+Without credentials, `auth status`, `doctor` and any command that needs a
+sign-in print what Revyl offers, the Free plan, the sign-in command and the
+step a person must take, and read the Free plan from Revyl's public plan terms
+for up to 2 seconds. With `--json` the same fields come back as
+`authenticated` (`false`), `offering`, `plan` (`free`, `details_command`) and
+`next_step` (`command`, `person_approves`, `personal_api_key`); a command that
+failed for want of a sign-in adds `error`. `revyl version --json` carries them
+too while signed out, without the network read.
+
 Only after a person has explicitly authorized the target Revyl organization,
 project, and environment should the sandbox create cloud resources. Use the
 smallest approved proof, capture the requested evidence, then clean it up:

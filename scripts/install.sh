@@ -12,6 +12,7 @@ set -e
 REPO="RevylAI/revyl-cli"
 INSTALL_DIR="${REVYL_INSTALL_DIR:-$HOME/.revyl/bin}"
 BINARY_NAME="revyl"
+PATH_READY=0
 
 # ── Branding ──────────────────────────────────────────────────────────
 
@@ -183,17 +184,44 @@ append_path_line() {
     ok "Added $install_dir to PATH in $rc"
 }
 
+# Non-interactive shells, such as a coding agent's, read no shell profile, so
+# a profile line alone leaves revyl off their PATH.
+link_into_path() {
+    install_dir="$1"
+    binary="${install_dir}/${BINARY_NAME}"
+    for dir in "$HOME/.local/bin" "$HOME/bin" /usr/local/bin; do
+        case ":${PATH}:" in
+            *":${dir}:"*) ;;
+            *) continue ;;
+        esac
+        [ -d "$dir" ] && [ -w "$dir" ] || continue
+        link="${dir}/${BINARY_NAME}"
+        if [ -e "$link" ] || [ -L "$link" ]; then
+            [ -L "$link" ] && [ "$(readlink "$link")" = "$binary" ] || continue
+        fi
+        ln -sf "$binary" "$link" 2>/dev/null || continue
+        ok "Linked $link, so new shells find revyl"
+        return 0
+    done
+    return 1
+}
+
 setup_path() {
     install_dir="$1"
 
     case ":${PATH}:" in
-        *":${install_dir}:"*) return ;;
+        *":${install_dir}:"*) PATH_READY=1; return ;;
     esac
 
     if [ "${REVYL_NO_MODIFY_PATH:-}" = "1" ]; then
         printf '\n'
         info "Add the following to your shell profile:"
         printf '    export PATH="%s:$PATH"\n' "$install_dir"
+        return
+    fi
+
+    if [ "$OS" != "windows" ] && link_into_path "$install_dir"; then
+        PATH_READY=1
         return
     fi
 
@@ -294,7 +322,10 @@ main() {
     printf '  \033[1;32mRevyl CLI %s installed successfully!\033[0m\n' "$VERSION"
     printf '\n'
     printf '  Next steps:\n'
-    printf '    • Restart your shell or run: export PATH="%s:$PATH"\n' "$INSTALL_DIR"
+    if [ "$PATH_READY" != "1" ]; then
+        printf '    • revyl is not on PATH in this shell or in new non-interactive shells. Run:\n'
+        printf 'export PATH="%s:$PATH"\n' "$INSTALL_DIR"
+    fi
     printf '    • Run: revyl --help\n'
     printf '    • Docs: https://docs.revyl.com\n'
     printf '\n'

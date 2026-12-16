@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
@@ -106,7 +107,7 @@ func newDeviceAPIClient(cmd *cobra.Command) (*api.Client, error) {
 	if apiKey == "" {
 		creds, err := auth.NewManager().GetCredentials()
 		if err != nil || creds == nil || creds.APIKey == "" {
-			return nil, fmt.Errorf("not authenticated: set REVYL_API_KEY or run 'revyl auth login'")
+			return nil, fmt.Errorf("%w: set REVYL_API_KEY or run 'revyl auth login'", agentstart.ErrNotAuthenticated)
 		}
 		apiKey = creds.APIKey
 	}
@@ -3080,7 +3081,7 @@ trace.
 		if apiKey == "" {
 			creds, credErr := auth.NewManager().GetCredentials()
 			if credErr != nil || creds == nil || creds.APIKey == "" {
-				return fmt.Errorf("not authenticated: set REVYL_API_KEY or run 'revyl auth login'")
+				return fmt.Errorf("%w: set REVYL_API_KEY or run 'revyl auth login'", agentstart.ErrNotAuthenticated)
 			}
 			apiKey = creds.APIKey
 		}
