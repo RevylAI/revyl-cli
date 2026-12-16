@@ -86,6 +86,16 @@ type DeviceAuthConfig struct {
 	// ClientSource is the bounded launcher that started this login, when known.
 	ClientSource *api.CLIClientSource
 
+	// Resumable asks for the longer approval window given to a login that a
+	// later invocation finishes, because this one exits without waiting.
+	Resumable bool
+
+	// AgentHost is the coding agent running the CLI, shown on the approval page.
+	AgentHost string
+
+	// Repository is the repository the CLI runs in, shown on the approval page.
+	Repository string
+
 	// HTTPClient overrides the transport, primarily for tests.
 	HTTPClient *http.Client
 }
@@ -139,6 +149,15 @@ func (d *DeviceAuth) CreateAuthorization(ctx context.Context) (*DeviceAuthorizat
 	if d.config.ClientSource != nil {
 		body.ClientSource = d.config.ClientSource
 	}
+	if d.config.Resumable {
+		body.Resumable = &d.config.Resumable
+	}
+	if d.config.AgentHost != "" {
+		body.AgentHost = &d.config.AgentHost
+	}
+	if d.config.Repository != "" {
+		body.Repository = &d.config.Repository
+	}
 
 	var authorization DeviceAuthorization
 	if err := d.post(ctx, deviceAuthorizationsPath, body, &authorization); err != nil {
@@ -173,31 +192,53 @@ func (d *DeviceAuth) WaitForApproval(
 			return nil, err
 		}
 
-		credential, err := d.redeem(ctx, authorization.DeviceCode)
+		result, err := d.CheckApproval(ctx, authorization.DeviceCode)
 		if err != nil {
 			return nil, err
 		}
-
-		switch credential.State {
-		case api.CLIDeviceAuthorizationStateApproved:
-			if credential.ApiKeyToken == nil || *credential.ApiKeyToken == "" {
-				return nil, errors.New("the approval did not include a usable credential")
-			}
-			return &BrowserAuthResult{
-				Token:      *credential.ApiKeyToken,
-				Email:      derefString(credential.Email),
-				OrgID:      derefString(credential.OrgId),
-				UserID:     derefString(credential.UserId),
-				APIKeyID:   derefString(credential.ApiKeyId),
-				AuthMethod: "api_key",
-			}, nil
-		case api.CLIDeviceAuthorizationStateDenied:
-			return nil, ErrDeviceAuthorizationDenied
-		case api.CLIDeviceAuthorizationStatePending:
-			interval = nextPollInterval(interval)
-		default:
-			return nil, fmt.Errorf("the server reported an unknown authorization state %q", credential.State)
+		if result != nil {
+			return result, nil
 		}
+		interval = nextPollInterval(interval)
+	}
+}
+
+// CheckApproval polls once, without waiting.
+//
+// Parameters:
+//   - ctx: Context for cancellation.
+//   - deviceCode: The secret issued when the authorization was created.
+//
+// Returns:
+//   - *BrowserAuthResult: The credential once approved, or nil while a person
+//     has not decided yet.
+//   - error: ErrDeviceAuthorizationDenied, ErrDeviceAuthorizationExpired, or a
+//     transport error.
+func (d *DeviceAuth) CheckApproval(ctx context.Context, deviceCode string) (*BrowserAuthResult, error) {
+	credential, err := d.redeem(ctx, deviceCode)
+	if err != nil {
+		return nil, err
+	}
+
+	switch credential.State {
+	case api.CLIDeviceAuthorizationStateApproved:
+		if credential.ApiKeyToken == nil || *credential.ApiKeyToken == "" {
+			return nil, errors.New("the approval did not include a usable credential")
+		}
+		return &BrowserAuthResult{
+			Token:      *credential.ApiKeyToken,
+			Email:      derefString(credential.Email),
+			OrgID:      derefString(credential.OrgId),
+			UserID:     derefString(credential.UserId),
+			APIKeyID:   derefString(credential.ApiKeyId),
+			AuthMethod: "api_key",
+		}, nil
+	case api.CLIDeviceAuthorizationStateDenied:
+		return nil, ErrDeviceAuthorizationDenied
+	case api.CLIDeviceAuthorizationStatePending:
+		return nil, nil
+	default:
+		return nil, fmt.Errorf("the server reported an unknown authorization state %q", credential.State)
 	}
 }
 

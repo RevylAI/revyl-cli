@@ -98,6 +98,8 @@ var rootCmd = &cobra.Command{
 		// per-part retries) through the UI debug printer.
 		api.SetDebugLogger(ui.PrintDebug)
 
+		finishPendingDeviceApproval(cmd)
+
 		if !shouldSkipVersionCheck(cmd) {
 			startVersionCheck(version)
 		}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
@@ -81,6 +82,7 @@ COMMANDS:
   login              - Authenticate with Revyl (browser approval by default)
   logout             - Remove stored credentials
   status             - Show current authentication status
+  token              - Print the active API key for other tools
   persist-cloud-env  - Bridge a hosted Cloud agent's injected REVYL_API_KEY
 
 AUTHENTICATION METHODS:
@@ -112,6 +114,15 @@ DEVICE APPROVAL (default):
   3. Confirm the code matches and approve
   4. The CLI receives the credential and saves it
 
+WITHOUT WAITING (--no-wait), for coding agents:
+  1. The CLI registers the request, prints the URL and code, and exits
+  2. Hand the URL and code to the person, who signs in or signs up and approves
+     within 30 minutes
+  3. Run 'revyl auth login --resume' to finish; any other revyl command also
+     finishes the sign-in once it is approved
+  Running --no-wait again while a request is open prints the same request.
+  'revyl auth login --resume --no-wait' checks once and exits without waiting.
+
 API KEY AUTHENTICATION (--api-key):
   1. Get your API key from https://app.revyl.ai/settings/api-keys
   2. Enter the API key when prompted, or pipe it on stdin so it stays out of
@@ -124,10 +135,14 @@ LOOPBACK BROWSER (--browser):
 
 EXAMPLES:
   revyl auth login            # Device approval (works everywhere)
+  revyl auth login --no-wait --json  # Print the approval link and exit
+  revyl auth login --resume   # Finish a --no-wait sign-in once approved
   revyl auth login --api-key  # Manual API key entry
   revyl auth login --browser  # Legacy loopback browser login
   revyl auth status           # Check authentication status`,
 	Example: `  revyl auth login
+  revyl auth login --no-wait --json
+  revyl auth login --resume
   revyl auth login --api-key=revyl_sk_xxx
   revyl auth login --api-key
   printf '%s\n' "$KEY" | revyl auth login --api-key
@@ -141,10 +156,19 @@ EXAMPLES:
 		useAPIKey := cmd.Flags().Changed("api-key")
 		useLoopbackBrowser, _ := cmd.Flags().GetBool("browser")
 		devMode, _ := cmd.Flags().GetBool("dev")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
+		resume, _ := cmd.Flags().GetBool("resume")
+		jsonOutput, _ := cmd.Root().PersistentFlags().GetBool("json")
+		if (noWait || resume) && (useAPIKey || useLoopbackBrowser) {
+			return errors.New("--no-wait and --resume use device approval; they cannot be combined with --api-key or --browser")
+		}
 
 		mgr := auth.NewManager()
 		creds, err := mgr.GetCredentials()
 		if err == nil && creds != nil && creds.HasValidAuth() {
+			if jsonOutput && creds.AuthMethod != "env" {
+				return printAuthLoginOutput(authLoginOutput{Status: authLoginStatusAuthenticated, Email: creds.Email, OrgID: creds.OrgID})
+			}
 			if creds.AuthMethod == "env" {
 				ui.PrintWarning("REVYL_API_KEY env var is set")
 				ui.PrintDim("Browser login will override it for local interactive commands")
@@ -163,6 +187,13 @@ EXAMPLES:
 		if useLoopbackBrowser {
 			return loginWithBrowser(cmd, mgr, devMode)
 		}
+		if resume {
+			return resumeDeviceApproval(cmd, mgr, devMode, !noWait)
+		}
+		if noWait {
+			return startDeviceApprovalWithoutWaiting(cmd, mgr, devMode)
+		}
+		recordLoginMode(cmd, loginModeWait)
 		return loginWithDeviceApproval(cmd, mgr, devMode)
 	},
 }
@@ -353,12 +384,7 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 		return err
 	}
 
-	deviceAuth := auth.NewDeviceAuth(auth.DeviceAuthConfig{
-		BackendURL:       backendURL,
-		ClientInstanceID: clientInstanceID,
-		DeviceLabel:      auth.CurrentDeviceLabel(),
-		ClientSource:     auth.ClientSourceFromEnv(),
-	})
+	deviceAuth := auth.NewDeviceAuth(deviceAuthConfig(backendURL, clientInstanceID, false))
 
 	ctx, cancel := context.WithCancel(cmd.Context())
 	defer cancel()
@@ -443,6 +469,47 @@ func completeInteractiveLogin(
 	// Validate the token by making a test request
 	ui.PrintInfo("Validating credentials...")
 
+	userInfo, err := storeInteractiveLogin(mgr, devMode, result)
+	if err != nil {
+		return err
+	}
+
+	ui.Println()
+	if userInfo.Email != "" {
+		ui.PrintSuccess("Successfully authenticated as %s", userInfo.Email)
+	} else {
+		ui.PrintSuccess("Successfully authenticated!")
+	}
+	if userInfo.OrgID != "" {
+		ui.PrintInfo("Organization: %s", userInfo.OrgID)
+	}
+	if auth.EnvironmentAPIKeyValue() != "" {
+		ui.PrintDim("  Browser login is now active (overriding REVYL_API_KEY for local commands)")
+	}
+	ui.PrintInfo("Credentials saved to %s", mgr.CredentialsDisplayPath())
+	warnIfOrgMismatchAfterLogin(cmd)
+
+	printAuthNextSteps(cmd)
+
+	return nil
+}
+
+// storeInteractiveLogin validates a credential from an interactive flow and
+// saves it as the active login.
+//
+// Parameters:
+//   - mgr: The auth manager for storing credentials.
+//   - devMode: Whether to use local development URLs.
+//   - result: The credential the flow obtained.
+//
+// Returns:
+//   - *api.ValidateAPIKeyResponse: The account the credential belongs to.
+//   - error: A validation or persistence failure, already reported on stderr.
+func storeInteractiveLogin(
+	mgr *auth.Manager,
+	devMode bool,
+	result *auth.BrowserAuthResult,
+) (*api.ValidateAPIKeyResponse, error) {
 	client := api.NewClientWithDevMode(result.Token, devMode)
 	validateCtx, validateCancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer validateCancel()
@@ -452,10 +519,10 @@ func completeInteractiveLogin(
 		var apiErr *api.APIError
 		if errors.As(err, &apiErr) && apiErr.StatusCode == 401 {
 			ui.PrintError("Authentication token is invalid")
-			return fmt.Errorf("invalid authentication token")
+			return nil, fmt.Errorf("invalid authentication token")
 		}
 		ui.PrintError("Failed to validate credentials: %v", err)
-		return err
+		return nil, err
 	}
 
 	// Save credentials — persistent API key or short-lived access token
@@ -465,13 +532,13 @@ func completeInteractiveLogin(
 		// Backend generated a long-lived API key — store it without expiry
 		if err := mgr.SaveBrowserAPIKeyCredentials(result, result.APIKeyID); err != nil {
 			ui.PrintError("Failed to save credentials: %v", err)
-			return err
+			return nil, err
 		}
 	} else {
 		// Fallback: short-lived access token (original behaviour)
 		if err := mgr.SaveBrowserCredentials(result, defaultTokenExpiration); err != nil {
 			ui.PrintError("Failed to save credentials: %v", err)
-			return err
+			return nil, err
 		}
 	}
 
@@ -512,24 +579,7 @@ func completeInteractiveLogin(
 		}
 	}
 
-	ui.Println()
-	if userInfo.Email != "" {
-		ui.PrintSuccess("Successfully authenticated as %s", userInfo.Email)
-	} else {
-		ui.PrintSuccess("Successfully authenticated!")
-	}
-	if userInfo.OrgID != "" {
-		ui.PrintInfo("Organization: %s", userInfo.OrgID)
-	}
-	if auth.EnvironmentAPIKeyValue() != "" {
-		ui.PrintDim("  Browser login is now active (overriding REVYL_API_KEY for local commands)")
-	}
-	ui.PrintInfo("Credentials saved to %s", mgr.CredentialsDisplayPath())
-	warnIfOrgMismatchAfterLogin(cmd)
-
-	printAuthNextSteps(cmd)
-
-	return nil
+	return userInfo, nil
 }
 
 // loginWithAPIKey performs API key-based authentication.
@@ -904,6 +954,49 @@ func printAuthNextSteps(cmd *cobra.Command) {
 	ui.PrintNextSteps(steps)
 }
 
+// authTokenOutput is the stable --json result of 'revyl auth token'.
+type authTokenOutput struct {
+	Token string `json:"token"`
+}
+
+// authTokenCmd prints the active credential for tools that take a Revyl key.
+var authTokenCmd = &cobra.Command{
+	Use:   "token",
+	Short: "Print the active API key for other tools",
+	Long: `Print the credential revyl commands use, so a tool that takes a Revyl key,
+such as agent-device or a CI step, can reuse a sign-in a person approved.
+
+The output is a secret: pass it straight to the tool, and never log, commit,
+or paste it. A key from browser approval is revoked everywhere by
+'revyl auth logout'; a key entered with --api-key is only forgotten locally,
+so revoke it in Settings → API Keys.`,
+	Example: `  REVYL_API_KEY="$(revyl auth token)" agent-device connect revyl
+  revyl auth token --json`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		notSignedIn := fmt.Errorf("%w: set REVYL_API_KEY or run '%s'", agentstart.ErrNotAuthenticated, agentLoginCommand())
+		mgr := auth.NewManager()
+		creds, err := mgr.GetCredentials()
+		if err != nil || creds == nil || !creds.HasValidAuth() {
+			return notSignedIn
+		}
+		token, err := mgr.GetActiveToken()
+		if err != nil || token == "" {
+			return notSignedIn
+		}
+		if jsonOutput, _ := cmd.Root().PersistentFlags().GetBool("json"); jsonOutput {
+			data, err := json.Marshal(authTokenOutput{Token: token})
+			if err != nil {
+				return fmt.Errorf("failed to encode token: %w", err)
+			}
+			fmt.Println(string(data))
+			return nil
+		}
+		fmt.Println(token)
+		return nil
+	},
+}
+
 // authBillingCmd opens the billing settings page.
 var authBillingCmd = &cobra.Command{
 	Use:   "billing",
@@ -965,10 +1058,13 @@ func init() {
 	authLoginCmd.Flags().String("api-key", "", "API key for headless auth (omit value to be prompted)")
 	authLoginCmd.Flags().Lookup("api-key").NoOptDefVal = "prompt"
 	authLoginCmd.Flags().Bool("browser", false, "Use the legacy loopback browser login instead of device approval")
+	authLoginCmd.Flags().Bool("no-wait", false, "Print the approval URL and code and exit without waiting; finish later with --resume")
+	authLoginCmd.Flags().Bool("resume", false, "Finish a sign-in started with --no-wait, waiting for approval unless --no-wait is also set")
 
 	authCmd.AddCommand(authLoginCmd)
 	authCmd.AddCommand(authLogoutCmd)
 	authCmd.AddCommand(authStatusCmd)
+	authCmd.AddCommand(authTokenCmd)
 	authCmd.AddCommand(authBillingCmd)
 	authCmd.AddCommand(authPersistCloudEnvCmd)
 }

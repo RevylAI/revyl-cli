@@ -1,6 +1,6 @@
 {
   "name": "@revyl/cli",
-  "version": "0.3.41",
+  "version": "0.3.42",
   "description": "Cloud iOS simulators, Android emulators, web browsers and Macs for coding agents and developers: run, test and verify mobile apps from Claude Code, Codex, Cursor, CI or a terminal.",
   "keywords": [
     "revyl",

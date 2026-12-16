@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.3.41-9D61FF" alt="Version" /></a>
+  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.3.42-9D61FF" alt="Version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/RevylAI/homebrew-tap"><img src="https://img.shields.io/badge/brew-RevylAI/tap/revyl-orange" alt="Homebrew" /></a>
   <a href="https://pypi.org/project/revyl/"><img src="https://img.shields.io/pypi/v/revyl" alt="PyPI" /></a>
@@ -30,8 +30,9 @@ revyl skill install --yes                # recommended skills for this project
 revyl skill show --name revyl-cli        # read the main skill and follow it
 ```
 
-To sign in, run `revyl auth login` and post the approval URL it prints as a
-link; the user can approve it from any browser. A hosted agent with
+To sign in, run `revyl auth login --no-wait --json`, post the `approval_url`
+and `user_code` it returns as a link, and end your turn; the user approves it
+from any browser. Then run `revyl auth login --resume`. A hosted agent with
 `REVYL_API_KEY` in its environment is already signed in; it also runs
 `revyl auth persist-cloud-env` so processes its host starts separately, such
 as `revyl mcp serve`, can use it. Then follow the skill's dev-loop guide (`revyl skill show dev-loop`) to start a
@@ -106,7 +107,10 @@ revyl auth login                        # Approve in a browser, then credentials
 
 The CLI prints an approval URL and a short code and waits. Open the URL wherever
 you are signed in — it does not have to be this machine, so the same command
-works over SSH, in a container, and in a cloud agent.
+works over SSH, in a container, and in a cloud agent. A coding agent runs
+`revyl auth login --no-wait` instead, which prints the link and exits, and
+finishes later with `revyl auth login --resume`. `revyl auth token` prints the
+approved key for tools that take one, and `revyl auth logout` revokes it.
 
 For an unattended machine, use an API key from your dashboard instead:
 

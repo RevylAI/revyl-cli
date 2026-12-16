@@ -13283,6 +13283,9 @@ type ConfigurationAuthority string
 
 // CreateCLIDeviceAuthorizationRequest Request from an unauthenticated CLI to start browser approval.
 type CreateCLIDeviceAuthorizationRequest struct {
+	// AgentHost Coding agent running the CLI, such as codex or claude_code, when detected.
+	AgentHost *string `json:"agent_host,omitempty"`
+
 	// ClientInstanceId Stable per-install CLI identifier used to rotate only this device's key.
 	ClientInstanceId *string `json:"client_instance_id,omitempty"`
 
@@ -13291,6 +13294,12 @@ type CreateCLIDeviceAuthorizationRequest struct {
 
 	// DeviceLabel Human-readable device label shown on the approval page.
 	DeviceLabel *string `json:"device_label,omitempty"`
+
+	// Repository Repository the CLI was started in, as owner/name or a directory name.
+	Repository *string `json:"repository,omitempty"`
+
+	// Resumable True when the CLI exits after showing the approval link and redeems it in a later invocation, so the person gets a longer approval window.
+	Resumable *bool `json:"resumable,omitempty"`
 }
 
 // CreateCLIDeviceAuthorizationResponse Pending authorization handed back to the CLI that started it.

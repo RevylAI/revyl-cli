@@ -586,8 +586,9 @@ func (m *Manager) ClearCloudRuntimeContext() error {
 	return nil
 }
 
-// ClearAuthenticationState removes the imported Cloud context and user credentials.
-// It retains the client identity and does not unset environment variables.
+// ClearAuthenticationState removes the imported Cloud context, user
+// credentials, and any sign-in still waiting for approval. It retains the
+// client identity and does not unset environment variables.
 func (m *Manager) ClearAuthenticationState() error {
 	if err := m.ClearCloudRuntimeContext(); err != nil {
 		return err
@@ -595,7 +596,7 @@ func (m *Manager) ClearAuthenticationState() error {
 	if err := m.ClearCredentials(); err != nil {
 		return err
 	}
-	return nil
+	return m.ClearPendingDeviceAuthorization()
 }
 
 // SetLocalAuthOverride marks existing stored credentials to win over REVYL_API_KEY
