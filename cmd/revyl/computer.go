@@ -1838,8 +1838,7 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			if result.DiskSpace != nil && result.DiskSpace.LowDisk {
 				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: warning: guest disk space is low (%s free of %s); builds, installs, or disk saves may fail until space is freed\n", formatComputerDiskGiB(result.DiskSpace.FreeBytes), formatComputerDiskGiB(result.DiskSpace.TotalBytes))
 			}
-			profileReady := result.SessionProfile == nil || result.SessionProfile.Status == api.ComputerSessionProfileStatusSucceeded
-			if status.State == "active" && profileReady {
+			if status.State == "active" && !api.ComputerSessionProfileUnsettled(result.SessionProfile) {
 				printComputerNextSteps(cmd, result.ComputerSessionId.String(), true)
 			} else if status.State == "starting" || status.State == "active" {
 				printComputerNotReadyStep(cmd, result.ComputerSessionId.String())

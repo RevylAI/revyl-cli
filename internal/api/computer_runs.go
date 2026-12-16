@@ -149,10 +149,14 @@ func (c *Client) AwaitComputerRunStarted(ctx context.Context, report *ComputerRe
 		return nil, err
 	}
 	return c.awaitComputerRun(ctx, report, computerSessionProfilePollInterval, "", func(report ComputerReport) bool {
-		profile := report.SessionProfile
-		return profile != nil && InspectComputerReport(report).State == "active" &&
-			(profile.Status == ComputerSessionProfileStatusPending || profile.Status == ComputerSessionProfileStatusRunning)
+		return InspectComputerReport(report).State == "active" && ComputerSessionProfileUnsettled(report.SessionProfile)
 	})
+}
+
+// ComputerSessionProfileUnsettled reports whether the computer's session
+// profile has yet to end; until it ends, the computer refuses commands.
+func ComputerSessionProfileUnsettled(profile *ComputerSessionProfile) bool {
+	return profile != nil && (profile.Status == ComputerSessionProfileStatusPending || profile.Status == ComputerSessionProfileStatusRunning)
 }
 
 func (c *Client) AwaitComputerRunSettled(ctx context.Context, report *ComputerReport) (*ComputerReport, error) {
