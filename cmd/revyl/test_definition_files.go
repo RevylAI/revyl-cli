@@ -13,6 +13,8 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/checkoutdefinitions"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/execution"
+	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/sync"
 	"github.com/revyl/cli/internal/ui"
 	"github.com/revyl/cli/internal/util"
@@ -20,25 +22,32 @@ import (
 
 const (
 	fromCheckoutFlagName  = "from-checkout"
-	fromCheckoutFlagUsage = "Run this checkout's test, module and script files instead of the saved copies (default: run_test_definitions_from_git in .revyl/config.yaml)"
+	fromCheckoutFlagUsage = "Run this checkout's test, module and script files instead of the saved copies (default: run_test_definitions_from_git in .revyl/config.yaml); false also disables checkout session profiles"
 )
 
-// resolveFromCheckoutProject returns the project whose checkout files a run
-// sends, or nil when it sends none. An explicit --from-checkout needs a config
-// found walking up from the working directory; without the flag, the config's
-// run_test_definitions_from_git decides, and no usable config sends nothing.
-func resolveFromCheckoutProject(cmd *cobra.Command) (project *config.ProjectContext, err error) {
-	defer func() {
-		if err == nil {
-			analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{
-				Properties: map[string]interface{}{"from_checkout": project != nil},
-			})
-		}
-	}()
-	var fromCheckout *bool
+func fromCheckoutChoice(cmd *cobra.Command) *bool {
 	if cmd.Flags().Changed(fromCheckoutFlagName) {
-		fromCheckout = &runFromCheckout
+		return &runFromCheckout
 	}
+	return nil
+}
+
+func resolveFromCheckoutProject(cmd *cobra.Command) (*config.ProjectContext, error) {
+	project, err := resolveCheckoutProject(cmd)
+	if err != nil {
+		return nil, err
+	}
+	runProject, err := checkoutdefinitions.RunProject(project, fromCheckoutChoice(cmd))
+	if err == nil {
+		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{
+			Properties: map[string]interface{}{"from_checkout": runProject != nil},
+		})
+	}
+	return runProject, err
+}
+
+func resolveCheckoutProject(cmd *cobra.Command) (*config.ProjectContext, error) {
+	fromCheckout := fromCheckoutChoice(cmd)
 	if fromCheckout != nil && !*fromCheckout {
 		return nil, nil
 	}
@@ -46,7 +55,7 @@ func resolveFromCheckoutProject(cmd *cobra.Command) (project *config.ProjectCont
 	if err != nil {
 		return nil, fmt.Errorf("get current directory: %w", err)
 	}
-	project, err = config.ResolveProjectContext(cwd, "")
+	project, err := config.ResolveProjectContext(cwd, "")
 	if err != nil {
 		code := "config_unavailable"
 		var configErr *config.ConfigError
@@ -64,18 +73,34 @@ func resolveFromCheckoutProject(cmd *cobra.Command) (project *config.ProjectCont
 			"from-checkout project config unavailable: "+code,
 		)
 	}
-	return checkoutdefinitions.RunProject(project, fromCheckout)
+	return project, nil
 }
 
 // collectCheckoutUpload gathers what a run from the checkout sends for testIDs
-// and prints the warnings it found.
-func collectCheckoutUpload(cmd *cobra.Command, project *config.ProjectContext, testIDs []string) (*checkoutdefinitions.Upload, error) {
-	upload, err := checkoutdefinitions.CollectUpload(cmd.Context(), project, testIDs, "rerun with --from-checkout=false")
+// and sessionProfiles, and prints the warnings it found.
+func collectCheckoutUpload(cmd *cobra.Command, project *config.ProjectContext, testIDs []string, sessionProfiles checkoutdefinitions.CheckoutSessionProfiles) (*checkoutdefinitions.Upload, error) {
+	upload, err := checkoutdefinitions.CollectUpload(cmd.Context(), project, testIDs, sessionProfiles, "rerun with --from-checkout=false")
 	if err != nil {
 		return nil, err
 	}
 	for _, warning := range upload.Warnings {
 		ui.PrintWarning("%s", warning)
+	}
+	return upload, nil
+}
+
+func collectRunCheckoutUpload(cmd *cobra.Command, client *api.Client, project *config.ProjectContext, testIDs []string) (*checkoutdefinitions.Upload, error) {
+	upload, err := sessionprofile.CollectRunUpload(cmd.Context(), client, project, fromCheckoutChoice(cmd), testIDs, "rerun with --from-checkout=false")
+	if err != nil {
+		return nil, err
+	}
+	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{
+		Properties: map[string]interface{}{"from_checkout": upload.RequestFiles() != nil && !upload.SendsOnlySessionProfiles()},
+	})
+	if upload != nil {
+		for _, warning := range upload.Warnings {
+			ui.PrintWarning("%s", warning)
+		}
 	}
 	return upload, nil
 }
@@ -90,6 +115,35 @@ func printDefinitionLine(cmd *cobra.Command, upload *checkoutdefinitions.Upload,
 	}
 	ui.EndStatusLine()
 	fmt.Fprintf(cmd.ErrOrStderr(), "Definition: %s\n", upload.DefinitionLine(testCountBySource, testCountByFallbackReason, gitRead))
+}
+
+// printSessionProfileLines writes, beside the Definition: line, which session
+// profile a run's tests start with and where Revyl read it, to stderr even in
+// quiet and JSON modes.
+func printSessionProfileLines(cmd *cobra.Command, lines []string) {
+	for _, line := range lines {
+		ui.EndStatusLine()
+		fmt.Fprintf(cmd.ErrOrStderr(), "Session profile: %s\n", line)
+	}
+}
+
+// workflowSessionProfileLines is printSessionProfileLines' lines for a
+// workflow run, with how many tests start each session profile.
+func workflowSessionProfileLines(result *execution.RunWorkflowResult) []string {
+	sessionProfiles := make([]*api.TestRunStartSessionProfile, 0, len(result.TestsWithSessionProfiles))
+	for _, test := range result.TestsWithSessionProfiles {
+		sessionProfiles = append(sessionProfiles, test.SessionProfile)
+	}
+	return api.SessionProfileLines(true, sessionProfiles...)
+}
+
+// printRunWarnings writes each of a run's warnings to stderr, even in quiet and
+// JSON modes.
+func printRunWarnings(cmd *cobra.Command, warnings []string) {
+	for _, warning := range warnings {
+		ui.EndStatusLine()
+		fmt.Fprintln(cmd.ErrOrStderr(), warning)
+	}
 }
 
 // addTestDefinitionGitRead adds to a run's JSON output where the server read

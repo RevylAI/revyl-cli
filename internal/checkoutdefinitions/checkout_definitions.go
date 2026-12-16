@@ -87,6 +87,8 @@ func SavedCopiesNotice(project *config.ProjectContext, savedBy string) string {
 // Upload is what a run from a checkout sends, with the counts its definition
 // summary reports.
 type Upload struct {
+	// Files is nil when the run sends nothing and the upload only carries
+	// Warnings, such as checkout session profiles none of which could be read.
 	Files *api.TestDefinitionFiles
 	// GitBranchName is the checkout's branch, empty when Git can't tell.
 	GitBranchName    string
@@ -97,6 +99,13 @@ type Upload struct {
 	// Warnings are problems the run shows before it starts, such as
 	// definition files Git ignores.
 	Warnings []string
+}
+
+// SendsOnlySessionProfiles reports whether the upload carries session
+// profiles and no test definition file, which the backend reads as profiles
+// alone: the run's tests resolve as if it sent no upload.
+func (u *Upload) SendsOnlySessionProfiles() bool {
+	return u != nil && u.Files != nil && len(u.Files.Files) == 0 && len(u.Files.SessionProfileFilesByName) > 0
 }
 
 // RequestFiles returns the files a run request carries; nil sends none.
@@ -119,18 +128,32 @@ type DefinitionFolders struct {
 	ScriptPathByName map[string]string
 }
 
+// CheckoutSessionProfiles is every session profile a checkout's
+// .revyl/config.yaml defines as a test run sends it, with a warning for each
+// one left out because its script can't be read.
+type CheckoutSessionProfiles struct {
+	FilesByName map[string]api.SessionProfileCheckoutFiles
+	Warnings    []string
+}
+
 // CollectUpload gathers the test files linked to testIDs and every module and
-// script file they name, checked against the folder layout and size limits
-// before any request is sent. optOutInstruction tells the caller's user how to
-// run without the checkout's files, such as "rerun with --from-checkout=false".
-func CollectUpload(ctx context.Context, project *config.ProjectContext, testIDs []string, optOutInstruction string) (*Upload, error) {
-	testFilesByRemoteID, err := readTestFilesByRemoteID(project, optOutInstruction)
-	if err != nil {
-		return nil, err
-	}
-	folders, err := ReadDefinitionFolders(project)
-	if err != nil {
-		return nil, err
+// script file they name, plus sessionProfiles, checked against the folder
+// layout and size limits before any request is sent. optOutInstruction tells
+// the caller's user how to run without the checkout's files, such as "rerun
+// with --from-checkout=false".
+func CollectUpload(ctx context.Context, project *config.ProjectContext, testIDs []string, sessionProfiles CheckoutSessionProfiles, optOutInstruction string) (*Upload, error) {
+	var testFilesByRemoteID map[string][]checkoutTestFile
+	var folders DefinitionFolders
+	if len(testIDs) > 0 {
+		var err error
+		testFilesByRemoteID, err = readTestFilesByRemoteID(project, optOutInstruction)
+		if err != nil {
+			return nil, err
+		}
+		folders, err = ReadDefinitionFolders(project)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	upload := &Upload{}
@@ -181,6 +204,7 @@ func CollectUpload(ctx context.Context, project *config.ProjectContext, testIDs 
 	for _, path := range paths {
 		content, ok := contentByPath[path]
 		if !ok {
+			var err error
 			if content, err = ReadDefinitionFile(project, path); err != nil {
 				return nil, err
 			}
@@ -192,28 +216,58 @@ func CollectUpload(ctx context.Context, project *config.ProjectContext, testIDs 
 	if err != nil {
 		return nil, err
 	}
-	upload.Warnings = warnings
-	var projectID *string
-	if id := strings.TrimSpace(project.Authored.Project.ID); id != "" {
-		projectID = &id
-	}
+	upload.Warnings = append(warnings, sessionProfiles.Warnings...)
 	upload.Files = &api.TestDefinitionFiles{
-		ProjectID:                       projectID,
+		ProjectID:                       checkoutProjectID(project),
 		GitCommitSHA:                    gitCommitSHA,
 		HasUncommittedDefinitionChanges: hasUncommittedChanges,
 		Files:                           files,
+		SessionProfileFilesByName:       sessionProfiles.FilesByName,
 	}
-	encoded, err := json.Marshal(upload.Files)
-	if err != nil {
-		return nil, fmt.Errorf("encode test definition files: %w", err)
-	}
-	if len(encoded) > maxDefinitionRequestBytes {
-		return nil, fmt.Errorf("the run's %d test, module and script files total %d bytes, over the 10 MiB a run can send; %s to run without sending them", len(files), len(encoded), optOutInstruction)
+	if err := checkRequestSize(upload.Files, optOutInstruction); err != nil {
+		return nil, err
 	}
 	if branch, err := buildselection.DetectGitBranch(ctx, buildselection.GitBranchOptions{WorkDir: project.ProjectRoot}); err == nil {
 		upload.GitBranchName = branch.Name
 	}
 	return upload, nil
+}
+
+// CollectSessionProfileUpload gathers sessionProfiles for a run whose tests
+// don't run from the checkout, checked against the size limit before any
+// request is sent. It reads no test definition file and no Git state, and
+// names no Git branch, so the run keeps the branch its build resolves.
+func CollectSessionProfileUpload(project *config.ProjectContext, sessionProfiles CheckoutSessionProfiles, optOutInstruction string) (*Upload, error) {
+	upload := &Upload{
+		Files: &api.TestDefinitionFiles{
+			ProjectID:                 checkoutProjectID(project),
+			Files:                     []api.TestDefinitionFile{},
+			SessionProfileFilesByName: sessionProfiles.FilesByName,
+		},
+		Warnings: sessionProfiles.Warnings,
+	}
+	if err := checkRequestSize(upload.Files, optOutInstruction); err != nil {
+		return nil, err
+	}
+	return upload, nil
+}
+
+func checkoutProjectID(project *config.ProjectContext) *string {
+	if id := strings.TrimSpace(project.Authored.Project.ID); id != "" {
+		return &id
+	}
+	return nil
+}
+
+func checkRequestSize(files *api.TestDefinitionFiles, optOutInstruction string) error {
+	encoded, err := json.Marshal(files)
+	if err != nil {
+		return fmt.Errorf("encode test definition files: %w", err)
+	}
+	if len(encoded) > maxDefinitionRequestBytes {
+		return fmt.Errorf("the run's %d test, module and script files and %d session profiles total %d bytes, over the 10 MiB a run can send; %s to run without sending them", len(files.Files), len(files.SessionProfileFilesByName), len(encoded), optOutInstruction)
+	}
+	return nil
 }
 
 // readTestFilesByRemoteID reads every test file in the checkout and indexes
@@ -517,11 +571,12 @@ func ProjectRelativePath(project *config.ProjectContext, path string) string {
 // feature-x · uncommitted changes · 7 tests, 9 modules and 4 scripts from
 // files · 2 modules saved · 1 test saved (no file in Git)", and like "2 tests
 // from Git branch feature-x @ 1a2b3c4 · 1 test saved (no file in Git)" for a
-// run that sent no files, which a nil upload is. A backend that doesn't say
-// where it read Git leaves out the branch.
+// run that sent no test definition files: a nil upload, or one that sends only
+// session profiles. A backend that doesn't say where it read Git leaves out
+// the branch.
 func (u *Upload) DefinitionLine(testCountBySource map[api.TestDefinitionSource]int, testCountByFallbackReason map[api.TestDefinitionFallbackReason]int, gitRead api.TestDefinitionGitRead) string {
 	var parts []string
-	if u != nil {
+	if u != nil && u.Files != nil && !u.SendsOnlySessionProfiles() {
 		checkout := "Checkout"
 		if u.Files.GitCommitSHA != nil {
 			checkout += " @ " + (*u.Files.GitCommitSHA)[:7]

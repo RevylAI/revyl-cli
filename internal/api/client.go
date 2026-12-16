@@ -953,10 +953,12 @@ type ExecuteTestRequest struct {
 	// reports and run logs record by key only.
 	SecretLaunchEnvKeys []string `json:"secret_launch_env_keys,omitempty"`
 	// LaunchArguments are non-secret inline iOS app arguments in exact token order.
-	LaunchArguments     []string               `json:"launch_arguments,omitempty"`
-	SessionProfile      *SessionProfileRequest `json:"session_profile,omitempty"`
-	VariableOverrides   map[string]string      `json:"variable_overrides,omitempty"`
-	TestDefinitionFiles *TestDefinitionFiles   `json:"test_definition_files,omitempty"`
+	LaunchArguments []string               `json:"launch_arguments,omitempty"`
+	SessionProfile  *SessionProfileRequest `json:"session_profile,omitempty"`
+	// SessionProfileSource is the project a named SessionProfile comes from.
+	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
+	VariableOverrides    map[string]string     `json:"variable_overrides,omitempty"`
+	TestDefinitionFiles  *TestDefinitionFiles  `json:"test_definition_files,omitempty"`
 }
 
 type TestDefinitionFiles struct {
@@ -964,6 +966,9 @@ type TestDefinitionFiles struct {
 	GitCommitSHA                    *string              `json:"git_commit_sha"`
 	HasUncommittedDefinitionChanges bool                 `json:"has_uncommitted_definition_changes"`
 	Files                           []TestDefinitionFile `json:"files"`
+	// SessionProfileFilesByName holds every session profile the checkout's
+	// .revyl/config.yaml defines, which a test run picking one runs as sent.
+	SessionProfileFilesByName map[string]SessionProfileCheckoutFiles `json:"session_profile_files_by_name,omitempty"`
 }
 
 type TestDefinitionFile struct {
@@ -1008,7 +1013,85 @@ type ExecuteTestResponse struct {
 	TestDefinitionSnapshotID     string                       `json:"test_definition_snapshot_id,omitempty"`
 	UsageNotice                  *UsageNotice                 `json:"billing_notice,omitempty"`
 	QueueNotice                  *DeviceQueueNotice           `json:"queue_notice,omitempty"`
+	SessionProfile               *TestRunStartSessionProfile  `json:"session_profile,omitempty"`
+	// Warnings are what the backend tells the person about this start, such as
+	// a session profile read at the repository's default branch.
+	Warnings []string `json:"warnings,omitempty"`
 	TestDefinitionGitRead
+}
+
+// SessionProfileLines says which session profile the run starts with, what
+// picked it and where Revyl read it; none when the run starts none or the
+// backend doesn't say.
+func (r ExecuteTestResponse) SessionProfileLines() []string {
+	return SessionProfileLines(false, r.SessionProfile)
+}
+
+// SessionProfileLines says, once for each session profile a run's tests start
+// with from the same pick and source, what picked it and where Revyl read it,
+// such as "signed-in · saved pick · Git branch qa @ 1a2b3c4". countTests adds
+// how many of a workflow run's tests start with it.
+func SessionProfileLines(countTests bool, sessionProfiles ...*TestRunStartSessionProfile) []string {
+	type projectLine struct {
+		projectID string
+		line      string
+	}
+	var order []projectLine
+	testCountByProjectLine := map[projectLine]int{}
+	for _, sessionProfile := range sessionProfiles {
+		if sessionProfile == nil {
+			continue
+		}
+		key := projectLine{projectID: sessionProfile.ProjectId.String(), line: sessionProfileLine(*sessionProfile)}
+		if testCountByProjectLine[key] == 0 {
+			order = append(order, key)
+		}
+		testCountByProjectLine[key]++
+	}
+	lines := make([]string, 0, len(order))
+	for _, key := range order {
+		line := key.line
+		if countTests {
+			tests := "1 test"
+			if count := testCountByProjectLine[key]; count != 1 {
+				tests = fmt.Sprintf("%d tests", count)
+			}
+			name, rest, _ := strings.Cut(line, " · ")
+			line = name + " · " + tests + " · " + rest
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+func sessionProfileLine(sessionProfile TestRunStartSessionProfile) string {
+	parts := []string{sessionProfile.Name}
+	switch sessionProfile.PickedBy {
+	case SessionProfilePickedByTestRunRequest, SessionProfilePickedByWorkflowRunRequest:
+		parts = append(parts, "run pick")
+	case SessionProfilePickedByTestFile:
+		parts = append(parts, "test file pick")
+	case SessionProfilePickedBySavedTest:
+		parts = append(parts, "saved pick")
+	default:
+		parts = append(parts, string(sessionProfile.PickedBy))
+	}
+	switch sessionProfile.ReadFrom {
+	case SessionProfileReadFromCheckout:
+		parts = append(parts, "Checkout")
+	case SessionProfileReadFromPublishedConfiguration:
+		parts = append(parts, "published configuration")
+	default:
+		gitRevision := "Git"
+		if sessionProfile.GitBranchName != nil {
+			gitRevision += " branch " + *sessionProfile.GitBranchName
+		}
+		if sha := sessionProfile.GitCommitSha; sha != nil && len(*sha) >= 7 {
+			gitRevision += " @ " + (*sha)[:7]
+		}
+		parts = append(parts, gitRevision)
+	}
+	return strings.Join(parts, " · ")
 }
 
 type BillingPlanResponse struct {
@@ -1080,6 +1163,9 @@ type ExecuteWorkflowRequest struct {
 	SecretLaunchEnvKeys      []string             `json:"secret_launch_env_keys,omitempty"`
 	LaunchArguments          []string             `json:"launch_arguments,omitempty"`
 	TestDefinitionFiles      *TestDefinitionFiles `json:"test_definition_files,omitempty"`
+	// SessionProfileByTestID is this run's one-off session profile pick for
+	// each test it names, by test ID; a test left out keeps its own pick.
+	SessionProfileByTestID map[string]SessionProfilePick `json:"session_profile_by_test_id,omitempty"`
 }
 
 type ExecuteWorkflowResponse struct {
@@ -1087,7 +1173,38 @@ type ExecuteWorkflowResponse struct {
 	TestCountByDefinitionSource         map[TestDefinitionSource]int         `json:"test_count_by_definition_source,omitempty"`
 	TestCountByDefinitionFallbackReason map[TestDefinitionFallbackReason]int `json:"test_count_by_definition_fallback_reason,omitempty"`
 	UsageNotice                         *UsageNotice                         `json:"billing_notice,omitempty"`
+	Tests                               []WorkflowRunStartTestOutput         `json:"tests,omitempty"`
+	// Warnings are what the backend tells the person about this start, each
+	// once, such as a test's session profile read at the default branch.
+	Warnings []string `json:"warnings,omitempty"`
 	TestDefinitionGitRead
+}
+
+// SessionProfileLines says which session profile the run's tests start with,
+// what picked each and where Revyl read it, with how many tests start with
+// each; none when no test starts one or the backend doesn't say.
+func (r ExecuteWorkflowResponse) SessionProfileLines() []string {
+	sessionProfiles := make([]*TestRunStartSessionProfile, 0, len(r.Tests))
+	for _, test := range r.Tests {
+		sessionProfiles = append(sessionProfiles, test.SessionProfile)
+	}
+	return SessionProfileLines(true, sessionProfiles...)
+}
+
+// TestsWithSessionProfiles is the run's tests that start a session profile, each
+// with the session profile and where Revyl read it; nil when the backend
+// doesn't say.
+func (r ExecuteWorkflowResponse) TestsWithSessionProfiles() []WorkflowRunStartTestOutput {
+	if r.Tests == nil {
+		return nil
+	}
+	tests := []WorkflowRunStartTestOutput{}
+	for _, test := range r.Tests {
+		if test.SessionProfile != nil {
+			tests = append(tests, test)
+		}
+	}
+	return tests
 }
 
 func (c *Client) ExecuteWorkflow(ctx context.Context, req *ExecuteWorkflowRequest) (*ExecuteWorkflowResponse, error) {
@@ -2466,6 +2583,9 @@ type UpdateTestRequest struct {
 type UpdateTestResponse struct {
 	ID      string `json:"id"`
 	Version int    `json:"version"`
+	// SessionProfile is the session profile pick the test has saved after the
+	// update, nil when none is.
+	SessionProfile *SessionProfilePick `json:"session_profile,omitempty"`
 }
 
 func (c *Client) UpdateTest(ctx context.Context, req *UpdateTestRequest) (*UpdateTestResponse, error) {
@@ -2502,6 +2622,9 @@ type CreateTestResponse struct {
 	ID      string `json:"id"`
 	Version int    `json:"version"`
 	Name    string `json:"name,omitempty"`
+	// SessionProfile is the session profile pick the new test saved, nil
+	// when none is.
+	SessionProfile *SessionProfilePick `json:"session_profile,omitempty"`
 }
 
 func (c *Client) CreateTest(ctx context.Context, req *CreateTestRequest) (*CreateTestResponse, error) {
@@ -3972,7 +4095,19 @@ type AppliedSessionProfileOutputs struct {
 }
 
 func (c *Client) GetBackendCapabilities(ctx context.Context) ([]string, error) {
-	resp, err := c.doRequest(ctx, "GET", "/api/v1/backend-capabilities", nil)
+	return c.getBackendCapabilities(ctx, "/api/v1/backend-capabilities")
+}
+
+// GetSessionProfileStartCapabilities lists the backend's optional behaviors
+// through its versioned session_profile_starts read, which adds which starts
+// take a session profile pick. A backend without that read ignores the query
+// and lists only the plain read's behaviors.
+func (c *Client) GetSessionProfileStartCapabilities(ctx context.Context) ([]string, error) {
+	return c.getBackendCapabilities(ctx, "/api/v1/backend-capabilities?contract=session_profile_starts")
+}
+
+func (c *Client) getBackendCapabilities(ctx context.Context, path string) ([]string, error) {
+	resp, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}

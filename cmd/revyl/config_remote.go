@@ -136,6 +136,8 @@ type projectConfigurationValidationOutput struct {
 	Authority                         *api.ConfigurationAuthority            `json:"authority"`
 	Connected                         connectedConfigurationValidationOutput `json:"connected"`
 	Publication                       projectConfigurationPublicationOutput  `json:"publication"`
+
+	SavedSessionProfilePicksBrokenByCandidate *api.SavedSessionProfilePicksBrokenByCandidate `json:"saved_session_profile_picks_broken_by_candidate,omitempty"`
 }
 
 const (
@@ -360,6 +362,9 @@ func runConfigValidate(cmd *cobra.Command, _ []string) error {
 				ui.PrintWarning("Not published: %s", publication.Explanation)
 				ui.PrintInfo("Next: %s", publication.NextAction)
 			}
+			if output.SavedSessionProfilePicksBrokenByCandidate != nil {
+				printSavedSessionProfilePicksBrokenByCandidate("Publishing this configuration", *output.SavedSessionProfilePicksBrokenByCandidate)
+			}
 		}
 		return connectedErr
 	}
@@ -459,6 +464,9 @@ func runConfigValidate(cmd *cobra.Command, _ []string) error {
 		connected.Authority = &result.Current.Resource.Authority
 	}
 	runTestDefinitionsFromGitMismatch = runTestDefinitionsFromGitMismatchLine(cmd.Context(), local, result.Current, false)
+	if savedSessionProfilePicksReported(result) {
+		output.SavedSessionProfilePicksBrokenByCandidate = &result.SavedSessionProfilePicksBrokenByCandidate
+	}
 	publication := projectConfigurationPublication(result.Current, local.Authored, localAggregate.ProjectConfigurationHash)
 	if publication.Status == projectPublicationDrifted {
 		if commit := unappliedDefaultBranchCommit(cmd.Context(), local, result.Current.Resource); commit != "" {
@@ -536,6 +544,55 @@ func projectConfigurationPublication(
 		NextAction:  nextAction,
 		Explanation: "this file differs from the configuration Revyl runs, so pull requests keep using the published version until you publish it",
 	}
+}
+
+// savedSessionProfilePicksReported says whether the server checked the saved
+// test session profile picks a candidate breaks: an older server omits the
+// field, which decodes to nil picks, while a newer one always sends a list.
+func savedSessionProfilePicksReported(result *api.ProjectConfigurationValidateResponse) bool {
+	return result.SavedSessionProfilePicksBrokenByCandidate.Picks != nil
+}
+
+func printSavedSessionProfilePicksBrokenByCandidate(subject string, broken api.SavedSessionProfilePicksBrokenByCandidate) {
+	if broken.Count == 0 {
+		return
+	}
+	picks := "picks"
+	if broken.Count == 1 {
+		picks = "pick"
+	}
+	lines := []string{fmt.Sprintf("%s breaks %d saved session profile %s, so Revyl refuses runs of these tests until they pick again:", subject, broken.Count, picks)}
+	for _, pick := range broken.Picks {
+		switch pick.Reason {
+		case api.SavedSessionProfilePickBrokenByCandidateReasonSessionProfileNotDefined:
+			lines = append(lines, fmt.Sprintf("  %s: session profile %q is no longer defined", pick.TestName, pick.SessionProfileName))
+		case api.SavedSessionProfilePickBrokenByCandidateReasonSessionProfileAppNotTargeted:
+			lines = append(lines, fmt.Sprintf("  %s: session profile %q's project no longer builds or receives uploads for the test's app", pick.TestName, pick.SessionProfileName))
+		default:
+			lines = append(lines, fmt.Sprintf("  %s: session profile %q no longer works with this configuration", pick.TestName, pick.SessionProfileName))
+		}
+	}
+	if more := broken.Count - len(broken.Picks); more > 0 {
+		lines = append(lines, fmt.Sprintf("  and %d more", more))
+	}
+	lines = append(lines, "To pick again, use the test's settings in the Revyl app or test.session_profile in its test file.")
+	ui.PrintWarning("%s", strings.Join(lines, "\n"))
+}
+
+// warnSavedSessionProfilePicksBrokenByPush warns before a push publishes a
+// configuration that breaks saved test session profile picks. The warning is
+// advisory: when the check itself fails, the push goes on and reports its own
+// errors.
+func warnSavedSessionProfilePicksBrokenByPush(cmd *cobra.Command, client projectConfigurationClient, resolved *resolvedProjectConfiguration) {
+	result, err := client.ValidateProjectConfiguration(
+		cmd.Context(),
+		resolved.local.Authored.Project.ID,
+		api.ProjectConfigurationValidateRequest{Locator: resolved.locator, Configuration: resolved.authored},
+	)
+	if err != nil || result == nil || !savedSessionProfilePicksReported(result) {
+		return
+	}
+	printSavedSessionProfilePicksBrokenByCandidate("This push", result.SavedSessionProfilePicksBrokenByCandidate)
 }
 
 func configValidateDomainStatus(publicationStatus string) string {
@@ -1001,6 +1058,7 @@ func publishResolvedProjectConfiguration(
 	if configPushForce {
 		retryCommand = cliRecoveryCommand("config", "push", "--force")
 	}
+	warnSavedSessionProfilePicksBrokenByPush(cmd, client, resolved)
 	replaced, result, err := projectpublication.PublishReturningReplacedConfiguration(
 		cmd.Context(),
 		client,

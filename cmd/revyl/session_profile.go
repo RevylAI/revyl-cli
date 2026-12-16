@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/revyl/cli/internal/analytics"
@@ -16,6 +18,81 @@ import (
 )
 
 const sessionProfileFlagUsage = "Session profile from .revyl/config.yaml for Revyl to run before the session is ready (waits until it finishes), or none to skip the project's default_profile"
+
+const runSessionProfileFlagUsage = "Session profile this run starts with, by name from this directory's project (-C points at another), or none to start without one; replaces the test's own pick for this run only and can't go with --cookies-file"
+
+const workflowRunSessionProfileFlagUsage = "One test's session profile for this run only, never saved, as <test-name>=<session-profile-name> from this directory's project (-C points at another), or <test-name>=none to run that test with none (repeatable, once per test); a test left out keeps its own pick"
+
+// resolveRunSessionProfilePick resolves a test run's --session-profile into
+// the pick it sends, a name from this directory's project, fails before the
+// run when the backend doesn't list capability, and records the pick's
+// session_profile_pick analytics value. Errors reach analytics as a fixed
+// diagnostic, since profile names are customer-authored.
+func resolveRunSessionProfilePick(cmd *cobra.Command, backend sessionprofile.StartCapabilityLister, pick, capability, feature string) (api.SessionProfilePick, error) {
+	checkoutConfigPath, checkoutConfigErr := currentCheckoutConfigPath()
+	resolved, err := sessionprofile.ResolveRunPick(pick, checkoutConfigPath, checkoutConfigErr)
+	if err != nil {
+		return api.SessionProfilePick{}, analytics.WithSafeDiagnostic(err, "session profile pick is not usable")
+	}
+	if err := sessionprofile.RequireStartCapability(cmd.Context(), backend, capability, feature); err != nil {
+		return api.SessionProfilePick{}, err
+	}
+	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Properties: map[string]any{"session_profile_pick": string(sessionprofile.PickSourceOf(resolved))}})
+	return resolved, nil
+}
+
+// resolveWorkflowRunSessionProfilePicks resolves workflow run's repeated
+// --session-profile <test-name>=(<session-profile-name> | none) into the
+// session_profile_by_test_id it sends, fails before the run when the backend
+// doesn't list workflow run picks, and records the picks' session_profile_pick
+// analytics value. Errors reach analytics as a fixed diagnostic, since test
+// and session profile names are customer-authored.
+func resolveWorkflowRunSessionProfilePicks(cmd *cobra.Command, client *api.Client, workflowID string, values []string) (map[string]api.SessionProfilePick, error) {
+	picks := make([]sessionprofile.WorkflowTestPick, 0, len(values))
+	for _, value := range values {
+		separator := strings.LastIndex(value, "=")
+		if separator <= 0 {
+			return nil, analytics.WithSafeDiagnostic(sessionprofile.InvalidPickRefusal("--session-profile takes <test-name>=<session-profile-name> or <test-name>=none, not %q", value), "session profile pick is not usable")
+		}
+		picks = append(picks, sessionprofile.WorkflowTestPick{TestName: value[:separator], SessionProfile: value[separator+1:]})
+	}
+	workflowInfo, err := client.GetWorkflowInfo(cmd.Context(), workflowID)
+	if err != nil {
+		return nil, analytics.WithSafeDiagnostic(fmt.Errorf("read workflow tests: %w", err), lookupFailureDiagnostic("workflow", err))
+	}
+	tests := make([]sessionprofile.WorkflowTest, 0, len(workflowInfo.TestInfo))
+	for _, test := range workflowInfo.TestInfo {
+		tests = append(tests, sessionprofile.WorkflowTest{ID: test.ID, Name: test.Name})
+	}
+	checkoutConfigPath, checkoutConfigErr := currentCheckoutConfigPath()
+	resolved, err := sessionprofile.ResolveWorkflowRunPicks(picks, tests, checkoutConfigPath, checkoutConfigErr)
+	if err != nil {
+		return nil, analytics.WithSafeDiagnostic(err, "session profile pick is not usable")
+	}
+	if err := sessionprofile.RequireStartCapability(cmd.Context(), client, sessionprofile.BackendCapabilityWorkflowRunSessionProfilePicks, "--session-profile on revyl workflow run"); err != nil {
+		return nil, err
+	}
+	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Properties: map[string]any{"session_profile_pick": string(sessionprofile.PickSourceOfWorkflowRun(resolved))}})
+	return resolved, nil
+}
+
+// currentCheckoutConfigPath is the .revyl/config.yaml of the checkout the
+// command runs in, "" outside one, or why revyl can't read it.
+func currentCheckoutConfigPath() (string, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	project, err := config.ResolveProjectContext(cwd, "")
+	var configErr *config.ConfigError
+	if errors.As(err, &configErr) && (configErr.Code == "config_not_found" || configErr.Code == "git_worktree_unavailable") {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return project.ConfigPath, nil
+}
 
 // devLoopWaitingForSessionProfile is what a detached dev loop writes to its
 // claim while Revyl runs its session profile, so the detach parent starts its
@@ -67,8 +144,8 @@ func initDevSessionProfile(ctx context.Context, projectRoot, configPath string, 
 // checkSessionProfilePick fails a pick the project doesn't define. The error
 // lists the project's profiles for the person, while analytics gets a fixed
 // diagnostic, since profile names are customer-authored.
-func checkSessionProfilePick(session config.AuthoredSession, explicitPick string) error {
-	_, err := sessionprofile.ResolvePick(session, explicitPick)
+func checkSessionProfilePick(session config.AuthoredSession, configPath, explicitPick string) error {
+	_, err := sessionprofile.ResolvePick(session, configPath, explicitPick)
 	return analytics.WithSafeDiagnostic(err, "session profile is not defined")
 }
 

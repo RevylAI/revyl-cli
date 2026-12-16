@@ -73,6 +73,8 @@ var (
 	runLaunchArgSets              []string
 	runLaunchArguments            []string
 	runCookiesFile                string
+	runSessionProfile             string
+	runWorkflowSessionProfiles    []string
 	runDisableInheritedLaunchVars bool
 	runVars                       []string
 	runFromCheckout               bool
@@ -343,7 +345,7 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 		ui.PrintError("%v", err)
 		return err
 	}
-	checkoutProject, err := resolveFromCheckoutProject(cmd)
+	checkoutProject, err := resolveCheckoutProject(cmd)
 	if err != nil {
 		ui.PrintError("%v", err)
 		return err
@@ -361,8 +363,12 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 	devMode, _ := cmd.Flags().GetBool("dev")
 
 	validationClient := api.NewClientWithDevMode(apiKey, devMode)
-	if checkoutProject != nil && !looksLikeUUID(testNameOrID) {
-		if err := ensureCheckoutTestFileLinked(cmd, validationClient, checkoutProject, testNameOrID); err != nil {
+	definitionProject, err := checkoutdefinitions.RunProject(checkoutProject, fromCheckoutChoice(cmd))
+	if err != nil {
+		return err
+	}
+	if definitionProject != nil && !looksLikeUUID(testNameOrID) {
+		if err := ensureCheckoutTestFileLinked(cmd, validationClient, definitionProject, testNameOrID); err != nil {
 			ui.PrintError("%v", err)
 			return err
 		}
@@ -434,7 +440,12 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 		ui.PrintInfo("Launch env vars: %d", len(launchEnvVars))
 	}
 	var sessionProfile *api.SessionProfileRequest
+	var sessionProfileSource *api.SessionProfileSource
+	sessionProfilePicked := cmd.Flags().Changed("session-profile")
 	if runCookiesFile != "" {
+		if sessionProfilePicked {
+			return fmt.Errorf("--cookies-file starts the browser with its own cookies instead of a session profile, so it can't go with --session-profile; pass one or the other")
+		}
 		cookiesState, err := sessionprofile.ReadCookiesFile(runCookiesFile)
 		if err != nil {
 			return err
@@ -443,6 +454,13 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		sessionProfile = sessionprofile.CookiesFileProfile(cookiesState)
+	}
+	if sessionProfilePicked {
+		pick, err := resolveRunSessionProfilePick(cmd, validationClient, runSessionProfile, sessionprofile.BackendCapabilityTestRunSessionProfilePicks, "--session-profile on revyl test run")
+		if err != nil {
+			return err
+		}
+		sessionProfile, sessionProfileSource = sessionprofile.StartInstruction(pick)
 	}
 
 	variableOverrides, err := parseRuntimeVars(runVars)
@@ -458,12 +476,10 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 	}
 	ui.Println()
 
-	var checkoutUpload *checkoutdefinitions.Upload
-	if checkoutProject != nil {
-		if checkoutUpload, err = collectCheckoutUpload(cmd, checkoutProject, []string{testID}); err != nil {
-			ui.PrintError("%v", err)
-			return err
-		}
+	checkoutUpload, err := collectRunCheckoutUpload(cmd, validationClient, checkoutProject, []string{testID})
+	if err != nil {
+		ui.PrintError("%v", err)
+		return err
 	}
 
 	effectiveBuildVersionID := strings.TrimSpace(runBuildID)
@@ -578,6 +594,7 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 		LaunchArgSets:              append([]string(nil), runLaunchArgSets...),
 		LaunchArguments:            append([]string(nil), runLaunchArguments...),
 		SessionProfile:             sessionProfile,
+		SessionProfileSource:       sessionProfileSource,
 		DisableInheritedLaunchVars: runDisableInheritedLaunchVars,
 		TestDefinitionFiles:        checkoutUpload.RequestFiles(),
 		OnTestDefinitionGitRead: func(read api.TestDefinitionGitRead) {
@@ -630,6 +647,8 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 	if strings.TrimSpace(result.TestName) == "" {
 		result.TestName = resolvedTestName
 	}
+	printSessionProfileLines(cmd, api.SessionProfileLines(false, result.SessionProfile))
+	printRunWarnings(cmd, result.Warnings)
 	if result.TestDefinitionSource != "" {
 		testCountByFallbackReason := map[api.TestDefinitionFallbackReason]int{}
 		if result.TestDefinitionFallbackReason != "" {
@@ -790,6 +809,9 @@ func outputTestResultJSON(cmd *cobra.Command, result *execution.RunTestResult, c
 	}
 	if result.GitBranchName != "" {
 		output["git_branch_name"] = result.GitBranchName
+	}
+	if result.SessionProfile != nil {
+		output["session_profile"] = result.SessionProfile
 	}
 	if result.TestDefinitionSource != "" {
 		output["test_definition_source"] = result.TestDefinitionSource
@@ -1077,8 +1099,14 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 		for _, test := range workflowInfo.TestInfo {
 			testIDs = append(testIDs, test.ID)
 		}
-		if checkoutUpload, err = collectCheckoutUpload(cmd, checkoutProject, testIDs); err != nil {
+		if checkoutUpload, err = collectCheckoutUpload(cmd, checkoutProject, testIDs, checkoutdefinitions.CheckoutSessionProfiles{}); err != nil {
 			ui.PrintError("%v", err)
+			return err
+		}
+	}
+	var sessionProfileByTestID map[string]api.SessionProfilePick
+	if len(runWorkflowSessionProfiles) > 0 {
+		if sessionProfileByTestID, err = resolveWorkflowRunSessionProfilePicks(cmd, client, workflowID, runWorkflowSessionProfiles); err != nil {
 			return err
 		}
 	}
@@ -1271,6 +1299,7 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 			SecretLaunchEnvKeys:        secretLaunchEnvKeys,
 			LaunchArguments:            runLaunchArguments,
 			TestDefinitionFiles:        checkoutUpload.RequestFiles(),
+			SessionProfileByTestID:     sessionProfileByTestID,
 		})
 		if err != nil {
 			ui.PrintError("Failed to queue workflow: %v", err)
@@ -1281,6 +1310,8 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 		}
 		printBillingNotice(queuedResult.UsageNotice)
 		printDefinitionLine(cmd, checkoutUpload, queuedResult.TestCountByDefinitionSource, queuedResult.TestCountByDefinitionFallbackReason, queuedResult.TestDefinitionGitRead)
+		printSessionProfileLines(cmd, workflowSessionProfileLines(queuedResult))
+		printRunWarnings(cmd, queuedResult.Warnings)
 
 		ui.Println()
 		if runOutputJSON || runGitHubActions {
@@ -1348,6 +1379,7 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 		SecretLaunchEnvKeys:        secretLaunchEnvKeys,
 		LaunchArguments:            runLaunchArguments,
 		TestDefinitionFiles:        checkoutUpload.RequestFiles(),
+		SessionProfileByTestID:     sessionProfileByTestID,
 		OnTaskStarted: func(id string) {
 			interruptState.SetTaskID(id)
 		},
@@ -1411,6 +1443,8 @@ func runWorkflowExec(cmd *cobra.Command, args []string) error {
 	}
 	printBillingNotice(result.UsageNotice)
 	printDefinitionLine(cmd, checkoutUpload, result.TestCountByDefinitionSource, result.TestCountByDefinitionFallbackReason, result.TestDefinitionGitRead)
+	printSessionProfileLines(cmd, workflowSessionProfileLines(result))
+	printRunWarnings(cmd, result.Warnings)
 
 	ui.Println()
 
@@ -1511,6 +1545,9 @@ func outputWorkflowResultJSON(result *execution.RunWorkflowResult) {
 		output["test_count_by_definition_source"] = result.TestCountByDefinitionSource
 		output["test_count_by_definition_fallback_reason"] = testCountByFallbackReason
 		addTestDefinitionGitRead(output, result.TestDefinitionGitRead)
+	}
+	if result.TestsWithSessionProfiles != nil {
+		output["tests_with_session_profiles"] = result.TestsWithSessionProfiles
 	}
 
 	tests := make([]map[string]interface{}, 0, len(result.Tests))

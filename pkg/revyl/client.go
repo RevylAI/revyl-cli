@@ -24,11 +24,14 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/execution"
+	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/sse"
 	"github.com/revyl/cli/internal/status"
 )
@@ -182,7 +185,19 @@ type RunTestOptions struct {
 	Timeout int
 	// OnProgress is called with progress updates.
 	OnProgress func(progress int, step string)
+	// SessionProfile is the session profile this run starts with, in place of
+	// the test's own pick for this run only: NoSessionProfilePick, or
+	// SessionProfilePick{ProjectID, Name}, a session profile of that project.
+	// Nil keeps the test's own pick.
+	SessionProfile *SessionProfilePick
 }
+
+// SessionProfilePick is a session profile a run starts with:
+// NoSessionProfilePick, or the session profile Name of project ProjectID.
+type SessionProfilePick = api.SessionProfilePick
+
+// NoSessionProfilePick starts a run without a session profile.
+var NoSessionProfilePick = api.NoSessionProfilePick
 
 // RunTestWithOptions runs a test with custom options.
 //
@@ -209,12 +224,24 @@ func (c *Client) RunTestWithOptions(ctx context.Context, nameOrID string, opts *
 		testID = id
 	}
 
-	// Start execution
-	resp, err := c.apiClient.ExecuteTest(ctx, &api.ExecuteTestRequest{
+	req := &api.ExecuteTestRequest{
 		TestID:         testID,
 		Retries:        opts.Retries,
 		BuildVersionID: opts.BuildVersionID,
-	})
+	}
+	if opts.SessionProfile != nil {
+		pick := *opts.SessionProfile
+		if pick != NoSessionProfilePick && (pick.ProjectID == uuid.Nil || !config.ValidSessionProfileName(pick.Name)) {
+			return nil, fmt.Errorf("RunTestOptions.SessionProfile needs NoSessionProfilePick, or a ProjectID and a Name of 1-64 lowercase letters, digits or hyphens")
+		}
+		if err := sessionprofile.RequireStartCapability(ctx, c.apiClient, sessionprofile.BackendCapabilityTestRunSessionProfilePicks, "RunTestOptions.SessionProfile"); err != nil {
+			return nil, err
+		}
+		req.SessionProfile, req.SessionProfileSource = sessionprofile.StartInstruction(pick)
+	}
+
+	// Start execution
+	resp, err := c.apiClient.ExecuteTest(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to start test: %w", err)
 	}

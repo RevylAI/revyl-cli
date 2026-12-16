@@ -17,6 +17,7 @@ import (
 	"github.com/revyl/cli/internal/diagnosticsmode"
 	"github.com/revyl/cli/internal/launcharguments"
 	"github.com/revyl/cli/internal/launchvars"
+	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/sse"
 	"github.com/revyl/cli/internal/status"
 )
@@ -84,9 +85,12 @@ type RunTestParams struct {
 	SecretLaunchEnvKeys []string
 	// LaunchArguments are non-secret inline iOS app arguments in exact order.
 	LaunchArguments []string
-	// SessionProfile is the applied session profile a Web test's browser
-	// starts with, such as a --cookies-file's storage state.
+	// SessionProfile is the run's session profile: applied (such as a Web
+	// test's --cookies-file storage state), named with SessionProfileSource,
+	// or none. Nil leaves it to the test's own pick.
 	SessionProfile *api.SessionProfileRequest
+	// SessionProfileSource is the project a named SessionProfile comes from.
+	SessionProfileSource *api.SessionProfileSource
 	// VariableOverrides are test variable values applied to this run. They are
 	// referenced as {{name}} and override test/global variables for that run only.
 	VariableOverrides map[string]string
@@ -136,9 +140,13 @@ type RunTestResult struct {
 	QueueNotice  *billingstatus.QueueNotice `json:"queue_notice,omitempty"`
 	BuildID      string                     `json:"build_id,omitempty"`
 	BuildVersion string                     `json:"build_version,omitempty"`
+	// SessionProfile is the session profile the run starts with and where
+	// Revyl read it, nil when it starts none or the backend doesn't say.
+	SessionProfile *api.TestRunStartSessionProfile `json:"session_profile,omitempty"`
 
 	TestDefinitionSource         api.TestDefinitionSource         `json:"test_definition_source,omitempty"`
 	TestDefinitionFallbackReason api.TestDefinitionFallbackReason `json:"test_definition_fallback_reason,omitempty"`
+	Warnings                     []string                         `json:"warnings,omitempty"`
 	api.TestDefinitionGitRead
 }
 
@@ -183,23 +191,24 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 		return nil, err
 	}
 	req := &api.ExecuteTestRequest{
-		TestID:              testID,
-		Retries:             retries,
-		BuildVersionID:      params.BuildVersionID,
-		BranchID:            params.BranchID,
-		BranchName:          params.BranchName,
-		GitBranchName:       params.GitBranchName,
-		BuildSelection:      api.BuildSelectionMode(params.BuildSelection),
-		LaunchURL:           params.LaunchURL,
-		LaunchEnvVarIds:     launchConfigurationIDs,
-		DeviceModel:         params.DeviceModel,
-		OsVersion:           params.OsVersion,
-		LaunchEnvVars:       params.LaunchEnvVars,
-		SecretLaunchEnvKeys: params.SecretLaunchEnvKeys,
-		LaunchArguments:     params.LaunchArguments,
-		SessionProfile:      params.SessionProfile,
-		VariableOverrides:   params.VariableOverrides,
-		TestDefinitionFiles: params.TestDefinitionFiles,
+		TestID:               testID,
+		Retries:              retries,
+		BuildVersionID:       params.BuildVersionID,
+		BranchID:             params.BranchID,
+		BranchName:           params.BranchName,
+		GitBranchName:        params.GitBranchName,
+		BuildSelection:       api.BuildSelectionMode(params.BuildSelection),
+		LaunchURL:            params.LaunchURL,
+		LaunchEnvVarIds:      launchConfigurationIDs,
+		DeviceModel:          params.DeviceModel,
+		OsVersion:            params.OsVersion,
+		LaunchEnvVars:        params.LaunchEnvVars,
+		SecretLaunchEnvKeys:  params.SecretLaunchEnvKeys,
+		LaunchArguments:      params.LaunchArguments,
+		SessionProfile:       params.SessionProfile,
+		SessionProfileSource: params.SessionProfileSource,
+		VariableOverrides:    params.VariableOverrides,
+		TestDefinitionFiles:  params.TestDefinitionFiles,
 	}
 	if params.HasLocation || params.Orientation != "" || params.FailFast != nil || params.DiagnosticsMode != "" {
 		runCfg := &api.CLIRunConfig{}
@@ -240,11 +249,11 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 			BillingURL: refusal.BillingURL, BillingAction: refusal.BillingAction, UpgradeBenefits: refusal.UpgradeBenefits,
 			Success:      false,
 			TestID:       testID,
-			ErrorMessage: err.Error(),
+			ErrorMessage: sessionprofile.RefusalMessage(err),
 		}, nil
 	}
 
-	if params.TestDefinitionFiles != nil && resp.TestDefinitionSource == "" {
+	if params.TestDefinitionFiles != nil && len(params.TestDefinitionFiles.Files) > 0 && resp.TestDefinitionSource == "" {
 		return nil, cancelRunThatIgnoredLocalDefinitions(ctx, resp.TaskID, func(cancelCtx context.Context) error {
 			_, err := client.CancelTest(cancelCtx, resp.TaskID)
 			return err
@@ -286,6 +295,8 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 			TestDefinitionSource:         resp.TestDefinitionSource,
 			TestDefinitionFallbackReason: resp.TestDefinitionFallbackReason,
 			TestDefinitionGitRead:        resp.TestDefinitionGitRead,
+			Warnings:                     resp.Warnings,
+			SessionProfile:               resp.SessionProfile,
 		}, nil
 	}
 
@@ -313,6 +324,8 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 				TestDefinitionSource:         resp.TestDefinitionSource,
 				TestDefinitionFallbackReason: resp.TestDefinitionFallbackReason,
 				TestDefinitionGitRead:        resp.TestDefinitionGitRead,
+				Warnings:                     resp.Warnings,
+				SessionProfile:               resp.SessionProfile,
 			}
 			attachTestRunBuild(ctx, client, result)
 			return result, nil
@@ -332,6 +345,8 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 			TestDefinitionSource:         resp.TestDefinitionSource,
 			TestDefinitionFallbackReason: resp.TestDefinitionFallbackReason,
 			TestDefinitionGitRead:        resp.TestDefinitionGitRead,
+			Warnings:                     resp.Warnings,
+			SessionProfile:               resp.SessionProfile,
 		}, nil
 	}
 
@@ -356,6 +371,8 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 		TestDefinitionSource:         resp.TestDefinitionSource,
 		TestDefinitionFallbackReason: resp.TestDefinitionFallbackReason,
 		TestDefinitionGitRead:        resp.TestDefinitionGitRead,
+		Warnings:                     resp.Warnings,
+		SessionProfile:               resp.SessionProfile,
 	}
 	attachTestRunBuild(ctx, client, result)
 	return result, nil
@@ -418,9 +435,12 @@ type RunWorkflowParams struct {
 	// TestDefinitionFiles are the checkout's files the workflow's tests execute
 	// instead of saved copies; nil runs what the server resolves on its own.
 	TestDefinitionFiles *api.TestDefinitionFiles
-	MonitoringMode      sse.MonitoringMode
-	OnProgress          func(status *sse.WorkflowStatus)
-	OnTaskStarted       func(taskID string)
+	// SessionProfileByTestID is the run's one-off session profile pick for
+	// each test it names, by test ID; nil keeps every test's own pick.
+	SessionProfileByTestID map[string]api.SessionProfilePick
+	MonitoringMode         sse.MonitoringMode
+	OnProgress             func(status *sse.WorkflowStatus)
+	OnTaskStarted          func(taskID string)
 	// OnTestDefinitionGitRead is called before monitoring with where the server
 	// read the run's test definition files in Git, when every test read from
 	// Git read the same branch.
@@ -471,6 +491,10 @@ type RunWorkflowResult struct {
 
 	TestCountByDefinitionSource         map[api.TestDefinitionSource]int         `json:"test_count_by_definition_source,omitempty"`
 	TestCountByDefinitionFallbackReason map[api.TestDefinitionFallbackReason]int `json:"test_count_by_definition_fallback_reason,omitempty"`
+	Warnings                            []string                                 `json:"warnings,omitempty"`
+	// TestsWithSessionProfiles is the run's tests that start a session profile,
+	// each with the session profile and where Revyl read it.
+	TestsWithSessionProfiles []api.WorkflowRunStartTestOutput `json:"tests_with_session_profiles,omitempty"`
 	api.TestDefinitionGitRead
 }
 
@@ -574,6 +598,7 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 		GitBranchName:            params.GitBranchName,
 		BuildSelection:           api.BuildSelectionMode(params.BuildSelection),
 		TestDefinitionFiles:      params.TestDefinitionFiles,
+		SessionProfileByTestID:   params.SessionProfileByTestID,
 	}
 	if iosApp != nil || androidApp != nil {
 		req.BuildConfig = &api.WorkflowAppConfig{IosBuild: iosApp, AndroidBuild: androidApp}
@@ -596,7 +621,7 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 			BillingURL: refusal.BillingURL, BillingAction: refusal.BillingAction, UpgradeBenefits: refusal.UpgradeBenefits,
 			Success:      false,
 			WorkflowID:   workflowID,
-			ErrorMessage: err.Error(),
+			ErrorMessage: sessionprofile.RefusalMessage(err),
 		}, nil
 	}
 	if params.TestDefinitionFiles != nil && resp.TestCountByDefinitionSource == nil {
@@ -624,6 +649,8 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 			TestCountByDefinitionSource:         resp.TestCountByDefinitionSource,
 			TestCountByDefinitionFallbackReason: resp.TestCountByDefinitionFallbackReason,
 			TestDefinitionGitRead:               resp.TestDefinitionGitRead,
+			Warnings:                            resp.Warnings,
+			TestsWithSessionProfiles:            resp.TestsWithSessionProfiles(),
 		}, nil
 	}
 
@@ -651,6 +678,8 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 				TestCountByDefinitionSource:         resp.TestCountByDefinitionSource,
 				TestCountByDefinitionFallbackReason: resp.TestCountByDefinitionFallbackReason,
 				TestDefinitionGitRead:               resp.TestDefinitionGitRead,
+				Warnings:                            resp.Warnings,
+				TestsWithSessionProfiles:            resp.TestsWithSessionProfiles(),
 			}
 			result.Tests = workflowStatusTests(finalStatus)
 			enrichWithTestResults(context.Background(), client, result)
@@ -677,6 +706,8 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 				TestCountByDefinitionSource:         resp.TestCountByDefinitionSource,
 				TestCountByDefinitionFallbackReason: resp.TestCountByDefinitionFallbackReason,
 				TestDefinitionGitRead:               resp.TestDefinitionGitRead,
+				Warnings:                            resp.Warnings,
+				TestsWithSessionProfiles:            resp.TestsWithSessionProfiles(),
 			}
 			result.Tests = workflowStatusTests(finalStatus)
 			enrichWithTestResults(context.Background(), client, result)
@@ -692,6 +723,8 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 			TestCountByDefinitionSource:         resp.TestCountByDefinitionSource,
 			TestCountByDefinitionFallbackReason: resp.TestCountByDefinitionFallbackReason,
 			TestDefinitionGitRead:               resp.TestDefinitionGitRead,
+			Warnings:                            resp.Warnings,
+			TestsWithSessionProfiles:            resp.TestsWithSessionProfiles(),
 		}, nil
 	}
 
@@ -716,6 +749,8 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 		TestCountByDefinitionSource:         resp.TestCountByDefinitionSource,
 		TestCountByDefinitionFallbackReason: resp.TestCountByDefinitionFallbackReason,
 		TestDefinitionGitRead:               resp.TestDefinitionGitRead,
+		Warnings:                            resp.Warnings,
+		TestsWithSessionProfiles:            resp.TestsWithSessionProfiles(),
 	}
 	result.Tests = workflowStatusTests(finalStatus)
 	enrichWithTestResults(ctx, client, result)

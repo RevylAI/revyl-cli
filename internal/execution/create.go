@@ -31,12 +31,18 @@ type CreateTestParams struct {
 	Config           *config.ProjectConfig
 	AllowEmpty       bool
 	DevMode          bool
+	// SessionProfile is the session profile pick the new test saves; nil
+	// saves none.
+	SessionProfile *api.SessionProfilePick
 }
 
 type CreateTestResult struct {
 	TestID   string `json:"test_id"`
 	TestName string `json:"test_name"`
 	TestURL  string `json:"test_url"`
+	// SessionProfile is the session profile pick the new test saved, absent
+	// when none is.
+	SessionProfile *api.SessionProfilePick `json:"session_profile,omitempty"`
 }
 
 type createTestYAMLDefinition struct {
@@ -92,9 +98,10 @@ func CreateTestWithClient(ctx context.Context, client *api.Client, params Create
 	)
 
 	return &CreateTestResult{
-		TestID:   resp.ID,
-		TestName: req.Name,
-		TestURL:  testURL,
+		TestID:         resp.ID,
+		TestName:       req.Name,
+		TestURL:        testURL,
+		SessionProfile: resp.SessionProfile,
 	}, nil
 }
 
@@ -163,6 +170,7 @@ func buildCreateTestRequest(ctx context.Context, client *api.Client, params Crea
 		Tasks:               tasks,
 		AppID:               appInfo.ID,
 		OrgID:               orgID,
+		SessionProfile:      params.SessionProfile,
 	}, nil
 }
 

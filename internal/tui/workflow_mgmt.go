@@ -161,7 +161,7 @@ func executeWorkflowCmd(client *api.Client, workflowID string, selections ...api
 				for _, test := range workflowInfo.TestInfo {
 					testIDs = append(testIDs, test.ID)
 				}
-				if checkoutUpload, err = checkoutdefinitions.CollectUpload(ctx, runProject, testIDs, "run it with revyl workflow run --from-checkout=false"); err != nil {
+				if checkoutUpload, err = checkoutdefinitions.CollectUpload(ctx, runProject, testIDs, checkoutdefinitions.CheckoutSessionProfiles{}, "run it with revyl workflow run --from-checkout=false"); err != nil {
 					return WorkflowExecStartedMsg{Err: err}
 				}
 			}
@@ -183,7 +183,7 @@ func executeWorkflowCmd(client *api.Client, workflowID string, selections ...api
 		}
 		return WorkflowExecStartedMsg{
 			TaskID: resp.TaskID,
-			Notice: noticeWithTestDefinition(configNotice, checkoutUpload, resp.TestCountByDefinitionSource, resp.TestCountByDefinitionFallbackReason, resp.TestDefinitionGitRead),
+			Notice: noticeWithSessionProfiles(noticeWithTestDefinition(configNotice, checkoutUpload, resp.TestCountByDefinitionSource, resp.TestCountByDefinitionFallbackReason, resp.TestDefinitionGitRead), resp.SessionProfileLines(), resp.Warnings),
 		}
 	}
 }

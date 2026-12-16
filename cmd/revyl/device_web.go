@@ -155,7 +155,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 	opts.Web.SignIn = devicesession.WebSignInFromSession(&sessionConfig)
 	sessionProfilePick, _ := cmd.Flags().GetString("session-profile")
 	sessionProfilePick = strings.TrimSpace(sessionProfilePick)
-	if err := checkSessionProfilePick(sessionConfig, sessionProfilePick); err != nil {
+	if err := checkSessionProfilePick(sessionConfig, project.ConfigPath, sessionProfilePick); err != nil {
 		return err
 	}
 	timeout, _ := cmd.Flags().GetInt("timeout")

@@ -91,7 +91,7 @@ func ResolveStart(ctx context.Context, options StartOptions) (Start, error) {
 	var start Start
 	switch {
 	case options.FromCheckout:
-		resolved, err := ResolvePick(options.Session, pick)
+		resolved, err := ResolvePick(options.Session, options.ConfigPath, pick)
 		if err != nil {
 			return Start{}, err
 		}
@@ -111,7 +111,7 @@ func ResolveStart(ctx context.Context, options StartOptions) (Start, error) {
 		start.Pick = PickDefault
 		start.Instruction = &api.SessionProfileRequest{Instruction: api.SessionProfileInstructionKindDefault}
 	}
-	projectID, err := checkoutProjectID(options.ConfigPath)
+	projectID, err := CheckoutProjectID(options.ConfigPath)
 	if err != nil {
 		if options.Asked {
 			return Start{}, ErrNoProjectID
@@ -160,7 +160,8 @@ func (s Start) RequireHostedRun(ctx context.Context, backend CapabilityLister) e
 	return nil
 }
 
-func checkoutProjectID(configPath string) (uuid.UUID, error) {
+// CheckoutProjectID is project.id in the .revyl/config.yaml at configPath.
+func CheckoutProjectID(configPath string) (uuid.UUID, error) {
 	data, err := config.ReadConfigFile(configPath)
 	if err != nil {
 		return uuid.UUID{}, err
@@ -170,6 +171,76 @@ func checkoutProjectID(configPath string) (uuid.UUID, error) {
 		return uuid.UUID{}, err
 	}
 	return uuid.Parse(authored.Project.ID)
+}
+
+// ReadCheckoutSessionProfiles reads every session profile project's
+// .revyl/config.yaml defines, as a start from the checkout sends one, for a
+// test run from the checkout: the run's pick runs as the checkout defines it,
+// uncommitted changes included. A profile whose script can't be read is left
+// out with a warning, so a run that picks it reads it from Git.
+func ReadCheckoutSessionProfiles(project *config.ProjectContext) checkoutdefinitions.CheckoutSessionProfiles {
+	if project.Authored == nil || project.Authored.Session == nil {
+		return checkoutdefinitions.CheckoutSessionProfiles{}
+	}
+	session := *project.Authored.Session
+	profiles := checkoutdefinitions.CheckoutSessionProfiles{FilesByName: map[string]api.SessionProfileCheckoutFiles{}}
+	for _, name := range session.SessionProfileNames() {
+		files, err := checkoutFiles(session, project.ProjectRoot, project.ConfigPath, name)
+		if err != nil {
+			profiles.Warnings = append(profiles.Warnings, fmt.Sprintf("%v; a test run that picks it reads it from Git", err))
+			continue
+		}
+		profiles.FilesByName[name] = files
+	}
+	return profiles
+}
+
+func CollectRunUpload(ctx context.Context, backend StartCapabilityLister, project *config.ProjectContext, fromCheckout *bool, testIDs []string, optOutInstruction string) (*checkoutdefinitions.Upload, error) {
+	runProject, err := checkoutdefinitions.RunProject(project, fromCheckout)
+	if err != nil {
+		return nil, err
+	}
+	if runProject != nil {
+		sessionProfiles, err := readCheckoutSessionProfilesTheBackendRuns(ctx, backend, runProject)
+		if err != nil {
+			return nil, err
+		}
+		return checkoutdefinitions.CollectUpload(ctx, runProject, testIDs, sessionProfiles, optOutInstruction)
+	}
+	if fromCheckout != nil && !*fromCheckout {
+		return nil, nil
+	}
+	sessionProfiles, err := readCheckoutSessionProfilesTheBackendRuns(ctx, backend, project)
+	if err != nil {
+		return nil, err
+	}
+	if len(sessionProfiles.FilesByName) == 0 {
+		if len(sessionProfiles.Warnings) == 0 {
+			return nil, nil
+		}
+		return &checkoutdefinitions.Upload{Warnings: sessionProfiles.Warnings}, nil
+	}
+	return checkoutdefinitions.CollectSessionProfileUpload(project, sessionProfiles, optOutInstruction)
+}
+
+// readCheckoutSessionProfilesTheBackendRuns reads the checkout's session
+// profiles for a test or workflow run to send: none from a checkout without a
+// project ID or profiles, or for a backend that doesn't run them.
+func readCheckoutSessionProfilesTheBackendRuns(ctx context.Context, backend StartCapabilityLister, project *config.ProjectContext) (checkoutdefinitions.CheckoutSessionProfiles, error) {
+	if project == nil || project.Authored == nil || project.Authored.Session == nil || len(project.Authored.Session.Profiles) == 0 {
+		return checkoutdefinitions.CheckoutSessionProfiles{}, nil
+	}
+	if _, err := uuid.Parse(project.Authored.Project.ID); err != nil {
+		return checkoutdefinitions.CheckoutSessionProfiles{}, nil
+	}
+	supported, err := StartCapabilitySupported(ctx, backend, BackendCapabilityTestRunCheckoutSessionProfiles)
+	if err != nil {
+		return checkoutdefinitions.CheckoutSessionProfiles{}, fmt.Errorf("check whether the Revyl backend runs this checkout's session profiles: %w", err)
+	}
+	if !supported {
+		return checkoutdefinitions.CheckoutSessionProfiles{}, nil
+	}
+	return ReadCheckoutSessionProfiles(project), nil
 }
 
 // A bare script name without a matching checkout file is resolved by Revyl

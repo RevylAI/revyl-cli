@@ -20,6 +20,7 @@ import (
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
+	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/toolcatalog"
 	"github.com/spf13/cobra"
 )
@@ -324,6 +325,10 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 			return toolFailure(tool, input, "invalid_arguments", apiError.Message)
 		}
 		if !tool.ReadOnly {
+			if refusal, refused := sessionprofile.RefusalFromOutput(stderr.String()); refused {
+				// Atlas Chat takes only the codes in agents/atlas-chat-runtime/src/chat/cliFailure.ts, so the refusal's own code rides in its message.
+				return toolFailure(tool, input, "invalid_arguments", refusal.Error())
+			}
 			if code, message := classifyInvestigationFailure(stderr.String()); code == "invalid_arguments" {
 				return toolFailure(tool, input, code, message)
 			}

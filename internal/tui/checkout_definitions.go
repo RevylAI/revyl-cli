@@ -7,17 +7,11 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/checkoutdefinitions"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/sessionprofile"
 )
 
-// collectCheckoutUpload returns what a run from the current checkout sends for
-// testIDs, or nil when project doesn't run tests from Git, as revyl test run
-// decides without --from-checkout.
-func collectCheckoutUpload(ctx context.Context, project *config.ProjectContext, testIDs []string) (*checkoutdefinitions.Upload, error) {
-	runProject, _ := checkoutdefinitions.RunProject(project, nil)
-	if runProject == nil {
-		return nil, nil
-	}
-	return checkoutdefinitions.CollectUpload(ctx, runProject, testIDs, "run it with revyl test run --from-checkout=false")
+func collectCheckoutUpload(ctx context.Context, client *api.Client, project *config.ProjectContext, testIDs []string) (*checkoutdefinitions.Upload, error) {
+	return sessionprofile.CollectRunUpload(ctx, client, project, nil, testIDs, "run it with revyl test run --from-checkout=false")
 }
 
 func noticeWithTestDefinition(notice string, upload *checkoutdefinitions.Upload, testCountBySource map[api.TestDefinitionSource]int, testCountByFallbackReason map[api.TestDefinitionFallbackReason]int, gitRead api.TestDefinitionGitRead) string {
@@ -32,4 +26,22 @@ func noticeWithTestDefinition(notice string, upload *checkoutdefinitions.Upload,
 		lines = append(lines, "Definition: "+upload.DefinitionLine(testCountBySource, testCountByFallbackReason, gitRead))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// noticeWithSessionProfiles adds to notice, beside its Definition: line, which
+// session profile the run's tests start with and where Revyl read it, then
+// the run's session profile warnings.
+func noticeWithSessionProfiles(notice string, sessionProfileLines, warnings []string) string {
+	lines := make([]string, 0, len(sessionProfileLines)+len(warnings))
+	for _, line := range sessionProfileLines {
+		lines = append(lines, "Session profile: "+line)
+	}
+	return noticeWithWarnings(notice, append(lines, warnings...))
+}
+
+func noticeWithWarnings(notice string, warnings []string) string {
+	if notice == "" {
+		return strings.Join(warnings, "\n")
+	}
+	return strings.Join(append([]string{notice}, warnings...), "\n")
 }

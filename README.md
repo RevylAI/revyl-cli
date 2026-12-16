@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.3.33-9D61FF" alt="Version" /></a>
+  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.3.34-9D61FF" alt="Version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/RevylAI/homebrew-tap"><img src="https://img.shields.io/badge/brew-RevylAI/tap/revyl-orange" alt="Homebrew" /></a>
   <a href="https://pypi.org/project/revyl/"><img src="https://img.shields.io/pypi/v/revyl" alt="PyPI" /></a>
@@ -260,6 +260,35 @@ revyl test create --from-session <session-id> login-flow --app <app-id>
 
 `test create --from-file` validates and copies the YAML into the selected
 project; it never creates or migrates project configuration.
+
+To start one run of a test with a session profile, or with none:
+
+```bash
+revyl test run login-flow --session-profile signed-in
+revyl test run login-flow --session-profile none
+```
+
+The profile comes from the project of the directory you run it in, the nearest
+`.revyl/config.yaml` with `project.id`; point `-C` at another project's
+directory to use its profiles:
+
+```bash
+revyl -C ../web-app test run login-flow --session-profile signed-in
+```
+
+For a workflow run, pick a profile, or none, for each test you name, from the
+same directory's project:
+
+```bash
+revyl workflow run smoke-tests --session-profile login-flow=signed-in --session-profile checkout=none
+```
+
+Without `--session-profile`, each test takes its own pick: its test file's
+`test.session_profile` when the run reads the test from its file, else its
+saved pick, which `test push` or the test's settings in the Revyl app set.
+With no pick, the run starts with no profile, not `session.default_profile`.
+[Session profiles in test runs](https://docs.revyl.com/devices/session-profiles-in-test-runs)
+describes which pick a run takes and what Revyl refuses.
 
 See the [Revyl Docs](https://docs.revyl.com/) for the full authoring workflow, YAML examples, module imports, and troubleshooting.
 

@@ -107,7 +107,7 @@ func startMonitoredExecutionCmd(testID, testName, apiKey string, devMode bool, s
 		if err != nil {
 			return ExecutionDoneMsg{Err: err}
 		}
-		checkoutUpload, err := collectCheckoutUpload(ctx, project, []string{testID})
+		checkoutUpload, err := collectCheckoutUpload(ctx, client, project, []string{testID})
 		if err != nil {
 			return ExecutionDoneMsg{Err: err}
 		}
@@ -139,6 +139,7 @@ func startMonitoredExecutionCmd(testID, testName, apiKey string, devMode bool, s
 			testCountByFallbackReason[resp.TestDefinitionFallbackReason] = 1
 		}
 		notice = noticeWithTestDefinition(ui.NoticeWithTestDefinitionGitBranch(notice, resp.TestDefinitionGitBranchName), checkoutUpload, testCountBySource, testCountByFallbackReason, resp.TestDefinitionGitRead)
+		notice = noticeWithSessionProfiles(notice, resp.SessionProfileLines(), resp.Warnings)
 		return ExecutionStartedMsg{
 			BranchFallbackNotice: notice,
 			TaskID:               resp.TaskID,

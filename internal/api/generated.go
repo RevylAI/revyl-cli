@@ -2480,13 +2480,16 @@ func (e AutomationUpdateRequestRunAsPrincipalKind) Valid() bool {
 
 // Defines values for BackendCapabilitiesCapabilities.
 const (
-	BackendCapabilitiesCapabilitiesDeviceLocalInference      BackendCapabilitiesCapabilities = "device_local_inference"
-	BackendCapabilitiesCapabilitiesDiagnosticsMode           BackendCapabilitiesCapabilities = "diagnostics_mode"
-	BackendCapabilitiesCapabilitiesHostedSessionProfiles     BackendCapabilitiesCapabilities = "hosted_session_profiles"
-	BackendCapabilitiesCapabilitiesSessionProfiles           BackendCapabilitiesCapabilities = "session_profiles"
-	BackendCapabilitiesCapabilitiesStoredSessionProfilePicks BackendCapabilitiesCapabilities = "stored_session_profile_picks"
-	BackendCapabilitiesCapabilitiesWebAccessibilitySettings  BackendCapabilitiesCapabilities = "web_accessibility_settings"
-	BackendCapabilitiesCapabilitiesWebTestSessionProfiles    BackendCapabilitiesCapabilities = "web_test_session_profiles"
+	BackendCapabilitiesCapabilitiesDeviceLocalInference           BackendCapabilitiesCapabilities = "device_local_inference"
+	BackendCapabilitiesCapabilitiesDiagnosticsMode                BackendCapabilitiesCapabilities = "diagnostics_mode"
+	BackendCapabilitiesCapabilitiesHostedSessionProfiles          BackendCapabilitiesCapabilities = "hosted_session_profiles"
+	BackendCapabilitiesCapabilitiesSessionProfiles                BackendCapabilitiesCapabilities = "session_profiles"
+	BackendCapabilitiesCapabilitiesStoredSessionProfilePicks      BackendCapabilitiesCapabilities = "stored_session_profile_picks"
+	BackendCapabilitiesCapabilitiesTestRunCheckoutSessionProfiles BackendCapabilitiesCapabilities = "test_run_checkout_session_profiles"
+	BackendCapabilitiesCapabilitiesTestRunSessionProfilePicks     BackendCapabilitiesCapabilities = "test_run_session_profile_picks"
+	BackendCapabilitiesCapabilitiesWebAccessibilitySettings       BackendCapabilitiesCapabilities = "web_accessibility_settings"
+	BackendCapabilitiesCapabilitiesWebTestSessionProfiles         BackendCapabilitiesCapabilities = "web_test_session_profiles"
+	BackendCapabilitiesCapabilitiesWorkflowRunSessionProfilePicks BackendCapabilitiesCapabilities = "workflow_run_session_profile_picks"
 )
 
 // Valid indicates whether the value is a known member of the BackendCapabilitiesCapabilities enum.
@@ -2502,9 +2505,15 @@ func (e BackendCapabilitiesCapabilities) Valid() bool {
 		return true
 	case BackendCapabilitiesCapabilitiesStoredSessionProfilePicks:
 		return true
+	case BackendCapabilitiesCapabilitiesTestRunCheckoutSessionProfiles:
+		return true
+	case BackendCapabilitiesCapabilitiesTestRunSessionProfilePicks:
+		return true
 	case BackendCapabilitiesCapabilitiesWebAccessibilitySettings:
 		return true
 	case BackendCapabilitiesCapabilitiesWebTestSessionProfiles:
+		return true
+	case BackendCapabilitiesCapabilitiesWorkflowRunSessionProfilePicks:
 		return true
 	default:
 		return false
@@ -6753,6 +6762,24 @@ func (e RevylProofHarnessModelId) Valid() bool {
 	case RevylProofHarnessModelIdMorphDsv41flashAbliterated:
 		return true
 	case RevylProofHarnessModelIdOpenaigpt61Terra:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSessionProfilePickBrokenByCandidateReason.
+const (
+	SavedSessionProfilePickBrokenByCandidateReasonSessionProfileAppNotTargeted SavedSessionProfilePickBrokenByCandidateReason = "session_profile_app_not_targeted"
+	SavedSessionProfilePickBrokenByCandidateReasonSessionProfileNotDefined     SavedSessionProfilePickBrokenByCandidateReason = "session_profile_not_defined"
+)
+
+// Valid indicates whether the value is a known member of the SavedSessionProfilePickBrokenByCandidateReason enum.
+func (e SavedSessionProfilePickBrokenByCandidateReason) Valid() bool {
+	switch e {
+	case SavedSessionProfilePickBrokenByCandidateReasonSessionProfileAppNotTargeted:
+		return true
+	case SavedSessionProfilePickBrokenByCandidateReasonSessionProfileNotDefined:
 		return true
 	default:
 		return false
@@ -16361,7 +16388,14 @@ type ProjectConfigurationValidateResponse struct {
 
 	// Current Explicit absent or present state for one verified repository root.
 	Current ProjectConfigurationReadResponse `json:"current"`
-	Status  string                           `json:"status"`
+
+	// SavedSessionProfilePicksBrokenByCandidate Saved test picks the published configuration serves and the candidate doesn't.
+	//
+	// A pick breaks when the candidate no longer defines its session profile, or no
+	// longer builds or receives uploads for its test's app. ``picks`` lists the
+	// first ones by test name; ``count`` counts them all.
+	SavedSessionProfilePicksBrokenByCandidate SavedSessionProfilePicksBrokenByCandidate `json:"saved_session_profile_picks_broken_by_candidate"`
+	Status                                    string                                    `json:"status"`
 }
 
 // ProjectCursorProofAuthorizationResponse Current server-owned Cursor proof authorization state.
@@ -17213,6 +17247,27 @@ type RunTestActionConfig struct {
 	TestId openapi_types.UUID `json:"test_id"`
 }
 
+// SavedSessionProfilePickBrokenByCandidate A test's saved session profile pick that publishing the candidate breaks.
+type SavedSessionProfilePickBrokenByCandidate struct {
+	Reason             SavedSessionProfilePickBrokenByCandidateReason `json:"reason"`
+	SessionProfileName string                                         `json:"session_profile_name"`
+	TestId             openapi_types.UUID                             `json:"test_id"`
+	TestName           string                                         `json:"test_name"`
+}
+
+// SavedSessionProfilePickBrokenByCandidateReason defines model for SavedSessionProfilePickBrokenByCandidate.Reason.
+type SavedSessionProfilePickBrokenByCandidateReason string
+
+// SavedSessionProfilePicksBrokenByCandidate Saved test picks the published configuration serves and the candidate doesn't.
+//
+// A pick breaks when the candidate no longer defines its session profile, or no
+// longer builds or receives uploads for its test's app. “picks“ lists the
+// first ones by test name; “count“ counts them all.
+type SavedSessionProfilePicksBrokenByCandidate struct {
+	Count int                                        `json:"count"`
+	Picks []SavedSessionProfilePickBrokenByCandidate `json:"picks"`
+}
+
 // ScheduleTrigger defines model for ScheduleTrigger.
 type ScheduleTrigger struct {
 	// CronExpression Five cron fields: minute, hour, day of month, month, day of week.
@@ -17870,7 +17925,7 @@ type TaskID struct {
 	// Source Execution source: ui, cli, api, ci_cd, or workflow. Defaults to 'api' for direct API calls.
 	Source *string `json:"source,omitempty"`
 
-	// TestDefinitionFiles The checkout a run executes its test definitions from.
+	// TestDefinitionFiles A checkout's test definitions and session profiles for a run.
 	TestDefinitionFiles *TestDefinitionFilesRequest `json:"test_definition_files,omitempty"`
 	TestEntrypoint      *string                     `json:"test_entrypoint,omitempty"`
 	TestId              openapi_types.UUID          `json:"test_id"`
@@ -18033,8 +18088,9 @@ type TestCreationResponse struct {
 	TestId string `json:"test_id"`
 }
 
-// TestDefinitionFilesRequest The checkout a run executes its test definitions from.
+// TestDefinitionFilesRequest A checkout's test definitions and session profiles for a run.
 type TestDefinitionFilesRequest struct {
+	// Files Test, module and script definitions from the checkout. An empty list with session_profile_files_by_name sends only those session profiles and leaves test definitions to the server; without them, it is a checkout that has none of the run's test files.
 	Files *[]TestDefinitionUploadedFile `json:"files,omitempty"`
 
 	// GitCommitSha HEAD of the checkout
@@ -18045,6 +18101,9 @@ type TestDefinitionFilesRequest struct {
 
 	// ProjectId Project id from the checkout's config.yaml
 	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// SessionProfileFilesByName Every session profile the checkout's .revyl/config.yaml defines, with its script file. A test run that picks one of them in project_id's project runs it as sent, uncommitted changes included; any other pick is read from Git
+	SessionProfileFilesByName *map[string]SessionProfileCheckoutFiles `json:"session_profile_files_by_name,omitempty"`
 }
 
 // TestDefinitionRunErrorResponse Why a run could not resolve its test definition.
@@ -19275,7 +19334,7 @@ type CognisimSchemasSchemasDeviceSchemaWorkflowInfo struct {
 	// SessionProfileByTestId One-off session profile picks for this run, by member test ID: "none" runs no session profile for that test, and {project_id, name} runs that project's session profile, which must target the app the test launches. A test's pick here beats its test file's and its saved test's, and a test left out keeps those. Nothing is saved on the workflow.
 	SessionProfileByTestId *map[string]CognisimSchemasSchemasDeviceSchemaWorkflowInfo_SessionProfileByTestId_AdditionalProperties `json:"session_profile_by_test_id,omitempty"`
 
-	// TestDefinitionFiles The checkout a run executes its test definitions from.
+	// TestDefinitionFiles A checkout's test definitions and session profiles for a run.
 	TestDefinitionFiles *TestDefinitionFilesRequest `json:"test_definition_files,omitempty"`
 
 	// VariableOverrides Runtime variable overrides applied to every child test in this workflow execution
@@ -19906,6 +19965,11 @@ type CreateAutomationTriggerJSONBody0 struct {
 // CreateAutomationTriggerJSONBody1 defines parameters for CreateAutomationTrigger.
 type CreateAutomationTriggerJSONBody1 struct {
 	union json.RawMessage
+}
+
+// GetBackendCapabilitiesApiV1BackendCapabilitiesGetParams defines parameters for GetBackendCapabilitiesApiV1BackendCapabilitiesGet.
+type GetBackendCapabilitiesApiV1BackendCapabilitiesGetParams struct {
+	Contract *string `form:"contract,omitempty" json:"contract,omitempty"`
 }
 
 // GetChatPagePdfApiV1ChatArtifactsArtifactIdPdfGetParams defines parameters for GetChatPagePdfApiV1ChatArtifactsArtifactIdPdfGet.
