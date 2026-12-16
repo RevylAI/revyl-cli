@@ -205,6 +205,11 @@ command agent resources --conversation-id= --cursor= --limit= --only-active --on
 command agent evidence
 command agent templates
 command agent models
+command agent model-provider-connection
+command agent model-provider-connection list
+command agent model-provider-connection set --base-url= --header= --models= --name=
+command agent model-provider-connection check
+command agent model-provider-connection delete
 command automation
 command automation create --action-type= --description= --name= --no-enable --prompt= --prompt-file= --repository-branch= --repository-url= --run-as= --tag= --test=
 command automation get
