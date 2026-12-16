@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-__version__ = "0.3.35"
+__version__ = "0.3.36"
 
 
 def get_platform_info() -> tuple[str, str, str]:

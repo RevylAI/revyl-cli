@@ -11195,11 +11195,14 @@ type BuildCreateFromUploadResponse struct {
 	CloudAgentConversation *CloudAgentConversationAttributionSummary `json:"cloud_agent_conversation,omitempty"`
 	DeployUrl              *string                                   `json:"deploy_url,omitempty"`
 	DownloadUrl            *string                                   `json:"download_url,omitempty"`
-	Id                     *openapi_types.UUID                       `json:"id,omitempty"`
-	IsBranchPinned         *bool                                     `json:"is_branch_pinned,omitempty"`
-	Metadata               *map[string]interface{}                   `json:"metadata,omitempty"`
-	Owner                  *openapi_types.UUID                       `json:"owner,omitempty"`
-	PackageName            *string                                   `json:"package_name,omitempty"`
+
+	// DownloadUrlUsEast1 Presigned link to the artifact's us-east-1 copy, which may be missing or stale. Set only beside download_url, on a single-build read.
+	DownloadUrlUsEast1 *string                 `json:"download_url_us_east_1,omitempty"`
+	Id                 *openapi_types.UUID     `json:"id,omitempty"`
+	IsBranchPinned     *bool                   `json:"is_branch_pinned,omitempty"`
+	Metadata           *map[string]interface{} `json:"metadata,omitempty"`
+	Owner              *openapi_types.UUID     `json:"owner,omitempty"`
+	PackageName        *string                 `json:"package_name,omitempty"`
 
 	// Platform The platform of the app that owns this build
 	Platform *string `json:"platform,omitempty"`
@@ -11445,6 +11448,9 @@ type BuildResolutionResponse struct {
 	DeployUrl    *string            `json:"deploy_url,omitempty"`
 	DownloadUrl  *string            `json:"download_url,omitempty"`
 
+	// DownloadUrlUsEast1 Presigned link to the artifact's us-east-1 copy, which may be missing or stale. Set only beside download_url.
+	DownloadUrlUsEast1 *string `json:"download_url_us_east_1,omitempty"`
+
 	// GitBranchName The Git branch the request sent, present only when the resolution consulted it: branch_source is git_branch, or default_branch because that Git branch had no usable build. Absent or null for explicit_branch, an exact build, All branches · Latest build, and disabled automatic detection
 	GitBranchName    *string                                  `json:"git_branch_name,omitempty"`
 	Platform         string                                   `json:"platform"`
@@ -11472,11 +11478,14 @@ type BuildResponse struct {
 	CloudAgentConversation *CloudAgentConversationAttributionSummary `json:"cloud_agent_conversation,omitempty"`
 	DeployUrl              *string                                   `json:"deploy_url,omitempty"`
 	DownloadUrl            *string                                   `json:"download_url,omitempty"`
-	Id                     *openapi_types.UUID                       `json:"id,omitempty"`
-	IsBranchPinned         *bool                                     `json:"is_branch_pinned,omitempty"`
-	Metadata               *map[string]interface{}                   `json:"metadata,omitempty"`
-	Owner                  *openapi_types.UUID                       `json:"owner,omitempty"`
-	PackageName            *string                                   `json:"package_name,omitempty"`
+
+	// DownloadUrlUsEast1 Presigned link to the artifact's us-east-1 copy, which may be missing or stale. Set only beside download_url, on a single-build read.
+	DownloadUrlUsEast1 *string                 `json:"download_url_us_east_1,omitempty"`
+	Id                 *openapi_types.UUID     `json:"id,omitempty"`
+	IsBranchPinned     *bool                   `json:"is_branch_pinned,omitempty"`
+	Metadata           *map[string]interface{} `json:"metadata,omitempty"`
+	Owner              *openapi_types.UUID     `json:"owner,omitempty"`
+	PackageName        *string                 `json:"package_name,omitempty"`
 
 	// Platform The platform of the app that owns this build
 	Platform   *string    `json:"platform,omitempty"`
@@ -16702,6 +16711,9 @@ type ResolvedBuild struct {
 	DeployUrl    *string            `json:"deploy_url,omitempty"`
 	Description  *string            `json:"description,omitempty"`
 	DownloadUrl  *string            `json:"download_url,omitempty"`
+
+	// DownloadUrlUsEast1 Presigned link to the artifact's us-east-1 copy, which may be missing or stale.
+	DownloadUrlUsEast1 *string `json:"download_url_us_east_1,omitempty"`
 
 	// GitBranchName The Git branch the request sent, present only when the resolution consulted it: branch_source is git_branch, or default_branch because that Git branch had no usable build. Absent or null for explicit_branch, an exact build, All branches · Latest build, and disabled automatic detection
 	GitBranchName *string                 `json:"git_branch_name,omitempty"`
