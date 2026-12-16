@@ -147,29 +147,12 @@ the new one is printed once, and the trigger keeps its ID.`,
 	return trigger
 }
 
-func legacyGithubTriggerEvent(triggerType string) api.AutomationTriggerResponseEvent {
-	switch api.AutomationTriggerResponseTriggerType(triggerType) {
-	case api.AutomationTriggerResponseTriggerTypeGithubPullRequestOpened:
-		return api.AutomationTriggerResponseEventPullRequestOpened
-	case api.AutomationTriggerResponseTriggerTypeGithubPullRequestMerged:
-		return api.AutomationTriggerResponseEventPullRequestMerged
-	default:
-		return ""
-	}
-}
-
-func warnLegacyGithubTriggerType(cmd *cobra.Command, event api.AutomationTriggerResponseEvent) {
-	fmt.Fprintf(cmd.ErrOrStderr(), "Deprecated: use --trigger-type github --trigger-event %s instead of --trigger-type github_%s.\n", event, event)
-}
-
-func addAutomationTriggerFilters(cmd *cobra.Command, query url.Values) {
+func addAutomationTriggerFilters(cmd *cobra.Command, query url.Values) error {
 	triggerTypes, _ := cmd.Flags().GetStringArray("trigger-type")
-	var warned bool
 	for _, triggerType := range triggerTypes {
 		triggerType = strings.TrimSpace(triggerType)
-		if event := legacyGithubTriggerEvent(triggerType); event != "" && !warned {
-			warnLegacyGithubTriggerType(cmd, event)
-			warned = true
+		if !api.AutomationTriggerResponseType(triggerType).Valid() {
+			return usageErrorf("--trigger-type needs a type from 'revyl automation trigger-types'; use --trigger-event to narrow it")
 		}
 		query.Add("trigger_type", triggerType)
 	}
@@ -177,6 +160,7 @@ func addAutomationTriggerFilters(cmd *cobra.Command, query url.Values) {
 	for _, event := range events {
 		query.Add("trigger_event", strings.TrimSpace(event))
 	}
+	return nil
 }
 
 func readAutomationTriggerChanges(cmd *cobra.Command, triggerType api.AutomationTriggerResponseType, current *api.AutomationResult[api.AutomationTriggerResponse]) (api.AutomationTriggerChanges, error) {
@@ -230,7 +214,7 @@ func readAutomationTriggerChanges(cmd *cobra.Command, triggerType api.Automation
 	}
 	switch {
 	case disableGrouping:
-		changes.EventGrouping = new(api.AutomationTriggerConfigUpdateRequest_EventGrouping)
+		changes.EventGrouping = new(api.AutomationTriggerPatchRequest_EventGrouping)
 	case triggerType == api.AutomationTriggerResponseTypeGithub:
 		changes.EventGrouping, err = applyGithubEventGrouping(cmd, grouping)
 	default:
@@ -242,13 +226,6 @@ func readAutomationTriggerChanges(cmd *cobra.Command, triggerType api.Automation
 func runAutomationTriggerAdd(cmd *cobra.Command, args []string) error {
 	triggerType := api.AutomationTriggerResponseType(strings.TrimSpace(automationStringFlag(cmd, "trigger-type")))
 	event := api.AutomationTriggerResponseEvent(strings.TrimSpace(automationStringFlag(cmd, "trigger-event")))
-	if legacyEvent := legacyGithubTriggerEvent(string(triggerType)); legacyEvent != "" {
-		warnLegacyGithubTriggerType(cmd, legacyEvent)
-		if cmd.Flags().Changed("trigger-event") && event != legacyEvent {
-			return usageErrorf("--trigger-event conflicts with --trigger-type; use --trigger-type github and choose one event")
-		}
-		triggerType, event = api.AutomationTriggerResponseTypeGithub, legacyEvent
-	}
 	switch triggerType {
 	case api.AutomationTriggerResponseTypeManual:
 		return usageErrorf("every automation already has its one manual trigger: start a run with 'revyl automation run start <automation-name|id>'")

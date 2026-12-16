@@ -46,8 +46,7 @@ tags: [smoke, nightly], or objects with a name, as 'get --json' prints. A new
 name creates the tag in your organization; tags: [] removes every tag from
 the automation. Without tags, an existing automation keeps its tags.
 
-A trigger has a type and, where applicable, an event and conditions. If a
-trigger has both current and legacy fields, its type and current fields win.
+A trigger has a type and, where applicable, an event and conditions.
 
 Its triggers end up matching the file: one with an id is changed in place, one
 identical to an existing trigger is left alone, any other is added, and an
@@ -283,14 +282,12 @@ func automationDocumentTriggers(document map[string]any) ([]map[string]any, erro
 		if !ok {
 			return nil, usageErrorf("trigger %d in the file must be a mapping with a type", index+1)
 		}
+		triggerType, _ := trigger["type"].(string)
+		if !api.AutomationTriggerResponseType(triggerType).Valid() {
+			return nil, usageErrorf("trigger %d in the file needs a valid type, such as 'type: github'; see 'revyl automation trigger-types' for types and events", index+1)
+		}
 		for _, field := range automationTriggerServerSetFields {
 			delete(trigger, field)
-		}
-		if trigger["type"] == "" {
-			delete(trigger, "type")
-		} else if _, hasType := trigger["type"]; hasType {
-			delete(trigger, "trigger_type")
-			delete(trigger, "trigger_config")
 		}
 		triggers = append(triggers, trigger)
 	}

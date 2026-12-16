@@ -536,7 +536,9 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 	for _, runStatus := range runStatuses {
 		query.Add("run_status", strings.TrimSpace(runStatus))
 	}
-	addAutomationTriggerFilters(cmd, query)
+	if err := addAutomationTriggerFilters(cmd, query); err != nil {
+		return err
+	}
 	if flags.Changed("automation-trigger-id") {
 		triggerID, err := parseAutomationRecordID("trigger", automationStringFlag(cmd, "automation-trigger-id"))
 		if err != nil {

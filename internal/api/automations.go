@@ -18,7 +18,7 @@ func (result AutomationResult[Response]) MarshalJSON() ([]byte, error) {
 }
 
 type AutomationTriggerChanges struct {
-	AutomationTriggerConfigUpdateRequest
+	AutomationTriggerPatchRequest
 	Conditions map[string]JsonValue `json:"conditions,omitzero"`
 }
 
@@ -102,8 +102,6 @@ func (r AutomationTriggerMutationResponse) Trigger() AutomationTriggerResponse {
 		Id:             r.Id,
 		NextFireAt:     r.NextFireAt,
 		OrgId:          r.OrgId,
-		TriggerConfig:  AutomationTriggerResponse_TriggerConfig{union: r.TriggerConfig.union},
-		TriggerType:    AutomationTriggerResponseTriggerType(r.TriggerType),
 		Type:           AutomationTriggerResponseType(r.Type),
 		UpdatedAt:      r.UpdatedAt,
 	}

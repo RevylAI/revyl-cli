@@ -684,7 +684,9 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 	case onlyDisabled:
 		query.Set("is_enabled", "false")
 	}
-	addAutomationTriggerFilters(cmd, query)
+	if err := addAutomationTriggerFilters(cmd, query); err != nil {
+		return err
+	}
 	if onlyPinned {
 		query.Set("only_pinned", "true")
 	}

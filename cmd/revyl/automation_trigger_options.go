@@ -16,22 +16,20 @@ import (
 )
 
 type automationConditionFlag struct {
-	flag             string
-	condition        string
-	triggerTypes     []api.AutomationTriggerResponseType
-	legacyFlag       string
-	legacyFilterType string
-	usage            string
+	flag         string
+	condition    string
+	triggerTypes []api.AutomationTriggerResponseType
+	usage        string
 }
 
 var automationConditionFlags = []automationConditionFlag{
-	{flag: "repository", condition: "repositories", triggerTypes: []api.AutomationTriggerResponseType{"github"}, legacyFlag: "pull-request-repository", legacyFilterType: "pull_request_repository_is_any_of", usage: "GitHub: only pull requests in this repository, as owner/name; repeat for several"},
-	{flag: "branch", condition: "branches", triggerTypes: []api.AutomationTriggerResponseType{"github"}, legacyFlag: "pull-request-base-branch", legacyFilterType: "pull_request_base_branch_is_any_of", usage: "GitHub: only pull requests into this base branch; repeat for several"},
-	{flag: "author", condition: "authors", triggerTypes: []api.AutomationTriggerResponseType{"github"}, legacyFlag: "pull-request-author", legacyFilterType: "pull_request_author_is_any_of", usage: "GitHub: only pull requests opened by this GitHub login; repeat for several"},
-	{flag: "label", condition: "labels", triggerTypes: []api.AutomationTriggerResponseType{"github"}, legacyFlag: "pull-request-label", legacyFilterType: "pull_request_has_any_label", usage: "GitHub: only pull requests carrying this label; repeat for several"},
-	{flag: "contains", condition: "contains", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, legacyFlag: "request-body-contains", legacyFilterType: "request_body_contains_any_of", usage: "Webhook: run only when the raw body contains one of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
-	{flag: "excludes", condition: "excludes", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, legacyFlag: "request-body-excludes", legacyFilterType: "request_body_contains_none_of", usage: "Webhook: skip a request whose raw body contains any of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
-	{flag: "regex", condition: "regex", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, legacyFlag: "request-body-matches", legacyFilterType: "request_body_matches_pattern", usage: "Webhook: run only when the raw body matches this RE2 pattern, case-sensitive unless it opens with (?i); 1 to 1,000 characters"},
+	{flag: "repository", condition: "repositories", triggerTypes: []api.AutomationTriggerResponseType{"github"}, usage: "GitHub: only pull requests in this repository, as owner/name; repeat for several"},
+	{flag: "branch", condition: "branches", triggerTypes: []api.AutomationTriggerResponseType{"github"}, usage: "GitHub: only pull requests into this base branch; repeat for several"},
+	{flag: "author", condition: "authors", triggerTypes: []api.AutomationTriggerResponseType{"github"}, usage: "GitHub: only pull requests opened by this GitHub login; repeat for several"},
+	{flag: "label", condition: "labels", triggerTypes: []api.AutomationTriggerResponseType{"github"}, usage: "GitHub: only pull requests carrying this label; repeat for several"},
+	{flag: "contains", condition: "contains", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, usage: "Webhook: run only when the raw body contains one of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
+	{flag: "excludes", condition: "excludes", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, usage: "Webhook: skip a request whose raw body contains any of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
+	{flag: "regex", condition: "regex", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, usage: "Webhook: run only when the raw body matches this RE2 pattern, case-sensitive unless it opens with (?i); 1 to 1,000 characters"},
 }
 
 var eventGroupingFlagNames = []string{"group-events-max-count", "group-events-max-wait", "group-events-quiet-period", "group-events-by"}
@@ -49,15 +47,9 @@ func addAutomationTriggerOptionFlags(cmd *cobra.Command, update bool) {
 		} else {
 			flags.StringArray(option.flag, nil, option.usage)
 		}
-		if option.legacyFlag != "" {
-			flags.Var(flags.Lookup(option.flag).Value, option.legacyFlag, option.usage)
-			_ = flags.MarkHidden(option.legacyFlag)
-		}
 	}
 	if update {
 		flags.StringArray("remove-condition", nil, "Drop one condition: "+strings.Join(conditionNames, ", ")+"; repeat for several")
-		flags.StringArray("remove-filter", nil, "Drop a filter by its legacy name")
-		_ = flags.MarkHidden("remove-filter")
 	}
 	cmd.Flags().Int("group-events-max-count", 0, "Turn grouping on and close a batch at this many events, 2 to 100")
 	cmd.Flags().String("group-events-max-wait", "", "Close a batch this long after its first event, 10s to 1h; required when turning grouping on")
@@ -75,17 +67,6 @@ func addAutomationTriggerOptionFlags(cmd *cobra.Command, update bool) {
 func changedAutomationConditions(cmd *cobra.Command, triggerType api.AutomationTriggerResponseType, currentJSON json.RawMessage) (map[string]api.JsonValue, error) {
 	flags := cmd.Flags()
 	removed, _ := flags.GetStringArray("remove-condition")
-	legacyRemoved, _ := flags.GetStringArray("remove-filter")
-	for _, filterType := range legacyRemoved {
-		filterType = strings.TrimSpace(filterType)
-		index := slices.IndexFunc(automationConditionFlags, func(option automationConditionFlag) bool {
-			return option.legacyFilterType == filterType && filterType != ""
-		})
-		if index < 0 {
-			return nil, usageErrorf("unknown filter: use --remove-condition with a name from 'revyl automation trigger-types'")
-		}
-		removed = append(removed, automationConditionFlags[index].condition)
-	}
 	conditions := make(map[string]api.JsonValue)
 	for name, condition := range gjson.GetBytes(currentJSON, "conditions").Map() {
 		conditions[name] = json.RawMessage(condition.Raw)
@@ -102,7 +83,7 @@ func changedAutomationConditions(cmd *cobra.Command, triggerType api.AutomationT
 	}
 	changed := len(removed) != 0
 	for _, option := range automationConditionFlags {
-		if !flags.Changed(option.flag) && !flags.Changed(option.legacyFlag) {
+		if !flags.Changed(option.flag) {
 			continue
 		}
 		if !slices.Contains(option.triggerTypes, triggerType) {
@@ -245,7 +226,7 @@ func applyEventGroupingLimits(cmd *cobra.Command, maxEventCount, maxWaitSeconds 
 	return nil
 }
 
-func applyGithubEventGrouping(cmd *cobra.Command, grouping *api.AutomationTriggerResponse_EventGrouping) (*api.AutomationTriggerConfigUpdateRequest_EventGrouping, error) {
+func applyGithubEventGrouping(cmd *cobra.Command, grouping *api.AutomationTriggerResponse_EventGrouping) (*api.AutomationTriggerPatchRequest_EventGrouping, error) {
 	var current api.GithubPullRequestEventGrouping
 	if grouping != nil {
 		var err error
@@ -271,14 +252,14 @@ func applyGithubEventGrouping(cmd *cobra.Command, grouping *api.AutomationTrigge
 		}
 		current.GroupBy = &groupBy
 	}
-	var updated api.AutomationTriggerConfigUpdateRequest_EventGrouping
+	var updated api.AutomationTriggerPatchRequest_EventGrouping
 	if err := updated.FromGithubPullRequestEventGrouping(current); err != nil {
 		return nil, err
 	}
 	return &updated, nil
 }
 
-func applyWebhookEventGrouping(cmd *cobra.Command, grouping *api.AutomationTriggerResponse_EventGrouping) (*api.AutomationTriggerConfigUpdateRequest_EventGrouping, error) {
+func applyWebhookEventGrouping(cmd *cobra.Command, grouping *api.AutomationTriggerResponse_EventGrouping) (*api.AutomationTriggerPatchRequest_EventGrouping, error) {
 	var current api.IncomingWebhookEventGrouping
 	if grouping != nil {
 		var err error
@@ -313,7 +294,7 @@ func applyWebhookEventGrouping(cmd *cobra.Command, grouping *api.AutomationTrigg
 		}
 		current.GroupBy = &groupBy
 	}
-	var updated api.AutomationTriggerConfigUpdateRequest_EventGrouping
+	var updated api.AutomationTriggerPatchRequest_EventGrouping
 	if err := updated.FromIncomingWebhookEventGrouping(current); err != nil {
 		return nil, err
 	}
