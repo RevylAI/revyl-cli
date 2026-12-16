@@ -27,6 +27,14 @@ var ErrCameraFeedLargeUnsupported = errors.New("this session's device worker acc
 // cameraFeedPollInterval is how often a background camera feed's progress is read.
 const cameraFeedPollInterval = 2 * time.Second
 
+// cameraFeedUploadKeepAliveInterval is how often a running storage upload
+// reports session activity, well inside the shortest session idle timeout.
+const cameraFeedUploadKeepAliveInterval = time.Minute
+
+// cameraFeedMaxFailedPolls is how many status reads in a row may fail before
+// waiting on a background camera feed gives up.
+const cameraFeedMaxFailedPolls = 5
+
 // cameraFeedJobTimeout bounds waiting for the worker to fetch and convert a
 // stored camera feed; the worker gives up after 20 minutes.
 const cameraFeedJobTimeout = 21 * time.Minute
@@ -118,7 +126,10 @@ func (m *DeviceSessionManager) setCameraFeedFromUpload(ctx context.Context, sess
 	if err := json.Unmarshal(uploadBody, &upload); err != nil || upload.UploadID == "" || upload.Upload.URL == "" {
 		return nil, fmt.Errorf("camera_feed_uploads returned an unexpected response")
 	}
-	if err := m.apiClient.UploadCameraFeedFile(ctx, upload.Upload, path, sizeBytes); err != nil {
+	stopKeepingActive := m.keepSessionActive(ctx, session)
+	err = m.apiClient.UploadCameraFeedFile(ctx, upload.Upload, path, sizeBytes)
+	stopKeepingActive()
+	if err != nil {
 		return nil, fmt.Errorf("upload camera feed file: %w", err)
 	}
 
@@ -133,6 +144,7 @@ func (m *DeviceSessionManager) setCameraFeedFromUpload(ctx context.Context, sess
 	waitCtx, cancel := context.WithTimeout(ctx, cameraFeedJobTimeout)
 	defer cancel()
 	statusPath := "/camera_feed_status/" + url.PathEscape(job.FeedID)
+	failedPolls := 0
 	for job.Status == "running" {
 		select {
 		case <-waitCtx.Done():
@@ -144,8 +156,13 @@ func (m *DeviceSessionManager) setCameraFeedFromUpload(ctx context.Context, sess
 		}
 		statusBody, err := m.cameraFeedProxyRequest(waitCtx, session, statusPath, nil)
 		if err != nil {
+			if isTransientCameraFeedPollError(err) && failedPolls < cameraFeedMaxFailedPolls && waitCtx.Err() == nil {
+				failedPolls++
+				continue
+			}
 			return nil, err
 		}
+		failedPolls = 0
 		if job, err = parseCameraFeedJob(statusBody); err != nil {
 			return nil, err
 		}
@@ -161,6 +178,41 @@ func (m *DeviceSessionManager) setCameraFeedFromUpload(ctx context.Context, sess
 		return nil, fmt.Errorf("device action set_camera_feed failed: %s", message)
 	}
 	return job.Result, nil
+}
+
+// keepSessionActive reports session activity until the returned stop is
+// called, so a long storage upload does not reach the session's idle timeout.
+// A screenshot is the lightest request every worker counts as activity.
+func (m *DeviceSessionManager) keepSessionActive(ctx context.Context, session *DeviceSession) (stop func()) {
+	keepAliveCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(cameraFeedUploadKeepAliveInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-keepAliveCtx.Done():
+				return
+			case <-ticker.C:
+				_, _ = m.WorkerRequestOnSession(keepAliveCtx, session, "/screenshot", nil)
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
+// isTransientCameraFeedPollError reports a status read that failed in transit
+// or on a busy server, which a later poll can still answer.
+func isTransientCameraFeedPollError(err error) bool {
+	var workerErr *WorkerHTTPError
+	if !errors.As(err, &workerErr) {
+		return !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
+	}
+	return workerErr.StatusCode == http.StatusTooManyRequests || workerErr.StatusCode >= http.StatusInternalServerError
 }
 
 func parseCameraFeedJob(body []byte) (*api.DeviceCameraFeedJobResponse, error) {
