@@ -973,12 +973,16 @@ func awaitPersistentComputer(ctx context.Context, cmd *cobra.Command, client *ap
 // computer is starting, on its first run or one that replaced it.
 func awaitPersistentComputerStart(ctx context.Context, cmd *cobra.Command, client *api.Client, invocation *computerInvocation, status *api.PersistentComputerStatus) (*api.PersistentComputerStatus, error) {
 	invocation.waited = true
+	alreadyRunning := status.AlreadyRunning
 	if status.State == api.PersistentComputerStatusStateStarting {
 		fmt.Fprintln(cmd.ErrOrStderr(), "waiting for the computer to become active")
 	}
 	status, err := client.AwaitPersistentComputerStart(ctx, status)
 	if err == nil && cmd.Context().Err() != nil {
 		return nil, cmd.Context().Err()
+	}
+	if err == nil && status != nil && alreadyRunning != nil {
+		status.AlreadyRunning = alreadyRunning
 	}
 	return status, err
 }
@@ -1827,6 +1831,9 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			if err := writeComputerDetail(cmd.OutOrStdout(), result, status, full); err != nil {
 				return err
 			}
+			if result.DiskSpace != nil && result.DiskSpace.LowDisk {
+				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: warning: guest disk space is low (%s free of %s); builds, installs, or disk saves may fail until space is freed\n", formatComputerDiskGiB(result.DiskSpace.FreeBytes), formatComputerDiskGiB(result.DiskSpace.TotalBytes))
+			}
 			profileReady := result.SessionProfile == nil || result.SessionProfile.Status == api.ComputerSessionProfileStatusSucceeded
 			if status.State == "active" && profileReady {
 				printComputerNextSteps(cmd, result.ComputerSessionId.String(), true)
@@ -1950,6 +1957,11 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			}
 		} else if err := writePersistentComputerStatus(cmd.OutOrStdout(), result); err != nil {
 			return err
+		}
+		if cmd.Name() == "start" && result.AlreadyRunning != nil && *result.AlreadyRunning {
+			if !jsonOutput {
+				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: computer %s was already %s (run_session_id=%s); no new run was started and another caller or agent may be using it\n", result.ComputerId, result.State, result.RunSessionId)
+			}
 		}
 	case *api.PersistentComputerListResponse:
 		completion.DomainStatus = "inspected"

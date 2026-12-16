@@ -132,6 +132,13 @@ serving host's SKU as `create --sku` names it (for example `m5-pro-48gb`, or
 carries it as `sku` on `get` and on each computer `list` returns, null until
 the computer is placed.
 
+While an active Mac computer's host and guest report guest root filesystem
+capacity, `revyl computer get` also shows a **Disk** row (such as `28.4 GiB free of 50.0 GiB`,
+with `(low disk)` below 10 GiB) and `--json` carries `disk_space` (`free_bytes`,
+`total_bytes`, and `low_disk`). When `low_disk` is true, human output prints a
+warning to stderr so you can free space before builds, installs, or disk saves
+fail. Older hosts and guests omit `disk_space`.
+
 ### Host SKUs
 
 A SKU names a class of macOS host by chip and memory, such as `m5-pro-48gb`,
@@ -598,7 +605,10 @@ on its host waits like a create for that Mac, and can't start while it is
 offline (`saved_disk_unavailable`). If a start never
 becomes active, the computer is stopped again with its disk unchanged and
 `start --wait` exits 1. Starting a computer that is already starting or running
-returns its current state. A start counts against your device slots and
+returns its current state with `already_running=true` (and `"already_running": true`
+in `--json`) and prints a warning to stderr noting that no new run was started and
+another caller or agent may be using it; starting a stopped computer returns
+`already_running=false`. A start counts against your device slots and
 long-computer limit like a create.
 
 `delete` removes a persistent computer and its saved disk for good. It asks

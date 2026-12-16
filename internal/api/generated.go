@@ -12204,6 +12204,18 @@ type ComputerDiskSample struct {
 	WriteKbPerS float64 `json:"write_kb_per_s"`
 }
 
+// ComputerDiskSpace Read-only guest root filesystem capacity reported while the computer is active.
+type ComputerDiskSpace struct {
+	// FreeBytes Free bytes available to the computer user on its root filesystem.
+	FreeBytes int `json:"free_bytes"`
+
+	// LowDisk True when free_bytes is below the low-disk threshold (10 GiB), warning that builds, installs, or disk saves may fail until space is freed.
+	LowDisk bool `json:"low_disk"`
+
+	// TotalBytes Total size in bytes of the computer's root filesystem.
+	TotalBytes int `json:"total_bytes"`
+}
+
 // ComputerDisplaySize A computer's display in pixels, fixed when its VM boots.
 type ComputerDisplaySize struct {
 	Height int `json:"height"`
@@ -12833,10 +12845,13 @@ type ComputerRelatedSessionListResponse struct {
 
 // ComputerReport defines model for ComputerReport.
 type ComputerReport struct {
-	AsOf                 time.Time                           `json:"as_of"`
-	ChildReports         *[]ComputerChildReportReference     `json:"child_reports,omitempty"`
-	ComputerSessionId    openapi_types.UUID                  `json:"computer_session_id"`
-	CreatedAt            time.Time                           `json:"created_at"`
+	AsOf              time.Time                       `json:"as_of"`
+	ChildReports      *[]ComputerChildReportReference `json:"child_reports,omitempty"`
+	ComputerSessionId openapi_types.UUID              `json:"computer_session_id"`
+	CreatedAt         time.Time                       `json:"created_at"`
+
+	// DiskSpace Read-only guest root filesystem capacity reported while the computer is active.
+	DiskSpace            *ComputerDiskSpace                  `json:"disk_space,omitempty"`
 	EvidenceCompleteness *ComputerReportEvidenceCompleteness `json:"evidence_completeness,omitempty"`
 	EvidenceWriteStatus  *ComputerReportEvidenceWriteStatus  `json:"evidence_write_status,omitempty"`
 	ExecutionEndedAt     *time.Time                          `json:"execution_ended_at,omitempty"`
@@ -12888,10 +12903,13 @@ type ComputerReportState string
 
 // ComputerReportDetail defines model for ComputerReportDetail.
 type ComputerReportDetail struct {
-	AsOf                 time.Time                                 `json:"as_of"`
-	ChildReports         *[]ComputerChildReportReference           `json:"child_reports,omitempty"`
-	ComputerSessionId    openapi_types.UUID                        `json:"computer_session_id"`
-	CreatedAt            time.Time                                 `json:"created_at"`
+	AsOf              time.Time                       `json:"as_of"`
+	ChildReports      *[]ComputerChildReportReference `json:"child_reports,omitempty"`
+	ComputerSessionId openapi_types.UUID              `json:"computer_session_id"`
+	CreatedAt         time.Time                       `json:"created_at"`
+
+	// DiskSpace Read-only guest root filesystem capacity reported while the computer is active.
+	DiskSpace            *ComputerDiskSpace                        `json:"disk_space,omitempty"`
 	EvidenceCompleteness *ComputerReportDetailEvidenceCompleteness `json:"evidence_completeness,omitempty"`
 	EvidenceWriteStatus  *ComputerReportDetailEvidenceWriteStatus  `json:"evidence_write_status,omitempty"`
 	ExecutionEndedAt     *time.Time                                `json:"execution_ended_at,omitempty"`
@@ -13142,10 +13160,13 @@ type ComputerSourceMetadata struct {
 // it names that ID and adds the computer's status, which stays `stopping`
 // until its host has saved its disk.
 type ComputerStopReport struct {
-	AsOf                 time.Time                               `json:"as_of"`
-	ChildReports         *[]ComputerChildReportReference         `json:"child_reports,omitempty"`
-	ComputerSessionId    openapi_types.UUID                      `json:"computer_session_id"`
-	CreatedAt            time.Time                               `json:"created_at"`
+	AsOf              time.Time                       `json:"as_of"`
+	ChildReports      *[]ComputerChildReportReference `json:"child_reports,omitempty"`
+	ComputerSessionId openapi_types.UUID              `json:"computer_session_id"`
+	CreatedAt         time.Time                       `json:"created_at"`
+
+	// DiskSpace Read-only guest root filesystem capacity reported while the computer is active.
+	DiskSpace            *ComputerDiskSpace                      `json:"disk_space,omitempty"`
 	EvidenceCompleteness *ComputerStopReportEvidenceCompleteness `json:"evidence_completeness,omitempty"`
 	EvidenceWriteStatus  *ComputerStopReportEvidenceWriteStatus  `json:"evidence_write_status,omitempty"`
 	ExecutionEndedAt     *time.Time                              `json:"execution_ended_at,omitempty"`
@@ -15686,9 +15707,11 @@ type PaginatedBuildsWithJobsResponse_Items_Item struct {
 // `durable` is true once its current save is copied off the host that saved
 // it, so losing that host no longer loses the save.
 type PersistentComputerStatus struct {
-	ComputerId openapi_types.UUID `json:"computer_id"`
-	CreatedAt  time.Time          `json:"created_at"`
-	Durable    bool               `json:"durable"`
+	// AlreadyRunning Present on start responses only: true when the computer was already starting or running before this start call (so no new run was started and another caller or agent may be using it), and false when this call started a new run. Absent on reads, lists, renames, and stops.
+	AlreadyRunning *bool              `json:"already_running,omitempty"`
+	ComputerId     openapi_types.UUID `json:"computer_id"`
+	CreatedAt      time.Time          `json:"created_at"`
+	Durable        bool               `json:"durable"`
 
 	// Labels The labels it was created with, which the persistent list filters on.
 	Labels *map[string]string `json:"labels,omitempty"`

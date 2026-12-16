@@ -316,6 +316,9 @@ func computerLabelText(labels map[string]string) string {
 
 func writePersistentComputerStatus(writer io.Writer, computer *api.PersistentComputerStatus) error {
 	line := fmt.Sprintf("computer_id=%s state=%s run_session_id=%s", computer.ComputerId, computer.State, computer.RunSessionId)
+	if computer.AlreadyRunning != nil {
+		line += fmt.Sprintf(" already_running=%t", *computer.AlreadyRunning)
+	}
 	if computer.Name != nil {
 		line += " name=" + *computer.Name
 	}
@@ -494,6 +497,19 @@ func writeComputerSessions(writer io.Writer, list *api.ComputerRelatedSessionLis
 	return nil
 }
 
+func formatComputerDiskGiB(bytes int) string {
+	const gib = 1024.0 * 1024.0 * 1024.0
+	return fmt.Sprintf("%.1f GiB", float64(bytes)/gib)
+}
+
+func computerDiskSpaceText(space api.ComputerDiskSpace) string {
+	text := fmt.Sprintf("%s free of %s", formatComputerDiskGiB(space.FreeBytes), formatComputerDiskGiB(space.TotalBytes))
+	if space.LowDisk {
+		return text + " (low disk)"
+	}
+	return text
+}
+
 func writeComputerDetail(writer io.Writer, detail *api.ComputerReportDetail, status api.ComputerReportStatus, full bool) error {
 	rows := [][]string{
 		{"Computer", detail.ComputerSessionId.String()},
@@ -505,6 +521,9 @@ func writeComputerDetail(writer io.Writer, detail *api.ComputerReportDetail, sta
 	}
 	if detail.Sku != nil {
 		rows = append(rows, []string{"SKU", *detail.Sku})
+	}
+	if detail.DiskSpace != nil {
+		rows = append(rows, []string{"Disk", computerDiskSpaceText(*detail.DiskSpace)})
 	}
 	if detail.Persistent != nil {
 		rows = append(rows, []string{"Persistent", persistentComputerStateText(*detail.Persistent)})

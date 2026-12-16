@@ -1,0 +1,186 @@
+name: Publish npm
+
+# Publishes @revyl/cli and its per-platform binary packages from a published
+# GitHub release. It runs in this public repository because npm provenance
+# requires a public source repository. Releases are published by the monorepo's
+# release workflow, so each CLI release triggers this workflow. To retry a
+# release whose npm publish failed, dispatch it with the release tag selected
+# as the ref, so its provenance names the commit that was packed.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-npm-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  pack:
+    name: Pack npm packages
+    if: github.repository == 'RevylAI/revyl-cli' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Test the launcher and stager
+        run: node --test 'npm/test/*.test.js'
+
+      - name: Download release binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release download "${TAG}"
+          --repo "${GITHUB_REPOSITORY}"
+          --dir release
+          --pattern 'revyl-darwin-*'
+          --pattern 'revyl-linux-*'
+          --pattern 'revyl-windows-*'
+          --pattern checksums.txt
+
+      - name: Stage and pack
+        run: |
+          set -euo pipefail
+          test "v$(node -p 'require("./npm/package.json").version')" = "${TAG}"
+          node npm/scripts/stage.js release staged
+          mkdir -p tarballs/platform tarballs/main
+          for package_dir in staged/cli-*/; do
+            npm pack "./${package_dir}" --pack-destination tarballs/platform
+          done
+          npm pack ./staged/cli --pack-destination tarballs/main
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarballs
+          path: tarballs/
+          if-no-files-found: error
+
+  smoke-test:
+    name: Smoke test ${{ matrix.package }}
+    needs: pack
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: linux-x64
+            runner: ubuntu-latest
+          - package: linux-arm64
+            runner: ubuntu-24.04-arm
+          - package: darwin-arm64
+            runner: macos-latest
+          - package: darwin-x64
+            runner: macos-15-intel
+          - package: win32-x64
+            runner: windows-latest
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-tarballs
+          path: tarballs
+
+      - name: Install from the tarballs and run
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="${PWD}/npm-prefix"
+          npm install --global --prefix "${prefix}" --no-audit --no-fund \
+            tarballs/main/revyl-cli-*.tgz \
+            tarballs/platform/revyl-cli-${{ matrix.package }}-*.tgz
+          export PATH="${prefix}/bin:${prefix}:${PATH}"
+          revyl version | tee version.txt
+          grep -F "${TAG}" version.txt
+
+  publish:
+    name: Publish to npm
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    concurrency:
+      group: publish-npm-registry
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Install npm with trusted publishing
+        run: npm install --global npm@11
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-tarballs
+          path: tarballs
+
+      - name: Require public source for provenance
+        env:
+          REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+        run: test "${REPOSITORY_VISIBILITY}" = public
+
+      # Platform packages go first so @revyl/cli never resolves to a
+      # version whose binaries are missing. npm uses this repository's
+      # trusted publisher when one is configured, and NPM_TOKEN otherwise.
+      - name: Publish platform packages, then @revyl/cli
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          release_version="${TAG#v}"
+          dist_tag=latest
+          case "${release_version}" in *-*) dist_tag=next ;; esac
+
+          # A retried older release must not move latest backwards.
+          if [ "${dist_tag}" = latest ]; then
+            if current_latest="$(npm view @revyl/cli dist-tags.latest 2>&1)"; then
+              newest="$(printf '%s\n%s\n' "${current_latest}" "${release_version}" | sort -V | tail -n 1)"
+              if [ -n "${current_latest}" ] && [ "${newest}" != "${release_version}" ]; then
+                echo "::notice::npm latest is ${current_latest}; publishing ${release_version} under the backfill tag."
+                dist_tag=backfill
+              fi
+            elif ! grep -q E404 <<< "${current_latest}"; then
+              echo "::error::npm lookup for @revyl/cli failed: ${current_latest}"
+              exit 1
+            fi
+          fi
+
+          for tarball in tarballs/platform/*.tgz tarballs/main/*.tgz; do
+            name="$(tar -xOzf "${tarball}" package/package.json | jq -r .name)"
+            version="$(tar -xOzf "${tarball}" package/package.json | jq -r .version)"
+            if lookup="$(npm view "${name}@${version}" version 2>&1)"; then
+              if [ -n "${lookup}" ]; then
+                echo "::notice::${name}@${version} is already on npm."
+                continue
+              fi
+            elif ! grep -q E404 <<< "${lookup}"; then
+              echo "::error::npm lookup for ${name}@${version} failed: ${lookup}"
+              exit 1
+            fi
+            npm publish "${tarball}" --provenance --access public --tag "${dist_tag}"
+          done

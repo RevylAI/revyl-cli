@@ -548,6 +548,35 @@
       "title": "ComputerDiskSample",
       "type": "object"
     },
+    "ComputerDiskSpace": {
+      "description": "Read-only guest root filesystem capacity reported while the computer is active.",
+      "properties": {
+        "free_bytes": {
+          "description": "Free bytes available to the computer user on its root filesystem.",
+          "minimum": 0.0,
+          "title": "Free Bytes",
+          "type": "integer"
+        },
+        "low_disk": {
+          "description": "True when free_bytes is below the low-disk threshold (10 GiB), warning that builds, installs, or disk saves may fail until space is freed.",
+          "title": "Low Disk",
+          "type": "boolean"
+        },
+        "total_bytes": {
+          "description": "Total size in bytes of the computer's root filesystem.",
+          "minimum": 1.0,
+          "title": "Total Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "free_bytes",
+        "total_bytes",
+        "low_disk"
+      ],
+      "title": "ComputerDiskSpace",
+      "type": "object"
+    },
     "ComputerExecErrorEvent": {
       "description": "The last event of a stream that ended without a result. When the exec\nstarted, read its outcome by operation ID.",
       "properties": {
@@ -2226,6 +2255,17 @@
           "title": "Created At",
           "type": "string"
         },
+        "disk_space": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComputerDiskSpace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Read-only guest root filesystem free/total space and low-disk warning while the computer is active and its host and guest report it; absent otherwise."
+        },
         "evidence_completeness": {
           "default": "partial",
           "enum": [
@@ -2449,6 +2489,17 @@
           "format": "date-time",
           "title": "Created At",
           "type": "string"
+        },
+        "disk_space": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComputerDiskSpace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Read-only guest root filesystem free/total space and low-disk warning while the computer is active and its host and guest report it; absent otherwise."
         },
         "evidence_completeness": {
           "default": "partial",
@@ -3215,6 +3266,18 @@
     "PersistentComputerStatus": {
       "description": "A persistent computer keeps one ID across stops; each start is a new run.\n\n`durable` is true once its current save is copied off the host that saved\nit, so losing that host no longer loses the save.",
       "properties": {
+        "already_running": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present on start responses only: true when the computer was already starting or running before this start call (so no new run was started and another caller or agent may be using it), and false when this call started a new run. Absent on reads, lists, renames, and stops.",
+          "title": "Already Running"
+        },
         "computer_id": {
           "format": "uuid",
           "title": "Computer Id",
