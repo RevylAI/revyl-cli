@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"regexp"
 	"strings"
@@ -720,42 +721,57 @@ var authStatusCmd = &cobra.Command{
 			return nil
 		}
 
-		// Enrich with live org/user info when local creds lack it
-		// (always the case for REVYL_API_KEY env auth).
 		email := creds.Email
 		orgID := creds.OrgID
 		orgName := ""
 		userID := creds.UserID
 
-		if orgName == "" {
-			token, _ := mgr.GetActiveToken()
-			if token != "" {
-				devMode, _ := cmd.Flags().GetBool("dev")
-				client := api.NewClientWithDevMode(token, devMode)
-				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-				defer cancel()
-
-				if info, err := client.ValidateAPIKey(ctx); err == nil {
-					if info.OrgID != "" {
-						orgID = info.OrgID
-					}
-					if info.OrgName != "" {
-						orgName = info.OrgName
-					}
-					if email == "" {
-						email = info.Email
-					}
-					if userID == "" {
-						userID = info.UserID
-					}
+		devMode, _ := cmd.Flags().GetBool("dev")
+		token, _ := mgr.GetActiveToken()
+		ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
+		defer cancel()
+		info, validateErr := api.NewClientWithDevMode(token, devMode).ValidateAPIKey(ctx)
+		credentialStatus, credentialFailure := classifyCredentialValidation(validateErr)
+		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "auth_status", DomainStatus: string(credentialStatus)})
+		credentialSource := describeCredentialSource(creds.AuthMethod)
+		switch credentialStatus {
+		case credentialStatusRejected:
+			printRejectedAuthStatus(creds.AuthMethod, credentialSource, credentialFailure, devMode, jsonOutput)
+			return nil
+		case credentialStatusUnverified:
+			if !jsonOutput {
+				ui.PrintWarning("Could not verify %s with %s: %s", credentialSource, config.GetBackendURL(devMode), credentialFailure)
+				var apiErr *api.APIError
+				switch {
+				case !errors.As(validateErr, &apiErr):
+					ui.PrintInfo("Check network access to the backend, then run 'revyl auth status' again")
+				case apiErr.Hint != "":
+					ui.PrintInfo("%s", apiErr.Hint)
 				}
+				return nil
+			}
+		case credentialStatusValid:
+			if info.OrgID != "" {
+				orgID = info.OrgID
+			}
+			if info.OrgName != "" {
+				orgName = info.OrgName
+			}
+			if email == "" {
+				email = info.Email
+			}
+			if userID == "" {
+				userID = info.UserID
 			}
 		}
 
 		if jsonOutput {
-			devMode, _ := cmd.Flags().GetBool("dev")
 			result := map[string]interface{}{
-				"authenticated": true,
+				"authenticated":     true,
+				"credential_status": credentialStatus,
+			}
+			if credentialFailure != "" {
+				result["error"] = credentialFailure
 			}
 			if config.HasURLOverride() {
 				result["backend_url"] = config.GetBackendURL(devMode)
@@ -790,10 +806,12 @@ var authStatusCmd = &cobra.Command{
 		}
 
 		ui.PrintSuccess("Authenticated")
+		if credentialStatus == credentialStatusRestricted {
+			ui.PrintWarning("Revyl accepted %s, but it cannot read account details (%s)", credentialSource, credentialFailure)
+		}
 
 		// Show custom environment URLs if overrides are active
 		if config.HasURLOverride() {
-			devMode, _ := cmd.Flags().GetBool("dev")
 			ui.PrintInfo("Backend: %s", config.GetBackendURL(devMode))
 			ui.PrintInfo("App: %s", config.GetAppURL(devMode))
 		}
@@ -832,7 +850,6 @@ var authStatusCmd = &cobra.Command{
 		}
 
 		// Show masked token/key
-		token, _ := mgr.GetActiveToken()
 		if len(token) > 12 {
 			maskedToken := maskCredentialForDisplay(token)
 			if auth.IsPersistentAPIKeyAuthMethod(creds.AuthMethod) {
@@ -846,6 +863,88 @@ var authStatusCmd = &cobra.Command{
 
 		return nil
 	},
+}
+
+// authCredentialStatus is the backend's answer to the active credential, reported
+// as auth status's credential_status.
+type authCredentialStatus string
+
+const (
+	credentialStatusValid authCredentialStatus = "valid"
+	// credentialStatusRestricted is a credential the backend authenticated but
+	// refused account details to, such as a session profile run key.
+	credentialStatusRestricted authCredentialStatus = "restricted"
+	credentialStatusRejected   authCredentialStatus = "rejected"
+	// credentialStatusUnverified means the backend gave no answer about the
+	// credential, so it may still work.
+	credentialStatusUnverified authCredentialStatus = "unverified"
+)
+
+// classifyCredentialValidation reads ValidateAPIKey's result. Only a 401 means
+// the backend refused the credential; the API's own 403 comes after it
+// authenticated one, and any other failure, Revyl's edge blocking the request
+// included, left the credential unchecked.
+func classifyCredentialValidation(validateErr error) (authCredentialStatus, string) {
+	if validateErr == nil {
+		return credentialStatusValid, ""
+	}
+	var apiErr *api.APIError
+	if !errors.As(validateErr, &apiErr) {
+		return credentialStatusUnverified, validateErr.Error()
+	}
+	reason := http.StatusText(apiErr.StatusCode)
+	if apiErr.Message != "" {
+		reason = apiErr.Message
+	} else if apiErr.Detail != "" {
+		reason = apiErr.Detail
+	}
+	failure := fmt.Sprintf("HTTP %d: %s", apiErr.StatusCode, reason)
+	switch {
+	case apiErr.IsEdgeBlocked():
+		return credentialStatusUnverified, failure
+	case apiErr.StatusCode == http.StatusUnauthorized:
+		return credentialStatusRejected, failure
+	case apiErr.StatusCode == http.StatusForbidden:
+		return credentialStatusRestricted, failure
+	default:
+		return credentialStatusUnverified, failure
+	}
+}
+
+func describeCredentialSource(authMethod string) string {
+	if authMethod == auth.AuthMethodEnvironment {
+		return "REVYL_API_KEY"
+	}
+	return "stored credentials"
+}
+
+// printRejectedAuthStatus reports a credential the backend refused with a 401,
+// for which signing in again, or setting another key, is the fix.
+func printRejectedAuthStatus(authMethod, credentialSource, failure string, devMode, jsonOutput bool) {
+	if jsonOutput {
+		result := map[string]interface{}{
+			"authenticated":     false,
+			"credential_status": credentialStatusRejected,
+			"error":             failure,
+		}
+		if authMethod != "" {
+			result["auth_method"] = authMethod
+		}
+		if config.HasURLOverride() {
+			result["backend_url"] = config.GetBackendURL(devMode)
+			result["app_url"] = config.GetAppURL(devMode)
+		}
+		data, _ := json.MarshalIndent(result, "", "  ")
+		fmt.Println(string(data))
+		return
+	}
+
+	ui.PrintWarning("Not authenticated: Revyl rejected %s (%s)", credentialSource, failure)
+	if authMethod == auth.AuthMethodEnvironment {
+		ui.PrintInfo("Set REVYL_API_KEY to a valid key, or unset it and run 'revyl auth login'")
+	} else {
+		ui.PrintInfo("Run 'revyl auth login' to sign in again")
+	}
 }
 
 // maskCredentialForDisplay shows a credential's last four characters, after

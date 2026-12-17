@@ -137,10 +137,12 @@ revyl doctor
 ```
 
 `revyl version` is local-only. Treat `revyl auth status` and `revyl doctor` as
-connected, read-only checks: with credentials present, `auth status` contacts the
-backend to enrich account details and can wait up to 10 seconds if egress is
-blocked. Neither command provisions a device, builds an app, or changes cloud
-state.
+connected, read-only checks: with credentials present, `auth status` asks the
+backend whether it accepts them and can wait up to 10 seconds if egress is
+blocked. When the backend can't be reached, `auth status --json` reports
+`credential_status: "unverified"`, since the key may still work
+([what each status means](https://docs.revyl.com/authentication#check-authentication-status)). Neither
+command provisions a device, builds an app, or changes cloud state.
 
 Without credentials, `auth status`, `doctor` and any command that needs a
 sign-in print what Revyl offers, the Free plan, the sign-in command and the
