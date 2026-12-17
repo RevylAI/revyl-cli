@@ -1,11 +1,11 @@
 ---
 name: revyl-cloud-agent
-description: Revyl conventions for Cursor Cloud/background agents - CLI install, sign-in, remote builds, artifact evidence, session cleanup, and PR flow.
+description: Revyl conventions for Cursor Cloud/background agents on Revyl cloud iOS simulators, Android emulators and Web browsers - CLI install, sign-in, remote builds, artifact evidence, session cleanup, and PR flow.
 ---
 
 # Revyl Cloud Agent Skill
 
-Use this skill whenever you are running as a Cursor Cloud/background agent (headless Linux VM) and working with Revyl. Drive devices with the CLI. Do not use the plugin's `revyl-workspace` MCP tools here: they need an interactive sign-in and draw views a headless VM cannot show.
+Use this skill whenever you are running as a Cursor Cloud/background agent (headless Linux VM) and working with Revyl. Revyl's cloud devices include iOS simulators and Android emulators, and the same `revyl dev` and `revyl device` commands drive both. Drive devices with the CLI. Do not use the plugin's `revyl-workspace` MCP tools here: they need an interactive sign-in and draw views a headless VM cannot show.
 
 For Web projects, first read [manual Web setup](../revyl-cli-auth-bypass/references/web.md)
 and use its explicit recipe/preview-URL flow instead of the mobile dev loop, together with the Web apps section of the `revyl-cli-dev-loop` skill.
@@ -26,7 +26,7 @@ cached binary as the shell command.
 
 - If a real `REVYL_API_KEY` is in the environment, run `revyl auth persist-cloud-env` once so the key never reaches argv. Never print the key.
 - If that command reports no key, run `revyl auth login` and post the printed approval URL as a clickable markdown link plus the short code, then wait. The request expires after 10 minutes; run it again if it does. Optional `REVYL_API_KEY` as a Runtime Secret is the unattended path, not the only path. Never request or accept the key in chat.
-- **The VM has no Xcode.** Native iOS dev loops must use `revyl dev --remote`. Treat Android the same unless the VM demonstrably has the SDK.
+- **The VM has no Xcode and usually no Android SDK.** Native iOS and Android dev loops use `revyl dev --remote`; build Android locally only when the VM demonstrably has the SDK.
 
 ## Session Lifecycle (devices cost money and outlive the VM)
 
