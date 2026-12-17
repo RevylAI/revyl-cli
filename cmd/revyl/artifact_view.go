@@ -51,7 +51,7 @@ func resolveArtifactTarget(cmd *cobra.Command, rawID, revision, action string) (
 	if revision != "" && (idErr != nil && (numberErr != nil || number < 1)) {
 		return nil, nil, usageErrorf("--revision must be a revision number or id from revyl artifact revisions %s", artifactID)
 	}
-	client, err := artifactClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return nil, nil, err
 	}

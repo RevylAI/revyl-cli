@@ -147,15 +147,6 @@ Artifacts are visible to your whole organization.`,
 	return command
 }
 
-func artifactClient(cmd *cobra.Command) (*api.Client, error) {
-	apiKey, err := getAPIKey()
-	if err != nil {
-		return nil, err
-	}
-	devMode, _ := cmd.Flags().GetBool("dev")
-	return api.NewClientWithDevMode(apiKey, devMode), nil
-}
-
 func artifactJSONOutput(cmd *cobra.Command) bool {
 	local, _ := cmd.Flags().GetBool("json")
 	global, _ := cmd.Root().PersistentFlags().GetBool("json")
@@ -276,7 +267,7 @@ func newArtifactListCommand() *cobra.Command {
 					return err
 				}
 			}
-			client, err := artifactClient(cmd)
+			client, err := newCommandAPIClient(cmd)
 			if err != nil {
 				return err
 			}
@@ -403,7 +394,7 @@ finished with, so they are not listed.`,
 			if limit < 1 || limit > 100 {
 				return usageErrorf("--limit must be between 1 and 100")
 			}
-			client, err := artifactClient(cmd)
+			client, err := newCommandAPIClient(cmd)
 			if err != nil {
 				return err
 			}
@@ -888,7 +879,7 @@ uses to send only what changed. Pull refuses to overwrite local changes unless
 			if err := checkArtifactPullTarget(dir, artifactID, force); err != nil {
 				return err
 			}
-			client, err := artifactClient(cmd)
+			client, err := newCommandAPIClient(cmd)
 			if err != nil {
 				return err
 			}
@@ -987,7 +978,7 @@ are, and exits non-zero with error_code revision_conflict.`,
 					return &artifactCommandError{code: "invalid_folder", message: "the base marker's revision id is not a UUID", nextStep: "Pull the artifact into a new folder"}
 				}
 			}
-			client, err := artifactClient(cmd)
+			client, err := newCommandAPIClient(cmd)
 			if err != nil {
 				return err
 			}
@@ -1200,7 +1191,7 @@ the size, SHA-256 and real type before anything is published.`,
 			if err != nil || !info.Mode().IsRegular() {
 				return usageErrorf("%s is not a readable file", path)
 			}
-			client, err := artifactClient(cmd)
+			client, err := newCommandAPIClient(cmd)
 			if err != nil {
 				return err
 			}

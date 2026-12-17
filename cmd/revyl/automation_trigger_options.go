@@ -19,7 +19,13 @@ type automationConditionFlag struct {
 	flag         string
 	condition    string
 	triggerTypes []api.AutomationTriggerResponseType
+	slackEvents  []api.AutomationTriggerResponseEvent
 	usage        string
+}
+
+func (option automationConditionFlag) appliesTo(triggerType api.AutomationTriggerResponseType, event api.AutomationTriggerResponseEvent) bool {
+	return slices.Contains(option.triggerTypes, triggerType) ||
+		(triggerType == api.AutomationTriggerResponseTypeSlack && slices.Contains(option.slackEvents, event))
 }
 
 var automationConditionFlags = []automationConditionFlag{
@@ -27,9 +33,20 @@ var automationConditionFlags = []automationConditionFlag{
 	{flag: "branch", condition: "branches", triggerTypes: []api.AutomationTriggerResponseType{"github"}, usage: "GitHub: only pull requests into this base branch; repeat for several"},
 	{flag: "author", condition: "authors", triggerTypes: []api.AutomationTriggerResponseType{"github"}, usage: "GitHub: only pull requests opened by this GitHub login; repeat for several"},
 	{flag: "label", condition: "labels", triggerTypes: []api.AutomationTriggerResponseType{"github"}, usage: "GitHub: only pull requests carrying this label; repeat for several"},
-	{flag: "contains", condition: "contains", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, usage: "Webhook: run only when the raw body contains one of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
-	{flag: "excludes", condition: "excludes", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, usage: "Webhook: skip a request whose raw body contains any of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters"},
-	{flag: "regex", condition: "regex", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, usage: "Webhook: run only when the raw body matches this RE2 pattern, case-sensitive unless it opens with (?i); 1 to 1,000 characters"},
+	{flag: "slack-workspace", condition: "workspaces", triggerTypes: []api.AutomationTriggerResponseType{api.AutomationTriggerResponseTypeSlack}, usage: "Slack: only events in your connected workspace, by its ID (T...); leaving it out does the same, and a save refuses any other workspace"},
+	{flag: "channel", condition: "channels", slackEvents: slackMessageAndReactionEvents, usage: "Slack: only events in this channel, as its ID (C...) or link; repeat for any of several"},
+	{flag: "thread", condition: "threads", slackEvents: slackMessageAndReactionEvents, usage: "Slack: only replies in this thread, as a link to a message in it or its parent message's ts; a link also adds its channel to --channel; repeat for any of several"},
+	{flag: "slack-user", condition: "users", triggerTypes: []api.AutomationTriggerResponseType{api.AutomationTriggerResponseTypeSlack}, usage: "Slack: only messages this person posted, reactions they added or channels they created, as their member ID (U...); repeat for any of several"},
+	{flag: "actor", condition: "actors", triggerTypes: []api.AutomationTriggerResponseType{api.AutomationTriggerResponseTypeSlack}, usage: "Slack: only events this person set off, as their member ID (U...); repeat for any of several"},
+	{flag: "reaction", condition: "reactions", slackEvents: slackReactionEventsOnly, usage: "Slack reaction: only this emoji, by name, such as eyes or :white_check_mark:; repeat for any of several"},
+	{flag: "reacted-message", condition: "messages", slackEvents: slackReactionEventsOnly, usage: "Slack reaction: only reactions on this message, as its link, or its ts with --channel; a link also adds its channel to --channel; repeat for any of several"},
+	{flag: "message-placement", condition: "message_placements", slackEvents: slackMessageAndReactionEvents, usage: "Slack: only top_level messages, or only reply messages in threads"},
+	{flag: "message-type", condition: "message_types", slackEvents: slackMessageAndReactionEvents, usage: "Slack: only human messages, or only bot messages, which needs --include-bots"},
+	{flag: "include-bots", condition: "include_bots", triggerTypes: []api.AutomationTriggerResponseType{api.AutomationTriggerResponseTypeSlack}, usage: "Slack: let bots' events start runs too, which they don't by default; Revyl's own never do"},
+	{flag: "grouping-window", condition: "grouping_window_seconds", slackEvents: slackMessageEventsOnly, usage: "Slack message: group one person's matching messages per channel or thread until this long passes without a match, up to 5m, or at 20 messages; a match from another author or one that would exceed 100 KiB starts a new group"},
+	{flag: "contains", condition: "contains", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, slackEvents: slackMessageAndReactionEvents, usage: "Webhook (the raw body) or Slack (the message's text): run only when it contains one of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters, 250 on Slack"},
+	{flag: "excludes", condition: "excludes", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, slackEvents: slackMessageAndReactionEvents, usage: "Webhook (the raw body) or Slack (the message's text): skip an event that contains any of these phrases, in any case; repeat for up to 20 phrases of 1 to 200 characters, 250 on Slack"},
+	{flag: "regex", condition: "regex", triggerTypes: []api.AutomationTriggerResponseType{"incoming_webhook"}, slackEvents: slackMessageAndReactionEvents, usage: "Webhook (the raw body) or Slack (the message's text): run only when it matches this RE2 pattern, case-sensitive unless it opens with (?i); 1 to 1,000 characters"},
 }
 
 var eventGroupingFlagNames = []string{"group-events-max-count", "group-events-max-wait", "group-events-quiet-period", "group-events-by"}
@@ -42,13 +59,28 @@ func addAutomationTriggerOptionFlags(cmd *cobra.Command, update bool) {
 	var conditionNames []string
 	for _, option := range automationConditionFlags {
 		conditionNames = append(conditionNames, option.condition)
-		if option.condition == "regex" {
+		switch option.condition {
+		case "regex":
 			flags.String(option.flag, "", option.usage)
-		} else {
+		case "grouping_window_seconds":
+			usage := option.usage
+			if update {
+				usage += "; 0s turns it off"
+			}
+			flags.String(option.flag, "", usage)
+		case "include_bots":
+			usage := option.usage
+			if update {
+				usage += "; =false leaves bots' events out again"
+			}
+			flags.Bool(option.flag, false, usage)
+		default:
 			flags.StringArray(option.flag, nil, option.usage)
 		}
 	}
+	flags.String("ack-reaction", "", "Slack message: the reaction Revyl adds to each top-level message the trigger matches, by emoji name, such as eyes")
 	if update {
+		flags.Bool("no-ack-reaction", false, "Slack message: stop reacting to the messages the trigger matches")
 		flags.StringArray("remove-condition", nil, "Drop one condition: "+strings.Join(conditionNames, ", ")+"; repeat for several")
 	}
 	cmd.Flags().Int("group-events-max-count", 0, "Turn grouping on and close a batch at this many events, 2 to 100")
@@ -64,7 +96,7 @@ func addAutomationTriggerOptionFlags(cmd *cobra.Command, update bool) {
 	cmd.Flags().StringArray("group-events-by", nil, groupUsage)
 }
 
-func changedAutomationConditions(cmd *cobra.Command, triggerType api.AutomationTriggerResponseType, currentJSON json.RawMessage) (map[string]api.JsonValue, error) {
+func changedAutomationConditions(cmd *cobra.Command, triggerType api.AutomationTriggerResponseType, event api.AutomationTriggerResponseEvent, currentJSON json.RawMessage) (map[string]api.JsonValue, error) {
 	flags := cmd.Flags()
 	removed, _ := flags.GetStringArray("remove-condition")
 	conditions := make(map[string]api.JsonValue)
@@ -75,67 +107,95 @@ func changedAutomationConditions(cmd *cobra.Command, triggerType api.AutomationT
 		name = strings.TrimSpace(name)
 		removed[index] = name
 		if !slices.ContainsFunc(automationConditionFlags, func(option automationConditionFlag) bool {
-			return option.condition == name && slices.Contains(option.triggerTypes, triggerType)
+			return option.condition == name && option.appliesTo(triggerType, event)
 		}) {
 			return nil, usageErrorf("--remove-condition needs a condition for this trigger; see 'revyl automation trigger-types'")
 		}
 		delete(conditions, name)
 	}
 	changed := len(removed) != 0
+	var linkedChannelIDs []string
 	for _, option := range automationConditionFlags {
 		if !flags.Changed(option.flag) {
 			continue
 		}
-		if !slices.Contains(option.triggerTypes, triggerType) {
-			return nil, usageErrorf("--%s doesn't apply to this trigger; see 'revyl automation trigger-types' for its conditions", option.flag)
+		if !option.appliesTo(triggerType, event) {
+			return nil, usageErrorf("--%s doesn't apply to %s triggers; see 'revyl automation trigger-types' for its conditions", option.flag, describeTriggerTypeAndEvent(triggerType, stringPtrOrNil(string(event))))
 		}
 		if slices.Contains(removed, option.condition) {
 			return nil, usageErrorf("can't set --%s and remove %s at the same time", option.flag, option.condition)
 		}
-		value, err := option.readCondition(cmd, triggerType)
+		value, channelIDs, err := option.readCondition(cmd, triggerType)
 		if err != nil {
 			return nil, err
 		}
 		conditions[option.condition] = value
+		linkedChannelIDs = append(linkedChannelIDs, channelIDs...)
 		changed = true
 	}
 	if !changed {
 		return nil, nil
 	}
+	if triggerType == api.AutomationTriggerResponseTypeSlack {
+		if err := normalizeSlackTriggerConditions(conditions, linkedChannelIDs, removed); err != nil {
+			return nil, err
+		}
+	}
 	return conditions, nil
 }
 
-func (option automationConditionFlag) readCondition(cmd *cobra.Command, triggerType api.AutomationTriggerResponseType) (api.JsonValue, error) {
-	if option.condition == "regex" {
+func (option automationConditionFlag) readCondition(cmd *cobra.Command, triggerType api.AutomationTriggerResponseType) (api.JsonValue, []string, error) {
+	switch option.condition {
+	case "regex":
 		pattern := automationStringFlag(cmd, option.flag)
 		if pattern == "" || utf8.RuneCountInString(pattern) > 1000 || strings.ContainsRune(pattern, '\x00') {
-			return nil, usageErrorf("--regex needs a pattern of 1 to 1,000 characters without NUL")
+			return nil, nil, usageErrorf("--regex needs a pattern of 1 to 1,000 characters without NUL")
 		}
-		return pattern, nil
+		return pattern, nil, nil
+	case "include_bots":
+		includeBots, _ := cmd.Flags().GetBool(option.flag)
+		return includeBots, nil, nil
+	case "grouping_window_seconds":
+		seconds, err := slackGroupingWindowSeconds(cmd, option.flag)
+		return seconds, nil, err
 	}
 	values, _ := cmd.Flags().GetStringArray(option.flag)
-	if triggerType == api.AutomationTriggerResponseTypeIncomingWebhook {
+	if option.condition == "threads" || option.condition == "messages" {
+		return parseSlackTriggerMessageReferences(option, values)
+	}
+	if option.condition == "contains" || option.condition == "excludes" {
+		maxCharacters := 200
+		if triggerType == api.AutomationTriggerResponseTypeSlack {
+			maxCharacters = 250
+		}
 		if len(values) < 1 || len(values) > 20 {
-			return nil, usageErrorf("--%s takes 1 to 20 phrases", option.flag)
+			return nil, nil, usageErrorf("--%s takes 1 to 20 phrases", option.flag)
 		}
 		for _, phrase := range values {
-			if strings.TrimSpace(phrase) == "" || utf8.RuneCountInString(phrase) > 200 || strings.ContainsRune(phrase, '\x00') {
-				return nil, usageErrorf("--%s needs nonblank phrases of 1 to 200 characters without NUL", option.flag)
+			if strings.TrimSpace(phrase) == "" || utf8.RuneCountInString(phrase) > maxCharacters || strings.ContainsRune(phrase, '\x00') {
+				return nil, nil, usageErrorf("--%s needs nonblank phrases of 1 to %d characters without NUL", option.flag, maxCharacters)
 			}
 		}
-		return values, nil
+		if triggerType == api.AutomationTriggerResponseTypeSlack {
+			values = mergeUnique(nil, values)
+		}
+		return values, nil, nil
 	}
 	unique := make([]string, 0, len(values))
 	for _, value := range values {
 		value = strings.TrimSpace(value)
 		if value == "" {
-			return nil, usageErrorf("--%s takes a nonblank value", option.flag)
+			return nil, nil, usageErrorf("--%s takes a nonblank value", option.flag)
 		}
-		if !slices.Contains(unique, value) {
-			unique = append(unique, value)
+		if triggerType == api.AutomationTriggerResponseTypeSlack {
+			var err error
+			if value, err = slackConditionValue(option, value); err != nil {
+				return nil, nil, err
+			}
 		}
+		unique = appendUnique(unique, value)
 	}
-	return unique, nil
+	return unique, nil, nil
 }
 
 func eventGroupingFlagsChanged(cmd *cobra.Command) bool {

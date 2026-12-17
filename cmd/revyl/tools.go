@@ -26,6 +26,7 @@ import (
 )
 
 const (
+	toolInputLimitBytes            = 256 * 1024
 	toolOutputLimitBytes           = 120000
 	toolSearchSchemaLimit          = 6
 	toolCallAPIErrorPathEnvVarName = "REVYL_TOOL_CALL_API_ERROR_PATH"
@@ -201,12 +202,12 @@ func readToolInput(cmd *cobra.Command, value string) ([]byte, error) {
 	if value == "-" {
 		reader = cmd.InOrStdin()
 	}
-	raw, err := io.ReadAll(io.LimitReader(reader, 16001))
+	raw, err := io.ReadAll(io.LimitReader(reader, toolInputLimitBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read tool arguments: %w", err)
 	}
-	if len(raw) > 16000 {
-		return nil, fmt.Errorf("tool arguments exceed 16000 bytes")
+	if len(raw) > toolInputLimitBytes {
+		return nil, fmt.Errorf("tool arguments exceed %d bytes", toolInputLimitBytes)
 	}
 	return raw, nil
 }
@@ -245,13 +246,17 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 	ctx, cancel := context.WithTimeout(cmd.Context(), 60*time.Second)
 	defer cancel()
 	child := exec.CommandContext(ctx, executable, argv...)
-	if body, ok := input["body"].(string); ok {
+	for _, key := range []string{"body", "text"} {
+		value, ok := input[key].(string)
+		if !ok {
+			continue
+		}
 		for index, arg := range child.Args {
-			if strings.HasPrefix(arg, "--body=") {
-				child.Args[index] = "--body-file=-"
+			if strings.HasPrefix(arg, "--"+key+"=") {
+				child.Args[index] = "--" + key + "-file=-"
 			}
 		}
-		child.Stdin = strings.NewReader(body)
+		child.Stdin = strings.NewReader(value)
 	}
 	if lines, ok := toolcatalog.LaunchStdin(input); ok {
 		child.Stdin = strings.NewReader(lines)
@@ -298,8 +303,9 @@ func executeInvestigationTool(cmd *cobra.Command, tool toolcatalog.Definition, i
 		}
 		parsed := json.Unmarshal(stdout.Bytes(), &refusal) == nil && refusal.Error != ""
 		clientError := refusal.StatusCode >= http.StatusBadRequest && refusal.StatusCode < http.StatusInternalServerError && refusal.StatusCode != http.StatusTooManyRequests
-		namedReadRefusal := tool.ReadOnly && refusal.Code != "" && (clientError || refusal.StatusCode == 0)
-		writeRefused := clientError || tool.Name == "agents.run" && api.AgentRunNotStartedCode(refusal.Code)
+		rateLimited := refusal.StatusCode == http.StatusTooManyRequests && refusal.Code != ""
+		namedReadRefusal := tool.ReadOnly && refusal.Code != "" && (clientError || rateLimited || refusal.StatusCode == 0)
+		writeRefused := clientError || rateLimited || tool.Name == "agents.run" && api.AgentRunNotStartedCode(refusal.Code) || strings.HasPrefix(tool.Name, "slack.") && api.SlackAppNotSentCode(refusal.Code)
 		if parsed && (namedReadRefusal || !tool.ReadOnly && writeRefused) {
 			code := refusal.Code
 			if code == "" {

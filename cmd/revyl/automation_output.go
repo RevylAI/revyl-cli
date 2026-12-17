@@ -305,6 +305,10 @@ func describeAutomationTriggerSettings(trigger api.AutomationTriggerResponse) []
 			}
 			lines = append(lines, describeAutomationEventGrouping(grouping.MaxEventCount, grouping.MaxWaitSeconds, grouping.QuietPeriodSeconds, groupBy))
 		}
+	case api.AutomationTriggerResponseTypeSlack:
+		if trigger.AckReaction != nil {
+			lines = append(lines, "reacts with :"+escapeControlCharacters(*trigger.AckReaction)+": on each top-level message the trigger matches")
+		}
 	default:
 		lines = append(lines, "see --json for this trigger's settings")
 	}
@@ -532,8 +536,6 @@ func escapeControlCharacters(text string) string {
 	return escaped.String()
 }
 
-// describeAutomationTriggerEvent is the event that started a run: the schedule
-// slot, the webhook request, the pull request, or who started it by hand.
 func describeAutomationTriggerEvent(event api.AutomationTriggerEventResponse, describeMember func(userID string) string) string {
 	payload, _ := event.EventPayload.(map[string]any)
 	text := func(key string) string {

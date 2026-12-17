@@ -270,6 +270,7 @@ func init() {
 	rootCmd.AddCommand(proofCmd)
 	rootCmd.AddCommand(newAgentCommand())
 	rootCmd.AddCommand(newAutomationCommand())
+	rootCmd.AddCommand(newSlackCommand())
 	rootCmd.AddCommand(configCmd)
 	rootCmd.AddCommand(githubCmd)
 	rootCmd.AddCommand(gitlabCmd)

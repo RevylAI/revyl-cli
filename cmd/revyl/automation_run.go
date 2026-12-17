@@ -128,10 +128,10 @@ take. With --json, stdout is an array of the runs, in the order given.`,
 		Use:   "get <automation-run-id>",
 		Short: "Read one run",
 		Long: `Read one run: its status, its trigger and events (the schedule slot, webhook
-requests, pull requests, or who started it by hand), its event count and when
-it stops or stopped collecting events, the action it ran with, what it produced
-(for run_test, the test execution and its report link), and why it failed or was
-filtered out.`,
+requests, pull requests, Slack events or who started it by hand), its event
+count and when it stops or stopped collecting events, the action it ran with,
+what it produced (for run_test, the test execution and its report link), and
+why it failed or was filtered out.`,
 		Example: "  revyl automation run get <automation-run-id> --json",
 		Args:    cobra.ExactArgs(1),
 		RunE:    runAutomationRunGet,
@@ -226,7 +226,7 @@ func runAutomationRunStart(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -262,7 +262,7 @@ func runAutomationRunStart(cmd *cobra.Command, args []string) error {
 		fmt.Fprintf(progress, "Started run %s of %s.\n", runID, automation.Value.Name)
 	}
 	if noWait {
-		if automationJSONOutput(cmd) {
+		if commandJSONRequested(cmd) {
 			return writeAutomationJSON(cmd, started)
 		}
 		fmt.Fprintln(cmd.OutOrStdout(), runID)
@@ -302,7 +302,7 @@ func runAutomationRunWait(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -421,7 +421,7 @@ func waitForAutomationRuns(ctx context.Context, cmd *cobra.Command, client *api.
 // finishAutomationRunWait prints the runs and turns how the wait ended into
 // the command's exit status. entityID is the run this command started, if any.
 func finishAutomationRunWait(cmd *cobra.Command, client *api.Client, runs []*api.AutomationResult[api.AutomationRunDetailResponse], end automationRunWaitEnd, entityID string) error {
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		var output any = runs
 		if entityID != "" {
 			output = runs[0]
@@ -506,7 +506,7 @@ func runAutomationRunGet(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -517,7 +517,7 @@ func runAutomationRunGet(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return automationRequestError(cmd, automationRunAnalyticsDomain, "read run", err)
 	}
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, run)
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
@@ -566,7 +566,7 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 		query.Set("cursor", cursor)
 	}
 
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -581,7 +581,7 @@ func runAutomationRunList(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return automationRequestError(cmd, automationRunAnalyticsDomain, "list runs", err)
 	}
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, page)
 	}
 
@@ -616,7 +616,7 @@ func runAutomationRunCancel(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -637,7 +637,7 @@ func runAutomationRunCancel(cmd *cobra.Command, args []string) error {
 		return automationRequestError(cmd, automationRunAnalyticsDomain, "cancel run", err)
 	}
 	recordAutomationOutcome(cmd, automationRunAnalyticsDomain, automationRunStatusCancelled, "")
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, run)
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
@@ -651,7 +651,7 @@ func runAutomationRunCloseEventCollection(cmd *cobra.Command, args []string) err
 	if err != nil {
 		return err
 	}
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -663,7 +663,7 @@ func runAutomationRunCloseEventCollection(cmd *cobra.Command, args []string) err
 		return analytics.WithSafeDiagnostic(fmt.Errorf("close event collection: %w", err), "close event collection failed")
 	}
 	recordAutomationOutcome(cmd, automationRunAnalyticsDomain, string(run.Value.RunStatus), "")
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, run)
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Closed event collection for run %s and queued its events.\n\n", run.Value.Id)

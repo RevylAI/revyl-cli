@@ -20,6 +20,9 @@ func (result AutomationResult[Response]) MarshalJSON() ([]byte, error) {
 type AutomationTriggerChanges struct {
 	AutomationTriggerPatchRequest
 	Conditions map[string]JsonValue `json:"conditions,omitzero"`
+	// AckReaction is a Slack message trigger's ack reaction as JSON: an emoji
+	// name sets it, null removes it, and nil leaves it as it is.
+	AckReaction json.RawMessage `json:"ack_reaction,omitempty"`
 }
 
 type AutomationTriggerAddition struct {
@@ -89,7 +92,7 @@ func (c *Client) AddAutomationTrigger(ctx context.Context, automationID string, 
 	return automationRequest[AutomationTriggerMutationResponse](ctx, c, http.MethodPost, fmt.Sprintf("/api/v1/automations/%s/triggers", url.PathEscape(automationID)), request, nil)
 }
 
-// Trigger is the added or rotated trigger without its one-time webhook URL.
+// Trigger omits the one-time webhook URL and channel access from a mutation.
 func (r AutomationTriggerMutationResponse) Trigger() AutomationTriggerResponse {
 	return AutomationTriggerResponse{
 		AckReaction:    r.AckReaction,
@@ -112,8 +115,8 @@ func (c *Client) GetAutomationTrigger(ctx context.Context, triggerID string) (*A
 	return automationRequest[AutomationTriggerResponse](ctx, c, http.MethodGet, fmt.Sprintf("/api/v1/automations/triggers/%s", url.PathEscape(triggerID)), nil, nil)
 }
 
-func (c *Client) UpdateAutomationTrigger(ctx context.Context, triggerID string, request AutomationTriggerChanges) (*AutomationResult[AutomationTriggerResponse], error) {
-	return automationRequest[AutomationTriggerResponse](ctx, c, http.MethodPatch, fmt.Sprintf("/api/v1/automations/triggers/%s", url.PathEscape(triggerID)), request, nil)
+func (c *Client) UpdateAutomationTrigger(ctx context.Context, triggerID string, request AutomationTriggerChanges) (*AutomationResult[AutomationTriggerMutationResponse], error) {
+	return automationRequest[AutomationTriggerMutationResponse](ctx, c, http.MethodPatch, fmt.Sprintf("/api/v1/automations/triggers/%s", url.PathEscape(triggerID)), request, nil)
 }
 
 func (c *Client) RemoveAutomationTrigger(ctx context.Context, triggerID string) error {

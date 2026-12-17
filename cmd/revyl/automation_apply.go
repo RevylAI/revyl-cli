@@ -51,7 +51,9 @@ A trigger has a type and, where applicable, an event and conditions.
 Its triggers end up matching the file: one with an id is changed in place, one
 identical to an existing trigger is left alone, any other is added, and an
 existing trigger the file leaves out is removed. The manual trigger always
-stays. Each incoming webhook trigger the file added gets its URL printed, once.`,
+stays. Each incoming webhook trigger the file added gets its URL printed, once,
+and each Slack channel a trigger names gets the Revyl app's access to it:
+whether the app is in it, joined it, or needs /invite @Revyl first.`,
 		Example: `  revyl automation get nightly-smoke --json > nightly-smoke.json
   revyl automation apply nightly-smoke.json
 
@@ -109,7 +111,7 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 	}
 	delete(document, "tags")
 
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -143,11 +145,12 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 	}
 
 	var (
-		automation     api.AutomationResponse
-		automationJSON json.RawMessage
-		webhookURLs    []api.AutomationIncomingWebhookUrl
-		verb           string
-		tagErr         error
+		automation         api.AutomationResponse
+		automationJSON     json.RawMessage
+		webhookURLs        []api.AutomationIncomingWebhookUrl
+		slackChannelAccess *[]api.SlackChannelAccess
+		verb               string
+		tagErr             error
 	)
 	if existing == nil {
 		var request api.AutomationCreateRequest
@@ -163,6 +166,7 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		}
 		automation, verb = created.Value.Automation, "Created"
 		automationJSON = json.RawMessage(gjson.GetBytes(created.JSON, "automation").Raw)
+		slackChannelAccess = created.Value.SlackChannelAccess
 		if created.Value.IncomingWebhookUrls != nil {
 			webhookURLs = *created.Value.IncomingWebhookUrls
 		}
@@ -187,6 +191,7 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		}
 		automation, verb = updated.Value.Automation, "Updated"
 		automationJSON = json.RawMessage(gjson.GetBytes(updated.JSON, "automation").Raw)
+		slackChannelAccess = updated.Value.SlackChannelAccess
 		if updated.Value.IncomingWebhookUrls != nil {
 			webhookURLs = *updated.Value.IncomingWebhookUrls
 		}
@@ -203,10 +208,15 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		output, err := automationWithIncomingWebhookURLs(automationJSON, webhookURLs)
 		if err != nil {
 			return err
+		}
+		if slackChannelAccess != nil {
+			if output, err = sjson.SetBytes(output, "slack_channel_access", *slackChannelAccess); err != nil {
+				return fmt.Errorf("encode automation: %w", err)
+			}
 		}
 		if err := writeAutomationJSON(cmd, output); err != nil {
 			return err
@@ -215,6 +225,7 @@ func runAutomationApply(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
 		fmt.Fprintf(out, "%s automation %s.\n\n", verb, automation.Name)
 		printAutomationSummary(cmd.Context(), client, out, &automation)
+		printSlackChannelAccess(cmd, slackChannelAccess)
 		for _, webhook := range webhookURLs {
 			fmt.Fprintf(out, "\nIncoming webhook URL of trigger %s:\n%s\n", webhook.TriggerId, webhook.Url)
 		}

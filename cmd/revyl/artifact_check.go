@@ -394,7 +394,7 @@ check that is not rejected, or a successful push, resets it.`,
 			if len(folder.request.Frames) == 0 {
 				return &artifactCommandError{code: "no_html_frames", message: "manifest.json lists no HTML frame to check", nextStep: "Add a frame to manifest.json and write it to frames/<frame-id>.html"}
 			}
-			client, err := artifactClient(cmd)
+			client, err := newCommandAPIClient(cmd)
 			if err != nil {
 				return err
 			}

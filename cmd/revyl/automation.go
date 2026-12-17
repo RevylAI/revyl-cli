@@ -47,9 +47,10 @@ func newAutomationCommand() *cobra.Command {
 
 An automation takes one action each time it runs (run_test starts a test,
 run_agent starts Revyl's agent on a prompt), and a run starts whenever one of
-its triggers fires: by hand, on a schedule, on a
-POST to its incoming webhook URL, or when a GitHub pull request is opened or
-merged. Every automation has a manual trigger, so it can run right away.
+its triggers fires: by hand, on a schedule, on a POST to its incoming webhook
+URL, when a GitHub pull request is opened or merged, or on a Slack message,
+reaction or new public channel. Every automation has a manual trigger, so it
+can run right away.
 
 An automation is addressed by its name, which is unique in your organization,
 or by its ID. A trigger and a run are addressed by their ID.`,
@@ -79,8 +80,8 @@ It comes with its manual trigger, so it can run right away with
 
 run_test starts the test --test names. run_agent starts one agent run on a new
 conversation each time, on --prompt followed by the trigger's event as JSON;
---repository-url checks out a connected repository for schedule, webhook and
-manual runs, while a pull request run checks out its own commit. --run-as says
+--repository-url checks out a connected repository for schedule, webhook,
+Slack and manual runs. A pull request run checks out its own commit. --run-as says
 whom each run acts as, you by default: Owners pick anyone or the organization,
 Admins the organization or anyone who isn't an Owner, and other members only
 themselves.
@@ -102,7 +103,7 @@ A name your organization doesn't have creates that tag; repeat for several.`,
 	create.Flags().String("test", "", "With --action-type run_test, the test each run starts: its name or ID")
 	create.Flags().String("prompt", "", "With --action-type run_agent, what the agent does on every run: 1 to 32,000 characters")
 	create.Flags().String("prompt-file", "", "With --action-type run_agent, read the prompt from a file, or - for stdin")
-	create.Flags().String("repository-url", "", "With --action-type run_agent, a connected repository that schedule, webhook and manual runs check out; a pull request run checks out its own")
+	create.Flags().String("repository-url", "", "With --action-type run_agent, a connected repository that schedule, webhook, Slack and manual runs check out; a pull request run checks out its own")
 	create.Flags().String("repository-branch", "", "With --repository-url, the branch whose newest commit each run checks out; defaults to the default branch")
 	create.Flags().String("run-as", "", "With --action-type run_agent, whom each run acts as: a member's email, a user ID, or organization; defaults to you")
 	create.Flags().String("description", "", "What the automation is for")
@@ -185,9 +186,9 @@ in any case and can be repeated; a name in both is removed.`,
 	update.Flags().String("test", "", "With --action-type run_test, the test each new run starts: its name or ID")
 	update.Flags().String("prompt", "", "On a run_agent automation, what the agent does on every run: 1 to 32,000 characters")
 	update.Flags().String("prompt-file", "", "On a run_agent automation, read the prompt from a file, or - for stdin")
-	update.Flags().String("repository-url", "", "On a run_agent automation, a connected repository that schedule, webhook and manual runs check out")
+	update.Flags().String("repository-url", "", "On a run_agent automation, a connected repository that schedule, webhook, Slack and manual runs check out")
 	update.Flags().String("repository-branch", "", "On a run_agent automation, the branch whose newest commit each run checks out")
-	update.Flags().Bool("no-repository", false, "On a run_agent automation, check out nothing for schedule, webhook and manual runs")
+	update.Flags().Bool("no-repository", false, "On a run_agent automation, check out nothing for schedule, webhook, Slack and manual runs")
 	update.Flags().String("run-as", "", "On a run_agent automation, whom new runs act as: a member's email, a user ID, or organization")
 	update.MarkFlagsMutuallyExclusive("prompt", "prompt-file")
 	update.MarkFlagsMutuallyExclusive("repository-url", "no-repository")
@@ -280,25 +281,11 @@ func recordAnalyticsDomainBeforeEachRun(group *cobra.Command, domain string) {
 	}
 }
 
-func automationClient(cmd *cobra.Command) (*api.Client, error) {
-	apiKey, err := getAPIKey()
-	if err != nil {
-		return nil, err
-	}
-	devMode, _ := cmd.Flags().GetBool("dev")
-	return api.NewClientWithDevMode(apiKey, devMode), nil
-}
-
-func automationJSONOutput(cmd *cobra.Command) bool {
-	jsonOutput, _ := cmd.Flags().GetBool("json")
-	return jsonOutput
-}
-
 // automationProgress is where progress and hints go: stderr, and nowhere at all
 // with --json or --quiet, so machine-readable output is never mixed with text.
 func automationProgress(cmd *cobra.Command) io.Writer {
 	quiet, _ := cmd.Flags().GetBool("quiet")
-	if quiet || automationJSONOutput(cmd) {
+	if quiet || commandJSONRequested(cmd) {
 		return io.Discard
 	}
 	return cmd.ErrOrStderr()
@@ -573,7 +560,7 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 	if err := validateRunAsFlagNotEmpty(cmd); err != nil {
 		return err
 	}
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -638,7 +625,7 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 	}
 	automation := created.Value.Automation
 	recordAutomationOutcome(cmd, automationAnalyticsDomain, "created", automation.Id.String())
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, json.RawMessage(gjson.GetBytes(created.JSON, "automation").Raw))
 	}
 	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), &automation)
@@ -647,7 +634,7 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 }
 
 func runAutomationGet(cmd *cobra.Command, args []string) error {
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -655,7 +642,7 @@ func runAutomationGet(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, automation)
 	}
 	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), &automation.Value)
@@ -697,7 +684,7 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 		query.Set("cursor", cursor)
 	}
 
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -705,7 +692,7 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return automationRequestError(cmd, automationAnalyticsDomain, "list automations", err)
 	}
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, page)
 	}
 
@@ -736,7 +723,7 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -884,7 +871,7 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 		updated = tagged
 	}
 	recordAutomationOutcome(cmd, automationAnalyticsDomain, "updated", "")
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, updated)
 	}
 	printAutomationSummary(cmd.Context(), client, cmd.OutOrStdout(), &updated.Value)
@@ -906,7 +893,7 @@ func checkAutomationTagNames(tagNames []string) error {
 }
 
 func runAutomationSetPinned(cmd *cobra.Command, reference string, pinned bool) error {
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -926,7 +913,7 @@ func runAutomationSetPinned(cmd *cobra.Command, reference string, pinned bool) e
 		return automationRequestError(cmd, automationAnalyticsDomain, action, err)
 	}
 	recordAutomationOutcome(cmd, automationAnalyticsDomain, status, "")
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, updated)
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Automation %s is %s for everyone in the organization.\n", updated.Value.Name, status)
@@ -934,7 +921,7 @@ func runAutomationSetPinned(cmd *cobra.Command, reference string, pinned bool) e
 }
 
 func runAutomationSetEnabled(cmd *cobra.Command, reference string, enabled bool) error {
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -955,7 +942,7 @@ func runAutomationSetEnabled(cmd *cobra.Command, reference string, enabled bool)
 		status = "enabled"
 	}
 	recordAutomationOutcome(cmd, automationAnalyticsDomain, status, "")
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, updated)
 	}
 	if enabled {
@@ -972,7 +959,7 @@ func runAutomationDelete(cmd *cobra.Command, args []string) error {
 		return usageErrorf("no terminal is attached to confirm the delete: pass --yes")
 	}
 
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -995,7 +982,7 @@ func runAutomationDelete(cmd *cobra.Command, args []string) error {
 		return automationRequestError(cmd, automationAnalyticsDomain, "delete automation", err)
 	}
 	recordAutomationOutcome(cmd, automationAnalyticsDomain, "deleted", "")
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, automationDeletedOutput{ID: automation.Value.Id.String(), Deleted: true})
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Deleted automation %s (%s). Its name is free to use again.\n", automation.Value.Name, automation.Value.Id)
@@ -1026,7 +1013,7 @@ JSON Schema.`,
 }
 
 func runAutomationActionTypes(cmd *cobra.Command, _ []string) error {
-	client, err := automationClient(cmd)
+	client, err := newCommandAPIClient(cmd)
 	if err != nil {
 		return err
 	}
@@ -1034,7 +1021,7 @@ func runAutomationActionTypes(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return automationRequestError(cmd, automationAnalyticsDomain, "list action types", err)
 	}
-	if automationJSONOutput(cmd) {
+	if commandJSONRequested(cmd) {
 		return writeAutomationJSON(cmd, actionTypes)
 	}
 	rows := make([][]string, 0, len(actionTypes.Value))

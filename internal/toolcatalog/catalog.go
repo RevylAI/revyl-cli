@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -132,6 +133,9 @@ func Build(root *cobra.Command, specs []Spec) ([]Definition, error) {
 			if name == "app" {
 				parameter.Description = "App id (UUID) from an apps.list result; apps.list finds an app by name"
 			}
+			if name == "text" && strings.HasPrefix(spec.Name, "slack.") {
+				parameter.MaxLength = 11800
+			}
 			if name == "reports" {
 				parameter.MaxItems = 5
 				parameter.MinItems = 1
@@ -141,6 +145,9 @@ func Build(root *cobra.Command, specs []Spec) ([]Definition, error) {
 				minimum, maximum := 0.0, 86400.0
 				if name == "limit" || name == "tail" {
 					minimum, maximum = 1, 100
+				}
+				if name == "limit" && spec.Name == "slack.list_channels" {
+					maximum = 999
 				}
 				if name == "page" {
 					minimum, maximum = 1, 10000
@@ -360,7 +367,7 @@ func validate(parameter Parameter, value any) error {
 		if !ok {
 			return fmt.Errorf("expected string")
 		}
-		if len(v) > parameter.MaxLength || strings.ContainsRune(v, 0) {
+		if utf8.RuneCountInString(v) > parameter.MaxLength || strings.ContainsRune(v, 0) {
 			return fmt.Errorf("string is too long or contains NUL")
 		}
 		if len(parameter.Enum) > 0 {

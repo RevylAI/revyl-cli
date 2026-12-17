@@ -41,6 +41,19 @@ func usageErrorf(format string, args ...any) error {
 	return analytics.WithFailureClass(fmt.Errorf(format, args...), analytics.FailureClassUsage)
 }
 
+func newCommandAPIClient(cmd *cobra.Command) (*api.Client, error) {
+	apiKey, err := getAPIKey()
+	if err != nil {
+		return nil, err
+	}
+	return api.NewClientWithDevMode(apiKey, commandDevMode(cmd)), nil
+}
+
+func commandJSONRequested(cmd *cobra.Command) bool {
+	jsonOutput, _ := cmd.Flags().GetBool("json")
+	return jsonOutput
+}
+
 // detectOrgMismatchForCurrentProject checks whether the current auth org
 // mismatches the cwd project's bound org_id.
 func detectOrgMismatchForCurrentProject(cmd *cobra.Command) *orgguard.MismatchError {

@@ -15,6 +15,8 @@ DELETE /api/v1/automations/{automation_id}
 DELETE /api/v1/automations/{automation_id}/pin
 DELETE /api/v1/files/{file_id}
 DELETE /api/v1/hotreload/relays/{relay_id}
+DELETE /api/v1/integrations/slack/app/messages/{slack_channel_id}/{message_ts}
+DELETE /api/v1/integrations/slack/app/messages/{slack_channel_id}/{message_ts}/reactions/{emoji_name}
 DELETE /api/v1/modules/delete/{module_id}
 DELETE /api/v1/organization-model-provider-connections/{model_provider}
 DELETE /api/v1/tests/delete/{test_id}
@@ -91,6 +93,10 @@ GET /api/v1/integrations/github/repositories
 GET /api/v1/integrations/gitlab/connection
 GET /api/v1/integrations/gitlab/repositories
 GET /api/v1/integrations/gitlab/webhook
+GET /api/v1/integrations/slack/app/channels
+GET /api/v1/integrations/slack/app/messages
+GET /api/v1/integrations/slack/app/status
+GET /api/v1/integrations/slack/app/users
 GET /api/v1/modules/list
 GET /api/v1/modules/{module_id}
 GET /api/v1/modules/{module_id}/tests
@@ -133,6 +139,7 @@ GET /api/v1/workflows/status/{task_id}
 GET /api/v1/workflows/workflow/{workflow_id}/tests
 PATCH /api/v1/automations/triggers/{automation_trigger_id}
 PATCH /api/v1/automations/{automation_id}
+PATCH /api/v1/integrations/slack/app/messages/{slack_channel_id}/{message_ts}
 PATCH /api/v1/tests/tags/{tag_id}
 PATCH /api/v1/atlas/v2/apps/{app_id}/annotation-comments/{comment_id}
 PATCH /api/v1/atlas/v2/apps/{app_id}/annotation-threads/{thread_id}/anchor
@@ -177,6 +184,7 @@ POST /api/v1/entity/users/cli-device-authorizations
 POST /api/v1/entity/users/cli-device-authorizations/credentials
 POST /api/v1/entity/users/revoke_cli_api_key
 POST /api/v1/execution/api/execute_test_id_async
+POST /api/v1/integrations/slack/app/messages
 POST /api/v1/workflow-executions
 POST /api/v1/execution/device-proxy/{workflow_run_id}/{action}
 POST /api/v1/execution/device-sessions/{session_id}/artifacts/upload-url
@@ -230,6 +238,7 @@ PUT /api/v1/automations/{automation_id}/tags
 PUT /api/v1/files/{file_id}
 PUT /api/v1/files/{file_id}/replace-url
 PUT /api/v1/integrations/gitlab/connection
+PUT /api/v1/integrations/slack/app/messages/{slack_channel_id}/{message_ts}/reactions/{emoji_name}
 PUT /api/v1/modules/update/{module_id}
 PUT /api/v1/organization-model-provider-connections/{model_provider}
 PUT /api/v1/projects/{project_id}/configuration

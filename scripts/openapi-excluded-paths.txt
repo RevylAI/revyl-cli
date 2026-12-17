@@ -19,6 +19,10 @@
 # internal/api.
 /api/v1/reports-v3/sessions/%s/proof-media
 
+# Slack file upload is a multipart upload too; its response model comes from
+# openapi-schema-roots.txt.
+/api/v1/integrations/slack/app/files
+
 # The proof-comment relay authenticates with a proof-run runtime credential
 # rather than an ordinary API key, so generating it onto the customer-facing
 # client surface would advertise an endpoint no ordinary caller can use.

@@ -5,3 +5,5 @@
 WorkflowCancelResponse
 # Local command validation retains decoded types; the public operation body is encoded.
 ComputerCommandRequest
+# The Slack file upload is a multipart upload with a handwritten transport.
+SlackAppUploadedFile
