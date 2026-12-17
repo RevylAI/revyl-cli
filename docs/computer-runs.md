@@ -772,7 +772,7 @@ session time. A GB is 1,000,000,000 bytes.
 - **Measured:** once a day, in UTC. Each day adds that day's GB divided by the
   number of days in the month, so a month bills your average stored GB.
 - **Where to see it:** Billing & Usage in the Revyl app shows Computer storage
-  beside Computers usage.
+  under the Sessions usage line, after macOS session minutes.
 - **To reduce it:** `snapshot delete` the snapshots and `delete` the persistent
   computers you no longer need; they stop counting from the next daily
   measurement. A snapshot of a deleted computer keeps that one save until you
