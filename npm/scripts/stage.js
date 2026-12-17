@@ -13,7 +13,7 @@ const PLATFORMS = [
   { os: 'win32', cpu: 'x64', asset: 'revyl-windows-amd64.exe' },
 ];
 
-const WRAPPERS = ['revyl', 'mcp'];
+const WRAPPERS = ['mcp'];
 
 const npmDir = path.join(__dirname, '..');
 const cliDir = path.join(npmDir, '..');

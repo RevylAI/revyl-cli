@@ -1,7 +1,7 @@
 name: Publish npm
 
-# Publishes @revyl/cli, its per-platform binary packages, and the revyl and
-# @revyl/mcp packages that run it, from a published GitHub release. It runs in
+# Publishes @revyl/cli, its per-platform binary packages, and @revyl/mcp, which
+# runs it, from a published GitHub release. It runs in
 # this public repository because npm provenance requires a public source
 # repository. Releases are published by the monorepo's release workflow, so
 # each CLI release triggers this workflow. To retry a release whose npm
@@ -64,7 +64,7 @@ jobs:
             npm pack "./${package_dir}" --pack-destination tarballs/platform
           done
           npm pack ./staged/cli --pack-destination tarballs/main
-          npm pack ./staged/revyl ./staged/mcp --pack-destination tarballs/wrappers
+          npm pack ./staged/mcp --pack-destination tarballs/wrappers
 
       - uses: actions/upload-artifact@v4
         with:
@@ -114,7 +114,7 @@ jobs:
           revyl version | tee version.txt
           grep -F "${TAG}" version.txt
 
-      - name: Run the revyl and @revyl/mcp packages
+      - name: Run @revyl/cli and @revyl/mcp from a project install
         shell: bash
         run: |
           set -euo pipefail
@@ -164,7 +164,7 @@ jobs:
       # no npm token exists. A package name npm does not have yet cannot hold
       # a trusted publisher, so a maintainer publishes its first version by
       # hand (docs/runbooks/cli-plugin-versioning.md).
-      - name: Publish platform packages, @revyl/cli, then revyl and @revyl/mcp
+      - name: Publish platform packages, @revyl/cli, then @revyl/mcp
         run: |
           set -euo pipefail
           release_version="${TAG#v}"
