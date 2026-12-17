@@ -31,19 +31,27 @@ the models, efforts and speeds it can run on. model-provider-connection runs
 the agent's model calls on your organization's own Anthropic or OpenAI
 account instead of Revyl's.
 
-proof starts a proof run and prints its run ID. status reads a proof run by
-its run ID, including a proof that a pull request started. cancel stops a
-proof run that 'revyl agent proof' started. A proof run and an agent run are
-different runs: status and cancel take a proof run's ID, get and stop an agent
-run's.`,
+A proof runs as an agent run on the proof template: 'revyl agent run
+--template proof' starts one, and get, wait and stop follow it like any run.
+
+proof, status and cancel are deprecated and still work: proof starts a proof
+run and prints its run ID, status reads a proof run by its run ID, including a
+proof that a pull request started, and cancel stops a proof run that 'revyl
+agent proof' started. Each prints its replacement on stderr. A proof run and
+an agent run are different runs: status and cancel take a proof run's ID, get
+and stop an agent run's.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
 	status := &cobra.Command{
 		Use:   "status <run-id>",
-		Short: "Read a proof run's state or result",
-		Long: `Read a proof run's current state or result by its run ID.
+		Short: "Deprecated: use revyl agent get",
+		Long: `Deprecated: read a proof that 'revyl agent run --template proof' started
+with 'revyl agent get <agent-run-id>' instead. This command still works and
+prints that pointer on stderr.
+
+Read a proof run's current state or result by its run ID.
 
 It reads any proof run in your organization, whether 'revyl agent proof' or a
 pull request started it; a pull request proof's run ID is in the address of
@@ -71,8 +79,12 @@ only when status is passed, failed or inconclusive.
 
 	cancel := &cobra.Command{
 		Use:   "cancel <run-id>",
-		Short: "Cancel a proof run",
-		Long: `Cancel a queued or running proof run that 'revyl agent proof' started.
+		Short: "Deprecated: use revyl agent stop",
+		Long: `Deprecated: stop a proof that 'revyl agent run --template proof' started
+with 'revyl agent stop <agent-run-id>' instead. This command still works and
+prints that pointer on stderr.
+
+Cancel a queued or running proof run that 'revyl agent proof' started.
 
 Revyl stops the run's agent and frees its devices; the run's status becomes
 cancelled. A run that already finished is left as it is. Either way the command
@@ -133,6 +145,7 @@ func runAgentStatus(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	fmt.Fprintln(cmd.ErrOrStderr(), "revyl agent status is deprecated. Read a proof that 'revyl agent run --template proof' started with: revyl agent get <agent-run-id>")
 	apiKey, err := getAPIKey()
 	if err != nil {
 		return err
@@ -156,6 +169,7 @@ func runAgentCancel(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	fmt.Fprintln(cmd.ErrOrStderr(), "revyl agent cancel is deprecated. Stop a proof that 'revyl agent run --template proof' started with: revyl agent stop <agent-run-id>")
 	apiKey, err := getAPIKey()
 	if err != nil {
 		return err

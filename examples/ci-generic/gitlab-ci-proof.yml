@@ -1,13 +1,13 @@
 # GitLab CI/CD -- Revyl proof of changes without a GitLab connection
 #
 # Runs on merge request pipelines: sends the merge request description and diff
-# to Revyl as the proof prompt, waits for the result, and posts the proof
-# message as a merge request note.
+# to Revyl's proof agent as the prompt, waits for the result, and posts the
+# proof's write-up as a merge request note.
 #
 # CI/CD variables to add in Settings > CI/CD > Variables:
 #   REVYL_API_KEY      (masked) Revyl API key with the Member role or higher.
 #   GITLAB_NOTE_TOKEN  (masked) GitLab access token that may comment on merge
-#                      requests. The proof message is text an agent wrote from
+#                      requests. The write-up is text an agent wrote from
 #                      a prompt the merge request's author controls, and GitLab
 #                      runs quick actions found in a note posted through the
 #                      API with this token's permissions. Use a dedicated bot
@@ -18,8 +18,7 @@
 #   REVYL_APP_ID       ID of the Revyl app to prove.
 #
 # The proof agent has no checkout of this repository: it sees only the prompt
-# text below. Session settings from .revyl/config.yaml, such as auth bypass and
-# the before-script, are not applied, so the app starts signed out.
+# text below and the build. Put any sign-in steps the app needs in the prompt.
 #
 # SECURITY: The install step downloads a pinned CLI release and verifies its
 # SHA-256 checksum before executing. Pin REVYL_CLI_VERSION to a specific tag
@@ -27,14 +26,14 @@
 
 variables:
   REVYL_INSTALL_DIR: /usr/local/bin
-  # Pin to a release that includes `revyl agent proof`, and update the
-  # version and checksum together.
-  REVYL_CLI_VERSION: ""  # Set to the first release tag that includes `revyl agent proof`, or a later one
+  # Pin to a release whose `revyl agent run` has --template and --input, and
+  # update the version and checksum together.
+  REVYL_CLI_VERSION: ""  # Set to a release tag whose `revyl agent run` has --template and --input
   REVYL_CLI_CHECKSUM: ""  # Set to the sha256 from the checksums.txt for your platform
 
 .install-revyl: &install-revyl
   - |
-    : "${REVYL_CLI_VERSION:?Set REVYL_CLI_VERSION to a release that includes revyl agent proof}"
+    : "${REVYL_CLI_VERSION:?Set REVYL_CLI_VERSION to a release whose revyl agent run has --template and --input}"
     PLATFORM="linux-amd64"
     BINARY="revyl-${PLATFORM}"
     URL="https://github.com/RevylAI/revyl-cli/releases/download/${REVYL_CLI_VERSION}/${BINARY}"
@@ -51,7 +50,7 @@ revyl-proof:
   image: alpine:latest
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  # Longer than --timeout below, so GitLab does not stop the job first. The
+  # Longer than --wait-timeout below, so GitLab does not stop the job first. The
   # runner's own maximum job timeout must allow it too.
   timeout: 2h
   variables:
@@ -74,12 +73,14 @@ revyl-proof:
       # patterns to your repository. jq then cuts it to 250,000 bytes on a
       # character boundary, below the CLI's 262,144-byte limit, and says so in
       # the last line, so the agent may see only the first part of a large diff.
-      # Exit codes of the proof: 0 passed; 2 inconclusive (nothing was
-      # proven); 1 ended without passing otherwise, or the
-      # request failed (proof.json has status and failure_kind); 124 --timeout
-      # elapsed and 130 interrupted, both with the run still in progress.
-      # message_markdown is null until the run is final, so nothing is posted
-      # when the command stopped waiting or no run was started.
+      # revyl agent run exits 0 once the run completes, whatever the proof
+      # found, so the job's exit code comes from the verdict in
+      # agent_run_output.change_verdict: 0 passed, 2 inconclusive (nothing was
+      # proven), 1 failed. Otherwise the command's own code stands: 3 the run
+      # failed, 2 it was stopped, 1 the request failed or Revyl refused it, and
+      # 124 --wait-timeout elapsed and 130 interrupted, both with the run still
+      # in progress. agent_run_output is null until the run completes, so
+      # nothing is posted when it didn't.
       {
         printf 'Merge request: %s\n\n%s\n\nDiff:\n' "$CI_MERGE_REQUEST_TITLE" "$CI_MERGE_REQUEST_DESCRIPTION"
         git diff --no-color --no-ext-diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" HEAD -- . \
@@ -92,19 +93,27 @@ revyl-proof:
         prompt-full.txt > prompt.txt
 
       status=0
-      revyl agent proof "$REVYL_APP_ID" --prompt-file prompt.txt --timeout 90m \
-        --build-id "$BUILD_ID" --json > proof.json || status=$?
+      revyl agent run --template proof --input "build_id=$BUILD_ID" \
+        --prompt-file prompt.txt --wait-timeout 90m --json > proof.json || status=$?
 
-      if jq -e '.message_markdown | type == "string" and length > 0' proof.json > /dev/null 2>&1; then
-        jq '{body: .message_markdown}' proof.json | curl --fail -sS -o /dev/null -X POST \
+      if [ "$status" -eq 0 ]; then
+        case "$(jq -r '.agent_run_output.change_verdict // empty' proof.json)" in
+          passed) status=0 ;;
+          inconclusive) status=2 ;;
+          *) status=1 ;;
+        esac
+      fi
+
+      if jq -e '.agent_run_output.write_up_markdown | type == "string" and length > 0' proof.json > /dev/null 2>&1; then
+        jq '{body: .agent_run_output.write_up_markdown}' proof.json | curl --fail -sS -o /dev/null -X POST \
           -H "PRIVATE-TOKEN: $GITLAB_NOTE_TOKEN" -H "Content-Type: application/json" \
           --data-binary @- \
           "$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID/notes" \
-          || echo "Could not post the note; the proof message is in the proof.json artifact." >&2
+          || echo "Could not post the note; the write-up is in the proof.json artifact." >&2
       fi
       exit "$status"
   artifacts:
-    # Kept when the job fails, so the proof message survives a failed post.
+    # Kept when the job fails, so the write-up survives a failed post.
     when: always
     paths:
       - proof.json

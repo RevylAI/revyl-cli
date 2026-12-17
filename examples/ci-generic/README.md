@@ -106,7 +106,7 @@ revyl workflow run smoke-tests --ios-app "$APP_ID" --ios-build-id "$BUILD_ID"
 |------|-----------|
 | [`screwdriver.yaml`](screwdriver.yaml) | Screwdriver |
 | [`gitlab-ci.yml`](gitlab-ci.yml) | GitLab CI/CD |
-| [`gitlab-ci-proof.yml`](gitlab-ci-proof.yml) | GitLab CI/CD: prove a merge request with `revyl agent proof` and post the result as a note |
+| [`gitlab-ci-proof.yml`](gitlab-ci-proof.yml) | GitLab CI/CD: prove a merge request with `revyl agent run --template proof` and post the write-up as a note |
 | [`Jenkinsfile`](Jenkinsfile) | Jenkins |
 | [`circleci.yml`](circleci.yml) | CircleCI |
 | [`buildkite-pipeline.yml`](buildkite-pipeline.yml) | Buildkite |

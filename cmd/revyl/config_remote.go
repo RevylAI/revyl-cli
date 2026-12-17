@@ -287,6 +287,9 @@ func printConfigAdvisories(authored config.AuthoredConfig) {
 	if authored.PRReview != nil && authored.PRReview.TracksUnionOfBlocks() {
 		ui.PrintInfo("%s", config.CIUploadBlockTriggersMessage)
 	}
+	if authored.PRReview != nil && authored.PRReview.PinsAProofModelTheAgentDoesNotRun() {
+		ui.PrintWarning("%s", config.ProofModelNotRunMessage)
+	}
 }
 
 func printProjectConfigurationJSON(value any) error {

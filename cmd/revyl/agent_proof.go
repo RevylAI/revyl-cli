@@ -29,8 +29,8 @@ const (
 	// counts bytes of UTF-8 rather than characters.
 	agentProofPromptMaxBytes = 256 * 1024
 
-	// A healthy run can spend 15 minutes queued and 60 minutes in its sandbox,
-	// so the default wait covers both with margin.
+	// Most proofs finish well within the default wait; a longer one keeps
+	// running after it and can be read again.
 	defaultAgentProofTimeout      = 90 * time.Minute
 	defaultAgentProofPollInterval = 5 * time.Second
 	// How long consecutive failed status reads are tolerated before the wait
@@ -129,8 +129,13 @@ const agentProofFailureKindHelp = `failure_kind says why a proof run did not pas
 func newAgentProofCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use:   "proof [app-name|app-id]",
-		Short: "Prove a change works on a build",
-		Long: fmt.Sprintf(`Start a proof-of-changes run from a prompt and wait for its result.
+		Short: "Deprecated: use revyl agent run --template proof",
+		Long: fmt.Sprintf(`Deprecated: start a proof with 'revyl agent run --template proof' instead.
+This command still works, and prints on stderr the 'revyl agent run' command
+that proves the same build. That command exits 0 once the run completes,
+whatever the proof found: read agent_run_output.change_verdict in its --json.
+
+Start a proof-of-changes run from a prompt and wait for its result.
 
 Use this when Revyl is not connected to your repository, for example from your
 own CI. The prompt is free-form text, usually the pull or merge request
@@ -157,9 +162,9 @@ build's app is used. Otherwise the app's automatic build selection applies.
 Access: the API key needs the Member role or higher. A Viewer key cannot
 start or read proof runs.
 
-Waiting: the command waits until the run finishes or --timeout elapses. The
-default, %s, covers a run's own limits: up to 15 minutes queued and up to 60
-minutes running. --timeout only stops waiting; it never cancels the run.
+Waiting: the command waits until the run finishes or --timeout elapses, %s by
+default, which most proofs finish well within. --timeout only stops waiting;
+it never cancels the run.
 Ctrl-C and SIGTERM also stop the command without cancelling the run, and once
 the run has been started its ID is still printed. A status read that fails
 with a network error, a 5xx or a 429 is retried for up to %s before the
@@ -220,7 +225,49 @@ also still queued or running.`,
 
 // formatAgentProofDuration renders whole minutes as "90m" rather than Go's "1h30m0s".
 func formatAgentProofDuration(value time.Duration) string {
+	if value%time.Minute != 0 {
+		return value.String()
+	}
 	return fmt.Sprintf("%dm", int(value/time.Minute))
+}
+
+// agentProofDeprecationNotice names the 'revyl agent run --template proof'
+// command that proves what this call proves, with the IDs it resolved. It
+// never carries the prompt or its path.
+func agentProofDeprecationNotice(
+	options agentProofOptions,
+	request *api.ProofRunCreateRequest,
+	branchSource api.BranchSource,
+	jsonOutput bool,
+	devMode bool,
+) string {
+	provesTheAppsCurrentBuild := options.buildID == "" &&
+		options.branch == "" &&
+		options.buildSelection == "" &&
+		branchSource == api.BranchSourceDefaultBranch
+	input := "build_id=" + request.BuildId.String()
+	if provesTheAppsCurrentBuild {
+		input = "app=" + request.AppId.String()
+	}
+	command := []string{"revyl agent run --template proof --input", input, "--prompt-file <prompt-file>"}
+	if options.noWait {
+		command = append(command, "--no-wait")
+	} else {
+		command = append(command, "--wait-timeout", formatAgentProofDuration(options.timeout))
+	}
+	if jsonOutput {
+		command = append(command, "--json")
+	}
+	if devMode {
+		command = append(command, "--dev")
+	}
+	var notice strings.Builder
+	notice.WriteString("revyl agent proof is deprecated. Use:\n  " + strings.Join(command, " ") + "\n")
+	if options.buildID == "" && !provesTheAppsCurrentBuild {
+		notice.WriteString("Proof no longer takes branch or build-selection inputs, so this names the exact build this command picked.\n")
+	}
+	notice.WriteString("It exits 0 when the run completes, whatever the proof found: read agent_run_output.change_verdict in its --json.\n")
+	return notice.String()
 }
 
 func runAgentProof(cmd *cobra.Command, args []string) error {
@@ -242,11 +289,12 @@ func runAgentProof(cmd *cobra.Command, args []string) error {
 	quiet, _ := cmd.Flags().GetBool("quiet")
 	client := agentProofNewClient(apiKey, devMode)
 
-	app, request, err := resolveAgentProofTarget(cmd, client, args, options, quiet)
+	app, request, branchSource, err := resolveAgentProofTarget(cmd, client, args, options, quiet)
 	if err != nil {
 		return err
 	}
 	request.Prompt = prompt
+	fmt.Fprint(cmd.ErrOrStderr(), agentProofDeprecationNotice(options, request, branchSource, jsonOutput, devMode))
 
 	if !jsonOutput && !quiet {
 		fmt.Fprintf(cmd.ErrOrStderr(), "Starting proof run for %s (build %s)...\n", app.Name, request.BuildId)
@@ -403,24 +451,26 @@ func agentProofPromptReadError(err error) error {
 	return usageErrorf("read --prompt-file: %v; check that the file exists and is readable", err)
 }
 
-// resolveAgentProofTarget returns the create request without its prompt. The
-// app comes from the argument when one is given, as it does for `revyl agent
-// explore`, then from --build-id, then from the project configuration.
+// resolveAgentProofTarget returns the create request without its prompt, and
+// where the build selection found the build, which is empty for --build-id.
+// The app comes from the argument when one is given, as it does for `revyl
+// agent explore`, then from --build-id, then from the project configuration.
 func resolveAgentProofTarget(
 	cmd *cobra.Command,
 	client agentProofAPI,
 	args []string,
 	options agentProofOptions,
 	quiet bool,
-) (*api.App, *api.ProofRunCreateRequest, error) {
+) (*api.App, *api.ProofRunCreateRequest, api.BranchSource, error) {
 	ctx := cmd.Context()
 
 	var build *api.BuildVersionDetail
+	var branchSource api.BranchSource
 	var err error
 	if options.buildID != "" {
 		build, err = client.GetBuildVersionDetail(ctx, options.buildID, false)
 		if err != nil {
-			return nil, nil, fmt.Errorf("resolve --build-id: %w", err)
+			return nil, nil, "", fmt.Errorf("resolve --build-id: %w", err)
 		}
 	}
 
@@ -429,38 +479,38 @@ func resolveAgentProofTarget(
 	case len(args) == 1:
 		app, err = resolveExploreApp(ctx, client, args, options.platform)
 		if err != nil {
-			return nil, nil, analytics.WithSafeDiagnostic(err, "proof run app could not be resolved")
+			return nil, nil, "", analytics.WithSafeDiagnostic(err, "proof run app could not be resolved")
 		}
 	case build != nil && build.AppID != "":
 		app, err = client.GetApp(ctx, build.AppID)
 		if err != nil {
-			return nil, nil, fmt.Errorf("resolve the app of --build-id: %w", err)
+			return nil, nil, "", fmt.Errorf("resolve the app of --build-id: %w", err)
 		}
 	default:
 		app, err = resolveExploreApp(ctx, client, nil, options.platform)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%w (for this command, name the app as the argument or pass --build-id <id>)", err)
+			return nil, nil, "", fmt.Errorf("%w (for this command, name the app as the argument or pass --build-id <id>)", err)
 		}
 	}
 
 	appPlatform, err := normalizeExplorePlatform(app.Platform)
 	if err != nil {
-		return nil, nil, fmt.Errorf("app %s has unsupported platform %q", app.ID, app.Platform)
+		return nil, nil, "", fmt.Errorf("app %s has unsupported platform %q", app.ID, app.Platform)
 	}
 	if options.platform != "" && options.platform != appPlatform {
-		return nil, nil, usageErrorf("--platform does not match the app's platform, which is %s", appPlatform)
+		return nil, nil, "", usageErrorf("--platform does not match the app's platform, which is %s", appPlatform)
 	}
 
 	if build != nil {
 		if build.AppID != "" && build.AppID != app.ID {
-			return nil, nil, usageErrorf("--build-id belongs to a different app than the one named; name the build's app or leave the app out")
+			return nil, nil, "", usageErrorf("--build-id belongs to a different app than the one named; name the build's app or leave the app out")
 		}
 	} else {
 		gitBranch := ""
 		if api.BuildSelectionMode(options.buildSelection) != api.BuildSelectionModeLatestAllBranches {
 			gitBranch, err = commandWorkingGitBranch(cmd)
 			if err != nil {
-				return nil, nil, fmt.Errorf("detect Git branch: %w", err)
+				return nil, nil, "", fmt.Errorf("detect Git branch: %w", err)
 			}
 		}
 		build, err = client.ResolveBuildSelectionMetadata(ctx, app.ID, api.BuildSelection{
@@ -469,8 +519,9 @@ func resolveAgentProofTarget(
 			Mode:          api.BuildSelectionMode(options.buildSelection),
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("select a build for app %s: %w", app.ID, err)
+			return nil, nil, "", fmt.Errorf("select a build for app %s: %w", app.ID, err)
 		}
+		branchSource = build.BranchSource
 		if notice := ui.AppBranchSelectionNotice(app.Name, build.GitBranchName, build.BranchName, string(build.BranchSource), build.AutoGitBranchEnabled); notice != "" && !quiet {
 			fmt.Fprintln(cmd.ErrOrStderr(), notice)
 		}
@@ -478,13 +529,13 @@ func resolveAgentProofTarget(
 
 	appID, err := uuid.Parse(app.ID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("Revyl returned an app ID that is not a UUID: %w", err)
+		return nil, nil, "", fmt.Errorf("Revyl returned an app ID that is not a UUID: %w", err)
 	}
 	buildID, err := uuid.Parse(build.ID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("Revyl returned a build ID that is not a UUID: %w", err)
+		return nil, nil, "", fmt.Errorf("Revyl returned a build ID that is not a UUID: %w", err)
 	}
-	return app, &api.ProofRunCreateRequest{AppId: appID, BuildId: buildID}, nil
+	return app, &api.ProofRunCreateRequest{AppId: appID, BuildId: buildID}, branchSource, nil
 }
 
 type proofRunPoll struct {

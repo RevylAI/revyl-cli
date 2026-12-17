@@ -23,7 +23,11 @@ its own, so only its `paths` count (all files when it lists none). Only
 
 `harness.kind` accepts `revyl`, `cursor`, `capy`, or `devin`:
 
-- `revyl` runs Revyl's device proof agent.
+- `revyl` runs Revyl's proof agent, which chooses its own model, so leave
+  `model_id` out. A project that already sets one keeps working, and
+  `revyl config validate` and `revyl config push` warn when it pins the
+  Security agent model, `morph-dsv41flash-abliterated`, which Revyl's proof
+  agent doesn't run, so its proofs ignore the pin.
 - `cursor` launches a Cursor Cloud Agent proof thread. `model_id` is optional
   for this harness; after publishing the policy, run
   `revyl config authorize-cursor-proof`.
@@ -41,9 +45,9 @@ its own, so only its `paths` count (all files when it lists none). Only
   the Devin organization can see the repository. CLI 0.1.187 is the first
   release that accepts `devin`; older releases reject it.
 
-The CLI rejects unknown model IDs, rejects `model_id` for `revyl` and `devin`,
-and rejects `capy_project_id` for any harness other than `capy` instead of
-silently dropping them.
+The CLI rejects unknown model IDs, rejects `model_id` for `devin`, and rejects
+`capy_project_id` for any harness other than `capy` instead of silently
+dropping them.
 
 ## Prove on a Mac
 
@@ -51,7 +55,7 @@ silently dropping them.
 computer, a macOS workspace prepared at the pull request head by a session
 profile. The agent builds, runs and tests the change there and may run any of
 the project's session profiles; optional
-targets name starting points Revyl checks first:
+targets name its starting points on the Mac:
 
 ```yaml
 session:
@@ -95,7 +99,8 @@ pr_review:
   (1-40 lowercase letters, digits and dashes) and exactly one kind:
   - `web`: an `http` or `https` URL on `localhost`, `127.0.0.1` or `[::1]`,
     with an optional `ready_timeout_seconds` (10 to 900, default 300) that
-    bounds how long Revyl waits for it to answer;
+    bounds how long Revyl waits for it to answer when it prepares the Mac for
+    a `cursor`, `capy` or `devin` proof;
   - `app`: `bundle_id`, or `path` to an `.app` relative to the project root
     with an optional `build` command;
   - `command`: one program, a project-relative path or a name on `PATH`, with
@@ -110,10 +115,12 @@ build nothing and run only the Mac proof, so it can't use `preview` targets.
 `revyl config validate` rejects a config that breaks these rules and names the
 key, for example
 `pr_review.proof_of_changes.macos.targets[editor].app.path must end in .app`.
-CLI releases before Mac proofs reject `macos` as an unknown key. Before the
-agent starts, Revyl checks each target on the Mac; one that doesn't resolve
-ends the proof as Inconclusive instead of a guess. A Mac proof passes only on
-work the agent did on the Mac. Mac proofs run under every `harness.kind`.
+CLI releases before Mac proofs reject `macos` as an unknown key. Mac proofs
+run under every `harness.kind`. With `revyl`, the agent starts the Mac itself
+and confirms each target before it relies on it. With `cursor`, `capy` or
+`devin`, Revyl prepares the Mac and checks each target before the agent
+starts; one that doesn't resolve ends the proof as Inconclusive instead of a
+guess. A Mac proof passes only on work the agent did on the Mac.
 Revyl reads which session profiles exist from the project's published
 configuration, the default branch's or the last `revyl config push`, while
 each profile's script comes from the pull request's head, so a profile added in

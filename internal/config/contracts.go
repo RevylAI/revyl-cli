@@ -241,6 +241,19 @@ type AuthoredProofHarness struct {
 	CapyProjectID *string `json:"capy_project_id,omitempty" yaml:"capy_project_id,omitempty"`
 }
 
+const ProofModelNotRunMessage = "pr_review.proof_of_changes.harness.model_id pins morph-dsv41flash-abliterated, which Revyl's proof agent doesn't run, so proofs ignore the pin; remove model_id"
+
+// PinsAProofModelTheAgentDoesNotRun reports a Revyl harness pinned to a model
+// Revyl's proof agent doesn't offer. The pin is still accepted, and proofs run
+// on the agent's default model instead.
+func (r *AuthoredPRReview) PinsAProofModelTheAgentDoesNotRun() bool {
+	if r.ProofOfChanges == nil || r.ProofOfChanges.Harness == nil {
+		return false
+	}
+	harness := r.ProofOfChanges.Harness
+	return harness.Kind == "revyl" && harness.ModelID != nil && *harness.ModelID == "morph-dsv41flash-abliterated"
+}
+
 type AuthoredStrictCICheck struct {
 	Build *bool `json:"build" yaml:"build"`
 }

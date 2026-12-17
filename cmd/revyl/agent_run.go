@@ -52,7 +52,13 @@ turn to it.
 
 A run with no template needs a prompt, and so does a follow-up. A template can
 write the first turn's message from its inputs; a prompt you send with it is
-direction on top of the template's task.
+direction on top of the template's task. 'revyl agent templates --json' has
+each template's input schema. The proof template proves a change on a device: give it a
+pull or merge request with --input pull_or_merge_request_url=<url>, an exact
+build with --input build_id=<build-id>, or an app's current build with
+--input app=<app-id>, and the change in --prompt-file. The run completes
+whatever the proof found; its verdict is agent_run_output.change_verdict in
+--json.
 
 --model, --effort and --fast or --no-fast choose the turn's model, how hard it
 reasons and whether its provider serves it fast;
@@ -94,6 +100,7 @@ Exit codes when it waits:
 		Example: `  revyl agent run --prompt "Which tests failed on last night's staging build, and why?"
   revyl agent run --prompt-file prompt.md --json
   revyl agent run --model claude-opus-5-5 --effort high --fast --prompt "Why did checkout fail on Android last night?"
+  revyl agent run --template proof --input build_id=<build-id> --prompt-file prompt.md --json
   git diff | revyl agent run --prompt-file - --no-wait
   revyl agent run --repository-url https://github.com/acme/notes --repository-branch fix/note-title --prompt "Why does the note title test fail on this branch?"
   revyl agent run --conversation-id <agent-conversation-id> --prompt "Now check it on iOS."`,
@@ -103,7 +110,7 @@ Exit codes when it waits:
 	flags.String("prompt", "", "The turn's message, at most 256 KiB of UTF-8")
 	flags.String("prompt-file", "", "Read the turn's message from this file, or from stdin with -")
 	flags.String("conversation-id", "", "Add a follow-up turn to this agent conversation")
-	flags.String("template", "", "Start the new conversation on this agent template")
+	flags.String("template", "", "Start the new conversation on this agent template, such as proof; 'revyl agent templates' lists them")
 	flags.StringArray("input", nil, "A template input as key=value; repeat for more")
 	flags.String("inputs-file", "", "Template inputs as one JSON object, from this file or stdin with -; --input wins for a key both set")
 	flags.String("repository-url", "", "Clones this repository into the sandbox before the agent starts, for example https://github.com/acme/notes. It must be a repository the organization connected to Revyl. Accepted only when a conversation starts, and not with a template that picks its own checkout, such as proof.")
