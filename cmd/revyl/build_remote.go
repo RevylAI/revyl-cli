@@ -178,6 +178,7 @@ func runRemoteBuildWithOptions(cmd *cobra.Command, apiKey string, opts remoteBui
 	var repoSource *config.BuildSource
 	var sourcePatchKey string
 	var archiveCommitSHA string
+	var sourceCommit api.SourceCommit
 	if remoteBuildUsesGitSource(resolved.Source) {
 		opts.markFailureStage("source_archive")
 		normalized := normalizeRemoteGitSource(resolved.Source)
@@ -241,6 +242,7 @@ func runRemoteBuildWithOptions(cmd *cobra.Command, apiKey string, opts remoteBui
 		var archivePath string
 		compressStart := time.Now()
 		archiveIncludesWorkingTree := opts.IncludeDirty && !opts.CommittedOnly
+		sourceCommit = headSourceCommit(ctx, worktreeRoot)
 		var headBeforePackaging string
 		if resolved.Platform != "web" {
 			headBeforePackaging = committedArchiveHead(ctx, worktreeRoot, archiveIncludesWorkingTree)
@@ -327,11 +329,12 @@ func runRemoteBuildWithOptions(cmd *cobra.Command, apiKey string, opts remoteBui
 	if err != nil {
 		return err
 	}
+	triggerCtx := api.WithSourceCommit(ctx, sourceCommit)
 	var triggerResp *api.RemoteBuildTriggerResponse
 	if resolved.Platform == "web" {
-		triggerResp, err = client.TriggerManagedWebBuild(ctx, triggerReq, managedWebRun(resolved.Run), webSourceCommitSHA, opts.TimeoutSeconds)
+		triggerResp, err = client.TriggerManagedWebBuild(triggerCtx, triggerReq, managedWebRun(resolved.Run), webSourceCommitSHA, opts.TimeoutSeconds)
 	} else {
-		triggerResp, err = client.TriggerRemoteBuild(ctx, triggerReq, opts.TimeoutSeconds)
+		triggerResp, err = client.TriggerRemoteBuild(triggerCtx, triggerReq, opts.TimeoutSeconds)
 	}
 	if !debugOutput && interactiveOutput {
 		ui.StopSpinner()
@@ -1721,6 +1724,27 @@ func uploadedSourceKey(resp *api.RemoteBuildSourceUploadResponse) string {
 		return ""
 	}
 	return strings.TrimSpace(resp.SourceKey)
+}
+
+// headSourceCommit reads HEAD's hash and subject at root, to show beside a
+// build of an uploaded source archive. Callers read it before packaging, so it
+// names the commit the archive started from. It is empty outside a Git
+// checkout, and is recorded even when the archive also holds uncommitted
+// changes.
+func headSourceCommit(ctx context.Context, root string) api.SourceCommit {
+	commitSHA, err := resolveHeadCommitSHA(ctx, root)
+	if err != nil {
+		return api.SourceCommit{}
+	}
+	gitCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	command := exec.CommandContext(gitCtx, "git", "log", "-1", "--format=%s")
+	command.Dir = root
+	subject, err := command.Output()
+	if err != nil {
+		return api.SourceCommit{SHA: commitSHA}
+	}
+	return api.SourceCommit{SHA: commitSHA, Subject: strings.TrimSpace(string(subject))}
 }
 
 // committedArchiveHead returns HEAD's full commit SHA when an archive packaged

@@ -688,6 +688,7 @@ func (c *Client) doRequestOnceWithClient(ctx context.Context, method, path strin
 	backendheaders.SetRuntimeTraceContext(req)
 	setCIHeaders(req)
 	setAgentHeaders(req)
+	setSourceCommitHeaders(req)
 	if len(extraHeaders) > 0 {
 		for key, value := range extraHeaders[0] {
 			req.Header.Set(key, value)
@@ -810,6 +811,7 @@ func (c *Client) doRequestWithRetryClientUntil(ctx context.Context, method, path
 		backendheaders.SetRuntimeTraceContext(req)
 		setCIHeaders(req)
 		setAgentHeaders(req)
+		setSourceCommitHeaders(req)
 		for key, value := range headers {
 			if strings.TrimSpace(key) != "" && strings.TrimSpace(value) != "" {
 				req.Header.Set(key, value)
