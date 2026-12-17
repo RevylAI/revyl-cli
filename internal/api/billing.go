@@ -178,6 +178,12 @@ func (c *Client) BillingCredits(ctx context.Context) (*CreditsBalanceResponse, e
 	return getBillingJSON[CreditsBalanceResponse](ctx, c, "/api/v1/execution/billing/credits")
 }
 
+// BillingConcurrency returns the organization's enforced device concurrency
+// budget, the one device and build dispatch admits runs against.
+func (c *Client) BillingConcurrency(ctx context.Context) (*OrgConcurrencyBudget, error) {
+	return getBillingJSON[OrgConcurrencyBudget](ctx, c, "/api/v1/execution/billing/concurrency")
+}
+
 // BillingSummary returns the organization's billed usage for the current UTC calendar month.
 func (c *Client) BillingSummary(ctx context.Context) (*BillingSummaryResponse, error) {
 	return getBillingJSON[BillingSummaryResponse](ctx, c, "/api/v1/execution/billing/summary")

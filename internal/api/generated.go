@@ -15570,6 +15570,20 @@ type NamedSessionProfilePick struct {
 	ProjectId openapi_types.UUID `json:"project_id"`
 }
 
+// OrgConcurrencyBudget An organization's resolved device concurrency budget from Autumn.
+//
+// Platform lanes are set only when Autumn grants both ios_concurrency and
+// android_concurrency; a partial pair collapses onto the shared total.
+// Web sessions have their own lane of “WEB_ORG_CONCURRENCY_LIMIT“ for
+// every organization; Web builds use the phone lanes.
+type OrgConcurrencyBudget struct {
+	AndroidConcurrencyLimit  *int  `json:"android_concurrency_limit,omitempty"`
+	ConcurrencyLimit         int   `json:"concurrency_limit"`
+	IosConcurrencyLimit      *int  `json:"ios_concurrency_limit,omitempty"`
+	WebConcurrencyLimit      *int  `json:"web_concurrency_limit,omitempty"`
+	WebUsesSharedConcurrency *bool `json:"web_uses_shared_concurrency,omitempty"`
+}
+
 // OrgFile Full org file model with database fields.
 type OrgFile struct {
 	// ContentType MIME content type

@@ -42,6 +42,10 @@ with `id`, `summary`, `card_required`, `monthly_fee_usd`,
 
 Owners and admins change billing in Billing settings. On an older paid plan,
 such as Starter (legacy), `revyl billing status` shows that plan's own terms.
+`Devices at once` is the organization's own limit, the one Revyl enforces when
+it starts devices and builds, which can differ from its plan's default. With
+separate iOS and Android limits it shows the total and each, such as
+`20 (10 iOS, 10 Android)`; `concurrent_devices` in `--json` is the total.
 
 On Free:
 

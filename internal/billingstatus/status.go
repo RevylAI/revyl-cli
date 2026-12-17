@@ -290,11 +290,14 @@ type Status struct {
 	SpendThisPeriodUSD *float64 `json:"spend_this_period_usd"`
 	BillingURL         string   `json:"billing_url"`
 	AddCardURL         string   `json:"add_card_url,omitempty"`
-	// ConcurrentDevices is how many devices the organization runs at once now;
-	// ConcurrentDevicesPayg is the same on Pro. Null when the plan does not
-	// report it.
+	// ConcurrentDevices is how many devices the organization runs at once now,
+	// its enforced budget; null when that read failed. ConcurrentDevicesPayg
+	// is the same on Pro, null when the plan does not report it.
 	ConcurrentDevices     *int `json:"concurrent_devices"`
 	ConcurrentDevicesPayg *int `json:"concurrent_devices_payg"`
+	// iosDevices and androidDevices split ConcurrentDevices when the budget
+	// runs separate iOS and Android lanes.
+	iosDevices, androidDevices *int
 	// ProOfferTerms is what upgrading to Pro charges and refills, while the
 	// organization can upgrade and the backend reports it.
 	ProOfferTerms *api.ProOfferTerms `json:"pro_offer_terms,omitempty"`
@@ -304,11 +307,12 @@ type Status struct {
 
 // Reads are the backend billing reads a Status is composed from.
 type Reads struct {
-	Plan     *api.BillingPlanStatus
-	Credits  *api.CreditsBalanceResponse
-	Summary  *api.BillingSummaryResponse
-	Rates    *api.RateCardResponse
-	UsageCap *api.UsageCap
+	Plan        *api.BillingPlanStatus
+	Concurrency *api.OrgConcurrencyBudget
+	Credits     *api.CreditsBalanceResponse
+	Summary     *api.BillingSummaryResponse
+	Rates       *api.RateCardResponse
+	UsageCap    *api.UsageCap
 	// OrganizationID is the organization the credential acts for; empty when
 	// it could not be read, and the links then open in the browser's active
 	// organization.
@@ -336,6 +340,7 @@ func Read(ctx context.Context, client *api.Client) Reads {
 		}()
 	}
 	run("plan", func() (err error) { reads.Plan, err = client.BillingPlanInfo(ctx); return err })
+	run("concurrency", func() (err error) { reads.Concurrency, err = client.BillingConcurrency(ctx); return err })
 	run("credits", func() (err error) { reads.Credits, err = client.BillingCredits(ctx); return err })
 	run("summary", func() (err error) { reads.Summary, err = client.BillingSummary(ctx); return err })
 	run("rates", func() (err error) { reads.Rates, err = client.BillingRates(ctx); return err })
@@ -374,8 +379,10 @@ func Compose(reads Reads, devMode bool) (Status, error) {
 		status.PaymentMethodStatus = string(*plan.PaymentMethodStatus)
 	}
 	status.PlanName = PlanDisplayName(status.Plan, plan.DisplayName, status.PaygEnrolled)
-	if plan.CurrentTerms != nil {
-		status.ConcurrentDevices = plan.CurrentTerms.Concurrency
+	if budget := reads.Concurrency; budget != nil {
+		devices := budget.ConcurrencyLimit
+		status.ConcurrentDevices = &devices
+		status.iosDevices, status.androidDevices = budget.IosConcurrencyLimit, budget.AndroidConcurrencyLimit
 	}
 	status.ConcurrentDevicesPayg = paygConcurrency(plan.PlanInfo)
 	if plan.ChargeFailed != nil && *plan.ChargeFailed {
@@ -386,7 +393,7 @@ func Compose(reads Reads, devMode bool) (Status, error) {
 		status.AddCardURL = api.AddCardURL(devMode, reads.OrganizationID)
 		status.ProOfferTerms = plan.ProOfferTerms
 	}
-	for _, name := range []string{"credits", "summary", "rates", "usage_cap"} {
+	for _, name := range []string{"concurrency", "credits", "summary", "rates", "usage_cap"} {
 		if reads.Errors[name] != nil {
 			status.Unavailable = append(status.Unavailable, name)
 		}
@@ -498,7 +505,11 @@ func Write(w io.Writer, status Status) {
 		row("This period", fmt.Sprintf("%d sessions, %.0f min, %s", *status.SessionsThisPeriod, *status.MinutesThisPeriod, usd(*status.CostThisPeriodUSD)))
 	}
 	if status.ConcurrentDevices != nil {
-		row("Devices at once", fmt.Sprint(*status.ConcurrentDevices))
+		devices := fmt.Sprint(*status.ConcurrentDevices)
+		if status.iosDevices != nil && status.androidDevices != nil {
+			devices += fmt.Sprintf(" (%d iOS, %d Android)", *status.iosDevices, *status.androidDevices)
+		}
+		row("Devices at once", devices)
 		if onFreeOrPro && status.PaygEnrolled {
 			row("", fmt.Sprintf("Need more than %d? Talk to us: %s", *status.ConcurrentDevices, api.EnterpriseContactURL))
 		}

@@ -24,7 +24,7 @@ func TestFreeOrganizationStatusOffersBothPaygBenefits(t *testing.T) {
 		AvailablePlans: &[]api.BillingPlanTerms{{AutumnPlanId: "free"}, {AutumnPlanId: "free_plus_usage", Concurrency: &payg}},
 	}}
 
-	status, err := Compose(Reads{Plan: plan, Errors: map[string]error{}}, false)
+	status, err := Compose(Reads{Plan: plan, Concurrency: &api.OrgConcurrencyBudget{ConcurrencyLimit: now}, Errors: map[string]error{}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestStatusOffersProOnlyToFreeOrganizationsWithoutACard(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			status, err := Compose(Reads{Plan: &api.BillingPlanStatus{PlanInfo: tc.plan}, Errors: map[string]error{}}, false)
+			status, err := Compose(Reads{Plan: &api.BillingPlanStatus{PlanInfo: tc.plan}, Concurrency: &api.OrgConcurrencyBudget{ConcurrencyLimit: *tc.plan.CurrentTerms.Concurrency}, Errors: map[string]error{}}, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -396,7 +396,7 @@ func TestProShowsDevicesStepUpAndNoMonthlyLimit(t *testing.T) {
 		{Platform: "android", DeviceType: "Emulator", RatePerMinute: 0.075},
 	}}
 
-	status, err := Compose(Reads{Plan: plan, Rates: rates, UsageCap: &api.UsageCap{}, Errors: map[string]error{}}, false)
+	status, err := Compose(Reads{Plan: plan, Concurrency: &api.OrgConcurrencyBudget{ConcurrencyLimit: 10}, Rates: rates, UsageCap: &api.UsageCap{}, Errors: map[string]error{}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -472,7 +472,7 @@ func TestStatusFromABackendWithoutTheNewFieldsAddsNoRowsAndNoGuesses(t *testing.
 	plan := proOrganization()
 	plan.AutoTopUp = &api.AutoTopUp{Enabled: true, AmountUSD: 20, ThresholdUSD: 5}
 
-	status, err := Compose(Reads{Plan: plan, Errors: map[string]error{"usage_cap": errors.New("not found")}}, false)
+	status, err := Compose(Reads{Plan: plan, Concurrency: &api.OrgConcurrencyBudget{ConcurrencyLimit: 10}, Errors: map[string]error{"usage_cap": errors.New("not found")}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

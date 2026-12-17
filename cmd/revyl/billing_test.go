@@ -28,6 +28,8 @@ func serveBillingFixture(t *testing.T, failSummary bool) *httptest.Server {
 		switch r.URL.Path {
 		case "/api/v1/execution/billing/plan":
 			_, _ = w.Write([]byte(billingFixturePlan))
+		case "/api/v1/execution/billing/concurrency":
+			_, _ = w.Write([]byte(`{"concurrency_limit":20,"web_concurrency_limit":100,"web_uses_shared_concurrency":false}`))
 		case "/api/v1/execution/billing/credits":
 			_, _ = w.Write([]byte(`{"balances":[{"feature_id":"compute_credits","feature_name":"Compute credits","usage":899998,"granted":4500000,"balance":3600002},{"feature_id":"shared_concurrency","feature_name":"Shared Concurrency","usage":0,"granted":2,"balance":2}]}`))
 		case "/api/v1/execution/billing/rates":
@@ -88,7 +90,7 @@ func TestBillingStatusJSONComposesEveryRead(t *testing.T) {
 	if status.SessionsThisPeriod == nil || *status.SessionsThisPeriod != 4 || *status.MinutesThisPeriod != 120 {
 		t.Fatalf("summary = %v %v", status.SessionsThisPeriod, status.MinutesThisPeriod)
 	}
-	if status.ConcurrentDevices == nil || *status.ConcurrentDevices != 4 || status.ConcurrentDevicesPayg == nil || *status.ConcurrentDevicesPayg != 4 {
+	if status.ConcurrentDevices == nil || *status.ConcurrentDevices != 20 || status.ConcurrentDevicesPayg == nil || *status.ConcurrentDevicesPayg != 4 {
 		t.Fatalf("concurrency = %v %v", status.ConcurrentDevices, status.ConcurrentDevicesPayg)
 	}
 	if free := status.FreeMinutes; free == nil || *free.IOSLeft != 240 || *free.IOSTotal != 300 || free.AndroidLeft != nil || free.PercentUsed != 19 {
