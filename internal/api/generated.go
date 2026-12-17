@@ -6990,6 +6990,36 @@ func (e ShiptokVideoUploadResponseCommentError) Valid() bool {
 	}
 }
 
+// Defines values for SlackChannelAccessState.
+const (
+	SlackChannelAccessStateArchived    SlackChannelAccessState = "archived"
+	SlackChannelAccessStateError       SlackChannelAccessState = "error"
+	SlackChannelAccessStateJoined      SlackChannelAccessState = "joined"
+	SlackChannelAccessStateMember      SlackChannelAccessState = "member"
+	SlackChannelAccessStateNeedsInvite SlackChannelAccessState = "needs_invite"
+	SlackChannelAccessStateNotFound    SlackChannelAccessState = "not_found"
+)
+
+// Valid indicates whether the value is a known member of the SlackChannelAccessState enum.
+func (e SlackChannelAccessState) Valid() bool {
+	switch e {
+	case SlackChannelAccessStateArchived:
+		return true
+	case SlackChannelAccessStateError:
+		return true
+	case SlackChannelAccessStateJoined:
+		return true
+	case SlackChannelAccessStateMember:
+		return true
+	case SlackChannelAccessStateNeedsInvite:
+		return true
+	case SlackChannelAccessStateNotFound:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SlackTriggerEvent.
 const (
 	SlackTriggerEventChannelCreated SlackTriggerEvent = "channel_created"
@@ -10474,6 +10504,9 @@ type AutomationCreateRequest_Triggers_Item struct {
 type AutomationCreateResponse struct {
 	Automation          AutomationResponse              `json:"automation"`
 	IncomingWebhookUrls *[]AutomationIncomingWebhookUrl `json:"incoming_webhook_urls,omitempty"`
+
+	// SlackChannelAccess For each channel a saved Slack trigger names: whether Revyl's Slack app can read it. Empty when no Slack trigger names a channel.
+	SlackChannelAccess *[]SlackChannelAccess `json:"slack_channel_access,omitempty"`
 }
 
 // AutomationIncomingWebhookUrl defines model for AutomationIncomingWebhookUrl.
@@ -10825,7 +10858,7 @@ type AutomationTriggerConditions struct {
 	// Users Only messages these people posted, reactions they added or channels they created.
 	Users *[]string `json:"users,omitempty"`
 
-	// Workspaces Only events in these Slack workspaces.
+	// Workspaces Only events in the connected Slack workspace, by team ID; a save fills it in when left out and refuses any other.
 	Workspaces *[]string `json:"workspaces,omitempty"`
 }
 
@@ -10863,8 +10896,11 @@ type AutomationTriggerMutationResponse struct {
 	IncomingWebhookUrl *string                                          `json:"incoming_webhook_url,omitempty"`
 	NextFireAt         *time.Time                                       `json:"next_fire_at"`
 	OrgId              openapi_types.UUID                               `json:"org_id"`
-	Type               AutomationTriggerMutationResponseType            `json:"type"`
-	UpdatedAt          time.Time                                        `json:"updated_at"`
+
+	// SlackChannelAccess For each channel a saved Slack trigger names: whether Revyl's Slack app can read it. Empty when no Slack trigger names a channel.
+	SlackChannelAccess *[]SlackChannelAccess                 `json:"slack_channel_access,omitempty"`
+	Type               AutomationTriggerMutationResponseType `json:"type"`
+	UpdatedAt          time.Time                             `json:"updated_at"`
 }
 
 // AutomationTriggerMutationResponseEvent What happened at the source; absent for schedule, manual and incoming_webhook.
@@ -10881,8 +10917,12 @@ type AutomationTriggerMutationResponseType string
 // AutomationTriggerPatchRequest Changes one trigger in place; its type and event never change.
 //
 // Each field present replaces that part of the trigger (conditions replaces the
-// whole object), a field left out keeps it, and null clears event_grouping.
+// whole object), a field left out keeps it, and null clears event_grouping
+// or ack_reaction.
 type AutomationTriggerPatchRequest struct {
+	// AckReaction A Slack trigger's new acknowledgement emoji, which it reacts with on a top-level message that starts a run; null removes it, and leaving it out keeps the current one.
+	AckReaction *string `json:"ack_reaction,omitempty"`
+
 	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset and limits.
 	Conditions     *AutomationTriggerConditions                 `json:"conditions,omitempty"`
 	CronExpression *string                                      `json:"cron_expression,omitempty"`
@@ -10992,6 +11032,9 @@ type AutomationUpdateRequest_Triggers_Item struct {
 type AutomationUpdateResponse struct {
 	Automation          AutomationResponse              `json:"automation"`
 	IncomingWebhookUrls *[]AutomationIncomingWebhookUrl `json:"incoming_webhook_urls,omitempty"`
+
+	// SlackChannelAccess For each channel a saved Slack trigger names: whether Revyl's Slack app can read it. Empty when no Slack trigger names a channel.
+	SlackChannelAccess *[]SlackChannelAccess `json:"slack_channel_access,omitempty"`
 }
 
 // BackendCapabilities Optional backend behaviors a client checks for before relying on them.
@@ -17470,6 +17513,24 @@ type SimpleTestTagItem struct {
 	Name  string  `json:"name"`
 }
 
+// SlackChannelAccess Whether Revyl's Slack app can read a channel a saved Slack trigger names.
+//
+// member: already in it. joined: the save joined it. needs_invite: Slack
+// won't let the app join it on its own; invite the Revyl app to it.
+// not_found: Slack shows the app no such channel, its answer also for a
+// private channel the app isn't in; invite the app, or check the channel.
+// archived: the channel is archived. error: Slack couldn't say; saving again
+// checks again.
+type SlackChannelAccess struct {
+	ChannelId   string                  `json:"channel_id"`
+	ChannelName *string                 `json:"channel_name,omitempty"`
+	State       SlackChannelAccessState `json:"state"`
+	TeamId      *string                 `json:"team_id,omitempty"`
+}
+
+// SlackChannelAccessState defines model for SlackChannelAccess.State.
+type SlackChannelAccessState string
+
 // SlackTrigger defines model for SlackTrigger.
 type SlackTrigger struct {
 	// AckReaction The emoji Revyl's Slack app reacts with on a top-level message that starts a run, by name without colons; replies get none.
@@ -17535,7 +17596,7 @@ type SlackTriggerConditions struct {
 	// Users Only messages these people posted, reactions they added or channels they created.
 	Users *[]string `json:"users,omitempty"`
 
-	// Workspaces Only events in these Slack workspaces.
+	// Workspaces Only events in the connected Slack workspace, by team ID; a save fills it in when left out and refuses any other.
 	Workspaces *[]string `json:"workspaces,omitempty"`
 }
 
