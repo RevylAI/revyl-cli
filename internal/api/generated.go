@@ -17720,6 +17720,9 @@ type StartDeviceResponse struct {
 	SessionProfileName *string     `json:"session_profile_name,omitempty"`
 	Status             AsyncStatus `json:"status"`
 
+	// Stream A held slot's live stream, ready to subscribe to from the start response.
+	Stream *StartStreamHandle `json:"stream,omitempty"`
+
 	// TraceId OpenTelemetry trace ID (32 hex chars, no dashes) for Grafana correlation
 	TraceId *string `json:"trace_id,omitempty"`
 
@@ -17727,6 +17730,12 @@ type StartDeviceResponse struct {
 	UpgradeBenefits *UpgradeBenefits    `json:"upgrade_benefits,omitempty"`
 	WebsocketUrl    *string             `json:"websocket_url,omitempty"`
 	WorkflowRunId   *openapi_types.UUID `json:"workflow_run_id,omitempty"`
+}
+
+// StartStreamHandle A held slot's live stream, ready to subscribe to from the start response.
+type StartStreamHandle struct {
+	// WhepUrl WHEP play URL of the slot's live stream
+	WhepUrl string `json:"whep_url"`
 }
 
 // StepType User-facing step types for YAML test definitions.
