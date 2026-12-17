@@ -845,6 +845,36 @@ phones refuse the audit.
 
 For supported foldable devices, see [live fold-state control](https://docs.revyl.com/reference/cli#live-fold-state).
 
+### Device shell (Android)
+
+`revyl device shell` runs one command in a running Android session's shell, as
+the Android shell user, like `adb shell`. You don't need adb or the Android SDK:
+Revyl runs the command on the session's device for you and never hands out an
+adb connection. It is for app and device state, such as sending a broadcast to
+flip a feature flag, reading logs, or checking settings:
+
+```bash
+revyl device shell -- am broadcast -a com.example.SET_FLAG -n com.example/.FlagReceiver --es flag checkout --es variant b
+revyl device shell -- 'logcat -d -t 200 | grep MyTag'
+revyl device shell --session-id <id> --json -- settings get global animator_duration_scale
+```
+
+- Put the command after `--`. Several arguments are quoted for you; a single
+  argument runs as written, so quote a whole line to use pipes or redirects.
+- stdout and stderr come back separately, and the CLI exits with the command's
+  exit code, or 124 when `--timeout` (30s by default, at most 120s) stopped
+  it. `--json` prints both streams, `exit_code` and `timed_out`.
+- Each stream keeps its first 1 MiB. Each call is a new shell with no input;
+  interactive programs aren't supported.
+- To look at or interact with the screen, use `revyl device screenshot`, `tap`,
+  `type` and `swipe`, not `input`, `monkey`, `uiautomator` or `screencap`.
+
+Device shell works only on Android sessions started with `revyl device start`,
+not on test or workflow runs, for Members and above using their own sign-in or
+API key, and only for organizations Revyl has enabled it for; contact Revyl
+support to turn it on. The hosted MCP server offers the same command as
+`run_device_shell`.
+
 ### Reach your machine from a phone session
 
 `revyl device tunnel` routes exact destinations of a running iOS simulator or

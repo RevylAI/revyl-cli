@@ -4203,6 +4203,7 @@ var nonIdempotentPaths = map[string]bool{
 	"/push_notification":      true,
 	"/scroll":                 true,
 	"/open_url":               true,
+	"/device_shell":           true,
 }
 
 func CheckDeviceActionPlatform(session *DeviceSession, action string) error {
