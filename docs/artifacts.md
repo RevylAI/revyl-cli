@@ -282,6 +282,20 @@ single part, is retried. Revyl then verifies the file's size, SHA-256 and real
 type before it publishes anything. Images, videos and PDFs render inline;
 anything else, including HTML and SVG files, is offered as a download.
 
+## Delete an artifact
+
+```bash
+revyl artifact delete <artifact-id>                  # asks first
+revyl artifact delete <artifact-id> --force --json
+```
+
+Delete removes an artifact for good, with every revision of it. It needs the
+Member role and an artifact you can see. Without `--force` it asks first, and
+with `--json` or no terminal to ask in it refuses instead. An artifact Atlas
+Chat still keeps in its own tables is refused with `error_code`
+`chat_artifact`. `--json` prints `revyl_artifact_deleted.v1`: `success`,
+`artifact_id`, `title`.
+
 ## Agent runs and attribution
 
 A revision records who published it. When your coding agent runs the CLI, the
@@ -293,9 +307,9 @@ that it matches the run your key belongs to.
 
 The `revyl tools` catalog exposes `artifacts.list` and `artifacts.pull` as
 read-only tools. `artifacts.pull` always writes to `./<artifact_id>`. Check,
-push, upload, preview, open, link, get and download are not in the catalog: they
-read or write a local folder or file you choose, open a browser, or publish
-revisions, and `artifacts.revisions` already gives agents each revision's link,
+push, upload, preview, open, link, get, download and delete are not in the
+catalog: they read or write a local folder or file you choose, open a browser,
+publish revisions, or delete for good, and `artifacts.revisions` already gives agents each revision's link,
 so run them as CLI commands. The
 `revyl-artifacts` skill (`revyl skill install --name revyl-artifacts`) teaches
 a coding agent the kit and this check, preview and push loop.

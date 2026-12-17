@@ -22,10 +22,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/ui"
 )
 
 const (
@@ -122,7 +124,7 @@ func newArtifactCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use:     "artifact",
 		Aliases: []string{"artifacts"},
-		Short:   "Open, link, download, pull, check, push and upload organization artifacts",
+		Short:   "Open, link, download, pull, check, push, upload and delete organization artifacts",
 		Long: `Work with your organization's artifacts: HTML artifacts made of frames and
 file artifacts. Open an artifact's page, print its link, summarize it or
 download it, as its page does. Pull an artifact into a folder, edit its frames
@@ -143,6 +145,7 @@ Artifacts are visible to your whole organization.`,
 		newArtifactPreviewCommand(),
 		newArtifactPushCommand(),
 		newArtifactUploadCommand(),
+		newArtifactDeleteCommand(),
 	)
 	return command
 }
@@ -442,6 +445,66 @@ finished with, so they are not listed.`,
 	}
 	command.Flags().StringVar(&cursor, "cursor", "", "Continue from a previous page's next_cursor")
 	command.Flags().IntVar(&limit, "limit", 50, "Revisions per page (1-100)")
+	command.Flags().Bool("json", false, "Output stable JSON")
+	return command
+}
+
+func newArtifactDeleteCommand() *cobra.Command {
+	var force bool
+	command := &cobra.Command{
+		Use:   "delete <artifact-id>",
+		Short: "Delete an artifact for good, with all its revisions",
+		Long: `Delete an artifact for good, with every revision of it. It cannot be undone.
+You need the Member role and must be able to see the artifact. Without --force
+it asks first, and with --json or no terminal to ask in it refuses instead.`,
+		Example: `  revyl artifact delete <artifact-id>
+  revyl artifact delete <artifact-id> --force --json`,
+		Args: cobra.ExactArgs(1),
+		RunE: artifactRunE(func(cmd *cobra.Command, args []string) error {
+			artifactID, err := parseArtifactUUID("artifact id", args[0])
+			if err != nil {
+				return err
+			}
+			client, err := newCommandAPIClient(cmd)
+			if err != nil {
+				return err
+			}
+			detail, err := client.GetArtifact(cmd.Context(), artifactID)
+			if err != nil {
+				return artifactAPIError("artifact delete", err)
+			}
+			if !force {
+				if artifactJSONOutput(cmd) || !term.IsTerminal(int(os.Stdin.Fd())) {
+					return usageErrorf("artifact delete asks before deleting; pass --force to delete %s without asking", artifactID)
+				}
+				confirmed, promptErr := ui.PromptConfirm(fmt.Sprintf("Delete artifact %q and all its revisions for good?", detail.Artifact.Title), false)
+				if promptErr != nil || !confirmed {
+					setArtifactCompletion(cmd, "delete_cancelled", artifactID)
+					cmd.PrintErrln("Cancelled; nothing was deleted.")
+					return nil
+				}
+			}
+			if err := client.DeleteArtifact(cmd.Context(), artifactID); err != nil {
+				var apiErr *api.APIError
+				if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict && apiErr.DetailString("code") == "chat_artifact" {
+					return &artifactCommandError{code: "chat_artifact", message: "artifact delete: Atlas Chat still keeps this artifact in its own tables, so it cannot be deleted yet"}
+				}
+				return artifactAPIError("artifact delete", err)
+			}
+			setArtifactCompletion(cmd, "deleted", artifactID)
+			if artifactJSONOutput(cmd) {
+				return writeIndentedJSON(cmd.OutOrStdout(), map[string]interface{}{
+					"contract":    "revyl_artifact_deleted.v1",
+					"success":     true,
+					"artifact_id": artifactID,
+					"title":       detail.Artifact.Title,
+				})
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Deleted artifact %s (%s)\n", artifactID, detail.Artifact.Title)
+			return nil
+		}),
+	}
+	command.Flags().BoolVarP(&force, "force", "f", false, "Delete without asking first")
 	command.Flags().Bool("json", false, "Output stable JSON")
 	return command
 }

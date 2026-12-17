@@ -85,6 +85,16 @@ func (c *Client) GetArtifact(ctx context.Context, artifactID string) (*ArtifactD
 	return &detail, nil
 }
 
+// DeleteArtifact deletes an artifact for good, with every revision and the
+// stored content no other artifact in the organization uses.
+func (c *Client) DeleteArtifact(ctx context.Context, artifactID string) error {
+	resp, err := c.doRequest(ctx, http.MethodDelete, fmt.Sprintf("/api/v1/artifacts/%s", url.PathEscape(artifactID)), nil)
+	if err != nil {
+		return err
+	}
+	return parseResponse(resp, nil)
+}
+
 // ListArtifactRevisions returns the revisions people saw, newest first. Servers
 // that predate display numbering return every stored revision.
 func (c *Client) ListArtifactRevisions(ctx context.Context, artifactID, cursor string, limit int) (*ArtifactRevisionPage, error) {
