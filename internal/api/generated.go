@@ -2058,18 +2058,63 @@ func (e AutomationRunListItemResponseRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for AutomationTriggerConditionsMessagePlacements.
+const (
+	AutomationTriggerConditionsMessagePlacementsReply    AutomationTriggerConditionsMessagePlacements = "reply"
+	AutomationTriggerConditionsMessagePlacementsTopLevel AutomationTriggerConditionsMessagePlacements = "top_level"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerConditionsMessagePlacements enum.
+func (e AutomationTriggerConditionsMessagePlacements) Valid() bool {
+	switch e {
+	case AutomationTriggerConditionsMessagePlacementsReply:
+		return true
+	case AutomationTriggerConditionsMessagePlacementsTopLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerConditionsMessageTypes.
+const (
+	AutomationTriggerConditionsMessageTypesBot   AutomationTriggerConditionsMessageTypes = "bot"
+	AutomationTriggerConditionsMessageTypesHuman AutomationTriggerConditionsMessageTypes = "human"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerConditionsMessageTypes enum.
+func (e AutomationTriggerConditionsMessageTypes) Valid() bool {
+	switch e {
+	case AutomationTriggerConditionsMessageTypesBot:
+		return true
+	case AutomationTriggerConditionsMessageTypesHuman:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutomationTriggerMutationResponseEvent.
 const (
+	AutomationTriggerMutationResponseEventChannelCreated    AutomationTriggerMutationResponseEvent = "channel_created"
+	AutomationTriggerMutationResponseEventMessage           AutomationTriggerMutationResponseEvent = "message"
 	AutomationTriggerMutationResponseEventPullRequestMerged AutomationTriggerMutationResponseEvent = "pull_request_merged"
 	AutomationTriggerMutationResponseEventPullRequestOpened AutomationTriggerMutationResponseEvent = "pull_request_opened"
+	AutomationTriggerMutationResponseEventReaction          AutomationTriggerMutationResponseEvent = "reaction"
 )
 
 // Valid indicates whether the value is a known member of the AutomationTriggerMutationResponseEvent enum.
 func (e AutomationTriggerMutationResponseEvent) Valid() bool {
 	switch e {
+	case AutomationTriggerMutationResponseEventChannelCreated:
+		return true
+	case AutomationTriggerMutationResponseEventMessage:
+		return true
 	case AutomationTriggerMutationResponseEventPullRequestMerged:
 		return true
 	case AutomationTriggerMutationResponseEventPullRequestOpened:
+		return true
+	case AutomationTriggerMutationResponseEventReaction:
 		return true
 	default:
 		return false
@@ -2082,6 +2127,7 @@ const (
 	AutomationTriggerMutationResponseTypeIncomingWebhook AutomationTriggerMutationResponseType = "incoming_webhook"
 	AutomationTriggerMutationResponseTypeManual          AutomationTriggerMutationResponseType = "manual"
 	AutomationTriggerMutationResponseTypeSchedule        AutomationTriggerMutationResponseType = "schedule"
+	AutomationTriggerMutationResponseTypeSlack           AutomationTriggerMutationResponseType = "slack"
 )
 
 // Valid indicates whether the value is a known member of the AutomationTriggerMutationResponseType enum.
@@ -2095,6 +2141,8 @@ func (e AutomationTriggerMutationResponseType) Valid() bool {
 		return true
 	case AutomationTriggerMutationResponseTypeSchedule:
 		return true
+	case AutomationTriggerMutationResponseTypeSlack:
+		return true
 	default:
 		return false
 	}
@@ -2102,16 +2150,25 @@ func (e AutomationTriggerMutationResponseType) Valid() bool {
 
 // Defines values for AutomationTriggerResponseEvent.
 const (
+	AutomationTriggerResponseEventChannelCreated    AutomationTriggerResponseEvent = "channel_created"
+	AutomationTriggerResponseEventMessage           AutomationTriggerResponseEvent = "message"
 	AutomationTriggerResponseEventPullRequestMerged AutomationTriggerResponseEvent = "pull_request_merged"
 	AutomationTriggerResponseEventPullRequestOpened AutomationTriggerResponseEvent = "pull_request_opened"
+	AutomationTriggerResponseEventReaction          AutomationTriggerResponseEvent = "reaction"
 )
 
 // Valid indicates whether the value is a known member of the AutomationTriggerResponseEvent enum.
 func (e AutomationTriggerResponseEvent) Valid() bool {
 	switch e {
+	case AutomationTriggerResponseEventChannelCreated:
+		return true
+	case AutomationTriggerResponseEventMessage:
+		return true
 	case AutomationTriggerResponseEventPullRequestMerged:
 		return true
 	case AutomationTriggerResponseEventPullRequestOpened:
+		return true
+	case AutomationTriggerResponseEventReaction:
 		return true
 	default:
 		return false
@@ -2124,6 +2181,7 @@ const (
 	AutomationTriggerResponseTypeIncomingWebhook AutomationTriggerResponseType = "incoming_webhook"
 	AutomationTriggerResponseTypeManual          AutomationTriggerResponseType = "manual"
 	AutomationTriggerResponseTypeSchedule        AutomationTriggerResponseType = "schedule"
+	AutomationTriggerResponseTypeSlack           AutomationTriggerResponseType = "slack"
 )
 
 // Valid indicates whether the value is a known member of the AutomationTriggerResponseType enum.
@@ -2137,6 +2195,8 @@ func (e AutomationTriggerResponseType) Valid() bool {
 		return true
 	case AutomationTriggerResponseTypeSchedule:
 		return true
+	case AutomationTriggerResponseTypeSlack:
+		return true
 	default:
 		return false
 	}
@@ -2144,16 +2204,25 @@ func (e AutomationTriggerResponseType) Valid() bool {
 
 // Defines values for AutomationTriggerTypeAndEventEvent.
 const (
+	AutomationTriggerTypeAndEventEventChannelCreated    AutomationTriggerTypeAndEventEvent = "channel_created"
+	AutomationTriggerTypeAndEventEventMessage           AutomationTriggerTypeAndEventEvent = "message"
 	AutomationTriggerTypeAndEventEventPullRequestMerged AutomationTriggerTypeAndEventEvent = "pull_request_merged"
 	AutomationTriggerTypeAndEventEventPullRequestOpened AutomationTriggerTypeAndEventEvent = "pull_request_opened"
+	AutomationTriggerTypeAndEventEventReaction          AutomationTriggerTypeAndEventEvent = "reaction"
 )
 
 // Valid indicates whether the value is a known member of the AutomationTriggerTypeAndEventEvent enum.
 func (e AutomationTriggerTypeAndEventEvent) Valid() bool {
 	switch e {
+	case AutomationTriggerTypeAndEventEventChannelCreated:
+		return true
+	case AutomationTriggerTypeAndEventEventMessage:
+		return true
 	case AutomationTriggerTypeAndEventEventPullRequestMerged:
 		return true
 	case AutomationTriggerTypeAndEventEventPullRequestOpened:
+		return true
+	case AutomationTriggerTypeAndEventEventReaction:
 		return true
 	default:
 		return false
@@ -2166,6 +2235,7 @@ const (
 	AutomationTriggerTypeAndEventTypeIncomingWebhook AutomationTriggerTypeAndEventType = "incoming_webhook"
 	AutomationTriggerTypeAndEventTypeManual          AutomationTriggerTypeAndEventType = "manual"
 	AutomationTriggerTypeAndEventTypeSchedule        AutomationTriggerTypeAndEventType = "schedule"
+	AutomationTriggerTypeAndEventTypeSlack           AutomationTriggerTypeAndEventType = "slack"
 )
 
 // Valid indicates whether the value is a known member of the AutomationTriggerTypeAndEventType enum.
@@ -2179,6 +2249,8 @@ func (e AutomationTriggerTypeAndEventType) Valid() bool {
 		return true
 	case AutomationTriggerTypeAndEventTypeSchedule:
 		return true
+	case AutomationTriggerTypeAndEventTypeSlack:
+		return true
 	default:
 		return false
 	}
@@ -2186,16 +2258,25 @@ func (e AutomationTriggerTypeAndEventType) Valid() bool {
 
 // Defines values for AutomationTriggerTypeAvailabilityEvent.
 const (
+	AutomationTriggerTypeAvailabilityEventChannelCreated    AutomationTriggerTypeAvailabilityEvent = "channel_created"
+	AutomationTriggerTypeAvailabilityEventMessage           AutomationTriggerTypeAvailabilityEvent = "message"
 	AutomationTriggerTypeAvailabilityEventPullRequestMerged AutomationTriggerTypeAvailabilityEvent = "pull_request_merged"
 	AutomationTriggerTypeAvailabilityEventPullRequestOpened AutomationTriggerTypeAvailabilityEvent = "pull_request_opened"
+	AutomationTriggerTypeAvailabilityEventReaction          AutomationTriggerTypeAvailabilityEvent = "reaction"
 )
 
 // Valid indicates whether the value is a known member of the AutomationTriggerTypeAvailabilityEvent enum.
 func (e AutomationTriggerTypeAvailabilityEvent) Valid() bool {
 	switch e {
+	case AutomationTriggerTypeAvailabilityEventChannelCreated:
+		return true
+	case AutomationTriggerTypeAvailabilityEventMessage:
+		return true
 	case AutomationTriggerTypeAvailabilityEventPullRequestMerged:
 		return true
 	case AutomationTriggerTypeAvailabilityEventPullRequestOpened:
+		return true
+	case AutomationTriggerTypeAvailabilityEventReaction:
 		return true
 	default:
 		return false
@@ -2208,6 +2289,7 @@ const (
 	AutomationTriggerTypeAvailabilityTypeIncomingWebhook AutomationTriggerTypeAvailabilityType = "incoming_webhook"
 	AutomationTriggerTypeAvailabilityTypeManual          AutomationTriggerTypeAvailabilityType = "manual"
 	AutomationTriggerTypeAvailabilityTypeSchedule        AutomationTriggerTypeAvailabilityType = "schedule"
+	AutomationTriggerTypeAvailabilityTypeSlack           AutomationTriggerTypeAvailabilityType = "slack"
 )
 
 // Valid indicates whether the value is a known member of the AutomationTriggerTypeAvailabilityType enum.
@@ -2220,6 +2302,8 @@ func (e AutomationTriggerTypeAvailabilityType) Valid() bool {
 	case AutomationTriggerTypeAvailabilityTypeManual:
 		return true
 	case AutomationTriggerTypeAvailabilityTypeSchedule:
+		return true
+	case AutomationTriggerTypeAvailabilityTypeSlack:
 		return true
 	default:
 		return false
@@ -6906,6 +6990,84 @@ func (e ShiptokVideoUploadResponseCommentError) Valid() bool {
 	}
 }
 
+// Defines values for SlackTriggerEvent.
+const (
+	SlackTriggerEventChannelCreated SlackTriggerEvent = "channel_created"
+	SlackTriggerEventMessage        SlackTriggerEvent = "message"
+	SlackTriggerEventReaction       SlackTriggerEvent = "reaction"
+)
+
+// Valid indicates whether the value is a known member of the SlackTriggerEvent enum.
+func (e SlackTriggerEvent) Valid() bool {
+	switch e {
+	case SlackTriggerEventChannelCreated:
+		return true
+	case SlackTriggerEventMessage:
+		return true
+	case SlackTriggerEventReaction:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SlackTriggerConditionsMessagePlacements.
+const (
+	SlackTriggerConditionsMessagePlacementsReply    SlackTriggerConditionsMessagePlacements = "reply"
+	SlackTriggerConditionsMessagePlacementsTopLevel SlackTriggerConditionsMessagePlacements = "top_level"
+)
+
+// Valid indicates whether the value is a known member of the SlackTriggerConditionsMessagePlacements enum.
+func (e SlackTriggerConditionsMessagePlacements) Valid() bool {
+	switch e {
+	case SlackTriggerConditionsMessagePlacementsReply:
+		return true
+	case SlackTriggerConditionsMessagePlacementsTopLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SlackTriggerConditionsMessageTypes.
+const (
+	SlackTriggerConditionsMessageTypesBot   SlackTriggerConditionsMessageTypes = "bot"
+	SlackTriggerConditionsMessageTypesHuman SlackTriggerConditionsMessageTypes = "human"
+)
+
+// Valid indicates whether the value is a known member of the SlackTriggerConditionsMessageTypes enum.
+func (e SlackTriggerConditionsMessageTypes) Valid() bool {
+	switch e {
+	case SlackTriggerConditionsMessageTypesBot:
+		return true
+	case SlackTriggerConditionsMessageTypesHuman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SlackTriggerUpdateEvent.
+const (
+	SlackTriggerUpdateEventChannelCreated SlackTriggerUpdateEvent = "channel_created"
+	SlackTriggerUpdateEventMessage        SlackTriggerUpdateEvent = "message"
+	SlackTriggerUpdateEventReaction       SlackTriggerUpdateEvent = "reaction"
+)
+
+// Valid indicates whether the value is a known member of the SlackTriggerUpdateEvent enum.
+func (e SlackTriggerUpdateEvent) Valid() bool {
+	switch e {
+	case SlackTriggerUpdateEventChannelCreated:
+		return true
+	case SlackTriggerUpdateEventMessage:
+		return true
+	case SlackTriggerUpdateEventReaction:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StepType.
 const (
 	StepTypeBack            StepType = "back"
@@ -7563,6 +7725,7 @@ const (
 	ListAutomationsParamsTriggerTypeIncomingWebhook ListAutomationsParamsTriggerType = "incoming_webhook"
 	ListAutomationsParamsTriggerTypeManual          ListAutomationsParamsTriggerType = "manual"
 	ListAutomationsParamsTriggerTypeSchedule        ListAutomationsParamsTriggerType = "schedule"
+	ListAutomationsParamsTriggerTypeSlack           ListAutomationsParamsTriggerType = "slack"
 )
 
 // Valid indicates whether the value is a known member of the ListAutomationsParamsTriggerType enum.
@@ -7576,6 +7739,8 @@ func (e ListAutomationsParamsTriggerType) Valid() bool {
 		return true
 	case ListAutomationsParamsTriggerTypeSchedule:
 		return true
+	case ListAutomationsParamsTriggerTypeSlack:
+		return true
 	default:
 		return false
 	}
@@ -7583,16 +7748,25 @@ func (e ListAutomationsParamsTriggerType) Valid() bool {
 
 // Defines values for ListAutomationsParamsTriggerEvent.
 const (
+	ListAutomationsParamsTriggerEventChannelCreated    ListAutomationsParamsTriggerEvent = "channel_created"
+	ListAutomationsParamsTriggerEventMessage           ListAutomationsParamsTriggerEvent = "message"
 	ListAutomationsParamsTriggerEventPullRequestMerged ListAutomationsParamsTriggerEvent = "pull_request_merged"
 	ListAutomationsParamsTriggerEventPullRequestOpened ListAutomationsParamsTriggerEvent = "pull_request_opened"
+	ListAutomationsParamsTriggerEventReaction          ListAutomationsParamsTriggerEvent = "reaction"
 )
 
 // Valid indicates whether the value is a known member of the ListAutomationsParamsTriggerEvent enum.
 func (e ListAutomationsParamsTriggerEvent) Valid() bool {
 	switch e {
+	case ListAutomationsParamsTriggerEventChannelCreated:
+		return true
+	case ListAutomationsParamsTriggerEventMessage:
+		return true
 	case ListAutomationsParamsTriggerEventPullRequestMerged:
 		return true
 	case ListAutomationsParamsTriggerEventPullRequestOpened:
+		return true
+	case ListAutomationsParamsTriggerEventReaction:
 		return true
 	default:
 		return false
@@ -7638,6 +7812,7 @@ const (
 	ListAutomationRunsParamsTriggerTypeIncomingWebhook ListAutomationRunsParamsTriggerType = "incoming_webhook"
 	ListAutomationRunsParamsTriggerTypeManual          ListAutomationRunsParamsTriggerType = "manual"
 	ListAutomationRunsParamsTriggerTypeSchedule        ListAutomationRunsParamsTriggerType = "schedule"
+	ListAutomationRunsParamsTriggerTypeSlack           ListAutomationRunsParamsTriggerType = "slack"
 )
 
 // Valid indicates whether the value is a known member of the ListAutomationRunsParamsTriggerType enum.
@@ -7651,6 +7826,8 @@ func (e ListAutomationRunsParamsTriggerType) Valid() bool {
 		return true
 	case ListAutomationRunsParamsTriggerTypeSchedule:
 		return true
+	case ListAutomationRunsParamsTriggerTypeSlack:
+		return true
 	default:
 		return false
 	}
@@ -7658,16 +7835,25 @@ func (e ListAutomationRunsParamsTriggerType) Valid() bool {
 
 // Defines values for ListAutomationRunsParamsTriggerEvent.
 const (
+	ListAutomationRunsParamsTriggerEventChannelCreated    ListAutomationRunsParamsTriggerEvent = "channel_created"
+	ListAutomationRunsParamsTriggerEventMessage           ListAutomationRunsParamsTriggerEvent = "message"
 	ListAutomationRunsParamsTriggerEventPullRequestMerged ListAutomationRunsParamsTriggerEvent = "pull_request_merged"
 	ListAutomationRunsParamsTriggerEventPullRequestOpened ListAutomationRunsParamsTriggerEvent = "pull_request_opened"
+	ListAutomationRunsParamsTriggerEventReaction          ListAutomationRunsParamsTriggerEvent = "reaction"
 )
 
 // Valid indicates whether the value is a known member of the ListAutomationRunsParamsTriggerEvent enum.
 func (e ListAutomationRunsParamsTriggerEvent) Valid() bool {
 	switch e {
+	case ListAutomationRunsParamsTriggerEventChannelCreated:
+		return true
+	case ListAutomationRunsParamsTriggerEventMessage:
+		return true
 	case ListAutomationRunsParamsTriggerEventPullRequestMerged:
 		return true
 	case ListAutomationRunsParamsTriggerEventPullRequestOpened:
+		return true
+	case ListAutomationRunsParamsTriggerEventReaction:
 		return true
 	default:
 		return false
@@ -10586,29 +10772,68 @@ type AutomationTagsReplaceRequest struct {
 	TagNames []string `json:"tag_names"`
 }
 
-// AutomationTriggerConditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset.
+// AutomationTriggerConditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset and limits.
 type AutomationTriggerConditions struct {
+	// Actors Only events these people set off.
+	Actors *[]string `json:"actors,omitempty"`
+
 	// Authors Only pull requests these GitHub logins opened.
 	Authors *[]string `json:"authors,omitempty"`
 
 	// Branches Only pull requests into these base branches.
 	Branches *[]string `json:"branches,omitempty"`
 
-	// Contains Run only when the raw request body contains one of these, in any case.
+	// Channels Only events in these channels.
+	Channels *[]string `json:"channels,omitempty"`
+
+	// Contains Run only when the text, a webhook's raw body or a Slack message's text, contains one of these, in any case.
 	Contains *[]string `json:"contains,omitempty"`
 
-	// Excludes Skip a request whose raw body contains any of these, in any case.
+	// Excludes Skip an event whose text contains any of these, in any case.
 	Excludes *[]string `json:"excludes,omitempty"`
+
+	// GroupingWindowSeconds Groups matched messages per channel and thread into one run, closing this long after the newest; 0 starts one run per message.
+	GroupingWindowSeconds *int `json:"grouping_window_seconds,omitempty"`
+
+	// IncludeBots Lets events bots set off start runs; Revyl's own never do.
+	IncludeBots *bool `json:"include_bots,omitempty"`
 
 	// Labels Only pull requests carrying any of these labels.
 	Labels *[]string `json:"labels,omitempty"`
 
-	// Regex Run only when the raw request body matches this RE2 pattern, case-sensitive unless it opens with (?i).
+	// MessagePlacements Only top-level messages, only thread replies, or both.
+	MessagePlacements *[]AutomationTriggerConditionsMessagePlacements `json:"message_placements,omitempty"`
+
+	// MessageTypes Only messages people posted, only messages bots posted, or both; bot needs include_bots.
+	MessageTypes *[]AutomationTriggerConditionsMessageTypes `json:"message_types,omitempty"`
+
+	// Messages Only reactions on these messages, by ts; needs channels naming their channels.
+	Messages *[]string `json:"messages,omitempty"`
+
+	// Reactions Only these reactions; a skin tone counts as its emoji.
+	Reactions *[]string `json:"reactions,omitempty"`
+
+	// Regex Run only when the text matches this RE2 pattern, case-sensitive unless it opens with (?i).
 	Regex *string `json:"regex,omitempty"`
 
 	// Repositories Only pull requests in these repositories, as owner/name.
 	Repositories *[]string `json:"repositories,omitempty"`
+
+	// Threads Only replies in these threads, by their parent message's ts.
+	Threads *[]string `json:"threads,omitempty"`
+
+	// Users Only messages these people posted, reactions they added or channels they created.
+	Users *[]string `json:"users,omitempty"`
+
+	// Workspaces Only events in these Slack workspaces.
+	Workspaces *[]string `json:"workspaces,omitempty"`
 }
+
+// AutomationTriggerConditionsMessagePlacements defines model for AutomationTriggerConditions.MessagePlacements.
+type AutomationTriggerConditionsMessagePlacements string
+
+// AutomationTriggerConditionsMessageTypes defines model for AutomationTriggerConditions.MessageTypes.
+type AutomationTriggerConditionsMessageTypes string
 
 // AutomationTriggerEventResponse defines model for AutomationTriggerEventResponse.
 type AutomationTriggerEventResponse struct {
@@ -10621,9 +10846,11 @@ type AutomationTriggerEventResponse struct {
 
 // AutomationTriggerMutationResponse defines model for AutomationTriggerMutationResponse.
 type AutomationTriggerMutationResponse struct {
+	// AckReaction The emoji a Slack trigger reacts with on a top-level message that starts a run; absent when unset.
+	AckReaction  *string            `json:"ack_reaction,omitempty"`
 	AutomationId openapi_types.UUID `json:"automation_id"`
 
-	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset.
+	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset and limits.
 	Conditions     *AutomationTriggerConditions `json:"conditions,omitempty"`
 	CreatedAt      time.Time                    `json:"created_at"`
 	CronExpression *string                      `json:"cron_expression,omitempty"`
@@ -10656,7 +10883,7 @@ type AutomationTriggerMutationResponseType string
 // Each field present replaces that part of the trigger (conditions replaces the
 // whole object), a field left out keeps it, and null clears event_grouping.
 type AutomationTriggerPatchRequest struct {
-	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset.
+	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset and limits.
 	Conditions     *AutomationTriggerConditions                 `json:"conditions,omitempty"`
 	CronExpression *string                                      `json:"cron_expression,omitempty"`
 	EventGrouping  *AutomationTriggerPatchRequest_EventGrouping `json:"event_grouping,omitempty"`
@@ -10670,9 +10897,11 @@ type AutomationTriggerPatchRequest_EventGrouping struct {
 
 // AutomationTriggerResponse defines model for AutomationTriggerResponse.
 type AutomationTriggerResponse struct {
+	// AckReaction The emoji a Slack trigger reacts with on a top-level message that starts a run; absent when unset.
+	AckReaction  *string            `json:"ack_reaction,omitempty"`
 	AutomationId openapi_types.UUID `json:"automation_id"`
 
-	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset.
+	// Conditions Every condition a trigger can set, as one vocabulary; each trigger type offers its own subset and limits.
 	Conditions     *AutomationTriggerConditions `json:"conditions,omitempty"`
 	CreatedAt      time.Time                    `json:"created_at"`
 	CronExpression *string                      `json:"cron_expression,omitempty"`
@@ -15095,6 +15324,57 @@ type MaskedScheduleTriggerEvent struct {
 	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
 }
 
+// MaskedSlackChannelCreatedTriggerEvent defines model for MaskedSlackChannelCreatedTriggerEvent.
+type MaskedSlackChannelCreatedTriggerEvent struct {
+	CreatorName        *string `json:"creator_name"`
+	CreatorSlackUserId *string `json:"creator_slack_user_id"`
+	SlackChannelId     string  `json:"slack_channel_id"`
+	SlackChannelName   *string `json:"slack_channel_name"`
+	SlackWorkspaceId   string  `json:"slack_workspace_id"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
+}
+
+// MaskedSlackMessageTriggerEvent defines model for MaskedSlackMessageTriggerEvent.
+type MaskedSlackMessageTriggerEvent struct {
+	AuthorIsBot                       bool    `json:"author_is_bot"`
+	AuthorName                        *string `json:"author_name"`
+	AuthorSlackUserId                 *string `json:"author_slack_user_id"`
+	MessageText                       string  `json:"message_text"`
+	SlackChannelId                    string  `json:"slack_channel_id"`
+	SlackChannelName                  *string `json:"slack_channel_name"`
+	SlackMessageTimestamp             string  `json:"slack_message_timestamp"`
+	SlackMessageUrl                   *string `json:"slack_message_url"`
+	SlackThreadParentMessageTimestamp *string `json:"slack_thread_parent_message_timestamp"`
+	SlackWorkspaceId                  string  `json:"slack_workspace_id"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
+}
+
+// MaskedSlackReactionTriggerEvent defines model for MaskedSlackReactionTriggerEvent.
+type MaskedSlackReactionTriggerEvent struct {
+	AuthorIsBot       *bool   `json:"author_is_bot"`
+	AuthorName        *string `json:"author_name"`
+	AuthorSlackUserId *string `json:"author_slack_user_id"`
+
+	// MessageText The reacted message's text; null when Slack didn't share it.
+	MessageText                       *string `json:"message_text"`
+	ReactionEmojiName                 string  `json:"reaction_emoji_name"`
+	ReactorName                       *string `json:"reactor_name"`
+	ReactorSlackUserId                string  `json:"reactor_slack_user_id"`
+	SlackChannelId                    string  `json:"slack_channel_id"`
+	SlackChannelName                  *string `json:"slack_channel_name"`
+	SlackMessageTimestamp             string  `json:"slack_message_timestamp"`
+	SlackMessageUrl                   *string `json:"slack_message_url"`
+	SlackThreadParentMessageTimestamp *string `json:"slack_thread_parent_message_timestamp"`
+	SlackWorkspaceId                  string  `json:"slack_workspace_id"`
+
+	// Trigger Which kind of trigger started a run or recorded an event.
+	Trigger AutomationTriggerTypeAndEvent `json:"trigger"`
+}
+
 // MobileTarget Persisted device target for a test (from “test_mobile_targets“).
 //
 // “AUTO/AUTO“ represents "follow the platform default at runtime".
@@ -17189,6 +17469,101 @@ type SimpleTestTagItem struct {
 	Id    string  `json:"id"`
 	Name  string  `json:"name"`
 }
+
+// SlackTrigger defines model for SlackTrigger.
+type SlackTrigger struct {
+	// AckReaction The emoji Revyl's Slack app reacts with on a top-level message that starts a run, by name without colons; replies get none.
+	AckReaction *string `json:"ack_reaction,omitempty"`
+
+	// Conditions Narrows which Slack events start a run: every condition set must hold, any one of its values.
+	//
+	// users is a message's author, a reaction's reactor or a channel's creator;
+	// actors is whoever set the event off. threads holds only for replies in
+	// those threads, never their top-level message, and messages only for
+	// reactions on those messages.
+	Conditions *SlackTriggerConditions `json:"conditions,omitempty"`
+	Event      SlackTriggerEvent       `json:"event"`
+	Type       string                  `json:"type"`
+}
+
+// SlackTriggerEvent defines model for SlackTrigger.Event.
+type SlackTriggerEvent string
+
+// SlackTriggerConditions Narrows which Slack events start a run: every condition set must hold, any one of its values.
+//
+// users is a message's author, a reaction's reactor or a channel's creator;
+// actors is whoever set the event off. threads holds only for replies in
+// those threads, never their top-level message, and messages only for
+// reactions on those messages.
+type SlackTriggerConditions struct {
+	// Actors Only events these people set off.
+	Actors *[]string `json:"actors,omitempty"`
+
+	// Channels Only events in these channels.
+	Channels *[]string `json:"channels,omitempty"`
+
+	// Contains Run only when the message's text contains one of these, in any case.
+	Contains *[]string `json:"contains,omitempty"`
+
+	// Excludes Skip a message whose text contains any of these, in any case.
+	Excludes *[]string `json:"excludes,omitempty"`
+
+	// GroupingWindowSeconds Groups matched messages per channel and thread into one run, closing this long after the newest; 0 starts one run per message.
+	GroupingWindowSeconds *int `json:"grouping_window_seconds,omitempty"`
+
+	// IncludeBots Lets events bots set off start runs; Revyl's own never do.
+	IncludeBots *bool `json:"include_bots,omitempty"`
+
+	// MessagePlacements Only top-level messages, only thread replies, or both.
+	MessagePlacements *[]SlackTriggerConditionsMessagePlacements `json:"message_placements,omitempty"`
+
+	// MessageTypes Only messages people posted, only messages bots posted, or both; bot needs include_bots.
+	MessageTypes *[]SlackTriggerConditionsMessageTypes `json:"message_types,omitempty"`
+
+	// Messages Only reactions on these messages, by ts; needs channels naming their channels.
+	Messages *[]string `json:"messages,omitempty"`
+
+	// Reactions Only these reactions; a skin tone counts as its emoji.
+	Reactions *[]string `json:"reactions,omitempty"`
+
+	// Regex Run only when the message's text matches this RE2 pattern, case-sensitive unless it opens with (?i).
+	Regex *string `json:"regex,omitempty"`
+
+	// Threads Only replies in these threads, by their parent message's ts.
+	Threads *[]string `json:"threads,omitempty"`
+
+	// Users Only messages these people posted, reactions they added or channels they created.
+	Users *[]string `json:"users,omitempty"`
+
+	// Workspaces Only events in these Slack workspaces.
+	Workspaces *[]string `json:"workspaces,omitempty"`
+}
+
+// SlackTriggerConditionsMessagePlacements defines model for SlackTriggerConditions.MessagePlacements.
+type SlackTriggerConditionsMessagePlacements string
+
+// SlackTriggerConditionsMessageTypes defines model for SlackTriggerConditions.MessageTypes.
+type SlackTriggerConditionsMessageTypes string
+
+// SlackTriggerUpdate defines model for SlackTriggerUpdate.
+type SlackTriggerUpdate struct {
+	// AckReaction The emoji Revyl's Slack app reacts with on a top-level message that starts a run, by name without colons; replies get none.
+	AckReaction *string `json:"ack_reaction,omitempty"`
+
+	// Conditions Narrows which Slack events start a run: every condition set must hold, any one of its values.
+	//
+	// users is a message's author, a reaction's reactor or a channel's creator;
+	// actors is whoever set the event off. threads holds only for replies in
+	// those threads, never their top-level message, and messages only for
+	// reactions on those messages.
+	Conditions *SlackTriggerConditions `json:"conditions,omitempty"`
+	Event      SlackTriggerUpdateEvent `json:"event"`
+	Id         *openapi_types.UUID     `json:"id,omitempty"`
+	Type       string                  `json:"type"`
+}
+
+// SlackTriggerUpdateEvent defines model for SlackTriggerUpdate.Event.
+type SlackTriggerUpdateEvent string
 
 // StartDeviceInfo defines model for StartDeviceInfo.
 type StartDeviceInfo struct {
@@ -24204,6 +24579,34 @@ func (t *AutomationCreateRequest_Triggers_Item) MergeGithubTrigger(v GithubTrigg
 	return err
 }
 
+// AsSlackTrigger returns the union data inside the AutomationCreateRequest_Triggers_Item as a SlackTrigger
+func (t AutomationCreateRequest_Triggers_Item) AsSlackTrigger() (SlackTrigger, error) {
+	var body SlackTrigger
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSlackTrigger overwrites any union data inside the AutomationCreateRequest_Triggers_Item as the provided SlackTrigger
+func (t *AutomationCreateRequest_Triggers_Item) FromSlackTrigger(v SlackTrigger) error {
+	v.Type = "slack"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSlackTrigger performs a merge with any union data inside the AutomationCreateRequest_Triggers_Item, using the provided SlackTrigger
+func (t *AutomationCreateRequest_Triggers_Item) MergeSlackTrigger(v SlackTrigger) error {
+	v.Type = "slack"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t AutomationCreateRequest_Triggers_Item) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -24226,6 +24629,8 @@ func (t AutomationCreateRequest_Triggers_Item) ValueByDiscriminator() (interface
 		return t.AsManualTrigger()
 	case "schedule":
 		return t.AsScheduleTrigger()
+	case "slack":
+		return t.AsSlackTrigger()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -24655,6 +25060,84 @@ func (t *AutomationRunListItemResponse_MaskedTriggerEvent) MergeMaskedGithubPull
 	return err
 }
 
+// AsMaskedSlackMessageTriggerEvent returns the union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as a MaskedSlackMessageTriggerEvent
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) AsMaskedSlackMessageTriggerEvent() (MaskedSlackMessageTriggerEvent, error) {
+	var body MaskedSlackMessageTriggerEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMaskedSlackMessageTriggerEvent overwrites any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as the provided MaskedSlackMessageTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) FromMaskedSlackMessageTriggerEvent(v MaskedSlackMessageTriggerEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMaskedSlackMessageTriggerEvent performs a merge with any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent, using the provided MaskedSlackMessageTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) MergeMaskedSlackMessageTriggerEvent(v MaskedSlackMessageTriggerEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMaskedSlackReactionTriggerEvent returns the union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as a MaskedSlackReactionTriggerEvent
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) AsMaskedSlackReactionTriggerEvent() (MaskedSlackReactionTriggerEvent, error) {
+	var body MaskedSlackReactionTriggerEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMaskedSlackReactionTriggerEvent overwrites any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as the provided MaskedSlackReactionTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) FromMaskedSlackReactionTriggerEvent(v MaskedSlackReactionTriggerEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMaskedSlackReactionTriggerEvent performs a merge with any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent, using the provided MaskedSlackReactionTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) MergeMaskedSlackReactionTriggerEvent(v MaskedSlackReactionTriggerEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMaskedSlackChannelCreatedTriggerEvent returns the union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as a MaskedSlackChannelCreatedTriggerEvent
+func (t AutomationRunListItemResponse_MaskedTriggerEvent) AsMaskedSlackChannelCreatedTriggerEvent() (MaskedSlackChannelCreatedTriggerEvent, error) {
+	var body MaskedSlackChannelCreatedTriggerEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMaskedSlackChannelCreatedTriggerEvent overwrites any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent as the provided MaskedSlackChannelCreatedTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) FromMaskedSlackChannelCreatedTriggerEvent(v MaskedSlackChannelCreatedTriggerEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMaskedSlackChannelCreatedTriggerEvent performs a merge with any union data inside the AutomationRunListItemResponse_MaskedTriggerEvent, using the provided MaskedSlackChannelCreatedTriggerEvent
+func (t *AutomationRunListItemResponse_MaskedTriggerEvent) MergeMaskedSlackChannelCreatedTriggerEvent(v MaskedSlackChannelCreatedTriggerEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t AutomationRunListItemResponse_MaskedTriggerEvent) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
@@ -25025,6 +25508,34 @@ func (t *AutomationUpdateRequest_Triggers_Item) MergeGithubTriggerUpdate(v Githu
 	return err
 }
 
+// AsSlackTriggerUpdate returns the union data inside the AutomationUpdateRequest_Triggers_Item as a SlackTriggerUpdate
+func (t AutomationUpdateRequest_Triggers_Item) AsSlackTriggerUpdate() (SlackTriggerUpdate, error) {
+	var body SlackTriggerUpdate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSlackTriggerUpdate overwrites any union data inside the AutomationUpdateRequest_Triggers_Item as the provided SlackTriggerUpdate
+func (t *AutomationUpdateRequest_Triggers_Item) FromSlackTriggerUpdate(v SlackTriggerUpdate) error {
+	v.Type = "slack"
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSlackTriggerUpdate performs a merge with any union data inside the AutomationUpdateRequest_Triggers_Item, using the provided SlackTriggerUpdate
+func (t *AutomationUpdateRequest_Triggers_Item) MergeSlackTriggerUpdate(v SlackTriggerUpdate) error {
+	v.Type = "slack"
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t AutomationUpdateRequest_Triggers_Item) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -25047,6 +25558,8 @@ func (t AutomationUpdateRequest_Triggers_Item) ValueByDiscriminator() (interface
 		return t.AsManualTriggerUpdate()
 	case "schedule":
 		return t.AsScheduleTriggerUpdate()
+	case "slack":
+		return t.AsSlackTriggerUpdate()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}

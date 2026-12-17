@@ -23,7 +23,7 @@ const automationApplyMaxFileBytes = 1 << 20
 // Fields 'revyl automation get --json' prints that Revyl sets itself, so a file
 // copied from that output applies without editing.
 var (
-	automationServerSetFields        = []string{"org_id", "created_by_user_id", "created_at", "updated_at", "deleted_at", "last_run", "caller_can_edit_automation", "org_roles_that_can_edit_automation", "is_pinned"}
+	automationServerSetFields        = []string{"org_id", "created_by_user_id", "created_at", "updated_at", "deleted_at", "last_run", "caller_can_edit_automation", "org_roles_that_can_edit_automation", "is_pinned", "slack_channel_access"}
 	automationTriggerServerSetFields = []string{"org_id", "automation_id", "next_fire_at", "created_at", "updated_at", "incoming_webhook_url"}
 )
 
