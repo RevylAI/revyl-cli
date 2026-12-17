@@ -109,20 +109,39 @@ func TestUntargetedResolutionFallsBackToTheNewestSessionStartedHere(t *testing.T
 	}
 }
 
-func TestUntargetedResolutionInAFreshDirectory(t *testing.T) {
+func TestUntargetedResolutionNeverAdoptsASessionNotStartedHere(t *testing.T) {
 	now := time.Now()
+	var lookupErr *SessionLookupError
 
 	single := newTargetingManager(t, t.TempDir())
-	only := addAccountSession(single, "only", now)
-	if choice := mustResolveUntargeted(t, single); choice.Session.SessionID != only.SessionID || choice.Rule != UntargetedOnlyLive {
-		t.Fatalf("choice = %+v, want the account's only live session", choice)
+	addAccountSession(single, "only", now)
+	if _, err := single.ResolveUntargetedSession(); !errors.As(err, &lookupErr) || lookupErr.Reason != SessionLookupNoneStartedHere {
+		t.Fatalf("ResolveUntargetedSession() error = %v, want the refusal instead of the account's only live session", err)
+	}
+
+	afterStopDir := t.TempDir()
+	afterStop := newTargetingManager(t, afterStopDir)
+	mine := startTargetingSession(t, afterStop, "mine", now.Add(-time.Minute))
+	addAccountSession(afterStop, "other-agent", now)
+	afterStop.mu.Lock()
+	delete(afterStop.sessions, mine.Index)
+	persistErr := afterStop.persistSessionsWithMutation(sessionCacheMutation{removedSessions: []sessionCacheIdentity{sessionCacheIdentityFor(mine)}})
+	afterStop.mu.Unlock()
+	if persistErr != nil {
+		t.Fatal(persistErr)
+	}
+	reloaded := newTargetingManager(t, afterStopDir)
+	if reloaded.ActiveIndex() != -1 || reloaded.GetActive() != nil {
+		t.Fatalf("active index after stopping this directory's session = %d, want none instead of the other agent's session", reloaded.ActiveIndex())
+	}
+	if _, err := reloaded.ResolveSession(-1); !errors.As(err, &lookupErr) || lookupErr.Reason != SessionLookupNoneStartedHere {
+		t.Fatalf("ResolveSession(-1) after stopping this directory's session error = %v, want the refusal", err)
 	}
 
 	several := newTargetingManager(t, t.TempDir())
 	addAccountSession(several, "oldest", now.Add(-time.Hour))
 	addAccountSession(several, "newest", now)
 	_, err := several.ResolveUntargetedSession()
-	var lookupErr *SessionLookupError
 	if !errors.As(err, &lookupErr) || lookupErr.Reason != SessionLookupNoneStartedHere {
 		t.Fatalf("ResolveUntargetedSession() error = %v, want the none-started-here refusal instead of the oldest session", err)
 	}

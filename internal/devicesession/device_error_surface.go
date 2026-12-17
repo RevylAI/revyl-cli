@@ -53,6 +53,7 @@ type deviceNextStep int
 const (
 	nextStepListSessions deviceNextStep = iota
 	nextStepSelectSession
+	nextStepSelectOwnSession
 	nextStepStartSession
 	nextStepStartNewSession
 	nextStepStartPlatformSession
@@ -69,6 +70,7 @@ var deviceNextStepText = map[ErrorSurface]map[deviceNextStep]string{
 	ErrorSurfaceMCP: {
 		nextStepListSessions:         "Call list_device_sessions() to see active sessions",
 		nextStepSelectSession:        "Pass session_id (or session_index), or call list_device_sessions() to see them",
+		nextStepSelectOwnSession:     "Pass the session_id of a session you started, or start one with start_device_session()",
 		nextStepStartSession:         "Start one with start_device_session(platform='ios') or start_device_session(platform='android')",
 		nextStepStartNewSession:      "Start a new session with start_device_session()",
 		nextStepStartPlatformSession: "Start a new one with start_device_session(platform='%s')",
@@ -81,6 +83,7 @@ var deviceNextStepText = map[ErrorSurface]map[deviceNextStep]string{
 	ErrorSurfaceCLI: {
 		nextStepListSessions:         "Run 'revyl device list' to see active sessions",
 		nextStepSelectSession:        "Specify -s <index or session ID> or run 'revyl device list --json' to see active sessions and their IDs",
+		nextStepSelectOwnSession:     "Pass -s <session ID> for a session you started, adopt one here with 'revyl device attach <session ID>', or start one with 'revyl device start'",
 		nextStepStartSession:         "Start one with 'revyl device start' (use --platform ios|android|web; Web also needs --app-id and --url)",
 		nextStepStartNewSession:      "Start a new session with 'revyl device start'",
 		nextStepStartPlatformSession: "Start a new one with 'revyl device start --platform %s'",

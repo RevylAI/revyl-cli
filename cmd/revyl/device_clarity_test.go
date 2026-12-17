@@ -161,7 +161,7 @@ func TestHumanizeDeviceSessionResolveError_MultipleSessions(t *testing.T) {
 		t.Fatal("humanizeDeviceSessionResolveError() error = nil, want non-nil")
 	}
 	got := err.Error()
-	if !strings.Contains(got, "Specify -s <index or session ID> or run 'revyl device list --json' to see active sessions") {
+	if !strings.Contains(got, "Pass -s <session ID> for a session you started, adopt one here with 'revyl device attach <session ID>'") {
 		t.Fatalf("error = %q, want CLI multi-session guidance", got)
 	}
 	if strings.Contains(got, "session_index") || strings.Contains(got, "list_device_sessions()") {

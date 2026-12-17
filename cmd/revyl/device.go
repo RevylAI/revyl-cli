@@ -1669,13 +1669,16 @@ API key can own the rest, so stop one of those only by --session-id.`,
 				if err != nil {
 					return err
 				}
+				if live := mgr.ListSessions(); session == nil && len(live) == 1 {
+					session = live[0]
+				}
 			}
 			if session == nil {
 				session, err = resolveExactSessionTarget(cmd, mgr)
 			}
 			if err != nil {
 				var lookupErr *devicesession.SessionLookupError
-				if !errors.As(err, &lookupErr) || lookupErr.Reason == devicesession.SessionLookupMultipleActive {
+				if !errors.As(err, &lookupErr) || lookupErr.Reason == devicesession.SessionLookupNoneStartedHere {
 					return err
 				}
 				if blocker := nothingToStopBlocker(mgr); blocker != nil {

@@ -83,20 +83,26 @@ func TestStaleIndexAdoptsOnlyLiveSession(t *testing.T) {
 	endedBeforeLiveStarted := liveStartedAt.Add(-5 * time.Minute)
 	endedWhileLiveRan := liveStartedAt.Add(5 * time.Minute)
 
+	ranAlongside := []string{"was already running before that session ended", "Session 0 (ios 9f3c1a2b) ended", "pass -s 1"}
 	testCases := []struct {
-		name      string
-		endedAt   *time.Time
-		wantAdopt bool
+		name           string
+		endedAt        *time.Time
+		notStartedHere bool
+		wantRefusal    []string
 	}{
-		{name: "stale index with no ended record", wantAdopt: true},
-		{name: "live session replaced the ended one", endedAt: &endedBeforeLiveStarted, wantAdopt: true},
-		{name: "live session ran alongside the ended one", endedAt: &endedWhileLiveRan, wantAdopt: false},
+		{name: "stale index with no ended record"},
+		{name: "live session replaced the ended one", endedAt: &endedBeforeLiveStarted},
+		{name: "live session ran alongside the ended one", endedAt: &endedWhileLiveRan, wantRefusal: ranAlongside},
+		{name: "live session not started here", notStartedHere: true, wantRefusal: []string{"1 (android aaaaaaaa), was not started or selected in this directory"}},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			withWorkingDirectory(t, dir)
 			seedSessionCache(t, dir, liveStartedAt, tc.endedAt)
+			if !tc.notStartedHere {
+				seedSessionsStartedHere(t, dir, secondFlowSessionID)
+			}
 			t.Setenv("REVYL_API_KEY", "test-api-key")
 			t.Setenv(sessionIDEnvVar, "")
 			flow := newSingleLiveSessionFlow(t, liveStartedAt)
@@ -106,10 +112,11 @@ func TestStaleIndexAdoptsOnlyLiveSession(t *testing.T) {
 			cmd.Flags().String("out", "", "")
 			stdout, stderr, err, terminal := runStopWithAnalytics(t, cmd, deviceScreenshotCmd.RunE, nil)
 
-			if !tc.wantAdopt {
-				if err == nil || !strings.Contains(err.Error(), "was already running before that session ended") ||
-					!strings.Contains(err.Error(), "Session 0 (ios 9f3c1a2b) ended") || !strings.Contains(err.Error(), "pass -s 1") {
-					t.Fatalf("error = %v, want the ended-session explanation and the refused fallback", err)
+			if tc.wantRefusal != nil {
+				for _, want := range tc.wantRefusal {
+					if err == nil || !strings.Contains(err.Error(), want) {
+						t.Fatalf("error = %v, want the refused fallback explaining %q", err, want)
+					}
 				}
 				if flow.Screenshots.Load() != 0 {
 					t.Fatal("a refused fallback still sent a worker action to the other session")
@@ -225,6 +232,7 @@ func TestStaleIndexDoesNotAdoptWhileAnotherSessionIsStarting(t *testing.T) {
 	dir := t.TempDir()
 	withWorkingDirectory(t, dir)
 	seedSessionCache(t, dir, liveStartedAt, nil)
+	seedSessionsStartedHere(t, dir, secondFlowSessionID)
 	t.Setenv("REVYL_API_KEY", "test-api-key")
 	t.Setenv(sessionIDEnvVar, "")
 	var screenshots atomic.Int32

@@ -194,7 +194,6 @@ type sessionCacheMutation struct {
 	startedSession   *DeviceSession
 	selectedSession  *DeviceSession
 	untargetedChoice *DeviceSession
-	updateActive     bool
 	resetNextIndex   bool
 }
 
@@ -1361,7 +1360,7 @@ func (m *DeviceSessionManager) StopSession(ctx context.Context, index int) error
 
 	removedSession := sessionCacheIdentityFor(session)
 	cancelErr := m.stopSessionAtIndexLocked(ctx, index, session)
-	mutation := sessionCacheMutation{updateActive: cancelErr == nil}
+	mutation := sessionCacheMutation{}
 	if cancelErr == nil {
 		mutation.removedSessions = []sessionCacheIdentity{removedSession}
 		mutation.endedSessions = []*EndedSession{locallyEndedSession(session, index, EndedSessionStopped)}
@@ -1386,7 +1385,7 @@ func (m *DeviceSessionManager) StopResolvedSession(ctx context.Context, session 
 		removedSession := sessionCacheIdentityFor(session)
 		stoppedIndex := session.Index
 		cancelErr := m.stopSessionAtIndexLocked(ctx, stoppedIndex, session)
-		mutation := sessionCacheMutation{updateActive: cancelErr == nil}
+		mutation := sessionCacheMutation{}
 		if cancelErr == nil {
 			mutation.removedSessions = []sessionCacheIdentity{removedSession}
 			mutation.endedSessions = []*EndedSession{locallyEndedSession(session, stoppedIndex, EndedSessionStopped)}
@@ -1513,7 +1512,6 @@ func (m *DeviceSessionManager) StopAllSessions(ctx context.Context) (DeviceSessi
 	m.persistSessionsWithMutation(sessionCacheMutation{
 		removedSessions: removedSessions,
 		endedSessions:   endedSessions,
-		updateActive:    len(removedSessions) > 0,
 		resetNextIndex:  len(m.sessions) == 0,
 	})
 	return result, errors.Join(stopErrors...)
@@ -1582,7 +1580,6 @@ func (m *DeviceSessionManager) StopOwnedSessions(ctx context.Context) error {
 	m.persistSessionsWithMutation(sessionCacheMutation{
 		removedSessions: removedSessions,
 		endedSessions:   endedSessions,
-		updateActive:    len(removedSessions) > 0,
 	})
 	return firstErr
 }
@@ -1590,10 +1587,17 @@ func (m *DeviceSessionManager) StopOwnedSessions(ctx context.Context) error {
 func (m *DeviceSessionManager) GetActive() *DeviceSession {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	if m.activeIndex < 0 {
+	return m.activeSessionLocked()
+}
+
+// activeSessionLocked returns the active session only while it belongs to this
+// directory, so a session another agent started is never reported as active.
+func (m *DeviceSessionManager) activeSessionLocked() *DeviceSession {
+	session, ok := m.sessions[m.activeIndex]
+	if !ok || !m.startedOrSelectedHereLocked(session) {
 		return nil
 	}
-	return m.sessions[m.activeIndex]
+	return session
 }
 
 func (m *DeviceSessionManager) GetSession(index int) *DeviceSession {
@@ -1611,7 +1615,7 @@ func (m *DeviceSessionManager) SetActive(index int) error {
 	}
 	previousActiveIndex := m.activeIndex
 	m.activeIndex = index
-	if err := m.persistSessionsWithMutation(sessionCacheMutation{updateActive: true, selectedSession: m.sessions[index]}); err != nil {
+	if err := m.persistSessionsWithMutation(sessionCacheMutation{selectedSession: m.sessions[index]}); err != nil {
 		m.activeIndex = previousActiveIndex
 		return fmt.Errorf("could not save the selected session: %w", err)
 	}
@@ -1652,6 +1656,9 @@ func SessionDisplayLabel(session *DeviceSession) string {
 func (m *DeviceSessionManager) ActiveIndex() int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	if m.activeSessionLocked() == nil {
+		return -1
+	}
 	return m.activeIndex
 }
 
@@ -1687,34 +1694,22 @@ func (m *DeviceSessionManager) resolveSessionLocked(index int) (*DeviceSession, 
 		return s, nil
 	}
 
-	if m.activeIndex >= 0 {
-		if s, ok := m.sessions[m.activeIndex]; ok {
-			return s, nil
-		}
+	choice, err := m.untargetedSessionLocked()
+	if err != nil {
+		return nil, err
 	}
+	return choice.Session, nil
+}
 
-	if len(m.sessions) == 1 {
-		for _, s := range m.sessions {
-			return s, nil
-		}
+func (m *DeviceSessionManager) noActiveSessionsErrorLocked() error {
+	guidance := m.nextStep(nextStepStartSession)
+	if len(m.endedSessions) > 0 {
+		guidance = m.endedSessionGuidance(m.endedSessions[0])
 	}
-
-	if len(m.sessions) == 0 {
-		guidance := m.nextStep(nextStepStartSession)
-		if len(m.endedSessions) > 0 {
-			guidance = m.endedSessionGuidance(m.endedSessions[0])
-		}
-		return nil, &SessionLookupError{
-			Reason:  SessionLookupNoActiveSessions,
-			Index:   index,
-			message: "no active device sessions. " + guidance,
-		}
-	}
-
-	return nil, &SessionLookupError{
-		Reason:  SessionLookupMultipleActive,
-		Index:   index,
-		message: "multiple sessions active. " + m.nextStep(nextStepSelectSession),
+	return &SessionLookupError{
+		Reason:  SessionLookupNoActiveSessions,
+		Index:   -1,
+		message: "no active device sessions. " + guidance,
 	}
 }
 
@@ -1723,13 +1718,12 @@ type SessionLookupReason int
 const (
 	SessionLookupNoActiveSessions SessionLookupReason = iota + 1
 	SessionLookupIndexNotFound
-	SessionLookupMultipleActive
 	SessionLookupNoneStartedHere
 )
 
 // SessionLookupError reports a ResolveSession failure. Its message keeps the
-// established prefixes ("no active device sessions", "no session at index N",
-// "multiple sessions active") that MCP clients and scripts already match on.
+// established prefixes ("no active device sessions", "no session at index N")
+// that MCP clients and scripts already match on.
 type SessionLookupError struct {
 	Reason  SessionLookupReason
 	Index   int
@@ -2119,7 +2113,6 @@ func (m *DeviceSessionManager) resetIdleTimerForSessionLocked(index int, ctx con
 				m.persistSessionsWithMutation(sessionCacheMutation{
 					removedSessions: []sessionCacheIdentity{identity},
 					endedSessions:   []*EndedSession{locallyEndedSession(s, index, EndedSessionIdleTimeout)},
-					updateActive:    true,
 				})
 			}
 		}
@@ -2293,14 +2286,30 @@ func persistedStateHasIndex(sessions []*DeviceSession, index int) bool {
 	return false
 }
 
-func persistedStateLowestIndex(sessions []*DeviceSession) int {
-	lowest := -1
-	for _, session := range sessions {
-		if session != nil && (lowest < 0 || session.Index < lowest) {
-			lowest = session.Index
+// persistedDirectoryDefaultIndex picks the active index by the same rule as
+// untargeted commands: the session selected here, else the newest session
+// started here, else none. A session this directory never started or selected
+// is never made active, since another agent sharing the API key may own it.
+func persistedDirectoryDefaultIndex(sessions []*DeviceSession, startedHere []persistedSessionRef, selected *persistedSessionRef) int {
+	if selected != nil {
+		if index, ok := persistedSessionIndex(sessions, selected.identity()); ok {
+			return sessions[index].Index
 		}
 	}
-	return lowest
+	var newest *DeviceSession
+	for _, ref := range startedHere {
+		index, ok := persistedSessionIndex(sessions, ref.identity())
+		if !ok {
+			continue
+		}
+		if session := sessions[index]; newest == nil || !session.StartedAt.Before(newest.StartedAt) {
+			newest = session
+		}
+	}
+	if newest == nil {
+		return -1
+	}
+	return newest.Index
 }
 
 func (m *DeviceSessionManager) applyPersistedSessions(
@@ -2410,13 +2419,6 @@ func (m *DeviceSessionManager) persistSessionsWithMutation(mutation sessionCache
 		existing.Ended = m.endedSessions
 		existing.StartedHere, existing.Selected, existing.LastUntargeted = m.directoryTargetingRefs()
 	}
-	desiredActiveIdentity := sessionCacheIdentity{}
-	hasDesiredActive := false
-	if activeSession := m.sessions[m.activeIndex]; activeSession != nil {
-		desiredActiveIdentity = sessionCacheIdentityFor(activeSession)
-		hasDesiredActive = true
-	}
-
 	sessions := make([]*DeviceSession, 0, len(existing.Sessions)+len(m.sessions))
 	for _, session := range existing.Sessions {
 		if session == nil || sessionCacheContainsIdentity(mutation.removedSessions, session) {
@@ -2486,18 +2488,24 @@ func (m *DeviceSessionManager) persistSessionsWithMutation(mutation sessionCache
 		}
 	}
 
-	activeIndex := existing.Active
-	if mutation.updateActive || !persistedStateHasIndex(sessions, activeIndex) {
-		activeIndex = -1
-		if hasDesiredActive {
-			if index, ok := persistedSessionIndex(sessions, desiredActiveIdentity); ok {
-				activeIndex = sessions[index].Index
-			}
-		}
-		if activeIndex < 0 {
-			activeIndex = persistedStateLowestIndex(sessions)
+	startedHere := existing.StartedHere
+	if mutation.startedSession != nil {
+		startedHere = append(startedHere, sessionRefFor(mutation.startedSession))
+	}
+	for index, owned := range m.ownedSessions {
+		if session := m.sessions[index]; owned && session != nil {
+			startedHere = append(startedHere, sessionRefFor(session))
 		}
 	}
+	startedHere = liveSessionRefs(startedHere, sessions)
+	selected := existing.Selected
+	if mutation.selectedSession != nil {
+		ref := sessionRefFor(mutation.selectedSession)
+		selected = &ref
+	}
+	selected = optionalLiveSessionRef(selected, sessions)
+
+	activeIndex := persistedDirectoryDefaultIndex(sessions, startedHere, selected)
 
 	orgID := m.orgID
 	if orgID == "" {
@@ -2506,15 +2514,6 @@ func (m *DeviceSessionManager) persistSessionsWithMutation(mutation sessionCache
 	userEmail := m.userEmail
 	if userEmail == "" {
 		userEmail = existing.UserEmail
-	}
-	startedHere := existing.StartedHere
-	if mutation.startedSession != nil {
-		startedHere = append(startedHere, sessionRefFor(mutation.startedSession))
-	}
-	selected := existing.Selected
-	if mutation.selectedSession != nil {
-		ref := sessionRefFor(mutation.selectedSession)
-		selected = &ref
 	}
 	lastUntargeted := existing.LastUntargeted
 	if mutation.untargetedChoice != nil {
@@ -2528,8 +2527,8 @@ func (m *DeviceSessionManager) persistSessionsWithMutation(mutation sessionCache
 		UserEmail:      userEmail,
 		Sessions:       sessions,
 		Ended:          mergeEndedSessions(existing.Ended, mutation.endedSessions, time.Now()),
-		StartedHere:    liveSessionRefs(startedHere, sessions),
-		Selected:       optionalLiveSessionRef(selected, sessions),
+		StartedHere:    startedHere,
+		Selected:       selected,
 		LastUntargeted: lastUntargeted,
 	}
 
@@ -2578,7 +2577,6 @@ func (m *DeviceSessionManager) persistAllSessionsForBootstrap() {
 	}
 	_ = m.persistSessionsWithMutation(sessionCacheMutation{
 		addedSessions: sessions,
-		updateActive:  true,
 	})
 }
 
@@ -2627,7 +2625,10 @@ func (m *DeviceSessionManager) loadLocalCache() {
 	m.sessions[0] = &oldSession
 	m.activeIndex = 0
 	m.nextIndex = 1
-	m.persistAllSessionsForBootstrap()
+	_ = m.persistSessionsWithMutation(sessionCacheMutation{
+		addedSessions:   []*DeviceSession{&oldSession},
+		selectedSession: &oldSession,
+	})
 
 	_ = os.Remove(oldPath)
 }
@@ -5103,15 +5104,6 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 			m.activeIndex = -1
 		}
 	}
-	if m.activeIndex < 0 && len(m.sessions) > 0 {
-		lowest := -1
-		for idx := range m.sessions {
-			if lowest < 0 || idx < lowest {
-				lowest = idx
-			}
-		}
-		m.activeIndex = lowest
-	}
 
 	updatedSessions := make([]*DeviceSession, 0, len(m.sessions))
 	for _, session := range m.sessions {
@@ -5122,7 +5114,6 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 		addedSessions:   addedSessions,
 		updatedSessions: updatedSessions,
 		endedSessions:   endedSessions,
-		updateActive:    true,
 		resetNextIndex:  len(m.sessions) == 0,
 	})
 	return errors.Join(syncErr, errors.Join(settlementReadErrors...))
@@ -5321,7 +5312,6 @@ func (m *DeviceSessionManager) AttachBySessionID(ctx context.Context, sessionID 
 	if err := m.persistSessionsWithMutation(sessionCacheMutation{
 		addedSessions:   []*DeviceSession{session},
 		selectedSession: session,
-		updateActive:    true,
 	}); err != nil {
 		if timer, ok := m.idleTimers[idx]; ok {
 			timer.Stop()
@@ -5356,7 +5346,7 @@ func (m *DeviceSessionManager) activateKnownSessionLocked(ctx context.Context, s
 			}
 			previousActiveIndex := m.activeIndex
 			m.activeIndex = idx
-			if err := m.persistSessionsWithMutation(sessionCacheMutation{updateActive: true, selectedSession: s}); err != nil {
+			if err := m.persistSessionsWithMutation(sessionCacheMutation{selectedSession: s}); err != nil {
 				m.activeIndex = previousActiveIndex
 				return -1, nil, true, fmt.Errorf("could not save the attached session: %w", err)
 			}

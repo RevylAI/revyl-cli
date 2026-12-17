@@ -59,7 +59,8 @@ func withWorkingDirectory(t *testing.T, dir string) {
 }
 
 // writePersistedDeviceSession writes a minimal .revyl/device-sessions.json cache
-// so CLI tests can resolve an active raw device session without live backend sync.
+// holding one session this directory started, so CLI tests can resolve it as
+// the default without live backend sync.
 func writePersistedDeviceSession(t *testing.T, dir, workflowRunID string) {
 	t.Helper()
 
@@ -80,6 +81,7 @@ func writePersistedDeviceSession(t *testing.T, dir, workflowRunID string) {
 				IdleTimeout:   5 * time.Minute,
 			},
 		},
+		StartedHere: []map[string]string{{"session_id": "sess-1", "workflow_run_id": workflowRunID}},
 	}
 
 	data, err := json.Marshal(state)

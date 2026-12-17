@@ -60,7 +60,6 @@ type UntargetedRule string
 const (
 	UntargetedSelected    UntargetedRule = "selected_here"
 	UntargetedStartedHere UntargetedRule = "started_here"
-	UntargetedOnlyLive    UntargetedRule = "only_live_session"
 )
 
 type UntargetedSessionChoice struct {
@@ -72,20 +71,25 @@ type UntargetedSessionChoice struct {
 }
 
 // ResolveUntargetedSession chooses the session for a command that named none,
-// preferring sessions this directory started or selected so that parallel
+// using only sessions this directory started or selected so that parallel
 // agents on one account stay on their own devices:
 //
 //  1. The session last started or selected in this directory, while live.
 //  2. Otherwise the most recently started live session started here.
-//  3. Otherwise the account's only live session. When several are live and
-//     none belongs to this directory, it returns a SessionLookupError with
-//     reason SessionLookupNoneStartedHere instead of guessing.
+//
+// Every other live session matched only by account, so when no session belongs
+// to this directory it returns a SessionLookupError with reason
+// SessionLookupNoneStartedHere instead of adopting one, even when it is the
+// account's only live session.
 //
 // It reads local state only; callers sync first.
 func (m *DeviceSessionManager) ResolveUntargetedSession() (UntargetedSessionChoice, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	return m.untargetedSessionLocked()
+}
 
+func (m *DeviceSessionManager) untargetedSessionLocked() (UntargetedSessionChoice, error) {
 	sessions := make([]*DeviceSession, 0, len(m.sessions))
 	for _, session := range m.sessions {
 		sessions = append(sessions, session)
@@ -119,17 +123,18 @@ func (m *DeviceSessionManager) ResolveUntargetedSession() (UntargetedSessionChoi
 			}
 		}
 		choice.Session, choice.Rule = newest, UntargetedStartedHere
-	case len(sessions) == 1 && len(m.unreachableSessions) == 0:
-		choice.Session, choice.Rule = sessions[0], UntargetedOnlyLive
-	case len(sessions)+len(m.unreachableSessions) > 1:
+	case len(sessions) > 0 || len(m.unreachableSessions) > 1:
+		lead := "multiple device sessions are live and none was started or selected in this directory, so they may belong to other agents sharing your API key"
+		if len(sessions)+len(m.unreachableSessions) == 1 {
+			lead = "a device session is live on your account but was not started or selected in this directory, so it may belong to another agent sharing your API key"
+		}
 		return UntargetedSessionChoice{}, &SessionLookupError{
 			Reason:  SessionLookupNoneStartedHere,
 			Index:   -1,
-			message: "multiple device sessions are live and none was started or selected in this directory",
+			message: lead + ". " + m.nextStep(nextStepSelectOwnSession),
 		}
 	default:
-		_, err := m.resolveSessionLocked(-1)
-		return UntargetedSessionChoice{}, err
+		return UntargetedSessionChoice{}, m.noActiveSessionsErrorLocked()
 	}
 
 	choice.Changed = m.lastUntargeted == nil || !sessionCacheIdentitiesMatch(*m.lastUntargeted, sessionCacheIdentityFor(choice.Session))

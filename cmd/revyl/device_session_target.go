@@ -277,6 +277,12 @@ func resolveSessionTargetUnchecked(cmd *cobra.Command, mgr *devicesession.Device
 		return nil, err
 	}
 	only := live[0]
+	if !mgr.StartedOrSelectedHere(only) {
+		return nil, fmt.Errorf(
+			"%w. The only active session, %d (%s %s), was not started or selected in this directory, so it was not used in its place; another agent sharing your API key may be using it",
+			err, only.Index, only.Platform, truncatePrefix(only.SessionID, 8),
+		)
+	}
 	label := fmt.Sprintf("%d (%s %s)", only.Index, only.Platform, truncatePrefix(only.SessionID, 8))
 	if starting := mgr.UnreachableSessions(); len(starting) > 0 {
 		return nil, fmt.Errorf(
@@ -336,7 +342,6 @@ func resolveUntargetedSession(cmd *cobra.Command, mgr *devicesession.DeviceSessi
 	why := map[devicesession.UntargetedRule]string{
 		devicesession.UntargetedSelected:    "last started or selected in this directory",
 		devicesession.UntargetedStartedHere: fmt.Sprintf("most recently started of %d live sessions started here", choice.StartedHere),
-		devicesession.UntargetedOnlyLive:    "the only live session",
 	}[choice.Rule]
 	flag, selector := sessionTargetFlagFor(cmd, choice.Session)
 	ui.PrintInfo("Using session %d, %s %s (%s). Pass %s to choose another.",
@@ -366,8 +371,8 @@ func sessionTargetFlagUsage(flag string) string {
 }
 
 // untargetedSessionRefusal lists the live sessions with the command that
-// targets each one, for an untargeted command that found several live
-// sessions and none started or selected in this directory.
+// targets each one, for an untargeted command that found live sessions on the
+// account but none started or selected in this directory.
 func untargetedSessionRefusal(cmd *cobra.Command, mgr *devicesession.DeviceSessionManager) error {
 	live := mgr.ListSessions()
 	for _, unreachable := range mgr.UnreachableSessions() {
@@ -390,9 +395,16 @@ func untargetedSessionRefusal(cmd *cobra.Command, mgr *devicesession.DeviceSessi
 		}
 		fmt.Fprintf(&list, "\n  %-8s  %-7s  %-16s  %s %s %s", truncatePrefix(session.SessionID, 8), session.Platform, age, commandPath, flagSpelling, selector)
 	}
+	devicePrefix := deviceCommandPrefix(cmd) + " device"
+	if len(live) == 1 {
+		return fmt.Errorf(
+			"a device session is live on your account but was not started or selected in this directory, so '%s' did not use it; another agent sharing your API key may be using it. If it is yours, rerun with %s (keep your other flags) or adopt it here with '%s attach <session ID>'; otherwise start your own with '%s start':%s",
+			commandPath, flagSpelling, devicePrefix, devicePrefix, list.String(),
+		)
+	}
 	return fmt.Errorf(
 		"multiple device sessions are live and none was started or selected in this directory, so '%s' did not pick one. Rerun it with %s for your session (keep your other flags), or choose one for this directory with '%s use <index>':%s",
-		commandPath, flagSpelling, deviceCommandPrefix(cmd)+" device", list.String(),
+		commandPath, flagSpelling, devicePrefix, list.String(),
 	)
 }
 

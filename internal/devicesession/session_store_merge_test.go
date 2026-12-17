@@ -124,7 +124,6 @@ func TestPersistSessions_RemovesOnlyDeliberatelyStoppedSessions(t *testing.T) {
 	}
 	stopper.persistSessionsWithMutation(sessionCacheMutation{
 		removedSessions: []sessionCacheIdentity{sessionCacheIdentityFor(stopSession)},
-		updateActive:    true,
 	})
 	stopper.mu.Unlock()
 
@@ -222,7 +221,6 @@ func TestPersistSessions_StopRemovesRowWrittenBeforeSessionIDArrived(t *testing.
 	delete(stopper.sessions, 0)
 	stopper.persistSessionsWithMutation(sessionCacheMutation{
 		removedSessions: []sessionCacheIdentity{sessionCacheIdentityFor(stopped)},
-		updateActive:    true,
 	})
 	stopper.mu.Unlock()
 

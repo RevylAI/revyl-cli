@@ -3,6 +3,7 @@ package devicesession
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,6 +30,7 @@ func TestSyncSessionsFailsClosedOnSessionOwner(t *testing.T) {
 		proofRun             bool
 		inventoryUnavailable bool
 		wantIncluded         bool
+		wantListedNotDefault bool
 	}{
 		{name: "unknown CLI email", sessionEmail: ownerStringPtr("colleague@example.com")},
 		{name: "unknown session email", cliEmail: "me@example.com"},
@@ -36,7 +38,7 @@ func TestSyncSessionsFailsClosedOnSessionOwner(t *testing.T) {
 		{name: "both emails unknown"},
 		{name: "proof metadata is not ownership", proofRun: true},
 		{name: "foreign email", cliEmail: "me@example.com", sessionEmail: ownerStringPtr("colleague@example.com")},
-		{name: "matching emails", cliEmail: "me@example.com", sessionEmail: ownerStringPtr("me@example.com"), wantIncluded: true},
+		{name: "matching emails", cliEmail: "me@example.com", sessionEmail: ownerStringPtr("me@example.com"), wantListedNotDefault: true},
 		{name: "started here", started: true, sessionEmail: ownerStringPtr("colleague@example.com"), wantIncluded: true},
 		{name: "started here after reload", started: true, reload: true, sessionEmail: ownerStringPtr("colleague@example.com"), wantIncluded: true},
 		{name: "explicitly attached", attached: true, sessionEmail: ownerStringPtr("colleague@example.com"), wantIncluded: true},
@@ -123,11 +125,17 @@ func TestSyncSessionsFailsClosedOnSessionOwner(t *testing.T) {
 			}
 			resolved, resolveErr := mgr.ResolveSession(-1)
 			choice, choiceErr := mgr.ResolveUntargetedSession()
-			if tc.wantIncluded {
+			var lookupErr *SessionLookupError
+			switch {
+			case tc.wantListedNotDefault:
+				if mgr.SessionCount() != 1 || resolveErr == nil || !errors.As(choiceErr, &lookupErr) || lookupErr.Reason != SessionLookupNoneStartedHere {
+					t.Fatalf("wanted a listed session that is not the default, got count %d, default %v/%v and untargeted %v/%v", mgr.SessionCount(), resolved, resolveErr, choice, choiceErr)
+				}
+			case tc.wantIncluded:
 				if resolveErr != nil || resolved.SessionID != startIDSessionID || choiceErr != nil || choice.Session.SessionID != startIDSessionID {
 					t.Fatalf("wanted included session, got default %v/%v and untargeted %v/%v", resolved, resolveErr, choice, choiceErr)
 				}
-			} else {
+			default:
 				if resolveErr == nil || choiceErr == nil || mgr.SessionCount() != 0 || len(mgr.UnreachableSessions()) != 0 {
 					t.Fatalf("unowned session survived sync: default %v/%v, untargeted %v/%v, count %d", resolved, resolveErr, choice, choiceErr, mgr.SessionCount())
 				}

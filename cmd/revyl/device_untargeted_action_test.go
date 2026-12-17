@@ -229,8 +229,12 @@ func TestDeviceStartSelectsTheNewSessionForThisDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	var state struct {
-		Active      int                 `json:"active"`
-		Selected    map[string]string   `json:"selected"`
+		Active   int               `json:"active"`
+		Selected map[string]string `json:"selected"`
+		Sessions []struct {
+			Index     int    `json:"index"`
+			SessionID string `json:"session_id"`
+		} `json:"sessions"`
 		StartedHere []map[string]string `json:"started_here"`
 	}
 	if err := json.Unmarshal(data, &state); err != nil {
@@ -239,8 +243,8 @@ func TestDeviceStartSelectsTheNewSessionForThisDirectory(t *testing.T) {
 	if state.Selected["session_id"] != sessionID || len(state.StartedHere) != 1 || state.StartedHere[0]["session_id"] != sessionID {
 		t.Fatalf("session store = %s, want the new session selected and recorded as started here", data)
 	}
-	if state.Active != 1 {
-		t.Fatalf("active = %d, want the MCP-facing active pointer unchanged at the first session", state.Active)
+	if state.Active != state.Sessions[len(state.Sessions)-1].Index || state.Sessions[len(state.Sessions)-1].SessionID != sessionID {
+		t.Fatalf("session store = %s, want the new session marked active", data)
 	}
 }
 

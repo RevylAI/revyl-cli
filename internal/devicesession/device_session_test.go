@@ -346,6 +346,7 @@ func TestDeviceSessionManager_StopIdleTimerPreventsRearming(t *testing.T) {
 func TestDeviceSessionManager_StopMiddleSession_IndicesStable(t *testing.T) {
 	mgr := &DeviceSessionManager{
 		sessions:      make(map[int]*DeviceSession),
+		ownedSessions: map[int]bool{0: true, 1: true, 2: true},
 		idleTimers:    make(map[int]*time.Timer),
 		screenAnchors: make(map[int]*screenAnchorState),
 		activeIndex:   -1,
@@ -450,11 +451,12 @@ func TestDeviceSessionManager_Persistence(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	mgr := &DeviceSessionManager{
-		workDir:     tmpDir,
-		sessions:    make(map[int]*DeviceSession),
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: 0,
-		nextIndex:   2,
+		workDir:       tmpDir,
+		sessions:      make(map[int]*DeviceSession),
+		ownedSessions: map[int]bool{0: true},
+		idleTimers:    make(map[int]*time.Timer),
+		activeIndex:   0,
+		nextIndex:     2,
 	}
 
 	now := time.Now().Truncate(time.Millisecond)
@@ -851,23 +853,6 @@ func TestDeviceSessionManager_EnsureOrgInfoLocked_NoCacheAndValidationFailure(t 
 	mgr.mu.Unlock()
 	if err == nil {
 		t.Fatal("expected error when validation fails with no cached org/user")
-	}
-}
-
-func TestDeviceSessionManager_ResolveSession_SingleFallback(t *testing.T) {
-	mgr := &DeviceSessionManager{
-		sessions:    make(map[int]*DeviceSession),
-		idleTimers:  make(map[int]*time.Timer),
-		activeIndex: -1,
-	}
-	mgr.sessions[5] = &DeviceSession{Index: 5, SessionID: "only-one", Platform: "android"}
-
-	s, err := mgr.ResolveSession(-1)
-	if err != nil {
-		t.Fatalf("expected single-session fallback, got error: %v", err)
-	}
-	if s.Index != 5 {
-		t.Errorf("expected index 5, got %d", s.Index)
 	}
 }
 

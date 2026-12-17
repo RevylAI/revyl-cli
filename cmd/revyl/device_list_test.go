@@ -98,11 +98,11 @@ func TestDeviceListDisplayPreservesPhoneAndJSON(t *testing.T) {
 				}
 				lines := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
 				header := fmt.Sprintf("  %-3s %-10s %-10s %-12s %s", "#", "PLATFORM", "STATUS", "SESSION ID", "UPTIME")
-				prefix := fmt.Sprintf("* %-3d %-10s %-10s %-12s ", 0, test.wantLabel, "running", "fixture-")
-				suffix := ""
+				marker, suffix := "*", ""
 				if !startedHere {
-					suffix = "  not started here"
+					marker, suffix = " ", "  not started here"
 				}
+				prefix := fmt.Sprintf("%s %-3d %-10s %-10s %-12s ", marker, 0, test.wantLabel, "running", "fixture-")
 				if len(lines) != 2 || lines[0] != header || !strings.HasPrefix(lines[1], prefix) || !strings.HasSuffix(lines[1], suffix) {
 					t.Fatalf("human output = %q, want original header and row prefix %q", stdout, prefix)
 				}

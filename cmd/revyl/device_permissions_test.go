@@ -11,7 +11,9 @@ import (
 )
 
 func TestDevicePermissionsSetRefusesIOSMicrophoneDenyBeforeTheWorker(t *testing.T) {
-	withWorkingDirectory(t, t.TempDir())
+	dir := t.TempDir()
+	withWorkingDirectory(t, dir)
+	seedSessionsStartedHere(t, dir, flowSessionID)
 	t.Setenv("REVYL_API_KEY", "test-api-key")
 	t.Setenv(sessionIDEnvVar, "")
 	workerCalls := 0

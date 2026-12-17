@@ -460,7 +460,7 @@ func (backend *reportAnnotationScopeBackend) serve(t *testing.T) {
 	t.Setenv(sessionIDEnvVar, "")
 	dir := t.TempDir()
 	withWorkingDirectory(t, dir)
-	cache := `{"active":0,"next_index":1,"org_id":"org-1","user_email":"test@example.com","sessions":[{"index":0,"session_id":"` + reportAnnotationActiveSessionID + `","workflow_run_id":"run-1","platform":"ios","started_at":"2026-12-06T00:00:00Z"}]}`
+	cache := `{"active":0,"next_index":1,"org_id":"org-1","user_email":"test@example.com","sessions":[{"index":0,"session_id":"` + reportAnnotationActiveSessionID + `","workflow_run_id":"run-1","platform":"ios","started_at":"2026-12-06T00:00:00Z"}],"started_here":[{"session_id":"` + reportAnnotationActiveSessionID + `"}]}`
 	if err := os.MkdirAll(filepath.Join(dir, ".revyl"), 0o700); err != nil {
 		t.Fatal(err)
 	}
