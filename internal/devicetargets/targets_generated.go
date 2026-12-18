@@ -48,7 +48,7 @@ var iosTargets = PlatformTargetConfig{
 		"iPhone 15":                  {"iOS 18.5", "iOS 26.2"},
 		"iPhone 16":                  {"iOS 27.0", "iOS 26.5", "iOS 18.5", "iOS 26.2"},
 		"iPhone SE (3rd generation)": {"iOS 27.0", "iOS 26.5", "iOS 26.2", "iOS 18.5"},
-		"iPad Pro 13-inch (M4)":      {"iOS 18.5", "iOS 26.2"},
+		"iPad Pro 13-inch (M4)":      {"iOS 27.0", "iOS 26.5", "iOS 26.2", "iOS 18.5"},
 	},
 }
 
