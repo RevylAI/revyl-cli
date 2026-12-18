@@ -36,11 +36,24 @@ var listItemOverrides = map[string][]listItemOverride{
 		listItemOverride{item: "3. Check it with `revyl setup check-url", replacement: "web-check-address.md"},
 		listItemOverride{item: "- **OS permission prompts:**", replacement: "os-permission-prompts.md"},
 		listItemOverride{item: "- **Network request failed / app can't reach a localhost backend:**", replacement: "localhost-backend.md"},
+		listItemOverride{item: "- **Android commands (`am`, `pm`, `settings`, `logcat`, `dumpsys`):**"},
 	),
 	"revyl-cli-auth-bypass/SKILL.md": agentRuleOverrides,
 	"revyl-cli-auth-bypass/references/web.md": {
 		{item: "- Check an address with `revyl setup check-url", replacement: "web-public-address-check.md"},
 	},
+}
+
+// omittedFiles lists, relative to the skills directory, the files a pinned
+// runtime cannot follow at all, so pinned plugins ship without them.
+var omittedFiles = map[string]bool{
+	"revyl-cli-dev-loop/references/device-shell.md": true,
+}
+
+// Omitted reports whether pinned plugins ship without skillPath, named
+// relative to the skills directory.
+func Omitted(skillPath string) bool {
+	return omittedFiles[skillPath]
 }
 
 // agentRuleOverrides covers the agent rules every bundled skill shares.
@@ -84,7 +97,7 @@ type File struct {
 func RenderSkillFiles(skills fs.FS, name string) (map[string]File, error) {
 	files := map[string]File{}
 	err := fs.WalkDir(skills, name, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
+		if err != nil || entry.IsDir() || Omitted(path) {
 			return err
 		}
 		info, err := entry.Info()

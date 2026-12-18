@@ -35,3 +35,9 @@ revyl dev --platform android --detach --json
 device, then drive and check the app with `revyl device screenshot` and
 `revyl device tap --target "<element>"`. Stop the device with
 `revyl dev stop <context> --json` when you are done.
+
+To set or read app state on the running emulator, such as sending the app a broadcast, run
+`revyl device shell -s <session-id> -- <command>` after reading
+`revyl skill show dev-loop --reference device-shell` (or
+`revyl device shell --help` on a CLI without that reference). Revyl test and
+workflow runs can't use it.

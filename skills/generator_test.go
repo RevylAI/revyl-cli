@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ func TestCursorPluginCopiesMatchRenderedPackages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		files = slices.DeleteFunc(files, func(file File) bool { return pinnedskills.Omitted(name + "/" + file.Path) })
 		pluginRoot := filepath.Join("..", "cursor-plugin", "skills", name)
 		fileCount := 0
 		err = filepath.WalkDir(pluginRoot, func(path string, entry fs.DirEntry, err error) error {

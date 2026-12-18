@@ -76,6 +76,14 @@ session with `stop_device_session(session_id)` or
 7. `stop_device_session(session_id)` when the work is done, unless the user
    asked to keep the session running.
 
+## Android app state
+
+- To set or read app state on a running Android session, such as sending the
+  app a broadcast, call `run_device_shell(session_id, command, timeout_seconds)`
+  and follow the device shell guide (`revyl skill show dev-loop --reference device-shell`).
+  It works only on sessions you started with `start_device_session`, never on Revyl
+  test or workflow runs.
+
 ## Execution Guardrails
 
 1. Pass `session_id` on every device tool call. There is no active session to

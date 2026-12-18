@@ -210,6 +210,10 @@ still releasing the device, which needs nothing more. Only a failed stop
   that rejects `--tunnel-port`, run `revyl device tunnel <port>... -s <session-id>`
   in a persistent terminal and relaunch the app. A tunnel carries TCP only; on
   Android, a localhost port must be 1024 or higher.
+- **Android commands (`am`, `pm`, `settings`, `logcat`, `dumpsys`):** to set
+  or read app state on a running Android session, such as sending the app a
+  broadcast, run `revyl device shell -s <session-id> -- <command>` and follow
+  [device shell](device-shell.md). Revyl test and workflow runs can't use it.
 - **Relay reports unauthorized:** check `revyl auth status` and `revyl ping`.
   If both pass, diagnose the relay with `--debug` on the startup command.
 - **Repeated login:** if no session profile or auth bypass is configured, stop
