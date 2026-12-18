@@ -981,6 +981,42 @@ func (e ArtifactKitStatus) Valid() bool {
 	}
 }
 
+// Defines values for ArtifactListItemKind.
+const (
+	ArtifactListItemKindFile ArtifactListItemKind = "file"
+	ArtifactListItemKindHtml ArtifactListItemKind = "html"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactListItemKind enum.
+func (e ArtifactListItemKind) Valid() bool {
+	switch e {
+	case ArtifactListItemKindFile:
+		return true
+	case ArtifactListItemKindHtml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactListItemVisibility.
+const (
+	ArtifactListItemVisibilityOrg     ArtifactListItemVisibility = "org"
+	ArtifactListItemVisibilityPrivate ArtifactListItemVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactListItemVisibility enum.
+func (e ArtifactListItemVisibility) Valid() bool {
+	switch e {
+	case ArtifactListItemVisibilityOrg:
+		return true
+	case ArtifactListItemVisibilityPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ArtifactRevisionActorType.
 const (
 	ArtifactRevisionActorTypeAgent ArtifactRevisionActorType = "agent"
@@ -8799,6 +8835,29 @@ type ArtifactHtmlFrameInput struct {
 // ArtifactKitStatus defines model for ArtifactKitStatus.
 type ArtifactKitStatus string
 
+// ArtifactListItem defines model for ArtifactListItem.
+type ArtifactListItem struct {
+	AgentConversationId *openapi_types.UUID        `json:"agent_conversation_id,omitempty"`
+	ArchivedAt          *time.Time                 `json:"archived_at,omitempty"`
+	CreatedAt           time.Time                  `json:"created_at"`
+	CreatedByAgentRunId *openapi_types.UUID        `json:"created_by_agent_run_id,omitempty"`
+	CreatedByUserId     *openapi_types.UUID        `json:"created_by_user_id,omitempty"`
+	Filename            *string                    `json:"filename,omitempty"`
+	Id                  openapi_types.UUID         `json:"id"`
+	Kind                ArtifactListItemKind       `json:"kind"`
+	LatestRevisionId    *openapi_types.UUID        `json:"latest_revision_id,omitempty"`
+	LatestSummary       *string                    `json:"latest_summary,omitempty"`
+	Title               string                     `json:"title"`
+	UpdatedAt           time.Time                  `json:"updated_at"`
+	Visibility          ArtifactListItemVisibility `json:"visibility"`
+}
+
+// ArtifactListItemKind defines model for ArtifactListItem.Kind.
+type ArtifactListItemKind string
+
+// ArtifactListItemVisibility defines model for ArtifactListItem.Visibility.
+type ArtifactListItemVisibility string
+
 // ArtifactMultipartUpload defines model for ArtifactMultipartUpload.
 type ArtifactMultipartUpload struct {
 	MultipartUploadId string   `json:"multipart_upload_id"`
@@ -8808,8 +8867,8 @@ type ArtifactMultipartUpload struct {
 
 // ArtifactPage defines model for ArtifactPage.
 type ArtifactPage struct {
-	Items      []Artifact `json:"items"`
-	NextCursor *string    `json:"next_cursor,omitempty"`
+	Items      []ArtifactListItem `json:"items"`
+	NextCursor *string            `json:"next_cursor,omitempty"`
 }
 
 // ArtifactPageQuery A read-only revyl capability call whose result the server captures and freezes.
