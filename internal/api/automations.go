@@ -43,6 +43,19 @@ func (c *Client) GetAutomation(ctx context.Context, automationID string) (*Autom
 	return automationRequest[AutomationResponse](ctx, c, http.MethodGet, fmt.Sprintf("/api/v1/automations/%s", url.PathEscape(automationID)), nil, nil)
 }
 
+func (t *AutomationPatchRequest_ActionConfig) SetAgentEdit(config RunAgentActionConfig, changeModel bool) error {
+	if !changeModel {
+		config.Model = nil
+		return t.FromRunAgentActionConfig(config)
+	}
+	encoded, err := json.Marshal(struct {
+		RunAgentActionConfig
+		Model *string `json:"model"`
+	}{config, config.Model})
+	t.union = encoded
+	return err
+}
+
 // PatchAutomation changes only the fields request sets. The generated model
 // omits a nil description, so clearDescription sends the explicit null that
 // clears one.

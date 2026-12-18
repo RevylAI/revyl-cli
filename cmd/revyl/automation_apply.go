@@ -40,6 +40,8 @@ applies as it is. Apply never changes a pin.
 It updates the automation that has the file's id, or else its name, and creates
 one when there is none. The file is the whole automation: a field it leaves out
 takes its default (is_enabled is true, description is empty).
+On a run_agent automation, omitting action_config.model keeps the saved
+choice. Set model: null to follow the default again.
 
 Tags change only when the file has a tags key. It takes tag names, such as
 tags: [smoke, nightly], or objects with a name, as 'get --json' prints. A new

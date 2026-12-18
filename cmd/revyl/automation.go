@@ -79,7 +79,8 @@ It comes with its manual trigger, so it can run right away with
 'revyl automation apply'.
 
 run_test starts the test --test names. run_agent starts one agent run on a new
-conversation each time, on --prompt followed by the trigger's event as JSON;
+conversation each time, on --prompt followed by the trigger's event as JSON.
+Choose a model from 'revyl agent models' with --model, or leave it at the default.
 --repository-url checks out a connected repository for schedule, webhook,
 Slack and manual runs. A pull request run checks out its own commit. --run-as says
 whom each run acts as, you by default: Owners pick anyone or the organization,
@@ -103,6 +104,7 @@ A name your organization doesn't have creates that tag; repeat for several.`,
 	create.Flags().String("test", "", "With --action-type run_test, the test each run starts: its name or ID")
 	create.Flags().String("prompt", "", "With --action-type run_agent, what the agent does on every run: 1 to 32,000 characters")
 	create.Flags().String("prompt-file", "", "With --action-type run_agent, read the prompt from a file, or - for stdin")
+	create.Flags().String("model", "", "With --action-type run_agent, a model ID from 'revyl agent models'; defaults to your organization's model, then Revyl's")
 	create.Flags().String("repository-url", "", "With --action-type run_agent, a connected repository that schedule, webhook, Slack and manual runs check out; a pull request run checks out its own")
 	create.Flags().String("repository-branch", "", "With --repository-url, the branch whose newest commit each run checks out; defaults to the default branch")
 	create.Flags().String("run-as", "", "With --action-type run_agent, whom each run acts as: a member's email, a user ID, or organization; defaults to you")
@@ -163,7 +165,7 @@ change.
 Runs that already exist keep the action they were created with. An empty
 --description clears it. --action-type with --test or a prompt replaces the
 action, written as in 'revyl automation create'. On a run_agent automation each
-of --prompt, --prompt-file, --repository-url, --repository-branch,
+of --prompt, --prompt-file, --model, --repository-url, --repository-branch,
 --no-repository and --run-as changes only its own field, and --run-as follows
 the same rule as on create.
 
@@ -186,6 +188,7 @@ in any case and can be repeated; a name in both is removed.`,
 	update.Flags().String("test", "", "With --action-type run_test, the test each new run starts: its name or ID")
 	update.Flags().String("prompt", "", "On a run_agent automation, what the agent does on every run: 1 to 32,000 characters")
 	update.Flags().String("prompt-file", "", "On a run_agent automation, read the prompt from a file, or - for stdin")
+	update.Flags().String("model", "", "On a run_agent automation, a model ID from 'revyl agent models', or default to follow your organization's default again")
 	update.Flags().String("repository-url", "", "On a run_agent automation, a connected repository that schedule, webhook, Slack and manual runs check out")
 	update.Flags().String("repository-branch", "", "On a run_agent automation, the branch whose newest commit each run checks out")
 	update.Flags().Bool("no-repository", false, "On a run_agent automation, check out nothing for schedule, webhook, Slack and manual runs")
@@ -471,8 +474,8 @@ func readAutomationAction(cmd *cobra.Command, client *api.Client, existing *api.
 		return automationActionInput{}, usageErrorf("--action-type %q isn't an action type this CLI knows: use run_test, or run 'revyl upgrade' for newer ones ('revyl automation action-types' lists your organization's)", actionType)
 	}
 	if actionType == automationActionTypeRunTest {
-		if cmd.Flags().Changed("prompt") || cmd.Flags().Changed("prompt-file") || cmd.Flags().Changed("repository-url") || cmd.Flags().Changed("repository-branch") || cmd.Flags().Changed("no-repository") || cmd.Flags().Changed("run-as") {
-			return automationActionInput{}, usageErrorf("run_test does not accept run_agent flags such as --prompt, --repository-url or --run-as")
+		if cmd.Flags().Changed("prompt") || cmd.Flags().Changed("prompt-file") || cmd.Flags().Changed("model") || cmd.Flags().Changed("repository-url") || cmd.Flags().Changed("repository-branch") || cmd.Flags().Changed("no-repository") || cmd.Flags().Changed("run-as") {
+			return automationActionInput{}, usageErrorf("run_test does not accept run_agent flags such as --prompt, --model, --repository-url or --run-as")
 		}
 		if strings.TrimSpace(testReference) == "" {
 			if existing != nil && string(existing.ActionType) == automationActionTypeRunTest && !requireConfig {
@@ -493,20 +496,34 @@ func readAutomationAction(cmd *cobra.Command, client *api.Client, existing *api.
 	if strings.TrimSpace(testReference) != "" {
 		return automationActionInput{}, usageErrorf("--action-type run_agent does not accept --test")
 	}
+	var agent api.RunAgentActionConfig
 	if requireConfig {
 		prompt, err := readAutomationPrompt(cmd)
 		if err != nil {
 			return automationActionInput{}, err
 		}
-		agent := api.RunAgentActionConfig{Prompt: prompt}
-		return automationActionInput{actionType: actionType, runAgent: &agent}, nil
+		agent.Prompt = prompt
+	} else {
+		if existing == nil || string(existing.ActionType) != automationActionTypeRunAgent {
+			return automationActionInput{}, usageErrorf("--action-type run_agent needs --prompt or --prompt-file")
+		}
+		var err error
+		agent, err = existing.ActionConfig.AsRunAgentActionConfig()
+		if err != nil {
+			return automationActionInput{}, usageErrorf("the automation's run_agent action config is invalid: %v", err)
+		}
 	}
-	if existing == nil || string(existing.ActionType) != automationActionTypeRunAgent {
-		return automationActionInput{}, usageErrorf("--action-type run_agent needs --prompt or --prompt-file")
-	}
-	agent, err := existing.ActionConfig.AsRunAgentActionConfig()
-	if err != nil {
-		return automationActionInput{}, usageErrorf("the automation's run_agent action config is invalid: %v", err)
+	if cmd.Flags().Changed("model") {
+		model, _ := cmd.Flags().GetString("model")
+		model = strings.TrimSpace(model)
+		switch model {
+		case "":
+			return automationActionInput{}, usageErrorf("--model needs a model ID from 'revyl agent models' or default")
+		case "default":
+			agent.Model = nil
+		default:
+			agent.Model = &model
+		}
 	}
 	return automationActionInput{actionType: actionType, runAgent: &agent}, nil
 }
@@ -581,9 +598,6 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 			return err
 		}
 	} else if action.runAgent != nil {
-		if err := request.ActionConfig.FromRunAgentActionConfig(*action.runAgent); err != nil {
-			return err
-		}
 		if branch, _ := cmd.Flags().GetString("repository-branch"); strings.TrimSpace(branch) != "" {
 			if url, _ := cmd.Flags().GetString("repository-url"); strings.TrimSpace(url) == "" {
 				return usageErrorf("--repository-branch needs --repository-url")
@@ -595,7 +609,6 @@ func runAutomationCreate(cmd *cobra.Command, _ []string) error {
 		if branch, _ := cmd.Flags().GetString("repository-branch"); strings.TrimSpace(branch) != "" {
 			action.runAgent.RepositoryBranch = &branch
 		}
-		request.ActionConfig = api.AutomationCreateRequest_ActionConfig{}
 		if err := request.ActionConfig.FromRunAgentActionConfig(*action.runAgent); err != nil {
 			return err
 		}
@@ -713,7 +726,7 @@ func runAutomationList(cmd *cobra.Command, _ []string) error {
 
 func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 	flags := cmd.Flags()
-	actionFlagsChanged := flags.Changed("action-type") || flags.Changed("test") || flags.Changed("prompt") || flags.Changed("prompt-file") || flags.Changed("repository-url") || flags.Changed("repository-branch") || flags.Changed("no-repository")
+	actionFlagsChanged := flags.Changed("action-type") || flags.Changed("test") || flags.Changed("prompt") || flags.Changed("prompt-file") || flags.Changed("model") || flags.Changed("repository-url") || flags.Changed("repository-branch") || flags.Changed("no-repository")
 	automationFieldsChanged := flags.Changed("name") || flags.Changed("description") || actionFlagsChanged || flags.Changed("run-as")
 	tagsChanged := flags.Changed("add-tag") || flags.Changed("remove-tag")
 	if !automationFieldsChanged && !tagsChanged {
@@ -752,9 +765,6 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 		if actionTypeChanged {
 			actionType, _ = flags.GetString("action-type")
 			actionType = strings.TrimSpace(actionType)
-		}
-		if actionType == automationActionTypeRunTest && (flags.Changed("prompt") || flags.Changed("prompt-file") || flags.Changed("repository-url") || flags.Changed("repository-branch") || flags.Changed("no-repository")) {
-			return usageErrorf("run_test does not accept run_agent flags such as --prompt or --repository-url")
 		}
 		requireConfig := actionTypeChanged && actionType == automationActionTypeRunAgent && string(automation.Value.ActionType) != automationActionTypeRunAgent
 		if actionType == automationActionTypeRunAgent && !actionTypeChanged && (flags.Changed("prompt") || flags.Changed("prompt-file")) {
@@ -800,7 +810,10 @@ func runAutomationUpdate(cmd *cobra.Command, args []string) error {
 			}
 			patchActionType := api.AutomationPatchRequestActionType(action.actionType)
 			var patchActionConfig api.AutomationPatchRequest_ActionConfig
-			if err := patchActionConfig.FromRunAgentActionConfig(*agent); err != nil {
+			if flags.Changed("model") {
+				request.ExpectedUpdatedAt = &automation.Value.UpdatedAt
+			}
+			if err := patchActionConfig.SetAgentEdit(*agent, flags.Changed("model")); err != nil {
 				return err
 			}
 			request.ActionType = &patchActionType

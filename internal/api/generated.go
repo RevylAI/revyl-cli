@@ -10683,9 +10683,12 @@ type AutomationManualRunResponseRunStatus string
 
 // AutomationPatchRequest defines model for AutomationPatchRequest.
 type AutomationPatchRequest struct {
-	ActionConfig       *AutomationPatchRequest_ActionConfig      `json:"action_config,omitempty"`
-	ActionType         *AutomationPatchRequestActionType         `json:"action_type,omitempty"`
-	Description        *string                                   `json:"description,omitempty"`
+	ActionConfig *AutomationPatchRequest_ActionConfig `json:"action_config,omitempty"`
+	ActionType   *AutomationPatchRequestActionType    `json:"action_type,omitempty"`
+	Description  *string                              `json:"description,omitempty"`
+
+	// ExpectedUpdatedAt Reject stale edits with 409 if updated_at changed.
+	ExpectedUpdatedAt  *time.Time                                `json:"expected_updated_at,omitempty"`
 	IsEnabled          *bool                                     `json:"is_enabled,omitempty"`
 	Name               *string                                   `json:"name,omitempty"`
 	RunAsPrincipalKind *AutomationPatchRequestRunAsPrincipalKind `json:"run_as_principal_kind,omitempty"`
@@ -11095,9 +11098,12 @@ type AutomationTriggerTypeAvailabilityType string
 
 // AutomationUpdateRequest defines model for AutomationUpdateRequest.
 type AutomationUpdateRequest struct {
-	ActionConfig       AutomationUpdateRequest_ActionConfig       `json:"action_config"`
-	ActionType         AutomationUpdateRequestActionType          `json:"action_type"`
-	Description        *string                                    `json:"description,omitempty"`
+	ActionConfig AutomationUpdateRequest_ActionConfig `json:"action_config"`
+	ActionType   AutomationUpdateRequestActionType    `json:"action_type"`
+	Description  *string                              `json:"description,omitempty"`
+
+	// ExpectedUpdatedAt Reject stale edits with 409 if updated_at changed.
+	ExpectedUpdatedAt  *time.Time                                 `json:"expected_updated_at,omitempty"`
 	IsEnabled          bool                                       `json:"is_enabled"`
 	Name               string                                     `json:"name"`
 	RunAsPrincipalKind *AutomationUpdateRequestRunAsPrincipalKind `json:"run_as_principal_kind,omitempty"`
@@ -17297,6 +17303,8 @@ type RevylProofHarnessModelId string
 
 // RunAgentActionConfig defines model for RunAgentActionConfig.
 type RunAgentActionConfig struct {
+	// Model Model ID from GET /api/v1/agent-models. Omit on create to follow the organization or Revyl default. On edit, omit to keep the saved choice or send null to follow the default again.
+	Model            *string `json:"model,omitempty"`
 	Prompt           string  `json:"prompt"`
 	RepositoryBranch *string `json:"repository_branch"`
 	RepositoryUrl    *string `json:"repository_url"`

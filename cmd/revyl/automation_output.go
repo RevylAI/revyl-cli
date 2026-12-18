@@ -154,6 +154,9 @@ func printAutomationSummary(ctx context.Context, client *api.Client, w io.Writer
 		}
 		fmt.Fprintf(table, "Runs as\t%s\n", describeAutomationRunAs(kind, automation.RunAsUserId, organizationMemberDescriber(ctx, client)))
 		fmt.Fprintf(table, "Repository\t%s\n", describeAgentRepository(automation.ActionConfig))
+		if config, ok := runAgentActionConfigOf(automation.ActionConfig); ok && config.Model != nil {
+			fmt.Fprintf(table, "Model\t%s\n", escapeControlCharacters(*config.Model))
+		}
 	}
 	if description := stringValue(automation.Description); description != "" {
 		fmt.Fprintf(table, "Description\t%s\n", description)
@@ -493,6 +496,9 @@ func printAutomationRunSummary(ctx context.Context, client *api.Client, w io.Wri
 		}
 		fmt.Fprintf(table, "Runs as\t%s\n", describeAutomationRunAs(kind, run.RunAsUserId, describeMember))
 		fmt.Fprintf(table, "Repository\t%s\n", describeAgentRepository(run.ActionConfig))
+		if config, ok := runAgentActionConfigOf(run.ActionConfig); ok && config.Model != nil {
+			fmt.Fprintf(table, "Model\t%s\n", escapeControlCharacters(*config.Model))
+		}
 	}
 	if run.ProducedTestExecutionId != nil {
 		fmt.Fprintf(table, "Produced\ttest execution %s\n", run.ProducedTestExecutionId)
