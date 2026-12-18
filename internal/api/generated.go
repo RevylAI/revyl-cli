@@ -21298,6 +21298,9 @@ type GetComputerPerformanceReportApiV1ComputerRunsComputerSessionIdReportPerform
 type GetComputerRelatedSessionsApiV1ComputerRunsComputerSessionIdSessionsGetParams struct {
 	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// AppId Only the app sessions that ran this app.
+	AppId *openapi_types.UUID `form:"app_id,omitempty" json:"app_id,omitempty"`
 }
 
 // ListComputerSkusApiV1ComputerSkusGetParams defines parameters for ListComputerSkusApiV1ComputerSkusGet.
