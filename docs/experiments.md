@@ -77,7 +77,6 @@ KEY                                 STATE        YOUR ORGANIZATION              
 computer_use_agent_latency_preview  setting: on  Revyl's agent assignments take priority  none: Set by Revyl
 atlas_compare_and_pr_review         off          chose off (<date>)                       enable
 shiptok_web_highlights              on           chose on (<date>)                        disable
-tembo_integration                   on           set by Revyl, access granted             none: Set by Revyl
 ```
 
 Check what **Atlas compare and PR review** changes before you turn it on:
@@ -99,10 +98,11 @@ How to undo: Turn it off in Experiments to stop new comparisons and reviews.
 Set by: <organization-user>
 ```
 
-Request access when `ACTIONS` shows `request-access`:
+If your organization is a Revyl partner and `ACTIONS` shows `request-access`
+for **OAuth apps**, you can ask to register apps:
 
 ```bash
-revyl feature-flag request-access tembo_integration
+revyl feature-flag request-access oauth_apps
 ```
 
 ```text
@@ -115,7 +115,7 @@ While the request is pending, `ACTIONS` shows `withdraw-request`.
 Withdrawing cancels the request for the whole organization:
 
 ```bash
-revyl feature-flag withdraw-request tembo_integration
+revyl feature-flag withdraw-request oauth_apps
 ```
 
 ```text
@@ -174,4 +174,3 @@ Other refusals print their code and the next step.
 ## Related
 
 - [Turn on Highlights](https://docs.revyl.com/shiptok/turn-on-highlights)
-- [Tembo](https://docs.revyl.com/integrations/tembo/cloud-agents)

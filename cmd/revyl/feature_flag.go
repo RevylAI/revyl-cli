@@ -34,7 +34,7 @@ organization returned for your account. Check the organization shown by list.`,
 		Example: `  revyl feature-flag list
   revyl feature-flag show atlas_compare_and_pr_review
   revyl feature-flag enable atlas_compare_and_pr_review --yes --json
-  revyl feature-flag request-access tembo_integration --note "Pilot for our Android team"`,
+  revyl feature-flag request-access oauth_apps --note "Register our partner app"`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if jsonOutput, _ := cmd.Flags().GetBool("json"); len(args) == 0 && !jsonOutput {
 				return cmd.Help()
