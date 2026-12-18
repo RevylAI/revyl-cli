@@ -2,118 +2,38 @@
 #
 # Runs on merge request pipelines: sends the merge request description and diff
 # to Revyl's proof agent as the prompt, waits for the result, and posts the
-# proof's write-up as a merge request note.
+# proof's write-up as a merge request note, which each run updates. It skips a
+# merge request that Revyl's GitLab connection already proves.
 #
 # CI/CD variables to add in Settings > CI/CD > Variables:
 #   REVYL_API_KEY      (masked) Revyl API key with the Member role or higher.
-#   GITLAB_NOTE_TOKEN  (masked) GitLab access token that may comment on merge
-#                      requests. The write-up is text an agent wrote from
+#   GITLAB_NOTE_TOKEN  (masked) GitLab access token that may read and comment on
+#                      merge requests. The write-up is text an agent wrote from
 #                      a prompt the merge request's author controls, and GitLab
 #                      runs quick actions found in a note posted through the
-#                      API with this token's permissions. Use a dedicated bot
-#                      token with the lowest role that can comment, never a
-#                      personal token, and check that nothing that role can do
-#                      through a quick action, such as approving, matters in
-#                      your project.
-#   REVYL_APP_ID       ID of the Revyl app to prove.
+#                      API with this token's permissions. The template escapes
+#                      lines that start with a slash, but still use a dedicated
+#                      bot token with the lowest role that can comment, never a
+#                      personal token.
+#   REVYL_APP_ID       ID of the Revyl app that app_path uploads to.
 #
 # The proof agent has no checkout of this repository: it sees only the prompt
 # text below and the build. Put any sign-in steps the app needs in the prompt.
 #
-# SECURITY: The install step downloads a pinned CLI release and verifies its
-# SHA-256 checksum before executing. Pin REVYL_CLI_VERSION to a specific tag
-# and update REVYL_CLI_CHECKSUM when upgrading.
+# The template comes from a revyl-cli release: the stable branch follows the
+# latest one. To pin it, name a release tag in the URL instead and add
+# integrity: 'sha256-<base64 SHA-256 of that file>' (GitLab 17.9 and later),
+# with cli_version set to the same tag. Its inputs are app_path, app_id,
+# build_id, instructions, skip_if_connection_proof, cli_version and stage; see
+# gitlab-proof-template.yml for what each does.
 
-variables:
-  REVYL_INSTALL_DIR: /usr/local/bin
-  # Pin to a release whose `revyl agent run` has --template and --input, and
-  # update the version and checksum together.
-  REVYL_CLI_VERSION: ""  # Set to a release tag whose `revyl agent run` has --template and --input
-  REVYL_CLI_CHECKSUM: ""  # Set to the sha256 from the checksums.txt for your platform
+include:
+  - remote: https://raw.githubusercontent.com/RevylAI/revyl-cli/stable/examples/ci-generic/gitlab-proof-template.yml
+    inputs:
+      app_path: ./app.apk
+      instructions: Tap Continue as guest on the sign-in screen.
 
-.install-revyl: &install-revyl
-  - |
-    : "${REVYL_CLI_VERSION:?Set REVYL_CLI_VERSION to a release whose revyl agent run has --template and --input}"
-    PLATFORM="linux-amd64"
-    BINARY="revyl-${PLATFORM}"
-    URL="https://github.com/RevylAI/revyl-cli/releases/download/${REVYL_CLI_VERSION}/${BINARY}"
-    curl -fsSL -o /tmp/revyl "$URL"
-    if [ -n "$REVYL_CLI_CHECKSUM" ]; then
-      echo "${REVYL_CLI_CHECKSUM}  /tmp/revyl" | sha256sum -c -
-    else
-      echo "WARNING: REVYL_CLI_CHECKSUM not set — skipping integrity check"
-    fi
-    chmod +x /tmp/revyl
-    mv /tmp/revyl "${REVYL_INSTALL_DIR}/revyl"
-
-revyl-proof:
-  image: alpine:latest
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  # Longer than --wait-timeout below, so GitLab does not stop the job first. The
-  # runner's own maximum job timeout must allow it too.
-  timeout: 2h
-  variables:
-    # A full clone, so the merge request's base commit is available to diff against.
-    GIT_DEPTH: "0"
-  before_script:
-    - apk add --no-cache curl coreutils git jq
-    - *install-revyl
-  script:
-    # Build the merge request's app here, or fetch it from an earlier job, then
-    # upload it. Replace the artifact path with your own.
-    # - ./gradlew assembleDebug
-    - |
-      revyl build upload --file ./app.apk --app "$REVYL_APP_ID" \
-        --branch "$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" --yes --json > build.json
-      BUILD_ID=$(jq -er 'select(.success == true and .count == 1) | .build.build_id | select(type == "string" and length > 0)' build.json)
-
-      # The prompt: title, description (GitLab keeps its first 2,700 characters),
-      # and the diff without lockfiles and generated files; adjust the excluded
-      # patterns to your repository. jq then cuts it to 250,000 bytes on a
-      # character boundary, below the CLI's 262,144-byte limit, and says so in
-      # the last line, so the agent may see only the first part of a large diff.
-      # revyl agent run exits 0 once the run completes, whatever the proof
-      # found, so the job's exit code comes from the verdict in
-      # agent_run_output.change_verdict: 0 passed, 2 inconclusive (nothing was
-      # proven), 1 failed. Otherwise the command's own code stands: 3 the run
-      # failed, 2 it was stopped, 1 the request failed or Revyl refused it, and
-      # 124 --wait-timeout elapsed and 130 interrupted, both with the run still
-      # in progress. agent_run_output is null until the run completes, so
-      # nothing is posted when it didn't.
-      {
-        printf 'Merge request: %s\n\n%s\n\nDiff:\n' "$CI_MERGE_REQUEST_TITLE" "$CI_MERGE_REQUEST_DESCRIPTION"
-        git diff --no-color --no-ext-diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" HEAD -- . \
-          ':(exclude)*.lock' ':(exclude)*package-lock.json' ':(exclude)*pnpm-lock.yaml' \
-          ':(exclude)*.min.js' ':(exclude)*.generated.*' ':(exclude)*.pbxproj'
-      } > prompt-full.txt
-      jq -Rrsj --argjson max 250000 '
-        def fit: if utf8bytelength <= $max then . else .[0:(length * $max / utf8bytelength | floor)] | fit end;
-        if utf8bytelength <= $max then . else fit + "\n[Prompt truncated to fit the size limit.]\n" end' \
-        prompt-full.txt > prompt.txt
-
-      status=0
-      revyl agent run --template proof --input "build_id=$BUILD_ID" \
-        --prompt-file prompt.txt --wait-timeout 90m --json > proof.json || status=$?
-
-      if [ "$status" -eq 0 ]; then
-        case "$(jq -r '.agent_run_output.change_verdict // empty' proof.json)" in
-          passed) status=0 ;;
-          inconclusive) status=2 ;;
-          *) status=1 ;;
-        esac
-      fi
-
-      if jq -e '.agent_run_output.write_up_markdown | type == "string" and length > 0' proof.json > /dev/null 2>&1; then
-        jq '{body: .agent_run_output.write_up_markdown}' proof.json | curl --fail -sS -o /dev/null -X POST \
-          -H "PRIVATE-TOKEN: $GITLAB_NOTE_TOKEN" -H "Content-Type: application/json" \
-          --data-binary @- \
-          "$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID/notes" \
-          || echo "Could not post the note; the write-up is in the proof.json artifact." >&2
-      fi
-      exit "$status"
-  artifacts:
-    # Kept when the job fails, so the write-up survives a failed post.
-    when: always
-    paths:
-      - proof.json
+# Keys set here merge into the template's job, such as needs on the job that
+# builds app_path:
+# revyl-proof:
+#   needs: [build-app]

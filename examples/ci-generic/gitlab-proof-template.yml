@@ -1,0 +1,191 @@
+spec:
+  inputs:
+    app_path:
+      default: ''
+      description: >-
+        Build file to upload and prove, such as an earlier job's artifact: an
+        Android .apk, or an iOS simulator .app folder, .zip or .tar.gz. Set this
+        or build_id.
+    app_id:
+      default: ''
+      description: >-
+        Revyl app that app_path uploads to. Default: the REVYL_APP_ID CI/CD
+        variable.
+    build_id:
+      default: ''
+      description: Revyl build to prove instead of uploading app_path.
+    instructions:
+      default: ''
+      description: >-
+        Guidance added to the prompt under "How to reach the change", such as
+        how to get past sign-in with a test account. The proof agent reads it as
+        plain text, so never put a secret in it.
+    skip_if_connection_proof:
+      default: 'true'
+      options: ['true', 'false']
+      description: >-
+        Skip when Revyl's GitLab connection already put its Proof of changes
+        report on the merge request.
+    cli_version:
+      default: latest
+      description: Revyl CLI release to install, such as v0.3.55, or latest.
+    stage:
+      default: test
+      description: Pipeline stage of the revyl-proof job.
+---
+# Revyl proof of changes for GitLab merge requests, for projects without
+# Revyl's GitLab connection. Include it from a revyl-cli release; see
+# gitlab-ci-proof.yml beside it for the CI/CD variables it needs.
+
+revyl-proof:
+  stage: $[[ inputs.stage ]]
+  image: alpine:3.22
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  # Longer than the proof's 90-minute --wait-timeout, so GitLab does not stop
+  # the job first. The runner's own maximum job timeout must allow it too.
+  timeout: 2h
+  variables:
+    GIT_DEPTH: "0"
+    REVYL_PROOF_APP_PATH: $[[ inputs.app_path ]]
+    REVYL_PROOF_APP_ID: $[[ inputs.app_id ]]
+    REVYL_PROOF_BUILD_ID: $[[ inputs.build_id ]]
+    REVYL_PROOF_INSTRUCTIONS:
+      value: $[[ inputs.instructions ]]
+      expand: false
+    REVYL_PROOF_SKIP_IF_CONNECTION_PROOF: $[[ inputs.skip_if_connection_proof ]]
+    REVYL_PROOF_CLI_VERSION: $[[ inputs.cli_version ]]
+  before_script:
+    - apk add --no-cache curl coreutils git jq
+  script:
+    - |
+      set -eu
+      : "${REVYL_API_KEY:?Add REVYL_API_KEY as a masked CI/CD variable}"
+      : "${GITLAB_NOTE_TOKEN:?Add GITLAB_NOTE_TOKEN as a masked CI/CD variable}"
+      mr_api="$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID"
+      gitlab() { curl --fail -sS -H "PRIVATE-TOKEN: $GITLAB_NOTE_TOKEN" "$@"; }
+
+      # The full description: CI_MERGE_REQUEST_DESCRIPTION holds only its first
+      # 2,700 characters.
+      gitlab "$mr_api" > mr.json
+      : > notes.ndjson
+      page=1
+      while [ "$page" -le 30 ]; do
+        gitlab "$mr_api/notes?per_page=100&sort=asc&page=$page" > notes-page.json
+        jq -c '.[]' notes-page.json >> notes.ndjson
+        [ "$(jq length notes-page.json)" -lt 100 ] && break
+        page=$((page + 1))
+      done
+
+      # Revyl's GitLab connection marks its report with
+      # <!-- revyl:gitlab:<namespace>/<project>:review:<iid> --> in a note or the description.
+      if [ "$REVYL_PROOF_SKIP_IF_CONNECTION_PROOF" = true ] && jq -se --slurpfile mr mr.json \
+        '[$mr[0].description // "", (.[].body // "")] | any(contains("<!-- revyl:gitlab:") and contains("Proof of changes"))' \
+        notes.ndjson > /dev/null; then
+        echo "Skipped: Revyl's GitLab connection already proves this merge request (its Proof of changes report is on it). Set the skip_if_connection_proof input to 'false' to run anyway."
+        exit 0
+      fi
+
+      if [ "$REVYL_PROOF_CLI_VERSION" = latest ]; then
+        REVYL_PROOF_CLI_VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/RevylAI/revyl-cli/releases/latest)
+        REVYL_PROOF_CLI_VERSION=${REVYL_PROOF_CLI_VERSION##*/}
+      fi
+      case "$(uname -m)" in
+        x86_64) cli_asset=revyl-linux-amd64 ;;
+        aarch64 | arm64) cli_asset=revyl-linux-arm64 ;;
+        *) echo "No Revyl CLI build for $(uname -m)." >&2; exit 1 ;;
+      esac
+      release="https://github.com/RevylAI/revyl-cli/releases/download/$REVYL_PROOF_CLI_VERSION"
+      curl -fsSL -o checksums.txt "$release/checksums.txt"
+      curl -fsSL -o "$cli_asset" "$release/$cli_asset"
+      grep " $cli_asset$" checksums.txt | sha256sum -c -
+      install -m 755 "$cli_asset" /usr/local/bin/revyl
+      rm -f "$cli_asset" checksums.txt
+
+      build_id=$REVYL_PROOF_BUILD_ID
+      if [ -z "$build_id" ]; then
+        : "${REVYL_PROOF_APP_PATH:?Set the app_path or build_id input}"
+        app_id=${REVYL_PROOF_APP_ID:-${REVYL_APP_ID:-}}
+        : "${app_id:?Set the app_id input or the REVYL_APP_ID CI/CD variable}"
+        revyl build upload --file "$REVYL_PROOF_APP_PATH" --app "$app_id" \
+          --branch "$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" --yes --json > build.json
+        build_id=$(jq -er 'select(.success == true and .count == 1) | .build.build_id | select(type == "string" and length > 0)' build.json)
+      fi
+
+      # The prompt: title, full description, instructions, and the diff without
+      # lockfiles and generated files, cut to 250,000 bytes on a character
+      # boundary, below the CLI's 262,144-byte limit.
+      set -- ':(exclude)*.lock' ':(exclude)*package-lock.json' ':(exclude)*pnpm-lock.yaml' \
+        ':(exclude)*.min.js' ':(exclude)*.generated.*' ':(exclude)*.pbxproj'
+      {
+        printf 'Prove the change in merge request %s!%s on the build this run names.\n\n' "$CI_PROJECT_PATH" "$CI_MERGE_REQUEST_IID"
+        printf 'Title: %s\nHead commit: %s; target branch: %s.\n\n## Merge request description\n\n' \
+          "$CI_MERGE_REQUEST_TITLE" "$CI_COMMIT_SHA" "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+        jq -r 'if (.description // "") == "" then "(No description.)" else .description end' mr.json
+        if [ -n "$REVYL_PROOF_INSTRUCTIONS" ]; then
+          printf '\n## How to reach the change\n\n%s\n' "$REVYL_PROOF_INSTRUCTIONS"
+        fi
+        printf '\n## Changed files\n\n'
+        git diff --no-color --stat=200 "$CI_MERGE_REQUEST_DIFF_BASE_SHA" HEAD -- . "$@"
+        printf '\n## Diff\n\n'
+        git diff --no-color --no-ext-diff "$CI_MERGE_REQUEST_DIFF_BASE_SHA" HEAD -- . "$@"
+      } > prompt-full.txt
+      jq -Rrsj --argjson max 250000 '
+        def fit: if utf8bytelength <= $max then . else .[0:(length * $max / utf8bytelength | floor)] | fit end;
+        if utf8bytelength <= $max then . else fit + "\n[Prompt truncated to fit the size limit.]\n" end' \
+        prompt-full.txt > prompt.txt
+
+      # revyl agent run exits 0 once the run completes, whatever the proof
+      # found, so the job's exit code comes from the verdict: 0 passed,
+      # 2 inconclusive, 1 failed. Otherwise the command's own code stands, such
+      # as 124 when --wait-timeout elapsed with the run still going.
+      status=0
+      revyl agent run --template proof --input "build_id=$build_id" \
+        --prompt-file prompt.txt --wait-timeout 90m --json > proof.json || status=$?
+      jq -e 'type == "object"' proof.json > /dev/null 2>&1 || echo '{}' > proof-result.json
+      [ -s proof-result.json ] || cp proof.json proof-result.json
+      if [ "$status" -eq 0 ]; then
+        case "$(jq -r '.agent_run_output.change_verdict // empty' proof-result.json)" in
+          passed) status=0 ;;
+          inconclusive) status=2 ;;
+          *) status=1 ;;
+        esac
+      fi
+
+      # GitLab runs quick actions on lines that start with a slash in a note
+      # posted with this token, so those lines outside code blocks are escaped.
+      jq -r '.agent_run_output.write_up_markdown // ""' proof-result.json |
+        awk '/^ {0,3}(```|~~~)/ { fenced = !fenced } !fenced && /^\// { $0 = "\\" $0 } { print }' > write-up.md
+      marker='<!-- revyl-proof key=gitlab -->'
+      jq -n --rawfile write_up write-up.md --slurpfile result proof-result.json \
+        --arg marker "$marker" --arg commit "$CI_COMMIT_SHORT_SHA" --arg pipeline "$CI_PIPELINE_URL" \
+        --argjson status "$status" '
+        ($result[0].agent_run_output // {}) as $output
+        | ($result[0].agent_run_url // "") as $run_url
+        | ({passed: "✅ Passed", failed: "❌ Found a problem", inconclusive: "⚠️ Couldn\u0027t verify"}[$output.change_verdict // ""] // ($output.change_verdict // "")) as $label
+        | (if $output.verification_score == null then "" else " · verification \($output.verification_score)/5" end) as $score
+        | (if ($write_up | length) > 0 then
+            ["#### Proof of changes for `\($commit)`: \($label)\($score)", "", $write_up]
+          elif $status == 124 then
+            ["#### Proof of changes", "", "> **Problem:** The proof was still running after 90 minutes; it keeps going in Revyl."]
+          else
+            ["#### Proof of changes", "", "> **Problem:** The proof ended without a write-up (exit code \($status)); the pipeline job log says why."]
+          end) as $body
+        | ([if $run_url != "" then "[See full proof run](\($run_url))" else empty end, "[Pipeline](\($pipeline))"] | join(" · ")) as $links
+        | {body: ([$marker] + $body + ["", "<sub>Screenshots by Revyl proof of changes — [try Revyl free](https://revyl.com/?utm_source=gitlab&utm_medium=mr_comment&utm_campaign=proof-ci). \($links). Each run updates this note.</sub>"] | join("\n"))}' > note.json
+
+      token_user_id=$(gitlab "$CI_API_V4_URL/user" | jq -r .id)
+      note_id=$(jq -r --arg marker "$marker" --argjson me "$token_user_id" \
+        'select(.author.id == $me and (.body | startswith($marker))) | .id' notes.ndjson | tail -n 1)
+      if [ -n "$note_id" ]; then
+        gitlab -o /dev/null -X PUT -H "Content-Type: application/json" --data-binary @note.json "$mr_api/notes/$note_id" ||
+          echo "Could not update the note; the write-up is in the proof.json artifact." >&2
+      else
+        gitlab -o /dev/null -X POST -H "Content-Type: application/json" --data-binary @note.json "$mr_api/notes" ||
+          echo "Could not post the note; the write-up is in the proof.json artifact." >&2
+      fi
+      exit "$status"
+  artifacts:
+    when: always
+    paths:
+      - proof.json
