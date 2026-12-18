@@ -2384,16 +2384,17 @@ func (e AutomationUpdateRequestRunAsPrincipalKind) Valid() bool {
 
 // Defines values for BackendCapabilitiesCapabilities.
 const (
-	BackendCapabilitiesCapabilitiesDeviceLocalInference           BackendCapabilitiesCapabilities = "device_local_inference"
-	BackendCapabilitiesCapabilitiesDiagnosticsMode                BackendCapabilitiesCapabilities = "diagnostics_mode"
-	BackendCapabilitiesCapabilitiesHostedSessionProfiles          BackendCapabilitiesCapabilities = "hosted_session_profiles"
-	BackendCapabilitiesCapabilitiesSessionProfiles                BackendCapabilitiesCapabilities = "session_profiles"
-	BackendCapabilitiesCapabilitiesStoredSessionProfilePicks      BackendCapabilitiesCapabilities = "stored_session_profile_picks"
-	BackendCapabilitiesCapabilitiesTestRunCheckoutSessionProfiles BackendCapabilitiesCapabilities = "test_run_checkout_session_profiles"
-	BackendCapabilitiesCapabilitiesTestRunSessionProfilePicks     BackendCapabilitiesCapabilities = "test_run_session_profile_picks"
-	BackendCapabilitiesCapabilitiesWebAccessibilitySettings       BackendCapabilitiesCapabilities = "web_accessibility_settings"
-	BackendCapabilitiesCapabilitiesWebTestSessionProfiles         BackendCapabilitiesCapabilities = "web_test_session_profiles"
-	BackendCapabilitiesCapabilitiesWorkflowRunSessionProfilePicks BackendCapabilitiesCapabilities = "workflow_run_session_profile_picks"
+	BackendCapabilitiesCapabilitiesDeviceLocalInference              BackendCapabilitiesCapabilities = "device_local_inference"
+	BackendCapabilitiesCapabilitiesDiagnosticsMode                   BackendCapabilitiesCapabilities = "diagnostics_mode"
+	BackendCapabilitiesCapabilitiesExplorationRunSessionProfilePicks BackendCapabilitiesCapabilities = "exploration_run_session_profile_picks"
+	BackendCapabilitiesCapabilitiesHostedSessionProfiles             BackendCapabilitiesCapabilities = "hosted_session_profiles"
+	BackendCapabilitiesCapabilitiesSessionProfiles                   BackendCapabilitiesCapabilities = "session_profiles"
+	BackendCapabilitiesCapabilitiesStoredSessionProfilePicks         BackendCapabilitiesCapabilities = "stored_session_profile_picks"
+	BackendCapabilitiesCapabilitiesTestRunCheckoutSessionProfiles    BackendCapabilitiesCapabilities = "test_run_checkout_session_profiles"
+	BackendCapabilitiesCapabilitiesTestRunSessionProfilePicks        BackendCapabilitiesCapabilities = "test_run_session_profile_picks"
+	BackendCapabilitiesCapabilitiesWebAccessibilitySettings          BackendCapabilitiesCapabilities = "web_accessibility_settings"
+	BackendCapabilitiesCapabilitiesWebTestSessionProfiles            BackendCapabilitiesCapabilities = "web_test_session_profiles"
+	BackendCapabilitiesCapabilitiesWorkflowRunSessionProfilePicks    BackendCapabilitiesCapabilities = "workflow_run_session_profile_picks"
 )
 
 // Valid indicates whether the value is a known member of the BackendCapabilitiesCapabilities enum.
@@ -2402,6 +2403,8 @@ func (e BackendCapabilitiesCapabilities) Valid() bool {
 	case BackendCapabilitiesCapabilitiesDeviceLocalInference:
 		return true
 	case BackendCapabilitiesCapabilitiesDiagnosticsMode:
+		return true
+	case BackendCapabilitiesCapabilitiesExplorationRunSessionProfilePicks:
 		return true
 	case BackendCapabilitiesCapabilitiesHostedSessionProfiles:
 		return true
@@ -6573,6 +6576,60 @@ func (e ReportContextStepResponseEffectiveStatus) Valid() bool {
 	}
 }
 
+// Defines values for ReportSessionProfileSetupState.
+const (
+	ReportSessionProfileSetupStateApplied       ReportSessionProfileSetupState = "applied"
+	ReportSessionProfileSetupStateCallerApplied ReportSessionProfileSetupState = "caller_applied"
+	ReportSessionProfileSetupStateCancelled     ReportSessionProfileSetupState = "cancelled"
+	ReportSessionProfileSetupStateFailed        ReportSessionProfileSetupState = "failed"
+	ReportSessionProfileSetupStateNotRecorded   ReportSessionProfileSetupState = "not_recorded"
+	ReportSessionProfileSetupStateNotUsed       ReportSessionProfileSetupState = "not_used"
+	ReportSessionProfileSetupStatePreparing     ReportSessionProfileSetupState = "preparing"
+	ReportSessionProfileSetupStateQueued        ReportSessionProfileSetupState = "queued"
+)
+
+// Valid indicates whether the value is a known member of the ReportSessionProfileSetupState enum.
+func (e ReportSessionProfileSetupState) Valid() bool {
+	switch e {
+	case ReportSessionProfileSetupStateApplied:
+		return true
+	case ReportSessionProfileSetupStateCallerApplied:
+		return true
+	case ReportSessionProfileSetupStateCancelled:
+		return true
+	case ReportSessionProfileSetupStateFailed:
+		return true
+	case ReportSessionProfileSetupStateNotRecorded:
+		return true
+	case ReportSessionProfileSetupStateNotUsed:
+		return true
+	case ReportSessionProfileSetupStatePreparing:
+		return true
+	case ReportSessionProfileSetupStateQueued:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportSessionProfileProjectProvider.
+const (
+	ReportSessionProfileProjectProviderGithub ReportSessionProfileProjectProvider = "github"
+	ReportSessionProfileProjectProviderGitlab ReportSessionProfileProjectProvider = "gitlab"
+)
+
+// Valid indicates whether the value is a known member of the ReportSessionProfileProjectProvider enum.
+func (e ReportSessionProfileProjectProvider) Valid() bool {
+	switch e {
+	case ReportSessionProfileProjectProviderGithub:
+		return true
+	case ReportSessionProfileProjectProviderGitlab:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportVideoTimelineActionStepStatus.
 const (
 	ReportVideoTimelineActionStepStatusFailed  ReportVideoTimelineActionStepStatus = "failed"
@@ -6810,6 +6867,39 @@ func (e SessionProfileInstructionKind) Valid() bool {
 	}
 }
 
+// Defines values for SessionProfileOutputKind.
+const (
+	SessionProfileOutputKindBrowserStorageState SessionProfileOutputKind = "browser_storage_state"
+	SessionProfileOutputKindDeepLink            SessionProfileOutputKind = "deep_link"
+	SessionProfileOutputKindIosLaunchArguments  SessionProfileOutputKind = "ios_launch_arguments"
+	SessionProfileOutputKindLaunchEnv           SessionProfileOutputKind = "launch_env"
+	SessionProfileOutputKindSecretLaunchEnv     SessionProfileOutputKind = "secret_launch_env"
+	SessionProfileOutputKindSecretVariables     SessionProfileOutputKind = "secret_variables"
+	SessionProfileOutputKindVariables           SessionProfileOutputKind = "variables"
+)
+
+// Valid indicates whether the value is a known member of the SessionProfileOutputKind enum.
+func (e SessionProfileOutputKind) Valid() bool {
+	switch e {
+	case SessionProfileOutputKindBrowserStorageState:
+		return true
+	case SessionProfileOutputKindDeepLink:
+		return true
+	case SessionProfileOutputKindIosLaunchArguments:
+		return true
+	case SessionProfileOutputKindLaunchEnv:
+		return true
+	case SessionProfileOutputKindSecretLaunchEnv:
+		return true
+	case SessionProfileOutputKindSecretVariables:
+		return true
+	case SessionProfileOutputKindVariables:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionProfilePickedBy.
 const (
 	SessionProfilePickedByCallerApplied      SessionProfilePickedBy = "caller_applied"
@@ -6915,6 +7005,42 @@ func (e SessionProfileReportStatus) Valid() bool {
 	case SessionProfileReportStatusRunning:
 		return true
 	case SessionProfileReportStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionProfileRunOutcome.
+const (
+	SessionProfileRunOutcomeCancelledBeforeScriptExecution SessionProfileRunOutcome = "cancelled_before_script_execution"
+	SessionProfileRunOutcomeOutputInvalid                  SessionProfileRunOutcome = "output_invalid"
+	SessionProfileRunOutcomeRunnerFailed                   SessionProfileRunOutcome = "runner_failed"
+	SessionProfileRunOutcomeScriptExecutionUnknown         SessionProfileRunOutcome = "script_execution_unknown"
+	SessionProfileRunOutcomeScriptFailed                   SessionProfileRunOutcome = "script_failed"
+	SessionProfileRunOutcomeScriptTimedOut                 SessionProfileRunOutcome = "script_timed_out"
+	SessionProfileRunOutcomeScriptUnavailable              SessionProfileRunOutcome = "script_unavailable"
+	SessionProfileRunOutcomeSucceeded                      SessionProfileRunOutcome = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the SessionProfileRunOutcome enum.
+func (e SessionProfileRunOutcome) Valid() bool {
+	switch e {
+	case SessionProfileRunOutcomeCancelledBeforeScriptExecution:
+		return true
+	case SessionProfileRunOutcomeOutputInvalid:
+		return true
+	case SessionProfileRunOutcomeRunnerFailed:
+		return true
+	case SessionProfileRunOutcomeScriptExecutionUnknown:
+		return true
+	case SessionProfileRunOutcomeScriptFailed:
+		return true
+	case SessionProfileRunOutcomeScriptTimedOut:
+		return true
+	case SessionProfileRunOutcomeScriptUnavailable:
+		return true
+	case SessionProfileRunOutcomeSucceeded:
 		return true
 	default:
 		return false
@@ -14583,6 +14709,29 @@ type ExplorationLaunchRequest struct {
 	RunConfig        *TestRunConfig `json:"run_config,omitempty"`
 	SeedInstructions *string        `json:"seed_instructions,omitempty"`
 
+	// SessionProfile The one session-profile instruction a start request carries.
+	//
+	// applied: the caller already ran the named profile and sends its outputs
+	// (possibly empty). none: no profile, not even the project default. named:
+	// the backend runs the named profile. default: the backend runs the
+	// project's default profile, if it has one.
+	SessionProfile *SessionProfileInstruction `json:"session_profile,omitempty"`
+
+	// SessionProfileSource The Revyl project whose session profiles a named or default instruction uses.
+	//
+	// commit_sha picks the commit Revyl reads the project at, and a commit the
+	// repository doesn't have refuses the start with repository_commit_not_found.
+	// Without it, git_branch_name reads that branch's head, or the default branch
+	// head when Git doesn't have the branch, as a test run's files do; a computer
+	// create refuses that branch with repository_branch_not_found instead. A
+	// Git-managed project's profiles are the ones its configuration file defines
+	// at that commit. Without either, they are the ones the project stores from
+	// its default branch or a forced `revyl config push`, and the script is read
+	// at the last default-branch commit Revyl checked. A manual project's
+	// profiles are those of its last `revyl config push`, and the script is read
+	// at the commit above, else the default branch head.
+	SessionProfileSource *SessionProfileSource `json:"session_profile_source,omitempty"`
+
 	// SwarmStrategy Swarm allocation strategy; roles are derived programmatically.
 	SwarmStrategy *string `json:"swarm_strategy,omitempty"`
 }
@@ -14613,18 +14762,19 @@ type ExplorationRunReportChild struct {
 	//
 	// ``blocked`` means the lane could not explore the app, such as at a sign-in
 	// wall or a bot challenge; ``detail`` says why, or why it failed.
-	Outcome       *ExplorationLaneOutcome `json:"outcome,omitempty"`
-	Platform      *string                 `json:"platform,omitempty"`
-	ReportId      *string                 `json:"report_id,omitempty"`
-	SessionId     *string                 `json:"session_id,omitempty"`
-	StartedAt     *time.Time              `json:"started_at,omitempty"`
-	Status        *string                 `json:"status,omitempty"`
-	StepCount     *int                    `json:"step_count,omitempty"`
-	Success       *bool                   `json:"success,omitempty"`
-	TaskId        string                  `json:"task_id"`
-	TraceId       *string                 `json:"trace_id,omitempty"`
-	WhepUrl       *string                 `json:"whep_url,omitempty"`
-	WorkflowRunId *string                 `json:"workflow_run_id,omitempty"`
+	Outcome        *ExplorationLaneOutcome `json:"outcome,omitempty"`
+	Platform       *string                 `json:"platform,omitempty"`
+	ReportId       *string                 `json:"report_id,omitempty"`
+	SessionId      *string                 `json:"session_id,omitempty"`
+	SessionProfile *ReportSessionProfile   `json:"session_profile,omitempty"`
+	StartedAt      *time.Time              `json:"started_at,omitempty"`
+	Status         *string                 `json:"status,omitempty"`
+	StepCount      *int                    `json:"step_count,omitempty"`
+	Success        *bool                   `json:"success,omitempty"`
+	TaskId         string                  `json:"task_id"`
+	TraceId        *string                 `json:"trace_id,omitempty"`
+	WhepUrl        *string                 `json:"whep_url,omitempty"`
+	WorkflowRunId  *string                 `json:"workflow_run_id,omitempty"`
 }
 
 // ExplorationRunReportResponse defines model for ExplorationRunReportResponse.
@@ -14640,25 +14790,43 @@ type ExplorationRunReportResponse struct {
 
 // ExplorationRunResponse defines model for ExplorationRunResponse.
 type ExplorationRunResponse struct {
-	AppId           string                        `json:"app_id"`
-	AtlasStatus     string                        `json:"atlas_status"`
-	BlockedReason   *ExplorationBlockedReason     `json:"blocked_reason,omitempty"`
-	BranchId        *string                       `json:"branch_id,omitempty"`
-	BranchName      *string                       `json:"branch_name,omitempty"`
-	BuildId         *string                       `json:"build_id,omitempty"`
-	BuildVersion    *string                       `json:"build_version,omitempty"`
-	CompletedAt     *time.Time                    `json:"completed_at,omitempty"`
-	Config          *map[string]interface{}       `json:"config,omitempty"`
-	CreatedAt       time.Time                     `json:"created_at"`
-	CustomerStatus  string                        `json:"customer_status"`
-	ExecutionStatus string                        `json:"execution_status"`
-	Findings        *[]map[string]interface{}     `json:"findings,omitempty"`
-	Id              string                        `json:"id"`
-	Mode            string                        `json:"mode"`
-	Sessions        *[]ExplorationSessionResponse `json:"sessions,omitempty"`
-	Summary         *map[string]interface{}       `json:"summary,omitempty"`
-	TraceId         *string                       `json:"trace_id,omitempty"`
-	UpdatedAt       time.Time                     `json:"updated_at"`
+	AppId           string                    `json:"app_id"`
+	AtlasStatus     string                    `json:"atlas_status"`
+	BlockedReason   *ExplorationBlockedReason `json:"blocked_reason,omitempty"`
+	BranchId        *string                   `json:"branch_id,omitempty"`
+	BranchName      *string                   `json:"branch_name,omitempty"`
+	BuildId         *string                   `json:"build_id,omitempty"`
+	BuildVersion    *string                   `json:"build_version,omitempty"`
+	CompletedAt     *time.Time                `json:"completed_at,omitempty"`
+	Config          *map[string]interface{}   `json:"config,omitempty"`
+	CreatedAt       time.Time                 `json:"created_at"`
+	CustomerStatus  string                    `json:"customer_status"`
+	ExecutionStatus string                    `json:"execution_status"`
+	Findings        *[]map[string]interface{} `json:"findings,omitempty"`
+	Id              string                    `json:"id"`
+	Mode            string                    `json:"mode"`
+
+	// SessionProfile The session profile every lane of an exploration run starts with, as its launch accepted it.
+	//
+	// project_id is the project the pick named, null once that project is
+	// deleted; project is its repository, with the commit the launch read the
+	// profile at.
+	SessionProfile *ExplorationRunSessionProfile `json:"session_profile,omitempty"`
+	Sessions       *[]ExplorationSessionResponse `json:"sessions,omitempty"`
+	Summary        *map[string]interface{}       `json:"summary,omitempty"`
+	TraceId        *string                       `json:"trace_id,omitempty"`
+	UpdatedAt      time.Time                     `json:"updated_at"`
+}
+
+// ExplorationRunSessionProfile The session profile every lane of an exploration run starts with, as its launch accepted it.
+//
+// project_id is the project the pick named, null once that project is
+// deleted; project is its repository, with the commit the launch read the
+// profile at.
+type ExplorationRunSessionProfile struct {
+	Project            ReportSessionProfileProject `json:"project"`
+	ProjectId          *openapi_types.UUID         `json:"project_id"`
+	SessionProfileName string                      `json:"session_profile_name"`
 }
 
 // ExplorationSessionConfig Per-device-session exploration contract passed from API to worker.
@@ -17117,6 +17285,42 @@ type ReportLaunchStartSetting struct {
 	Value string `json:"value"`
 }
 
+// ReportSessionProfile defines model for ReportSessionProfile.
+type ReportSessionProfile struct {
+	AppliedOutputKinds *[]SessionProfileOutputKind `json:"applied_output_kinds,omitempty"`
+	FailureReason      *string                     `json:"failure_reason,omitempty"`
+
+	// Outcome How a hosted profile run ended.
+	//
+	// Only the backend settles a run ``script_execution_unknown`` (its runner
+	// was lost after it was allowed to execute the script) or
+	// ``cancelled_before_script_execution`` (its session ended before the script was
+	// allowed to run); a runner never reports either.
+	Outcome            *SessionProfileRunOutcome      `json:"outcome,omitempty"`
+	PickedBy           *SessionProfilePickedBy        `json:"picked_by,omitempty"`
+	Project            *ReportSessionProfileProject   `json:"project,omitempty"`
+	SessionProfileName *string                        `json:"session_profile_name,omitempty"`
+	SetupState         ReportSessionProfileSetupState `json:"setup_state"`
+
+	// Warnings Things to tell the person about this session profile, such as that it read the repository's default branch because Git has no branch of the run's name
+	Warnings *[]string `json:"warnings,omitempty"`
+}
+
+// ReportSessionProfileSetupState defines model for ReportSessionProfile.SetupState.
+type ReportSessionProfileSetupState string
+
+// ReportSessionProfileProject defines model for ReportSessionProfileProject.
+type ReportSessionProfileProject struct {
+	Namespace                     string                              `json:"namespace"`
+	Provider                      ReportSessionProfileProjectProvider `json:"provider"`
+	RepositoryCommitSha           *string                             `json:"repository_commit_sha,omitempty"`
+	RepositoryName                string                              `json:"repository_name"`
+	RepositoryRelativeProjectRoot *string                             `json:"repository_relative_project_root,omitempty"`
+}
+
+// ReportSessionProfileProjectProvider defines model for ReportSessionProfileProject.Provider.
+type ReportSessionProfileProjectProvider string
+
 // ReportVideoTimelineAction One recorded action placed on its session recording.
 //
 // Every offset is in seconds from the recording's first frame, the same
@@ -17466,6 +17670,9 @@ type SessionProfileInstruction struct {
 // SessionProfileInstructionKind What a start request asks the backend to do about session profiles.
 type SessionProfileInstructionKind string
 
+// SessionProfileOutputKind One of the seven optional files a profile script may write.
+type SessionProfileOutputKind string
+
 // SessionProfileOutputs The validated contents of a profile script's output files.
 //
 // Secret fields hold plaintext so they can travel to the worker the way
@@ -17522,6 +17729,14 @@ type SessionProfileReportOutcome string
 
 // SessionProfileReportStatus defines model for SessionProfileReport.Status.
 type SessionProfileReportStatus string
+
+// SessionProfileRunOutcome How a hosted profile run ended.
+//
+// Only the backend settles a run “script_execution_unknown“ (its runner
+// was lost after it was allowed to execute the script) or
+// “cancelled_before_script_execution“ (its session ended before the script was
+// allowed to run); a runner never reports either.
+type SessionProfileRunOutcome string
 
 // SessionProfileSource The Revyl project whose session profiles a named or default instruction uses.
 //
