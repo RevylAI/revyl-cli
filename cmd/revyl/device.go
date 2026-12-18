@@ -107,7 +107,7 @@ func newDeviceAPIClient(cmd *cobra.Command) (*api.Client, error) {
 	if apiKey == "" {
 		creds, err := auth.NewManager().GetCredentials()
 		if err != nil || creds == nil || creds.APIKey == "" {
-			return nil, fmt.Errorf("%w: set REVYL_API_KEY or run 'revyl auth login'", agentstart.ErrNotAuthenticated)
+			return nil, fmt.Errorf("%w: set REVYL_API_KEY or run '%s'", agentstart.ErrNotAuthenticated, agentLoginCommand())
 		}
 		apiKey = creds.APIKey
 	}
@@ -3084,7 +3084,7 @@ trace.
 		if apiKey == "" {
 			creds, credErr := auth.NewManager().GetCredentials()
 			if credErr != nil || creds == nil || creds.APIKey == "" {
-				return fmt.Errorf("%w: set REVYL_API_KEY or run 'revyl auth login'", agentstart.ErrNotAuthenticated)
+				return fmt.Errorf("%w: set REVYL_API_KEY or run '%s'", agentstart.ErrNotAuthenticated, agentLoginCommand())
 			}
 			apiKey = creds.APIKey
 		}

@@ -21,8 +21,9 @@ const (
 	BuiltInFreePlan = "Up to 1,200 free device minutes a month on iOS simulators, Android emulators and web browsers. No card. Revyl Macs need Pro, which needs a card."
 	// PlansCommand prints every plan's live terms without signing in.
 	PlansCommand = "revyl billing plans --json"
-	// PersonApproves is the step an agent cannot take for its user.
-	PersonApproves = "A person must approve this sign-in in a browser; an agent cannot approve it or create an account. Post the approval link to your user and wait for them to approve."
+	// PersonApproves is the step an agent cannot take for its user, and what
+	// the agent does once they have taken it.
+	PersonApproves = "A person must approve this sign-in in a browser; an agent cannot approve it or create an account. Post the approval_url it prints to your user; someone new to Revyl signs up on that same page. After they approve, run 'revyl auth login --resume', then run your command again."
 	// PersonalAPIKey is the path for a machine with no one at a browser.
 	PersonalAPIKey = "Or a person creates a personal API key in Settings > API Keys and sets it as REVYL_API_KEY."
 )

@@ -40,7 +40,7 @@ const (
 	upstreamErrorCode       = -32603
 	personalKeyRefusalText  = "personal Revyl API key"
 	personalKeyRequiredCode = "personal_api_key_required"
-	loginHint               = "Run `revyl auth login`, or set REVYL_API_KEY to a current personal Revyl API key."
+	loginHint               = "Run `revyl auth login --no-wait --json` and post its approval_url to your user; a person must approve, and someone new to Revyl signs up on that page. After they approve, run `revyl auth login --resume` and restart this MCP server. Or set REVYL_API_KEY to a current personal Revyl API key."
 )
 
 // Outcome is the bounded result of one pump run, recorded in analytics.
