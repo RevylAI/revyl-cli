@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-
 PERFORMANCE_SCHEMA_NAMES: tuple[str, ...] = (
     "ComputerPerformanceReport",
     "ComputerPerformanceSample",
@@ -179,6 +178,16 @@ def process_schema(schema: Any) -> Any:
         schema["properties"] = {
             key: process_schema(value) for key, value in schema["properties"].items()
         }
+        if schema.get("title") in (
+            "FeatureFlagCatalogEntry",
+            "FeatureFlagCustomerChangeResponse",
+        ):
+            for name in schema.get("required", []):
+                field = schema["properties"][name]
+                if field.get("nullable") and "$ref" in field:
+                    reference = field.pop("$ref")
+                    field["allOf"] = [{"$ref": reference}]
+                    field["x-go-type"] = "*" + reference.rsplit("/", 1)[1]
     for keyword in ("items", "additionalProperties"):
         if isinstance(schema.get(keyword), dict):
             schema[keyword] = process_schema(schema[keyword])

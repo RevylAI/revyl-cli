@@ -10,6 +10,7 @@ See [docs.revyl.com](https://docs.revyl.com) for documentation on how to use the
 - [Run your app and verify a change](mobile-quickstart.md)
 - [View a device or computer screen in the terminal](terminal-viewer.md)
 - [See usage and upgrade to Pro](billing.md)
+- [Manage your organization's experiments](experiments.md)
 - [Limit concurrent workflow tests](workflow-concurrency.md)
 - [Run tests from Git](run-tests-from-git.md)
 - [Explore from the CLI](explore.md)

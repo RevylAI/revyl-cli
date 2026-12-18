@@ -13,6 +13,7 @@ DELETE /api/v1/atlas/v2/apps/{app_id}/share/{token}
 DELETE /api/v1/automations/triggers/{automation_trigger_id}
 DELETE /api/v1/automations/{automation_id}
 DELETE /api/v1/automations/{automation_id}/pin
+DELETE /api/v1/feature-flags/catalog/{feature_flag_key}/access-requests/{access_request_id}
 DELETE /api/v1/files/{file_id}
 DELETE /api/v1/hotreload/relays/{relay_id}
 DELETE /api/v1/integrations/slack/app/messages/{slack_channel_id}/{message_ts}
@@ -87,6 +88,8 @@ GET /api/v1/execution/device-targets
 GET /api/v1/execution/streaming/worker-connection/{workflow_run_id}
 GET /api/v1/explorations/{run_id}
 GET /api/v1/explorations/{run_id}/report
+GET /api/v1/feature-flags/catalog
+GET /api/v1/feature-flags/catalog/{feature_flag_key}
 GET /api/v1/files/
 GET /api/v1/files/{file_id}/download-url
 GET /api/v1/integrations/github/install-url
@@ -202,6 +205,7 @@ POST /api/v1/execution/start_device
 POST /api/v1/execution/tests/status/cancel/{task_id}
 POST /api/v1/explorations/apps/{app_id}
 POST /api/v1/explorations/{run_id}/cancel
+POST /api/v1/feature-flags/catalog/{feature_flag_key}/access-requests
 POST /api/v1/files/upload-url
 POST /api/v1/files/{file_id}/complete-upload
 POST /api/v1/hotreload/relays
@@ -236,6 +240,7 @@ POST /api/v1/workflows/share/unified-report
 PUT /api/v1/automations/{automation_id}
 PUT /api/v1/automations/{automation_id}/pin
 PUT /api/v1/automations/{automation_id}/tags
+PUT /api/v1/feature-flags/catalog/{feature_flag_key}/organization-setting
 PUT /api/v1/files/{file_id}
 PUT /api/v1/files/{file_id}/replace-url
 PUT /api/v1/integrations/gitlab/connection

@@ -252,6 +252,7 @@ func init() {
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(authCmd)
 	rootCmd.AddCommand(billingCmd)
+	rootCmd.AddCommand(newFeatureFlagCommand())
 	rootCmd.AddCommand(initCmd)
 	rootCmd.AddCommand(appCmd)
 	rootCmd.AddCommand(exploreCmd)

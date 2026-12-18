@@ -5502,6 +5502,276 @@ func (e FallbackTrigger) Valid() bool {
 	}
 }
 
+// Defines values for FeatureFlagAccessRequestCreateClientSurface.
+const (
+	FeatureFlagAccessRequestCreateClientSurfaceRevylCli FeatureFlagAccessRequestCreateClientSurface = "revyl_cli"
+	FeatureFlagAccessRequestCreateClientSurfaceWeb      FeatureFlagAccessRequestCreateClientSurface = "web"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagAccessRequestCreateClientSurface enum.
+func (e FeatureFlagAccessRequestCreateClientSurface) Valid() bool {
+	switch e {
+	case FeatureFlagAccessRequestCreateClientSurfaceRevylCli:
+		return true
+	case FeatureFlagAccessRequestCreateClientSurfaceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagCatalogEntryCustomerExposure.
+const (
+	FeatureFlagCatalogEntryCustomerExposureRequestAccess FeatureFlagCatalogEntryCustomerExposure = "request_access"
+	FeatureFlagCatalogEntryCustomerExposureSelfServe     FeatureFlagCatalogEntryCustomerExposure = "self_serve"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagCatalogEntryCustomerExposure enum.
+func (e FeatureFlagCatalogEntryCustomerExposure) Valid() bool {
+	switch e {
+	case FeatureFlagCatalogEntryCustomerExposureRequestAccess:
+		return true
+	case FeatureFlagCatalogEntryCustomerExposureSelfServe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagCatalogEntryUnavailableActionReason.
+const (
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagAccessRequestAlreadyPending     FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_access_request_already_pending"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagAccessRequestNotPending         FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_access_request_not_pending"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagAlreadyEnabled                  FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_already_enabled"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagChangeInvalid                   FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_change_invalid"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagChangeRequiresOrganizationAdmin FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_change_requires_organization_admin"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagManagedByRevyl                  FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_managed_by_revyl"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagMigrationInProgress             FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_migration_in_progress"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagNotFound                        FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_not_found"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagNotSelfServe                    FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_not_self_serve"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagPausedByRevyl                   FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_paused_by_revyl"
+	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagRefusedByFeature                FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_refused_by_feature"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagCatalogEntryUnavailableActionReason enum.
+func (e FeatureFlagCatalogEntryUnavailableActionReason) Valid() bool {
+	switch e {
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagAccessRequestAlreadyPending:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagAccessRequestNotPending:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagAlreadyEnabled:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagChangeInvalid:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagChangeRequiresOrganizationAdmin:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagManagedByRevyl:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagMigrationInProgress:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagNotFound:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagNotSelfServe:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagPausedByRevyl:
+		return true
+	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagRefusedByFeature:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagCustomerAccessRequestRequestStatus.
+const (
+	FeatureFlagCustomerAccessRequestRequestStatusDeclined FeatureFlagCustomerAccessRequestRequestStatus = "declined"
+	FeatureFlagCustomerAccessRequestRequestStatusGranted  FeatureFlagCustomerAccessRequestRequestStatus = "granted"
+	FeatureFlagCustomerAccessRequestRequestStatusPending  FeatureFlagCustomerAccessRequestRequestStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagCustomerAccessRequestRequestStatus enum.
+func (e FeatureFlagCustomerAccessRequestRequestStatus) Valid() bool {
+	switch e {
+	case FeatureFlagCustomerAccessRequestRequestStatusDeclined:
+		return true
+	case FeatureFlagCustomerAccessRequestRequestStatusGranted:
+		return true
+	case FeatureFlagCustomerAccessRequestRequestStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagCustomerAction.
+const (
+	FeatureFlagCustomerActionRequestAccess         FeatureFlagCustomerAction = "request_access"
+	FeatureFlagCustomerActionTurnOff               FeatureFlagCustomerAction = "turn_off"
+	FeatureFlagCustomerActionTurnOn                FeatureFlagCustomerAction = "turn_on"
+	FeatureFlagCustomerActionWithdrawAccessRequest FeatureFlagCustomerAction = "withdraw_access_request"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagCustomerAction enum.
+func (e FeatureFlagCustomerAction) Valid() bool {
+	switch e {
+	case FeatureFlagCustomerActionRequestAccess:
+		return true
+	case FeatureFlagCustomerActionTurnOff:
+		return true
+	case FeatureFlagCustomerActionTurnOn:
+		return true
+	case FeatureFlagCustomerActionWithdrawAccessRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagCustomerSettingAuthorActorKind.
+const (
+	FeatureFlagCustomerSettingAuthorActorKindCarriedOver       FeatureFlagCustomerSettingAuthorActorKind = "carried_over"
+	FeatureFlagCustomerSettingAuthorActorKindOrganizationAdmin FeatureFlagCustomerSettingAuthorActorKind = "organization_admin"
+	FeatureFlagCustomerSettingAuthorActorKindRevyl             FeatureFlagCustomerSettingAuthorActorKind = "revyl"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagCustomerSettingAuthorActorKind enum.
+func (e FeatureFlagCustomerSettingAuthorActorKind) Valid() bool {
+	switch e {
+	case FeatureFlagCustomerSettingAuthorActorKindCarriedOver:
+		return true
+	case FeatureFlagCustomerSettingAuthorActorKindOrganizationAdmin:
+		return true
+	case FeatureFlagCustomerSettingAuthorActorKindRevyl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagEdit.
+const (
+	FeatureFlagEditAllow                   FeatureFlagEdit = "allow"
+	FeatureFlagEditClear                   FeatureFlagEdit = "clear"
+	FeatureFlagEditDecline                 FeatureFlagEdit = "decline"
+	FeatureFlagEditDeny                    FeatureFlagEdit = "deny"
+	FeatureFlagEditEngageKillSwitch        FeatureFlagEdit = "engage_kill_switch"
+	FeatureFlagEditGrant                   FeatureFlagEdit = "grant"
+	FeatureFlagEditReleaseKillSwitch       FeatureFlagEdit = "release_kill_switch"
+	FeatureFlagEditSetArmWeightPercentages FeatureFlagEdit = "set_arm_weight_percentages"
+	FeatureFlagEditSetCustomerExposure     FeatureFlagEdit = "set_customer_exposure"
+	FeatureFlagEditSetDefaultVariant       FeatureFlagEdit = "set_default_variant"
+	FeatureFlagEditSetGroups               FeatureFlagEdit = "set_groups"
+	FeatureFlagEditSetRolloutPercent       FeatureFlagEdit = "set_rollout_percent"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagEdit enum.
+func (e FeatureFlagEdit) Valid() bool {
+	switch e {
+	case FeatureFlagEditAllow:
+		return true
+	case FeatureFlagEditClear:
+		return true
+	case FeatureFlagEditDecline:
+		return true
+	case FeatureFlagEditDeny:
+		return true
+	case FeatureFlagEditEngageKillSwitch:
+		return true
+	case FeatureFlagEditGrant:
+		return true
+	case FeatureFlagEditReleaseKillSwitch:
+		return true
+	case FeatureFlagEditSetArmWeightPercentages:
+		return true
+	case FeatureFlagEditSetCustomerExposure:
+		return true
+	case FeatureFlagEditSetDefaultVariant:
+		return true
+	case FeatureFlagEditSetGroups:
+		return true
+	case FeatureFlagEditSetRolloutPercent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagMigrationPhase.
+const (
+	FeatureFlagMigrationPhaseBridged  FeatureFlagMigrationPhase = "bridged"
+	FeatureFlagMigrationPhaseOpen     FeatureFlagMigrationPhase = "open"
+	FeatureFlagMigrationPhasePrepared FeatureFlagMigrationPhase = "prepared"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagMigrationPhase enum.
+func (e FeatureFlagMigrationPhase) Valid() bool {
+	switch e {
+	case FeatureFlagMigrationPhaseBridged:
+		return true
+	case FeatureFlagMigrationPhaseOpen:
+		return true
+	case FeatureFlagMigrationPhasePrepared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagOrganizationSettingRequestClientSurface.
+const (
+	FeatureFlagOrganizationSettingRequestClientSurfaceRevylCli FeatureFlagOrganizationSettingRequestClientSurface = "revyl_cli"
+	FeatureFlagOrganizationSettingRequestClientSurfaceWeb      FeatureFlagOrganizationSettingRequestClientSurface = "web"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagOrganizationSettingRequestClientSurface enum.
+func (e FeatureFlagOrganizationSettingRequestClientSurface) Valid() bool {
+	switch e {
+	case FeatureFlagOrganizationSettingRequestClientSurfaceRevylCli:
+		return true
+	case FeatureFlagOrganizationSettingRequestClientSurfaceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagSettingController.
+const (
+	FeatureFlagSettingControllerOrganization FeatureFlagSettingController = "organization"
+	FeatureFlagSettingControllerRevyl        FeatureFlagSettingController = "revyl"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagSettingController enum.
+func (e FeatureFlagSettingController) Valid() bool {
+	switch e {
+	case FeatureFlagSettingControllerOrganization:
+		return true
+	case FeatureFlagSettingControllerRevyl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FeatureFlagSwitch.
+const (
+	FeatureFlagSwitchOff FeatureFlagSwitch = "off"
+	FeatureFlagSwitchOn  FeatureFlagSwitch = "on"
+)
+
+// Valid indicates whether the value is a known member of the FeatureFlagSwitch enum.
+func (e FeatureFlagSwitch) Valid() bool {
+	switch e {
+	case FeatureFlagSwitchOff:
+		return true
+	case FeatureFlagSwitchOn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileArtifactDocumentRenderTier.
 const (
 	FileArtifactDocumentRenderTierDownload FileArtifactDocumentRenderTier = "download"
@@ -6237,6 +6507,207 @@ func (e PlanInfoScheduledBillingPeriod) Valid() bool {
 	case PlanInfoScheduledBillingPeriodMonthly:
 		return true
 	case PlanInfoScheduledBillingPeriodYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProductApiErrorResponseBillingAction.
+const (
+	ProductApiErrorResponseBillingActionAddCard       ProductApiErrorResponseBillingAction = "add_card"
+	ProductApiErrorResponseBillingActionRaiseLimit    ProductApiErrorResponseBillingAction = "raise_limit"
+	ProductApiErrorResponseBillingActionRequestAccess ProductApiErrorResponseBillingAction = "request_access"
+	ProductApiErrorResponseBillingActionTopUp         ProductApiErrorResponseBillingAction = "top_up"
+	ProductApiErrorResponseBillingActionUpdateCard    ProductApiErrorResponseBillingAction = "update_card"
+)
+
+// Valid indicates whether the value is a known member of the ProductApiErrorResponseBillingAction enum.
+func (e ProductApiErrorResponseBillingAction) Valid() bool {
+	switch e {
+	case ProductApiErrorResponseBillingActionAddCard:
+		return true
+	case ProductApiErrorResponseBillingActionRaiseLimit:
+		return true
+	case ProductApiErrorResponseBillingActionRequestAccess:
+		return true
+	case ProductApiErrorResponseBillingActionTopUp:
+		return true
+	case ProductApiErrorResponseBillingActionUpdateCard:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProductApiErrorResponseCode.
+const (
+	ProductApiErrorResponseCodeAccessDenied                               ProductApiErrorResponseCode = "access_denied"
+	ProductApiErrorResponseCodeAppExists                                  ProductApiErrorResponseCode = "app_exists"
+	ProductApiErrorResponseCodeAuthenticationRequired                     ProductApiErrorResponseCode = "authentication_required"
+	ProductApiErrorResponseCodeBillingDenied                              ProductApiErrorResponseCode = "billing_denied"
+	ProductApiErrorResponseCodeBillingUnavailable                         ProductApiErrorResponseCode = "billing_unavailable"
+	ProductApiErrorResponseCodeBuildVersionOnOtherBranch                  ProductApiErrorResponseCode = "build_version_on_other_branch"
+	ProductApiErrorResponseCodeConflict                                   ProductApiErrorResponseCode = "conflict"
+	ProductApiErrorResponseCodeCreditsExhausted                           ProductApiErrorResponseCode = "credits_exhausted"
+	ProductApiErrorResponseCodeDeviceNotConnected                         ProductApiErrorResponseCode = "device_not_connected"
+	ProductApiErrorResponseCodeFeatureFlagAccessRequestAlreadyPending     ProductApiErrorResponseCode = "feature_flag_access_request_already_pending"
+	ProductApiErrorResponseCodeFeatureFlagAccessRequestNotPending         ProductApiErrorResponseCode = "feature_flag_access_request_not_pending"
+	ProductApiErrorResponseCodeFeatureFlagAlreadyEnabled                  ProductApiErrorResponseCode = "feature_flag_already_enabled"
+	ProductApiErrorResponseCodeFeatureFlagChangeInvalid                   ProductApiErrorResponseCode = "feature_flag_change_invalid"
+	ProductApiErrorResponseCodeFeatureFlagChangeRequiresOrganizationAdmin ProductApiErrorResponseCode = "feature_flag_change_requires_organization_admin"
+	ProductApiErrorResponseCodeFeatureFlagManagedByRevyl                  ProductApiErrorResponseCode = "feature_flag_managed_by_revyl"
+	ProductApiErrorResponseCodeFeatureFlagMigrationInProgress             ProductApiErrorResponseCode = "feature_flag_migration_in_progress"
+	ProductApiErrorResponseCodeFeatureFlagNotFound                        ProductApiErrorResponseCode = "feature_flag_not_found"
+	ProductApiErrorResponseCodeFeatureFlagNotSelfServe                    ProductApiErrorResponseCode = "feature_flag_not_self_serve"
+	ProductApiErrorResponseCodeFeatureFlagPausedByRevyl                   ProductApiErrorResponseCode = "feature_flag_paused_by_revyl"
+	ProductApiErrorResponseCodeFeatureFlagRefusedByFeature                ProductApiErrorResponseCode = "feature_flag_refused_by_feature"
+	ProductApiErrorResponseCodeFeatureNotEnabled                          ProductApiErrorResponseCode = "feature_not_enabled"
+	ProductApiErrorResponseCodeInternalError                              ProductApiErrorResponseCode = "internal_error"
+	ProductApiErrorResponseCodeInvalidRequest                             ProductApiErrorResponseCode = "invalid_request"
+	ProductApiErrorResponseCodeNoRunner                                   ProductApiErrorResponseCode = "no_runner"
+	ProductApiErrorResponseCodeNotFound                                   ProductApiErrorResponseCode = "not_found"
+	ProductApiErrorResponseCodeProjectConfigurationInvalid                ProductApiErrorResponseCode = "project_configuration_invalid"
+	ProductApiErrorResponseCodeProjectNotFound                            ProductApiErrorResponseCode = "project_not_found"
+	ProductApiErrorResponseCodeRateLimited                                ProductApiErrorResponseCode = "rate_limited"
+	ProductApiErrorResponseCodeRepositoryBranchNotFound                   ProductApiErrorResponseCode = "repository_branch_not_found"
+	ProductApiErrorResponseCodeRepositoryCommitNotFound                   ProductApiErrorResponseCode = "repository_commit_not_found"
+	ProductApiErrorResponseCodeRepositoryConnectionMissing                ProductApiErrorResponseCode = "repository_connection_missing"
+	ProductApiErrorResponseCodeRepositoryUnavailable                      ProductApiErrorResponseCode = "repository_unavailable"
+	ProductApiErrorResponseCodeRequestTimeout                             ProductApiErrorResponseCode = "request_timeout"
+	ProductApiErrorResponseCodeSessionEnded                               ProductApiErrorResponseCode = "session_ended"
+	ProductApiErrorResponseCodeSessionProfileAppNotTargeted               ProductApiErrorResponseCode = "session_profile_app_not_targeted"
+	ProductApiErrorResponseCodeSessionProfileAppliedUnsupported           ProductApiErrorResponseCode = "session_profile_applied_unsupported"
+	ProductApiErrorResponseCodeSessionProfileAuthInstructionsConflict     ProductApiErrorResponseCode = "session_profile_auth_instructions_conflict"
+	ProductApiErrorResponseCodeSessionProfileCheckoutProviderUnsupported  ProductApiErrorResponseCode = "session_profile_checkout_provider_unsupported"
+	ProductApiErrorResponseCodeSessionProfileFilesNeedNamed               ProductApiErrorResponseCode = "session_profile_files_need_named"
+	ProductApiErrorResponseCodeSessionProfileOutputInvalid                ProductApiErrorResponseCode = "session_profile_output_invalid"
+	ProductApiErrorResponseCodeSessionProfilePlatformUnsupported          ProductApiErrorResponseCode = "session_profile_platform_unsupported"
+	ProductApiErrorResponseCodeSessionProfileProjectRequired              ProductApiErrorResponseCode = "session_profile_project_required"
+	ProductApiErrorResponseCodeSessionProfileRequired                     ProductApiErrorResponseCode = "session_profile_required"
+	ProductApiErrorResponseCodeSessionProfileRunnersUnavailable           ProductApiErrorResponseCode = "session_profile_runners_unavailable"
+	ProductApiErrorResponseCodeSessionProfileScriptUnavailable            ProductApiErrorResponseCode = "session_profile_script_unavailable"
+	ProductApiErrorResponseCodeSessionProfileSourceRequired               ProductApiErrorResponseCode = "session_profile_source_required"
+	ProductApiErrorResponseCodeSessionProfileTestNotInWorkflow            ProductApiErrorResponseCode = "session_profile_test_not_in_workflow"
+	ProductApiErrorResponseCodeSessionProfileUndefined                    ProductApiErrorResponseCode = "session_profile_undefined"
+	ProductApiErrorResponseCodeSessionProfileWorkersUnavailable           ProductApiErrorResponseCode = "session_profile_workers_unavailable"
+	ProductApiErrorResponseCodeTemporarilyUnavailable                     ProductApiErrorResponseCode = "temporarily_unavailable"
+	ProductApiErrorResponseCodeUploadExpired                              ProductApiErrorResponseCode = "upload_expired"
+	ProductApiErrorResponseCodeWorkerError                                ProductApiErrorResponseCode = "worker_error"
+	ProductApiErrorResponseCodeWorkerGone                                 ProductApiErrorResponseCode = "worker_gone"
+	ProductApiErrorResponseCodeWorkerUnresponsive                         ProductApiErrorResponseCode = "worker_unresponsive"
+)
+
+// Valid indicates whether the value is a known member of the ProductApiErrorResponseCode enum.
+func (e ProductApiErrorResponseCode) Valid() bool {
+	switch e {
+	case ProductApiErrorResponseCodeAccessDenied:
+		return true
+	case ProductApiErrorResponseCodeAppExists:
+		return true
+	case ProductApiErrorResponseCodeAuthenticationRequired:
+		return true
+	case ProductApiErrorResponseCodeBillingDenied:
+		return true
+	case ProductApiErrorResponseCodeBillingUnavailable:
+		return true
+	case ProductApiErrorResponseCodeBuildVersionOnOtherBranch:
+		return true
+	case ProductApiErrorResponseCodeConflict:
+		return true
+	case ProductApiErrorResponseCodeCreditsExhausted:
+		return true
+	case ProductApiErrorResponseCodeDeviceNotConnected:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagAccessRequestAlreadyPending:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagAccessRequestNotPending:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagAlreadyEnabled:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagChangeInvalid:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagChangeRequiresOrganizationAdmin:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagManagedByRevyl:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagMigrationInProgress:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagNotFound:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagNotSelfServe:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagPausedByRevyl:
+		return true
+	case ProductApiErrorResponseCodeFeatureFlagRefusedByFeature:
+		return true
+	case ProductApiErrorResponseCodeFeatureNotEnabled:
+		return true
+	case ProductApiErrorResponseCodeInternalError:
+		return true
+	case ProductApiErrorResponseCodeInvalidRequest:
+		return true
+	case ProductApiErrorResponseCodeNoRunner:
+		return true
+	case ProductApiErrorResponseCodeNotFound:
+		return true
+	case ProductApiErrorResponseCodeProjectConfigurationInvalid:
+		return true
+	case ProductApiErrorResponseCodeProjectNotFound:
+		return true
+	case ProductApiErrorResponseCodeRateLimited:
+		return true
+	case ProductApiErrorResponseCodeRepositoryBranchNotFound:
+		return true
+	case ProductApiErrorResponseCodeRepositoryCommitNotFound:
+		return true
+	case ProductApiErrorResponseCodeRepositoryConnectionMissing:
+		return true
+	case ProductApiErrorResponseCodeRepositoryUnavailable:
+		return true
+	case ProductApiErrorResponseCodeRequestTimeout:
+		return true
+	case ProductApiErrorResponseCodeSessionEnded:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileAppNotTargeted:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileAppliedUnsupported:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileAuthInstructionsConflict:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileCheckoutProviderUnsupported:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileFilesNeedNamed:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileOutputInvalid:
+		return true
+	case ProductApiErrorResponseCodeSessionProfilePlatformUnsupported:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileProjectRequired:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileRequired:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileRunnersUnavailable:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileScriptUnavailable:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileSourceRequired:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileTestNotInWorkflow:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileUndefined:
+		return true
+	case ProductApiErrorResponseCodeSessionProfileWorkersUnavailable:
+		return true
+	case ProductApiErrorResponseCodeTemporarilyUnavailable:
+		return true
+	case ProductApiErrorResponseCodeUploadExpired:
+		return true
+	case ProductApiErrorResponseCodeWorkerError:
+		return true
+	case ProductApiErrorResponseCodeWorkerGone:
+		return true
+	case ProductApiErrorResponseCodeWorkerUnresponsive:
 		return true
 	default:
 		return false
@@ -8100,6 +8571,24 @@ func (e ListComputerSkusApiV1ComputerSkusGetParamsOs) Valid() bool {
 	case ListComputerSkusApiV1ComputerSkusGetParamsOsLinux:
 		return true
 	case ListComputerSkusApiV1ComputerSkusGetParamsOsMacos:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WithdrawFeatureFlagAccessParamsClientSurface.
+const (
+	WithdrawFeatureFlagAccessParamsClientSurfaceRevylCli WithdrawFeatureFlagAccessParamsClientSurface = "revyl_cli"
+	WithdrawFeatureFlagAccessParamsClientSurfaceWeb      WithdrawFeatureFlagAccessParamsClientSurface = "web"
+)
+
+// Valid indicates whether the value is a known member of the WithdrawFeatureFlagAccessParamsClientSurface enum.
+func (e WithdrawFeatureFlagAccessParamsClientSurface) Valid() bool {
+	switch e {
+	case WithdrawFeatureFlagAccessParamsClientSurfaceRevylCli:
+		return true
+	case WithdrawFeatureFlagAccessParamsClientSurfaceWeb:
 		return true
 	default:
 		return false
@@ -14871,6 +15360,135 @@ type ExtractBuildPackageIdResponse struct {
 // - FINAL_FAIL: Only trigger fallback if overall test fails
 type FallbackTrigger string
 
+// FeatureFlagAccessRequestCreate defines model for FeatureFlagAccessRequestCreate.
+type FeatureFlagAccessRequestCreate struct {
+	AccessRequestId openapi_types.UUID                           `json:"access_request_id"`
+	ClientSurface   *FeatureFlagAccessRequestCreateClientSurface `json:"client_surface,omitempty"`
+	RequestNote     *string                                      `json:"request_note,omitempty"`
+}
+
+// FeatureFlagAccessRequestCreateClientSurface defines model for FeatureFlagAccessRequestCreate.ClientSurface.
+type FeatureFlagAccessRequestCreateClientSurface string
+
+// FeatureFlagCatalog defines model for FeatureFlagCatalog.
+type FeatureFlagCatalog struct {
+	CatalogEntries   []FeatureFlagCatalogEntry `json:"catalog_entries"`
+	OrganizationId   openapi_types.UUID        `json:"organization_id"`
+	OrganizationName string                    `json:"organization_name"`
+}
+
+// FeatureFlagCatalogEntry defines model for FeatureFlagCatalogEntry.
+type FeatureFlagCatalogEntry struct {
+	AccessRequest              *FeatureFlagCustomerAccessRequest               `json:"access_request"`
+	AvailableActions           []FeatureFlagCustomerAction                     `json:"available_actions"`
+	CustomerExposure           FeatureFlagCatalogEntryCustomerExposure         `json:"customer_exposure"`
+	Description                string                                          `json:"description"`
+	FeatureFlagKey             string                                          `json:"feature_flag_key"`
+	HowToUndo                  string                                          `json:"how_to_undo"`
+	IsEnabled                  bool                                            `json:"is_enabled"`
+	IsManagedByRevyl           bool                                            `json:"is_managed_by_revyl"`
+	IsPausedByRevyl            bool                                            `json:"is_paused_by_revyl"`
+	Name                       string                                          `json:"name"`
+	OrganizationSetting        *FeatureFlagCustomerSetting                     `json:"organization_setting"`
+	UnavailableActionReason    *FeatureFlagCatalogEntryUnavailableActionReason `json:"unavailable_action_reason"`
+	WhatChangesForOrganization string                                          `json:"what_changes_for_organization"`
+}
+
+// FeatureFlagCatalogEntryCustomerExposure defines model for FeatureFlagCatalogEntry.CustomerExposure.
+type FeatureFlagCatalogEntryCustomerExposure string
+
+// FeatureFlagCatalogEntryUnavailableActionReason defines model for FeatureFlagCatalogEntry.UnavailableActionReason.
+type FeatureFlagCatalogEntryUnavailableActionReason string
+
+// FeatureFlagCatalogEntryResponse defines model for FeatureFlagCatalogEntryResponse.
+type FeatureFlagCatalogEntryResponse struct {
+	CatalogEntry     FeatureFlagCatalogEntry `json:"catalog_entry"`
+	OrganizationId   openapi_types.UUID      `json:"organization_id"`
+	OrganizationName string                  `json:"organization_name"`
+}
+
+// FeatureFlagChangeProblem defines model for FeatureFlagChangeProblem.
+type FeatureFlagChangeProblem struct {
+	Message     string `json:"message"`
+	Path        string `json:"path"`
+	ProblemCode string `json:"problem_code"`
+}
+
+// FeatureFlagChangeResult defines model for FeatureFlagChangeResult.
+type FeatureFlagChangeResult struct {
+	ChangeId       *int                `json:"change_id"`
+	Changed        bool                `json:"changed"`
+	FeatureFlagKey string              `json:"feature_flag_key"`
+	IsLive         bool                `json:"is_live"`
+	OrgId          *openapi_types.UUID `json:"org_id,omitempty"`
+}
+
+// FeatureFlagCommittedChanges defines model for FeatureFlagCommittedChanges.
+type FeatureFlagCommittedChanges struct {
+	ChangeBatchId *openapi_types.UUID       `json:"change_batch_id"`
+	Results       []FeatureFlagChangeResult `json:"results"`
+}
+
+// FeatureFlagCustomerAccessRequest defines model for FeatureFlagCustomerAccessRequest.
+type FeatureFlagCustomerAccessRequest struct {
+	AccessRequestId        openapi_types.UUID                            `json:"access_request_id"`
+	DecidedAt              *time.Time                                    `json:"decided_at"`
+	MessageToOrganization  *string                                       `json:"message_to_organization"`
+	RequestStatus          FeatureFlagCustomerAccessRequestRequestStatus `json:"request_status"`
+	RequestedAt            time.Time                                     `json:"requested_at"`
+	RequestedByDisplayName *string                                       `json:"requested_by_display_name"`
+}
+
+// FeatureFlagCustomerAccessRequestRequestStatus defines model for FeatureFlagCustomerAccessRequest.RequestStatus.
+type FeatureFlagCustomerAccessRequestRequestStatus string
+
+// FeatureFlagCustomerAction defines model for FeatureFlagCustomerAction.
+type FeatureFlagCustomerAction string
+
+// FeatureFlagCustomerChangeResponse defines model for FeatureFlagCustomerChangeResponse.
+type FeatureFlagCustomerChangeResponse struct {
+	Changed   bool                         `json:"changed"`
+	Committed *FeatureFlagCommittedChanges `json:"committed"`
+}
+
+// FeatureFlagCustomerSetting defines model for FeatureFlagCustomerSetting.
+type FeatureFlagCustomerSetting struct {
+	ControlledBy             FeatureFlagSettingController     `json:"controlled_by"`
+	OrganizationSettingState FeatureFlagSwitch                `json:"organization_setting_state"`
+	SetAt                    time.Time                        `json:"set_at"`
+	SetBy                    FeatureFlagCustomerSettingAuthor `json:"set_by"`
+}
+
+// FeatureFlagCustomerSettingAuthor defines model for FeatureFlagCustomerSettingAuthor.
+type FeatureFlagCustomerSettingAuthor struct {
+	ActorKind   FeatureFlagCustomerSettingAuthorActorKind `json:"actor_kind"`
+	DisplayName *string                                   `json:"display_name"`
+}
+
+// FeatureFlagCustomerSettingAuthorActorKind defines model for FeatureFlagCustomerSettingAuthor.ActorKind.
+type FeatureFlagCustomerSettingAuthorActorKind string
+
+// FeatureFlagEdit defines model for FeatureFlagEdit.
+type FeatureFlagEdit string
+
+// FeatureFlagMigrationPhase defines model for FeatureFlagMigrationPhase.
+type FeatureFlagMigrationPhase string
+
+// FeatureFlagOrganizationSettingRequest defines model for FeatureFlagOrganizationSettingRequest.
+type FeatureFlagOrganizationSettingRequest struct {
+	ClientSurface            *FeatureFlagOrganizationSettingRequestClientSurface `json:"client_surface,omitempty"`
+	OrganizationSettingState FeatureFlagSwitch                                   `json:"organization_setting_state"`
+}
+
+// FeatureFlagOrganizationSettingRequestClientSurface defines model for FeatureFlagOrganizationSettingRequest.ClientSurface.
+type FeatureFlagOrganizationSettingRequestClientSurface string
+
+// FeatureFlagSettingController defines model for FeatureFlagSettingController.
+type FeatureFlagSettingController string
+
+// FeatureFlagSwitch defines model for FeatureFlagSwitch.
+type FeatureFlagSwitch string
+
 // FileArtifactDocument One verified file; only image, video and PDF tiers ever render inline.
 type FileArtifactDocument struct {
 	// Blob A content-addressed object under its organization's prefix, named by its SHA-256.
@@ -16473,6 +17091,30 @@ type ProOfferTerms struct {
 	// StartingCreditUsd Prepaid credit bought at checkout when the card is added.
 	StartingCreditUsd int `json:"starting_credit_usd"`
 }
+
+// ProductApiErrorResponse defines model for ProductApiErrorResponse.
+type ProductApiErrorResponse struct {
+	AcceptedEdits             *[]FeatureFlagEdit                    `json:"accepted_edits,omitempty"`
+	BillingAction             *ProductApiErrorResponseBillingAction `json:"billing_action,omitempty"`
+	BillingUrl                *string                               `json:"billing_url,omitempty"`
+	Code                      ProductApiErrorResponseCode           `json:"code"`
+	Detail                    string                                `json:"detail"`
+	EndedReason               *string                               `json:"ended_reason,omitempty"`
+	ExistingAppId             *openapi_types.UUID                   `json:"existing_app_id,omitempty"`
+	FeatureFlagChangeProblems *[]FeatureFlagChangeProblem           `json:"feature_flag_change_problems,omitempty"`
+	FeatureFlagKey            *string                               `json:"feature_flag_key,omitempty"`
+	FeatureRefusalReason      *string                               `json:"feature_refusal_reason,omitempty"`
+	MigrationPhase            *FeatureFlagMigrationPhase            `json:"migration_phase,omitempty"`
+
+	// UpgradeBenefits What Pro adds for a free organization, from its plan terms.
+	UpgradeBenefits *UpgradeBenefits `json:"upgrade_benefits,omitempty"`
+}
+
+// ProductApiErrorResponseBillingAction defines model for ProductApiErrorResponse.BillingAction.
+type ProductApiErrorResponseBillingAction string
+
+// ProductApiErrorResponseCode defines model for ProductApiErrorResponse.Code.
+type ProductApiErrorResponseCode string
 
 // ProjectBuildCache Canonical build-cache meaning shared by configuration contracts.
 type ProjectBuildCache struct {
@@ -20642,6 +21284,14 @@ type StartDeviceApiV1ExecutionStartDevicePostParams struct {
 	XRevylCloudAgentProviderConversationId *string `json:"X-Revyl-Cloud-Agent-Provider-Conversation-Id,omitempty"`
 }
 
+// WithdrawFeatureFlagAccessParams defines parameters for WithdrawFeatureFlagAccess.
+type WithdrawFeatureFlagAccessParams struct {
+	ClientSurface *WithdrawFeatureFlagAccessParamsClientSurface `form:"client_surface,omitempty" json:"client_surface,omitempty"`
+}
+
+// WithdrawFeatureFlagAccessParamsClientSurface defines parameters for WithdrawFeatureFlagAccess.
+type WithdrawFeatureFlagAccessParamsClientSurface string
+
 // ListOrgFilesApiV1FilesGetParams defines parameters for ListOrgFilesApiV1FilesGet.
 type ListOrgFilesApiV1FilesGetParams struct {
 	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -21216,6 +21866,12 @@ type StartDeviceApiV1ExecutionStartDevicePostJSONRequestBody = StartDeviceInfo
 
 // LaunchExplorationApiV1ExplorationsAppsAppIdPostJSONRequestBody defines body for LaunchExplorationApiV1ExplorationsAppsAppIdPost for application/json ContentType.
 type LaunchExplorationApiV1ExplorationsAppsAppIdPostJSONRequestBody = ExplorationLaunchRequest
+
+// RequestFeatureFlagAccessJSONRequestBody defines body for RequestFeatureFlagAccess for application/json ContentType.
+type RequestFeatureFlagAccessJSONRequestBody = FeatureFlagAccessRequestCreate
+
+// SetFeatureFlagOrganizationSettingJSONRequestBody defines body for SetFeatureFlagOrganizationSetting for application/json ContentType.
+type SetFeatureFlagOrganizationSettingJSONRequestBody = FeatureFlagOrganizationSettingRequest
 
 // GetUploadUrlApiV1FilesUploadUrlPostJSONRequestBody defines body for GetUploadUrlApiV1FilesUploadUrlPost for application/json ContentType.
 type GetUploadUrlApiV1FilesUploadUrlPostJSONRequestBody = OrgFileUploadRequest
