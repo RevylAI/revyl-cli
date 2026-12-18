@@ -22,9 +22,11 @@ Use this skill when tests should be authored and managed through MCP tools.
 When the project's `.revyl/config.yaml` sets `run_test_definitions_from_git: true`,
 runs use the test's file in `.revyl/tests/`, not the test saved in Revyl, so
 `update_test` only changes the saved fallback copy and says so in its
-`notice`. Edit the test's file instead: `run_test` sends this checkout's
-test, module and script files, uncommitted changes included, and
-`test_definition_summary` in its result names the files the run used.
+`notice`. Edit the test's file instead. `run_test` reads it from Git unless
+the agent sends the checkout's test, module and script files, uncommitted
+changes included, as `test_definition_files`, with the checkout's branch as
+`git_branch_name`; `test_definition_source` in its result says which the run
+used.
 
 ## Authoring Rules
 
