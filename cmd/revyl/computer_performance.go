@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -14,11 +15,12 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/schema"
 )
 
 func validateComputerReportFlags(cmd *cobra.Command) error {
 	format, _ := cmd.Flags().GetString("format")
-	if format != "json" && format != "atif" && format != "performance" {
+	if !slices.Contains(schema.FlagValues(cmd.Flags(), "format"), format) {
 		return errors.New("report format must be json, atif or performance")
 	}
 	if format != "performance" {

@@ -46,6 +46,30 @@ type FlagInfo struct {
 	Type        string `json:"type"`
 	Default     string `json:"default,omitempty"`
 	Description string `json:"description"`
+	// Enum lists the only values the flag takes, when it declares them with
+	// SetFlagValues.
+	Enum []string `json:"enum,omitempty"`
+}
+
+// flagValuesAnnotation is the pflag annotation SetFlagValues records.
+const flagValuesAnnotation = "revyl_flag_values"
+
+// SetFlagValues declares the only values a flag takes, which revyl schema
+// lists and the hosted MCP's parity check holds its argument to. Validate the
+// flag against the same values.
+func SetFlagValues(flags *pflag.FlagSet, name string, values ...string) {
+	if err := flags.SetAnnotation(name, flagValuesAnnotation, values); err != nil {
+		panic(err)
+	}
+}
+
+// FlagValues returns the values SetFlagValues declared for a flag.
+func FlagValues(flags *pflag.FlagSet, name string) []string {
+	flag := flags.Lookup(name)
+	if flag == nil {
+		return nil
+	}
+	return flag.Annotations[flagValuesAnnotation]
 }
 
 // Workflow represents a common CLI workflow.
@@ -127,6 +151,7 @@ func extractFlags(flags *pflag.FlagSet) []FlagInfo {
 			Type:        f.Value.Type(),
 			Default:     f.DefValue,
 			Description: f.Usage,
+			Enum:        f.Annotations[flagValuesAnnotation],
 		}
 		flagInfos = append(flagInfos, info)
 	})

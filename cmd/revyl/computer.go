@@ -19,6 +19,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/checkoutdefinitions"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/schema"
 	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -614,6 +615,7 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 --watch, --interval and --timeout require --format performance; --interval and
 --timeout also require --watch.`
 			leaf.Flags().String("format", "json", "Report format: json, atif or performance")
+			schema.SetFlagValues(leaf.Flags(), "format", "json", "atif", "performance")
 			leaf.Flags().Bool("watch", false, "Poll performance samples until the computer ends")
 			leaf.Flags().Duration("interval", 5*time.Second, "Performance poll interval (2s-60s)")
 			leaf.Flags().Duration("timeout", 10*time.Minute, "Performance watch timeout (1s-2h)")
