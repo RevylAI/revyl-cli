@@ -994,7 +994,7 @@ func TestSourceArchiveTooLargeErrorNamesRevylignoreAndLargestPaths(t *testing.T)
 	message := sourceArchiveTooLargeError(archive.Name(), 4160).Error()
 
 	for _, want := range []string{
-		"source archive too large (4160 MB, max 500 MB)",
+		"source archive too large (4160 MB, max 1024 MB)",
 		".revylignore",
 		"largest top-level paths (uncompressed): screenshots/ (7 MB), docs/ (5 MB), app/ (4 KB), assets/ (3 KB), package.json (2 KB)",
 	} {
@@ -1008,9 +1008,9 @@ func TestSourceArchiveTooLargeErrorNamesRevylignoreAndLargestPaths(t *testing.T)
 }
 
 func TestSourceArchiveTooLargeErrorWithoutReadableArchive(t *testing.T) {
-	message := sourceArchiveTooLargeError(filepath.Join(t.TempDir(), "missing.tar.gz"), 612).Error()
+	message := sourceArchiveTooLargeError(filepath.Join(t.TempDir(), "missing.tar.gz"), 1612).Error()
 
-	if !strings.Contains(message, "source archive too large (612 MB, max 500 MB)") || !strings.Contains(message, ".revylignore") || strings.Contains(message, "largest") {
+	if !strings.Contains(message, "source archive too large (1612 MB, max 1024 MB)") || !strings.Contains(message, ".revylignore") || strings.Contains(message, "largest") {
 		t.Fatalf("message = %q", message)
 	}
 }

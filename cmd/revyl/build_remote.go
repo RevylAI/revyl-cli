@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -235,6 +236,7 @@ func runRemoteBuildWithOptions(cmd *cobra.Command, apiKey string, opts remoteBui
 			}
 		}
 
+		includeGit := includeGitInSourceArchive(resolved.Env)
 		if !debugOutput && interactiveOutput {
 			ui.StartSpinner("Compressing project files")
 		}
@@ -245,10 +247,10 @@ func runRemoteBuildWithOptions(cmd *cobra.Command, apiKey string, opts remoteBui
 		sourceCommit = headSourceCommit(ctx, worktreeRoot)
 		var headBeforePackaging string
 		if resolved.Platform != "web" {
-			headBeforePackaging = committedArchiveHead(ctx, worktreeRoot, archiveIncludesWorkingTree)
+			headBeforePackaging = committedArchiveHead(ctx, worktreeRoot, archiveIncludesWorkingTree, includeGit)
 		}
 		if archiveIncludesWorkingTree {
-			archivePath, err = createSourceArchiveIncludingWorkingTree(worktreeRoot, projectRoot, true)
+			archivePath, err = packageWorkingTree(ctx, worktreeRoot, projectRoot, true, includeGit)
 		} else {
 			archivePath, err = createSourceArchive(worktreeRoot, projectRoot)
 		}
@@ -259,7 +261,7 @@ func runRemoteBuildWithOptions(cmd *cobra.Command, apiKey string, opts remoteBui
 			return fmt.Errorf("failed to package source: %w", err)
 		}
 		defer os.Remove(archivePath)
-		if headBeforePackaging != "" && committedArchiveHead(ctx, worktreeRoot, archiveIncludesWorkingTree) == headBeforePackaging {
+		if headBeforePackaging != "" && committedArchiveHead(ctx, worktreeRoot, archiveIncludesWorkingTree, includeGit) == headBeforePackaging {
 			archiveCommitSHA = headBeforePackaging
 		}
 
@@ -1131,7 +1133,11 @@ func printRemoteBuildJSON(result remoteBuildJSONResult) {
 	_ = enc.Encode(result)
 }
 
-const maxSourceArchiveMB = 500
+const maxSourceArchiveMB = 1024
+
+func includeGitInSourceArchive(env map[string]string) bool {
+	return env["REVYL_INCLUDE_GIT"] == "1"
+}
 
 func sourceArchiveTooLargeError(archivePath string, sizeMB float64) error {
 	message := fmt.Sprintf(
@@ -1431,14 +1437,42 @@ func uploadRemoteBuildSourceFile(ctx context.Context, client *api.Client, appID 
 	return resp, nil
 }
 
-// createSourceArchiveIncludingWorkingTree creates a tar.gz from the current
-// working tree instead of HEAD. It includes tracked files with dirty edits plus
-// untracked files that are not ignored by git. Deleted tracked files are omitted
-// so the archive reflects the filesystem the developer is actually editing.
 func createSourceArchiveIncludingWorkingTree(cwd, projectRoot string, applyRevylIgnore bool) (string, error) {
+	return packageWorkingTree(context.Background(), cwd, projectRoot, applyRevylIgnore, false)
+}
+
+func packageWorkingTree(ctx context.Context, cwd, projectRoot string, applyRevylIgnore, includeGit bool) (string, error) {
 	files, err := listWorkingTreeSnapshotFiles(cwd)
 	if err != nil {
 		return "", err
+	}
+	var clone string
+	if includeGit {
+		ctx, cancel := context.WithTimeout(ctx, sourceArchiveGitTimeout)
+		defer cancel()
+		submodules, err := listSubmoduleFiles(ctx, cwd)
+		if err != nil {
+			return "", err
+		}
+		ignored, err := listRevylIgnoredExtraFiles(cwd, projectRoot, append(submodules, ".git/"))
+		if err != nil {
+			return "", err
+		}
+		for _, name := range submodules {
+			if !ignored[name] {
+				files = append(files, name)
+			}
+		}
+		if !ignored[".git/"] {
+			clone, err = os.MkdirTemp("", "revyl-shallow-*")
+			if err != nil {
+				return "", err
+			}
+			defer os.RemoveAll(clone)
+			if err := prepareArchiveGit(ctx, cwd, clone); err != nil {
+				return "", err
+			}
+		}
 	}
 	if applyRevylIgnore {
 		ignoredFiles, err := listRevylIgnoredFiles(cwd, projectRoot, false)
@@ -1446,6 +1480,9 @@ func createSourceArchiveIncludingWorkingTree(cwd, projectRoot string, applyRevyl
 			return "", err
 		}
 		if len(ignoredFiles) > 0 {
+			if clone != "" {
+				ui.PrintWarning("The uploaded Git commit can still contain tracked files excluded by .revylignore. Add .git/ to .revylignore to omit Git metadata.")
+			}
 			includedFiles := files[:0]
 			for _, file := range files {
 				if !ignoredFiles[filepath.ToSlash(file)] {
@@ -1470,6 +1507,12 @@ func createSourceArchiveIncludingWorkingTree(cwd, projectRoot string, applyRevyl
 	tw := tar.NewWriter(gz)
 	defer tw.Close()
 
+	if clone != "" {
+		if err := tw.AddFS(os.DirFS(clone)); err != nil {
+			os.Remove(tmpFile.Name())
+			return "", fmt.Errorf("archive shallow Git metadata: %w", err)
+		}
+	}
 	for _, rel := range files {
 		fullPath := filepath.Join(cwd, rel)
 		info, statErr := os.Lstat(fullPath)
@@ -1592,6 +1635,116 @@ func listWorkingTreeSnapshotFiles(cwd string) ([]string, error) {
 		return listStandaloneSourceFiles(cwd)
 	}
 	return files, nil
+}
+
+func prepareArchiveGit(ctx context.Context, root, clone string) error {
+	env := []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull}
+	// #nosec G204 -- Both paths are local directories after Git's option terminator.
+	cmd := exec.CommandContext(ctx, "git", "clone", "--template=", "--no-local", "--depth=1", "--no-checkout", "--no-tags", "--", root, clone)
+	cmd.Env = env
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("create shallow Git archive: %w; check that the worktree has a commit", err)
+	}
+	remove := exec.CommandContext(ctx, "git", "remote", "remove", "origin")
+	remove.Env = env
+	remove.Dir = clone
+	if err := remove.Run(); err != nil {
+		return fmt.Errorf("remove local Git origin: %w", err)
+	}
+	if err := os.RemoveAll(filepath.Join(clone, ".git", "logs")); err != nil {
+		return fmt.Errorf("remove local Git reflogs: %w", err)
+	}
+	index := exec.CommandContext(ctx, "git", "read-tree", "HEAD")
+	index.Env = env
+	index.Dir = clone
+	if err := index.Run(); err != nil {
+		return fmt.Errorf("index uploaded Git commit: %w", err)
+	}
+	return nil
+}
+
+func listSubmoduleFiles(ctx context.Context, root string) ([]string, error) {
+	cmd := exec.CommandContext(ctx, "git", "submodule", "foreach", "--quiet", "--recursive", `printf '%s\0' "$displaypath"`)
+	cmd.Dir = root
+	paths, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("list checked-out submodules: %w", err)
+	}
+	var files []string
+	for _, path := range strings.Split(string(paths), "\x00") {
+		if path == "" {
+			continue
+		}
+		ls := exec.CommandContext(ctx, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+		ls.Dir = filepath.Join(root, path)
+		out, err := ls.Output()
+		if err != nil {
+			return nil, fmt.Errorf("list files in submodule %s: %w", path, err)
+		}
+		for _, name := range strings.Split(string(out), "\x00") {
+			if name != "" {
+				files = append(files, path+"/"+name)
+			}
+		}
+	}
+	return files, nil
+}
+
+func listRevylIgnoredExtraFiles(worktreeRoot, projectRoot string, files []string) (map[string]bool, error) {
+	ignorePath, err := workingTreeRevylIgnorePath(worktreeRoot, projectRoot)
+	if err != nil || ignorePath == "" {
+		return nil, err
+	}
+	gitDir, err := os.MkdirTemp("", "revyl-submodule-ignore-*")
+	if err != nil {
+		return nil, fmt.Errorf("failed to match .revylignore against submodule files: %w", err)
+	}
+	defer os.RemoveAll(gitDir)
+	ctx, cancel := context.WithTimeout(context.Background(), sourceArchiveGitTimeout)
+	defer cancel()
+	// #nosec G204 -- Git receives a fixed command and a temporary directory path as argv, without a shell.
+	if err := exec.CommandContext(ctx, "git", "init", "-q", "--bare", filepath.Join(gitDir, "repo.git")).Run(); err != nil {
+		return nil, fmt.Errorf("failed to match .revylignore against submodule files: %w", err)
+	}
+	emptyWorkTree := filepath.Join(gitDir, "work-tree")
+	if err := os.Mkdir(emptyWorkTree, 0o700); err != nil {
+		return nil, fmt.Errorf("failed to match .revylignore against submodule files: %w", err)
+	}
+	// #nosec G204 -- Git receives a fixed flag set and local paths as argv, without a shell.
+	cmd := exec.CommandContext(ctx, "git", "--git-dir="+filepath.Join(gitDir, "repo.git"), "--work-tree="+emptyWorkTree,
+		"-c", "core.excludesFile="+ignorePath, "check-ignore", "--no-index", "--verbose", "-z", "--stdin")
+	cmd.Dir = emptyWorkTree
+	cmd.Stdin = strings.NewReader(strings.Join(files, "\x00") + "\x00")
+	out, err := cmd.Output()
+	var exitErr *exec.ExitError
+	if err != nil && !(errors.As(err, &exitErr) && exitErr.ExitCode() == 1) {
+		return nil, fmt.Errorf("failed to match .revylignore against submodule files: %w", err)
+	}
+	ignored := make(map[string]bool)
+	fields := bytes.Split(out, []byte{0})
+	for i := 0; i+3 < len(fields); i += 4 {
+		source, pattern, path := string(fields[i]), string(fields[i+2]), string(fields[i+3])
+		if filepath.Clean(source) == filepath.Clean(ignorePath) && !strings.HasPrefix(pattern, "!") {
+			ignored[path] = true
+		}
+	}
+	return ignored, nil
+}
+
+func workingTreeRevylIgnorePath(worktreeRoot, projectRoot string) (string, error) {
+	projectRelativePath, err := filepath.Rel(worktreeRoot, projectRoot)
+	if err != nil || projectRelativePath == ".." || strings.HasPrefix(projectRelativePath, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("project root must be inside the Git worktree")
+	}
+	for _, path := range []string{filepath.Join(projectRelativePath, ".revylignore"), ".revylignore"} {
+		fullPath := filepath.Join(worktreeRoot, path)
+		if _, err := os.Stat(fullPath); err == nil {
+			return fullPath, nil
+		} else if !os.IsNotExist(err) {
+			return "", fmt.Errorf("failed to inspect .revylignore: %w", err)
+		}
+	}
+	return "", nil
 }
 
 func listStandaloneSourceFiles(cwd string) ([]string, error) {
@@ -1753,7 +1906,7 @@ func headSourceCommit(ctx context.Context, root string) api.SourceCommit {
 // resolved. Native builds never require a source commit, so an unknown
 // revision is omitted rather than failing. Callers compare the result before
 // and after packaging so a checkout during packaging records nothing.
-func committedArchiveHead(ctx context.Context, root string, archiveIncludesWorkingTree bool) string {
+func committedArchiveHead(ctx context.Context, root string, archiveIncludesWorkingTree, includeGit bool) string {
 	if archiveIncludesWorkingTree {
 		gitCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
@@ -1763,7 +1916,11 @@ func committedArchiveHead(ctx context.Context, root string, archiveIncludesWorki
 		if err != nil || len(bytes.TrimSpace(trackedFiles)) == 0 {
 			return ""
 		}
-		status := exec.CommandContext(gitCtx, "git", "status", "--porcelain", "--untracked-files=all", "--", ".")
+		status := exec.CommandContext(gitCtx, "git", "status", "--porcelain", "--untracked-files=all")
+		if includeGit {
+			status.Args = append(status.Args, "--ignore-submodules=none")
+		}
+		status.Args = append(status.Args, "--", ".")
 		status.Dir = root
 		changes, err := status.Output()
 		if err != nil || len(bytes.TrimSpace(changes)) > 0 {

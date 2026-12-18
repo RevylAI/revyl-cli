@@ -22,6 +22,7 @@ import (
 // development loop. The profile and platform remain explicit for every later
 // rebuild so revalidation cannot drift to a different recipe.
 type projectDevInvocation struct {
+	WorktreeRoot             string
 	ProjectRoot              string
 	ConfigPath               string
 	OriginalConfigBytes      []byte
@@ -281,6 +282,7 @@ func resolveDevInvocation(
 		appID = strings.TrimSpace(*configuration.AppID)
 	}
 	return projectDevInvocation{
+		WorktreeRoot:        project.WorktreeRoot,
 		ProjectRoot:         project.ProjectRoot,
 		ConfigPath:          project.ConfigPath,
 		OriginalConfigBytes: append([]byte(nil), project.OriginalBytes...),

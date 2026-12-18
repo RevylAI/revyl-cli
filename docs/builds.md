@@ -98,8 +98,42 @@ setup_commands:
 
 These entries authenticate subsequent HTTPS Git commands to the matching host.
 SSH URLs such as `git@github.com:company/sdk.git` require SSH authentication.
-Submodules are separate repositories recorded in `.gitmodules`; with a Git
-checkout available on the runner, download them after configuring credentials:
+
+By default, `revyl build --remote` uploads neither `.git` nor submodule
+contents. To include both in one upload, set this on the platform recipe
+under `build.profiles.<profile>.<platform>`:
+
+```yaml
+env:
+  REVYL_INCLUDE_GIT: "1"
+```
+
+This setting also applies to `revyl dev --remote`. When enabled, both commands
+upload from the Git worktree root and run the recipe in the selected project.
+Without it, remote dev still packages just the project directory.
+
+Upgrade the CLI first. Older versions accept the environment variable but
+still send the default archive. The compressed upload limit is 1 GiB.
+
+The upload includes your working files, including local changes in checked-out
+submodules, and a shallow copy of the parent repository at `HEAD`. Uploaded
+submodule files have no separate Git metadata: Git commands inside those folders
+see the parent repository. The upload does not
+copy your Git credentials, hooks or local remote configuration. History-based
+versioning sees only one commit. **Files excluded by `.revylignore` can still
+be recovered from the uploaded commit** if tracked at `HEAD`. To upload
+checked-out submodule files without Git metadata, add `.git/` to `.revylignore`.
+
+For private submodules, either initialize them locally before building or
+leave them empty and run the following in `setup_commands` after configuring
+credentials on the runner. To always fetch the pinned versions, exclude the
+submodule directories in `.revylignore` (for example, `/Vendor/SDK/`), but
+keep `.git` and `.gitmodules`. Git cannot clone into populated folders. If
+some modules are already uploaded, target only empty ones with
+`git submodule update --init --recursive -- path/to/empty-module`.
+For relative submodule URLs, first add
+`origin` with the parent repository URL. The same command works for Git-based
+pull request builds:
 
 ```bash
 git submodule update --init --recursive

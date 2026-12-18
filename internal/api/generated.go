@@ -16715,7 +16715,7 @@ type RemoteBuildRequest_Source struct {
 type RemoteBuildSourceUploadRequest struct {
 	AppId openapi_types.UUID `json:"app_id"`
 
-	// FileSize Archive size in bytes (max 500 MB). Optional client-side hint.
+	// FileSize Archive size in bytes (max 1 GiB). Optional client-side hint.
 	FileSize *int    `json:"file_size,omitempty"`
 	Filename *string `json:"filename,omitempty"`
 }

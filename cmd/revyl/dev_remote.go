@@ -714,19 +714,28 @@ func triggerRemoteDevBuild(
 	ui.Println()
 	ui.PrintInfo("Remote building %s/%s...", invocation.Profile, invocation.Platform)
 	ui.PrintInfo("Packaging current working tree...")
-	ui.PrintDim("  Run from the app subdirectory when using a large monorepo.")
+	includeGit := includeGitInSourceArchive(invocation.Recipe.Env)
+	archiveRoot := invocation.ProjectRoot
+	if includeGit {
+		archiveRoot = invocation.WorktreeRoot
+		if archiveRoot == "" {
+			return remoteDevBuildJob{}, fmt.Errorf("REVYL_INCLUDE_GIT requires a Git worktree")
+		}
+	} else {
+		ui.PrintDim("  Run from the app subdirectory when using a large monorepo.")
+	}
 	publishRemoteDevBuildProgress(progressSink, remoteDevBuildProgress{
 		State: devloop.BuildStatePreparing, Phase: "packaging", Message: "Packaging current working tree",
 	})
 
-	headBeforePackaging := committedArchiveHead(ctx, invocation.ProjectRoot, true)
-	archivePath, err := createSourceArchiveIncludingWorkingTree(invocation.ProjectRoot, invocation.ProjectRoot, false)
+	headBeforePackaging := committedArchiveHead(ctx, archiveRoot, true, includeGit)
+	archivePath, err := packageWorkingTree(ctx, archiveRoot, invocation.ProjectRoot, includeGit, includeGit)
 	if err != nil {
 		return remoteDevBuildJob{}, fmt.Errorf("failed to package current working tree: %w", err)
 	}
 	defer os.Remove(archivePath)
 	var sourceCommitSHA string
-	if headBeforePackaging != "" && committedArchiveHead(ctx, invocation.ProjectRoot, true) == headBeforePackaging {
+	if headBeforePackaging != "" && committedArchiveHead(ctx, archiveRoot, true, includeGit) == headBeforePackaging {
 		sourceCommitSHA = headBeforePackaging
 	}
 
@@ -858,6 +867,9 @@ func remoteDevTriggerRequestFromProject(
 		return nil, err
 	}
 	resolved := remoteBuildPlatformConfigFromProject(projectBuildInvocationFromDev(invocation))
+	if includeGitInSourceArchive(resolved.Env) {
+		resolved.SourceSubdir = invocation.Recipe.ExecutionDirectory
+	}
 	recipe, err := remoteBuildRecipeFromResolved(appID, resolved)
 	if err != nil {
 		return nil, err
