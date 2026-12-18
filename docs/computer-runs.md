@@ -132,12 +132,14 @@ serving host's SKU as `create --sku` names it (for example `m5-pro-48gb`, or
 carries it as `sku` on `get` and on each computer `list` returns, null until
 the computer is placed.
 
-While an active Mac computer's host and guest report guest root filesystem
-capacity, `revyl computer get` also shows a **Disk** row (such as `28.4 GiB free of 50.0 GiB`,
+On an active Mac with a recent guest disk reading, `revyl computer get`
+shows a **Disk** row (such as `28.4 GiB free of 50.0 GiB`,
 with `(low disk)` below 10 GiB) and `--json` carries `disk_space` (`free_bytes`,
 `total_bytes`, and `low_disk`). When `low_disk` is true, human output prints a
 warning to stderr so you can free space before builds, installs, or disk saves
-fail. Older hosts and guests omit `disk_space`.
+fail. A missing `disk_space` means free space is unknown, not that there's
+room on the disk. A Mac restored from an older save can still run a guest
+that doesn't report disk space, even on an updated host.
 
 ### Host SKUs
 
