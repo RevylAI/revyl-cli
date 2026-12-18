@@ -21,6 +21,7 @@ const (
 	McpToolCalledEvent       = "mcp_tool_called"
 	FeedbackHintShownEvent   = "cli_feedback_hint_shown"
 	SkillPointerShownEvent   = "cli_skill_pointer_shown"
+	CliFirstRunEvent         = "cli_first_run"
 
 	// Output is buffered but never streamed: only a failing command attaches
 	// its tail, so successful runs contribute no output volume at all.
@@ -136,6 +137,9 @@ func (r *Recorder) StartCommand(cmd *cobra.Command, args []string) *CommandRun {
 		diagnosticRedactions: commandDiagnosticRedactions(cmd, args),
 	}
 	run.props = r.commandProps(cmd, args, run.commandID)
+	if r.firstRunInstallMethod != "" {
+		run.capture(CliFirstRunEvent, map[string]interface{}{"install_method": r.firstRunInstallMethod})
+	}
 	if !r.sendStartedAtStart {
 		run.capture(CliCommandStartedEvent, nil)
 		return run
@@ -335,6 +339,20 @@ func (r *Recorder) RecordSkillPointerShown(cmd *cobra.Command, commandID, guide,
 	run.props = r.commandProps(cmd, nil, commandID)
 	run.capture(SkillPointerShownEvent, map[string]interface{}{"skill_guide": guide, "pointer_moment": moment})
 	r.Flush()
+}
+
+// FlushCommandEventsInBackground hands the events the command in ctx has
+// recorded so far to the best-effort sender, for a command that may wait long
+// enough to be killed before its terminal flush.
+func FlushCommandEventsInBackground(ctx context.Context) {
+	if ctx == nil {
+		return
+	}
+	run, _ := ctx.Value(commandRunContextKey{}).(*CommandRun)
+	if run == nil || !run.rec.Enabled() {
+		return
+	}
+	run.rec.flushInBackground()
 }
 
 // CommandIDFromContext returns the command ID of the command run in ctx, or ""

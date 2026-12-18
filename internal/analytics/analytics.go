@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	defaultBackendAnalyticsPath = "/api/v1/telemetry/cli-analytics"
-	backgroundFlushWait         = time.Second
+	defaultBackendAnalyticsPath   = "/api/v1/telemetry/cli-analytics"
+	anonymousBackendAnalyticsPath = "/api/v1/telemetry/cli-analytics/anonymous"
+	backgroundFlushWait           = time.Second
 )
 
 type Config struct {
@@ -22,14 +23,20 @@ type Config struct {
 	Commit     string
 	Date       string
 	BackendURL string
+	// InstallMethod classifies how this binary was installed. It is called
+	// only on an install's first run, which is recorded only when it is set.
+	InstallMethod func() string
 }
 
 type Recorder struct {
 	enabled bool
 	flush   func(TelemetryPayload)
-	// Without a credential at start the helper cannot send, so the started
-	// event waits for the terminal flush, which may run after a login.
+	// Without a credential at start, the started event waits for the
+	// terminal flush, so a signed-out command sends one payload.
 	sendStartedAtStart bool
+	// firstRunInstallMethod is set only in the process that created the
+	// install's client identity.
+	firstRunInstallMethod string
 
 	mu              sync.Mutex
 	userID          string
@@ -40,11 +47,12 @@ type Recorder struct {
 }
 
 type identityInfo struct {
-	ClientInstanceID string
-	UserID           string
-	OrgID            string
-	AuthMethod       string
-	HasValidAuth     bool
+	ClientInstanceID      string
+	ClientInstanceCreated bool
+	UserID                string
+	OrgID                 string
+	AuthMethod            string
+	HasValidAuth          bool
 }
 
 func NewFromEnv(cfg Config) *Recorder {
@@ -107,13 +115,26 @@ func NewWithFlusher(cfg Config, flush func(TelemetryPayload)) *Recorder {
 		baseProps["auth_method"] = identity.AuthMethod
 	}
 
-	return &Recorder{
+	recorder := &Recorder{
 		enabled:            true,
 		flush:              flush,
 		sendStartedAtStart: identity.HasValidAuth,
 		userID:             identity.UserID,
 		orgID:              identity.OrgID,
 		baseProps:          baseProps,
+	}
+	if identity.ClientInstanceCreated && cfg.InstallMethod != nil {
+		recorder.firstRunInstallMethod = normalizeInstallMethod(cfg.InstallMethod())
+	}
+	return recorder
+}
+
+func normalizeInstallMethod(method string) string {
+	switch method {
+	case "homebrew", "npm", "npx", "pipx", "uv", "pip", "python", "direct", "read_only", "managed":
+		return method
+	default:
+		return "unknown"
 	}
 }
 
@@ -198,12 +219,12 @@ func (r *Recorder) eventProps(run *CommandRun) map[string]interface{} {
 
 func loadIdentity() identityInfo {
 	mgr := auth.NewManager()
-	clientID, err := mgr.GetOrCreateClientInstanceID()
+	clientID, created, err := mgr.EnsureClientInstanceID()
 	if err != nil {
-		clientID = ""
+		clientID, created = "", false
 	}
 
-	info := identityInfo{ClientInstanceID: clientID}
+	info := identityInfo{ClientInstanceID: clientID, ClientInstanceCreated: created}
 	creds, err := mgr.GetCredentials()
 	if err != nil || creds == nil {
 		return info

@@ -14,16 +14,17 @@ var analyticsInstallOnce sync.Once
 
 func installAnalytics(root *cobra.Command) {
 	analyticsInstallOnce.Do(func() {
-		commandanalytics.Install(root, analytics.Config{Version: version, Commit: commit, Date: date})
+		commandanalytics.Install(root, analytics.Config{Version: version, Commit: commit, Date: date, InstallMethod: detectInstallMethod})
 	})
 }
 
 func runWithAnalytics(cmd *cobra.Command, args []string, run func() error) error {
 	return commandanalytics.Run(cmd, args, analytics.Config{
-		Version:    version,
-		Commit:     commit,
-		Date:       date,
-		BackendURL: config.GetBackendURL(commandDevMode(cmd)),
+		Version:       version,
+		Commit:        commit,
+		Date:          date,
+		BackendURL:    config.GetBackendURL(commandDevMode(cmd)),
+		InstallMethod: detectInstallMethod,
 	}, run)
 }
 

@@ -211,7 +211,7 @@ func TestBuildWhichCLI(t *testing.T) {
 			err := command.Run()
 			if scenario.telemetry {
 				observed := map[string]int{}
-				for range 2 {
+				for observed[analytics.CliCommandStartedEvent]+observed[analytics.CliCommandCompletedEvent]+observed[analytics.CliCommandFailedEvent] < 2 {
 					select {
 					case event := <-receivedEvents:
 						if event.Properties["command"] != "revyl build which" {

@@ -5,6 +5,7 @@
 # Telemetry and SSE endpoints are deliberately hidden from backend OpenAPI.
 /api/v1/monitor/stream/unified
 /api/v1/telemetry/cli-analytics
+/api/v1/telemetry/cli-analytics/anonymous
 /api/v1/telemetry/cli-spans
 /api/v1/telemetry/cli-traces
 

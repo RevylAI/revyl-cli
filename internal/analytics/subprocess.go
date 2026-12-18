@@ -85,28 +85,70 @@ func RunTelemetryHelper(r io.Reader) {
 		return
 	}
 
-	token, err := auth.NewManager().GetActiveToken()
-	if err != nil || strings.TrimSpace(token) == "" {
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), telemetrySendTimeout)
 	defer cancel()
 
-	_ = postTelemetryPayload(ctx, body, token, helperBackendURL())
+	token, err := auth.NewManager().GetActiveToken()
+	if err == nil && strings.TrimSpace(token) != "" {
+		_ = postTelemetryPayload(ctx, body, token, helperBackendURL())
+		return
+	}
+
+	signedOut, ok := signedOutTelemetryPayload(payload)
+	if !ok {
+		return
+	}
+	signedOutBody, err := json.Marshal(signedOut)
+	if err != nil {
+		return
+	}
+	_ = postTelemetryPayload(ctx, signedOutBody, "", helperBackendURL())
 }
 
+// signedOutTelemetryPayload keeps the facts an install without a credential
+// reports, the first run and command lifecycle, without free text or a stale
+// identity. The backend enforces the same rules.
+func signedOutTelemetryPayload(payload TelemetryPayload) (TelemetryPayload, bool) {
+	signedOut := TelemetryPayload{}
+	for _, event := range payload.Events {
+		switch event.Event {
+		case CliFirstRunEvent, CliCommandStartedEvent, CliCommandCompletedEvent, CliCommandFailedEvent:
+		default:
+			continue
+		}
+		properties := make(map[string]interface{}, len(event.Properties))
+		for key, value := range event.Properties {
+			switch key {
+			case "user_id", "org_id", "error_message", "output_tail", "intent":
+				continue
+			}
+			properties[key] = value
+		}
+		event.Properties = properties
+		signedOut.Events = append(signedOut.Events, event)
+	}
+	return signedOut, len(signedOut.Events) > 0
+}
+
+// postTelemetryPayload sends body with token, or to the signed-out ingest when
+// token is empty.
 func postTelemetryPayload(ctx context.Context, body []byte, token, backendURL string) error {
 	backendURL = strings.TrimRight(strings.TrimSpace(backendURL), "/")
 	if backendURL == "" {
 		backendURL = config.ProdBackendURL
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, backendURL+defaultBackendAnalyticsPath, bytes.NewReader(body))
+	path := defaultBackendAnalyticsPath
+	if token = strings.TrimSpace(token); token == "" {
+		path = anonymousBackendAnalyticsPath
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, backendURL+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "revyl-cli")
 	req.Header.Set("X-Revyl-Client", "cli")

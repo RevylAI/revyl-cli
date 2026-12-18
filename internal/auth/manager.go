@@ -234,35 +234,42 @@ func (m *Manager) cloudRuntimeContextPath() string {
 // GetOrCreateClientInstanceID reuses the saved identity or creates one.
 // The new ID is returned even if it cannot be persisted.
 func (m *Manager) GetOrCreateClientInstanceID() (string, error) {
+	id, _, err := m.EnsureClientInstanceID()
+	return id, err
+}
+
+// EnsureClientInstanceID returns this install's identifier and whether this
+// call created and saved it, which happens once per install.
+func (m *Manager) EnsureClientInstanceID() (string, bool, error) {
 	if data, err := os.ReadFile(m.clientIdentityPath()); err == nil {
 		var identity clientIdentity
 		if err := json.Unmarshal(data, &identity); err == nil {
 			id := strings.TrimSpace(identity.ClientInstanceID)
 			if id != "" {
-				return id, nil
+				return id, false, nil
 			}
 		}
 	}
 
 	instanceID, err := generateClientInstanceID()
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 
 	if err := os.MkdirAll(m.configDir, 0700); err != nil {
-		return instanceID, nil
+		return instanceID, false, nil
 	}
 
 	data, err := json.MarshalIndent(clientIdentity{ClientInstanceID: instanceID}, "", "  ")
 	if err != nil {
-		return instanceID, nil
+		return instanceID, false, nil
 	}
 
 	if err := os.WriteFile(m.clientIdentityPath(), data, 0600); err != nil {
-		return instanceID, nil
+		return instanceID, false, nil
 	}
 
-	return instanceID, nil
+	return instanceID, true, nil
 }
 
 func generateClientInstanceID() (string, error) {

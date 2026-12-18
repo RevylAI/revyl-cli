@@ -381,6 +381,7 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 
 	clientInstanceID, err := mgr.GetOrCreateClientInstanceID()
 	if err != nil {
+		recordLoginOutcome(cmd, "error", nil)
 		ui.PrintError("Failed to prepare local CLI identity: %v", err)
 		return err
 	}
@@ -392,6 +393,7 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 
 	authorization, err := deviceAuth.CreateAuthorization(ctx)
 	if err != nil {
+		recordLoginOutcome(cmd, "error", nil)
 		ui.PrintError("Could not start authorization: %v", err)
 		ui.Println()
 		ui.PrintInfo("For an unattended machine, set REVYL_API_KEY in the environment")
@@ -411,29 +413,43 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 	// Opening the browser is a convenience on a desktop and impossible
 	// elsewhere, so a failure here is not a failure of the login.
 	_ = ui.OpenBrowser(approvalURL)
+	analytics.FlushCommandEventsInBackground(cmd.Context())
 
 	ui.PrintInfo("Waiting for approval (press Ctrl+C to cancel)...")
 
+	waitStartedAt := time.Now()
 	result, err := deviceAuth.WaitForApproval(ctx, authorization)
 	if err != nil {
 		switch {
 		case errors.Is(err, context.Canceled):
+			recordLoginOutcome(cmd, "cancelled", nil)
 			ui.PrintWarning("Authentication cancelled")
 			return nil
 		case errors.Is(err, auth.ErrDeviceAuthorizationDenied):
+			recordLoginOutcome(cmd, "denied", nil)
 			ui.PrintError("The request was denied")
 			return err
 		case errors.Is(err, auth.ErrDeviceAuthorizationExpired):
+			recordLoginOutcome(cmd, "expired", nil)
 			ui.PrintError("The request expired before it was approved")
 			ui.PrintInfo("Run 'revyl auth login' again to start a new one")
 			return err
 		default:
+			recordLoginOutcome(cmd, "error", nil)
 			ui.PrintError("Authentication failed: %v", err)
 			return err
 		}
 	}
+	approvalWaitSeconds := int(time.Since(waitStartedAt).Seconds())
 
-	return completeInteractiveLogin(cmd, mgr, devMode, result)
+	if err := completeInteractiveLogin(cmd, mgr, devMode, result); err != nil {
+		recordLoginOutcome(cmd, "error", nil)
+		return err
+	}
+	recordLoginOutcome(cmd, "approved", map[string]interface{}{
+		"approval_wait_seconds": approvalWaitSeconds,
+	})
+	return nil
 }
 
 // recordLoginOrigin binds the just-saved login to the backend that issued it,
