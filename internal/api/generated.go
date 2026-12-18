@@ -1497,6 +1497,81 @@ func (e AtlasSessionGroundedAnnotationThreadCreateRequestScreenshotRole) Valid()
 	}
 }
 
+// Defines values for AtlasSignInWallSignInMethods.
+const (
+	AtlasSignInWallSignInMethodsApple            AtlasSignInWallSignInMethods = "apple"
+	AtlasSignInWallSignInMethodsEmailCode        AtlasSignInWallSignInMethods = "email_code"
+	AtlasSignInWallSignInMethodsEmailOnly        AtlasSignInWallSignInMethods = "email_only"
+	AtlasSignInWallSignInMethodsEmailPassword    AtlasSignInWallSignInMethods = "email_password"
+	AtlasSignInWallSignInMethodsFacebook         AtlasSignInWallSignInMethods = "facebook"
+	AtlasSignInWallSignInMethodsGoogle           AtlasSignInWallSignInMethods = "google"
+	AtlasSignInWallSignInMethodsGuest            AtlasSignInWallSignInMethods = "guest"
+	AtlasSignInWallSignInMethodsMagicLink        AtlasSignInWallSignInMethods = "magic_link"
+	AtlasSignInWallSignInMethodsOther            AtlasSignInWallSignInMethods = "other"
+	AtlasSignInWallSignInMethodsOtherSocial      AtlasSignInWallSignInMethods = "other_social"
+	AtlasSignInWallSignInMethodsPasskey          AtlasSignInWallSignInMethods = "passkey"
+	AtlasSignInWallSignInMethodsPhone            AtlasSignInWallSignInMethods = "phone"
+	AtlasSignInWallSignInMethodsSso              AtlasSignInWallSignInMethods = "sso"
+	AtlasSignInWallSignInMethodsUsernamePassword AtlasSignInWallSignInMethods = "username_password"
+)
+
+// Valid indicates whether the value is a known member of the AtlasSignInWallSignInMethods enum.
+func (e AtlasSignInWallSignInMethods) Valid() bool {
+	switch e {
+	case AtlasSignInWallSignInMethodsApple:
+		return true
+	case AtlasSignInWallSignInMethodsEmailCode:
+		return true
+	case AtlasSignInWallSignInMethodsEmailOnly:
+		return true
+	case AtlasSignInWallSignInMethodsEmailPassword:
+		return true
+	case AtlasSignInWallSignInMethodsFacebook:
+		return true
+	case AtlasSignInWallSignInMethodsGoogle:
+		return true
+	case AtlasSignInWallSignInMethodsGuest:
+		return true
+	case AtlasSignInWallSignInMethodsMagicLink:
+		return true
+	case AtlasSignInWallSignInMethodsOther:
+		return true
+	case AtlasSignInWallSignInMethodsOtherSocial:
+		return true
+	case AtlasSignInWallSignInMethodsPasskey:
+		return true
+	case AtlasSignInWallSignInMethodsPhone:
+		return true
+	case AtlasSignInWallSignInMethodsSso:
+		return true
+	case AtlasSignInWallSignInMethodsUsernamePassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AtlasSignInWallStatus.
+const (
+	AtlasSignInWallStatusNone            AtlasSignInWallStatus = "none"
+	AtlasSignInWallStatusStoppedAtSignIn AtlasSignInWallStatus = "stopped_at_sign_in"
+	AtlasSignInWallStatusUnknown         AtlasSignInWallStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AtlasSignInWallStatus enum.
+func (e AtlasSignInWallStatus) Valid() bool {
+	switch e {
+	case AtlasSignInWallStatusNone:
+		return true
+	case AtlasSignInWallStatusStoppedAtSignIn:
+		return true
+	case AtlasSignInWallStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AtlasV2IndexAppStatus.
 const (
 	AtlasV2IndexAppStatusEmpty   AtlasV2IndexAppStatus = "empty"
@@ -10666,6 +10741,36 @@ type AtlasShareLinkStatusResponse struct {
 	Token              *string `json:"token,omitempty"`
 }
 
+// AtlasSignInWall Whether this map stops at the app's sign-in screens.
+type AtlasSignInWall struct {
+	// Screens Sign-in screens where the map stops, most likely first.
+	Screens *[]AtlasSignInWallScreen `json:"screens,omitempty"`
+
+	// SignInMethods Sign-in options the wall showed, when the latest explore run recorded them.
+	SignInMethods *[]AtlasSignInWallSignInMethods `json:"sign_in_methods,omitempty"`
+
+	// SignUpOffered Whether the wall offered sign-up, when the latest explore run recorded it.
+	SignUpOffered *bool `json:"sign_up_offered,omitempty"`
+
+	// Status stopped_at_sign_in: the map has sign-in screens and no in-app screen, so the rest of the app is not mapped. none: no sign of a sign-in wall. unknown: this read could not tell.
+	Status AtlasSignInWallStatus `json:"status"`
+
+	// Summary One sentence to show a person or an agent. Only on stopped_at_sign_in.
+	Summary *string `json:"summary,omitempty"`
+}
+
+// AtlasSignInWallSignInMethods defines model for AtlasSignInWall.SignInMethods.
+type AtlasSignInWallSignInMethods string
+
+// AtlasSignInWallStatus stopped_at_sign_in: the map has sign-in screens and no in-app screen, so the rest of the app is not mapped. none: no sign of a sign-in wall. unknown: this read could not tell.
+type AtlasSignInWallStatus string
+
+// AtlasSignInWallScreen defines model for AtlasSignInWallScreen.
+type AtlasSignInWallScreen struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // AtlasV2GraphResponse defines model for AtlasV2GraphResponse.
 type AtlasV2GraphResponse struct {
 	AppId         string                    `json:"app_id"`
@@ -10681,8 +10786,11 @@ type AtlasV2GraphResponse struct {
 	LaunchFilter *AtlasLaunchFilterResult  `json:"launch_filter,omitempty"`
 	Nodes        *[]map[string]interface{} `json:"nodes,omitempty"`
 	Projection   *map[string]interface{}   `json:"projection,omitempty"`
-	Stats        *map[string]interface{}   `json:"stats,omitempty"`
-	Structure    *map[string]interface{}   `json:"structure,omitempty"`
+
+	// SignInWall Whether this map stops at the app's sign-in screens.
+	SignInWall *AtlasSignInWall        `json:"sign_in_wall,omitempty"`
+	Stats      *map[string]interface{} `json:"stats,omitempty"`
+	Structure  *map[string]interface{} `json:"structure,omitempty"`
 }
 
 // AtlasV2IndexApp defines model for AtlasV2IndexApp.

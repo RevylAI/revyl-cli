@@ -1571,6 +1571,11 @@ func buildAtlasBrief(app *api.App, graph api.AtlasResponse) map[string]interface
 		"curation":                  atlasCurationContract(graph),
 		"facets":                    atlasFacetsContract(graph),
 	}
+	signInWall := atlasSignInWallContract(graph)
+	result["sign_in_wall"] = signInWall
+	if note := atlasString(signInWall, "summary"); note != "" {
+		result["summary"] = summary + " " + note
+	}
 	appID := atlasString(graph, "app_id")
 	next := []string{fmt.Sprintf("revyl atlas graph --app %s", appID)}
 	if len(anchors) > 0 {
@@ -1620,10 +1625,11 @@ func buildAtlasKnowledgeGraph(app *api.App, graph api.AtlasResponse) map[string]
 		"truncated":        truncated,
 		"has_more":         truncated,
 		"starting_anchors": atlasStartingAnchors(graph, returnedNodeIDs),
-		"nodes":            atlasAgentScreens(nodes, len(nodes)),
+		"nodes":            atlasMarkSignInWallScreens(atlasAgentScreens(nodes, len(nodes)), graph),
 		"edges":            edges,
 		"curation":         atlasCurationContract(graph),
 		"facets":           atlasFacetsContract(graph),
+		"sign_in_wall":     atlasSignInWallContract(graph),
 		"viewer_url":       graph["viewer_url"],
 		"next_actions": []string{
 			fmt.Sprintf("revyl atlas brief --app %s", appID),
@@ -2194,6 +2200,55 @@ func atlasFacetsContract(graph api.AtlasResponse) map[string]interface{} {
 	}
 }
 
+const atlasSignInWallNextStep = "This map is partial. Ask the user for test sign-in details, then run `revyl explore --auth-instructions`."
+
+// atlasSignInWallContract reports whether the map stops at the app's sign-in
+// screens. A backend without the block, and a read narrowed to one run, test,
+// time window, device or launch filter, both come back unknown.
+func atlasSignInWallContract(graph api.AtlasResponse) map[string]interface{} {
+	wall := atlasMap(graph["sign_in_wall"])
+	status := atlasString(wall, "status")
+	if status == "" {
+		status = "unknown"
+	}
+	result := map[string]interface{}{"status": status}
+	if status != "stopped_at_sign_in" {
+		return result
+	}
+	result["summary"] = atlasString(wall, "summary")
+	result["screens"] = atlasMaps(wall["screens"])
+	result["sign_in_methods"] = atlasStringSlice(wall["sign_in_methods"])
+	if offered, recorded := wall["sign_up_offered"].(bool); recorded {
+		result["sign_up_offered"] = offered
+	}
+	result["next_step"] = atlasSignInWallNextStep
+	return result
+}
+
+func atlasMarkSignInWallScreens(screens []map[string]interface{}, graph api.AtlasResponse) []map[string]interface{} {
+	wallScreenIDs := map[string]bool{}
+	for _, screen := range atlasMaps(atlasMap(graph["sign_in_wall"])["screens"]) {
+		wallScreenIDs[atlasString(screen, "id")] = true
+	}
+	for _, screen := range screens {
+		if wallScreenIDs[atlasString(screen, "id")] {
+			screen["coverage_stopped_here"] = true
+		}
+	}
+	return screens
+}
+
+func printAtlasSignInWallNextStep(result map[string]interface{}) {
+	wall := atlasMap(result["sign_in_wall"])
+	if atlasString(wall, "next_step") == "" {
+		return
+	}
+	ui.PrintWarning("%s", atlasString(wall, "next_step"))
+	if methods := atlasStringSlice(wall["sign_in_methods"]); len(methods) > 0 {
+		ui.PrintDim("  sign-in options: %s", strings.Join(methods, ", "))
+	}
+}
+
 func atlasCurationContract(graph api.AtlasResponse) map[string]interface{} {
 	curation := atlasMap(graph["curation"])
 	return map[string]interface{}{
@@ -2317,6 +2372,7 @@ func atlasLimitMaps(items []map[string]interface{}, limit int) []map[string]inte
 
 func printAtlasBrief(result map[string]interface{}) {
 	ui.PrintInfo("%s", atlasString(result, "summary"))
+	printAtlasSignInWallNextStep(result)
 	projection := atlasMap(result["projection"])
 	ui.PrintDim("  source=%s", atlasString(projection, "data_source"))
 	printAtlasScope(result)
@@ -2344,6 +2400,10 @@ func printAtlasKnowledgeGraph(result map[string]interface{}) {
 		}
 	}
 	printAtlasScope(result)
+	if note := atlasString(atlasMap(result["sign_in_wall"]), "summary"); note != "" {
+		ui.PrintWarning("%s", note)
+		printAtlasSignInWallNextStep(result)
+	}
 	if atlasBool(result["truncated"]) {
 		ui.PrintDim("  response is truncated; increase --limit before treating this as the complete graph")
 	} else if atlasInt(returned["nodes"]) != atlasInt(stats["nodes"]) || atlasInt(returned["edges"]) != atlasInt(stats["edges"]) {

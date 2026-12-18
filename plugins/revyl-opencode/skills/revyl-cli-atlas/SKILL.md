@@ -142,6 +142,12 @@ Apply these rules throughout the task:
    `curated_entry`, `semantic_entry`, and `observed_root` explain why each node
    is a useful starting point. They are not ranks or parents.
 
+   Read `sign_in_wall.status` before describing the app. On
+   `stopped_at_sign_in` the map ends at the sign-in screens named in
+   `screens` and the rest of the app is not mapped. Say so to the user, never
+   present such a map as the whole app, and follow `next_step`. `unknown`
+   means this read could not tell.
+
 3. Open every selected `visual_sample[].local_screenshot_path`. Record what is
    visibly present: layout, labels, controls, state, platform chrome, overlays,
    and obvious errors. Reconcile these facts with Atlas semantics and call out

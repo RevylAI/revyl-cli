@@ -54,6 +54,19 @@ connected screens, and a representative visual sample. Anchors explain why a
 node is a useful place to begin (`curated_entry`, `semantic_entry`, or
 `observed_root`); they do not define a parent, hierarchy, or preferred journey.
 
+`brief` and `graph` also say when the map stops at sign-in, in `sign_in_wall`:
+
+| `status` | Meaning |
+| --- | --- |
+| `stopped_at_sign_in` | The map has sign-in screens and no screen in an in-app area. It is not the whole app. |
+| `none` | No sign of a sign-in wall. |
+| `unknown` | The read could not tell: it was narrowed to a run, test, source, time window, device or launch filter, it was truncated, the map is empty, or too many of its screens have no product area to say whether they sit past sign-in. |
+
+On `stopped_at_sign_in`, `brief` ends its `summary` with the note, `graph`
+marks each screen in `screens` with `coverage_stopped_here`, and `next_step`
+says how to map further. `sign_in_methods` and `sign_up_offered` say what the
+wall offered when the latest explore run recorded it.
+
 For a visually grounded overview, download and actually open the sample:
 
 ```bash

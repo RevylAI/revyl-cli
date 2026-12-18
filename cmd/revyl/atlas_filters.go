@@ -154,7 +154,12 @@ func recordAtlasGraphRead(cmd *cobra.Command, query api.AtlasQuery, graph api.At
 			status = "launch_no_match"
 		}
 	}
-	analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "atlas_graph_read", DomainStatus: status})
+	completion := analytics.CommandCompletion{Domain: "atlas_graph_read", DomainStatus: status}
+	switch wallStatus := atlasString(atlasMap(graph["sign_in_wall"]), "status"); wallStatus {
+	case "stopped_at_sign_in", "none", "unknown":
+		completion.Properties = map[string]interface{}{"atlas_sign_in_wall_status": wallStatus}
+	}
+	analytics.SetCommandCompletion(cmd.Context(), completion)
 }
 
 func runAtlasFilters(cmd *cobra.Command, args []string) error {
