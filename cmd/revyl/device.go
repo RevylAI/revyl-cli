@@ -2711,11 +2711,16 @@ without restarting it, go to the home screen and tap its icon.
 --launch-env and --launch-arg restart the app with launch values for this
 launch only. --launch-env merges over the session's launch environment by key,
 and --launch-arg appends iOS argument tokens after the session's. The next
-launch without them restarts the app with the session's own values.`,
+launch without them restarts the app with the session's own values.
+
+--launch-env KEY=VALUE passes a plain value. --launch-env NAME with no '='
+passes a secret: the CLI reads the value from the local environment variable
+NAME, so it never appears on the command line or in output.`,
 	Example: `  revyl device launch
   revyl device launch com.example.app
   revyl device launch --bundle-id com.example.app
   revyl device launch --launch-env FEATURE_FLAG=on --launch-env API_ENV=staging
+  revyl device launch --launch-env API_TOKEN
   revyl device launch --launch-arg=-onboardingComplete --launch-arg=YES`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -2732,7 +2737,7 @@ launch without them restarts the app with the session's own values.`,
 			bundleID = args[0]
 		}
 		bundleID = strings.TrimSpace(bundleID)
-		launchEnvVars, err := parseLaunchEnvVars(getExactStringArrayFlag(cmd, "launch-env"))
+		launchEnvVars, _, err := parseLaunchEnvWithSecrets(getExactStringArrayFlag(cmd, "launch-env"))
 		if err != nil {
 			return err
 		}
@@ -2748,13 +2753,36 @@ launch without them restarts the app with the session's own values.`,
 		if err != nil {
 			return reportDeviceAppActionFailure(cmd, session, "launch", err)
 		}
-		launched := bundleID
-		if launched == "" {
-			launched = "session app"
+		launched := launchedBundleID(cmd.Context(), mgr, session, bundleID, respBody)
+		launchedLabel := launched
+		if launchedLabel == "" {
+			launchedLabel = "session app"
 		}
-		jsonOrPrint(cmd, map[string]string{"bundle_id": bundleID, "status": "launched"}, fmt.Sprintf("Launched %s", launched))
+		jsonOrPrint(cmd, map[string]string{"bundle_id": launched, "status": "launched"}, fmt.Sprintf("Launched %s", launchedLabel))
 		return nil
 	},
+}
+
+// launchedBundleID names the app a launch started: the worker's answer, else
+// the requested bundle ID, else the app the session was started with, since
+// workers that predate the launch response's bundle_id omit it.
+func launchedBundleID(ctx context.Context, mgr *devicesession.DeviceSessionManager, session *devicesession.DeviceSession, requested string, respBody []byte) string {
+	if launched := extractInstallBundleID(respBody); launched != "" {
+		return launched
+	}
+	if requested != "" {
+		return requested
+	}
+	client := mgr.APIClient()
+	if client == nil {
+		return ""
+	}
+	detail, err := client.GetDeviceSessionByID(ctx, session.SessionID)
+	if err != nil {
+		return ""
+	}
+	appPackage, _ := detail.SourceMetadata["app_package"].(string)
+	return strings.TrimSpace(appPackage)
 }
 
 // reportDeviceAppActionFailure prints an install or launch failure as JSON,
@@ -4847,8 +4875,8 @@ func init() {
 	sessionFlag(deviceUninstallCmd)
 
 	// Launch
-	deviceLaunchCmd.Flags().String("bundle-id", "", "App bundle ID to launch (required)")
-	deviceLaunchCmd.Flags().StringArray("launch-env", nil, "Launch environment variable as KEY=VALUE for this launch only, merged over the session's (repeatable)")
+	deviceLaunchCmd.Flags().String("bundle-id", "", "App bundle ID to launch (default: the app this session installed)")
+	deviceLaunchCmd.Flags().StringArray("launch-env", nil, "Launch environment variable as KEY=VALUE for this launch only, merged over the session's (repeatable). NAME alone sends the local environment variable NAME as a secret")
 	deviceLaunchCmd.Flags().StringArray("launch-arg", nil, "Non-secret iOS app argument token for this launch only, appended after the session's (repeatable; order preserved)")
 	deviceLaunchCmd.Flags().Bool("json", false, "Output as JSON")
 	sessionFlag(deviceLaunchCmd)

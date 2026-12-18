@@ -384,6 +384,8 @@ because a secret value would pass through the agent's tool arguments.
 Mobile device starts and `revyl test run` / `revyl workflow run` accept the
 same `--launch-env NAME` form: the app launches with the value, and reports and
 run logs record only the key. A session inside a computer refuses it.
+`revyl device launch` accepts it too, for that one launch, and never records
+the value.
 
 An override replaces the organization's value for one of the run's `env_keys`
 or adds a new variable to the app process. Names must match
