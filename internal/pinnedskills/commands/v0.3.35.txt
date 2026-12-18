@@ -106,7 +106,7 @@ command test pull --all --app= --dry-run --force --include-modules-and-scripts
 command test diff
 command test sync --apps --bootstrap --dry-run --interactive --non-interactive --prune --skip-hotreload-check --skip-import --tests --workflow=
 command test validate
-command test run --all-branches --branch= --build --build-id= --build-profile= --build-selection= --cookies-file= --device --device-model= --fail-fast --fast --from-checkout --github-actions --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --location= --no-inherited-launch-vars --no-open --no-wait --open --orientation= --os-version= --platform= --timeout= --var= --verbose
+command test run --all-branches --branch= --build --build-id= --build-profile= --build-selection= --cookies-file= --device --device-model= --fail-fast --fast --from-checkout --github-actions --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --location= --no-inherited-launch-vars --no-open --no-wait --open --orientation= --os-version= --platform= --session-profile= --timeout= --var= --verbose
 command test cancel
 command test create --all-branches --app= --branch= --build-id= --build-selection= --compile-timeout= --dry-run --force --from-file= --from-session= --interactive --module= --no-open --platform= --tag=
 command test config
@@ -147,7 +147,7 @@ command test build clear
 command workflow
 command workflow info --json
 command workflow list --json
-command workflow run --all-branches --android-app= --android-build= --android-build-id= --branch= --build --build-profile= --build-selection= --concurrency= --from-checkout --github-actions --ios-app= --ios-build= --ios-build-id= --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --location= --no-inherited-launch-vars --no-open --no-wait --open --platform= --timeout= --var= --verbose
+command workflow run --all-branches --android-app= --android-build= --android-build-id= --branch= --build --build-profile= --build-selection= --concurrency= --from-checkout --github-actions --ios-app= --ios-build= --ios-build-id= --json --launch-arg= --launch-arg-set= --launch-env= --launch-var= --location= --no-inherited-launch-vars --no-open --no-wait --open --platform= --session-profile= --timeout= --var= --verbose
 command workflow cancel
 command workflow create --dry-run --no-open --tests=
 command workflow rename --non-interactive --yes
@@ -213,7 +213,7 @@ command agent model-provider-connection delete
 command automation
 command automation create --action-type= --description= --name= --no-enable --prompt= --prompt-file= --repository-branch= --repository-url= --run-as= --tag= --test=
 command automation get
-command automation list --cursor= --limit= --only-disabled --only-enabled --only-pinned --search= --tag= --trigger-type=
+command automation list --cursor= --limit= --only-disabled --only-enabled --only-pinned --search= --tag= --trigger-event= --trigger-type=
 command automation update --action-type= --add-tag= --description= --name= --no-repository --prompt= --prompt-file= --remove-tag= --repository-branch= --repository-url= --run-as= --test=
 command automation enable
 command automation disable
@@ -222,16 +222,16 @@ command automation unpin
 command automation delete --yes
 command automation apply
 command automation trigger
-command automation trigger add --cron= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --pull-request-author= --pull-request-base-branch= --pull-request-label= --pull-request-repository= --request-body-contains= --request-body-excludes= --request-body-matches= --timezone= --trigger-type=
+command automation trigger add --author= --branch= --contains= --cron= --excludes= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --label= --regex= --repository= --timezone= --trigger-event= --trigger-type=
 command automation trigger get
-command automation trigger update --cron= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --no-group-events --pull-request-author= --pull-request-base-branch= --pull-request-label= --pull-request-repository= --remove-filter= --request-body-contains= --request-body-excludes= --request-body-matches= --timezone=
+command automation trigger update --author= --branch= --contains= --cron= --excludes= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --label= --no-group-events --regex= --remove-condition= --repository= --timezone=
 command automation trigger remove
 command automation trigger rotate-incoming-webhook-url
 command automation run
 command automation run start --idempotency-key= --no-wait --wait-timeout=
 command automation run wait --wait-timeout=
 command automation run get
-command automation run list --automation= --automation-trigger-id= --cursor= --limit= --produced-agent-run-id= --produced-test-execution-id= --run-status= --trigger-type=
+command automation run list --automation= --automation-trigger-id= --cursor= --limit= --produced-agent-run-id= --produced-test-execution-id= --run-status= --trigger-event= --trigger-type=
 command automation run close-event-collection
 command automation run cancel
 command automation trigger-types
@@ -369,11 +369,12 @@ command device requests --follow --interval= --json --no-follow --s= --session-i
 command device logs --follow --interval= --json --no-follow --s= --session-id= --since=
 command device push --badge= --body= --bundle-id= --json --s= --session-id= --title=
 command device push apns --s= --session-id=
-command device audit --a11y --json --min-target-size= --s= --session-id= --warn-target-size=
+command device audit --a11y --include-hidden --json --min-coverage= --min-target-size= --s= --session-id= --warn-target-size=
 command device a11y
 command device a11y set --appearance= --bold-text --display-size= --font-size= --increase-contrast --json --reduce-motion --s= --session-id= --viewport= --zoom=
 command device a11y get --json --s= --session-id=
 command device a11y reset --json --s= --session-id=
+command device set-camera-feed --clear --json --s= --session-id=
 command device set-font-size --json --s= --session-id=
 command device set-appearance --json --s= --session-id=
 command device set-orientation --json --s= --session-id=
