@@ -8,6 +8,11 @@ revyl billing add-card               # Upgrade to Pro: open Billing to add a car
 revyl billing add-card --no-open     # Print the link instead
 ```
 
+`billing status` shows limits, not live session counts. In JSON, `concurrency_budget`
+shows the phone limit, separate iOS and Android limits when applicable, and the
+Web session limit (100 per organization on every plan). Web builds use phone
+capacity. `credits` excludes concurrency grants.
+
 ## Free, Pro, Enterprise
 
 |                        | Free                          | Pro                                                 |
@@ -42,10 +47,10 @@ with `id`, `summary`, `card_required`, `monthly_fee_usd`,
 
 Owners and admins change billing in Billing settings. On an older paid plan,
 such as Starter (legacy), `revyl billing status` shows that plan's own terms.
-`Devices at once` is the organization's own limit, the one Revyl enforces when
+`Device limit` is the organization's own limit, the one Revyl enforces when
 it starts devices and builds, which can differ from its plan's default. With
 separate iOS and Android limits it shows the total and each, such as
-`20 (10 iOS, 10 Android)`; `concurrent_devices` in `--json` is the total.
+`20 concurrent sessions (10 iOS, 10 Android)`; `concurrent_devices` in `--json` is the total.
 
 On Free:
 
@@ -53,12 +58,13 @@ On Free:
 Plan             Free
 Card             none
 Free minutes     85% used, 180 of 1,200 device min left, resets Dec 12
-Devices at once  2
+Device limit     2 concurrent sessions
+Web limit        100 concurrent sessions
 Rates            iOS Simulator     $0.075/min
                  Android Emulator  $0.075/min
 
 With Pro         Keep running after free minutes
-                 2 → 10 devices at once
+                 2 → 10 concurrent devices
                  No monthly fee
                  $5 credit, charged when you add a card
                  Auto-recharge $10 when credit drops under $2
@@ -75,8 +81,9 @@ Plan             Pro
 Card             on file
 Free minutes     used up, resets Dec 3
 This period      96 sessions, 1020 min, $31.50
-Devices at once  10
+Device limit     10 concurrent sessions
                  Need more than 10? Talk to us: https://cal.com/landseer-enga/book-a-demo
+Web limit        100 concurrent sessions
 Credit           $12.50
 Auto-recharge    $10 when credit drops under $2
                  Steps up as you use more. Set your own amount any time.

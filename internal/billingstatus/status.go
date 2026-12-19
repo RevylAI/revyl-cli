@@ -17,11 +17,10 @@ import (
 )
 
 const (
-	computeCreditsFeatureID    = "compute_credits"
-	sharedConcurrencyFeatureID = "shared_concurrency"
-	iosSimulatorFeatureID      = "ios_simulator_seconds"
-	androidEmulatorFeatureID   = "android_emulator_seconds"
-	paygAutumnPlanID           = "free_plus_usage"
+	computeCreditsFeatureID  = "compute_credits"
+	iosSimulatorFeatureID    = "ios_simulator_seconds"
+	androidEmulatorFeatureID = "android_emulator_seconds"
+	paygAutumnPlanID         = "free_plus_usage"
 )
 
 // The Pro offer names Pro's auto-recharge defaults before the organization
@@ -293,11 +292,9 @@ type Status struct {
 	// ConcurrentDevices is how many devices the organization runs at once now,
 	// its enforced budget; null when that read failed. ConcurrentDevicesPayg
 	// is the same on Pro, null when the plan does not report it.
-	ConcurrentDevices     *int `json:"concurrent_devices"`
-	ConcurrentDevicesPayg *int `json:"concurrent_devices_payg"`
-	// iosDevices and androidDevices split ConcurrentDevices when the budget
-	// runs separate iOS and Android lanes.
-	iosDevices, androidDevices *int
+	ConcurrentDevices     *int                      `json:"concurrent_devices"`
+	ConcurrentDevicesPayg *int                      `json:"concurrent_devices_payg"`
+	ConcurrencyBudget     *api.OrgConcurrencyBudget `json:"concurrency_budget"`
 	// ProOfferTerms is what upgrading to Pro charges and refills, while the
 	// organization can upgrade and the backend reports it.
 	ProOfferTerms *api.ProOfferTerms `json:"pro_offer_terms,omitempty"`
@@ -382,7 +379,7 @@ func Compose(reads Reads, devMode bool) (Status, error) {
 	if budget := reads.Concurrency; budget != nil {
 		devices := budget.ConcurrencyLimit
 		status.ConcurrentDevices = &devices
-		status.iosDevices, status.androidDevices = budget.IosConcurrencyLimit, budget.AndroidConcurrencyLimit
+		status.ConcurrencyBudget = budget
 	}
 	status.ConcurrentDevicesPayg = paygConcurrency(plan.PlanInfo)
 	if plan.ChargeFailed != nil && *plan.ChargeFailed {
@@ -401,7 +398,11 @@ func Compose(reads Reads, devMode bool) (Status, error) {
 
 	var compute *CreditBalance
 	if reads.Credits != nil {
+		status.Credits = make([]CreditBalance, 0, len(reads.Credits.Balances))
 		for _, balance := range reads.Credits.Balances {
+			if strings.HasSuffix(balance.FeatureId, "_concurrency") {
+				continue
+			}
 			if balance.FeatureId == computeCreditsFeatureID {
 				compute = &CreditBalance{Used: intOrZero(balance.Usage), Granted: intOrZero(balance.Granted), Remaining: balance.Balance}
 			}
@@ -492,7 +493,7 @@ func Write(w io.Writer, status Status) {
 		row("Period", periodStart+" to "+periodEnd)
 	}
 	for _, credit := range status.Credits {
-		if credit.FeatureID == sharedConcurrencyFeatureID || (credit.FeatureID == computeCreditsFeatureID && status.FreeMinutes != nil) {
+		if credit.FeatureID == computeCreditsFeatureID && status.FreeMinutes != nil {
 			continue
 		}
 		if credit.Remaining == nil {
@@ -504,14 +505,17 @@ func Write(w io.Writer, status Status) {
 	if status.MinutesThisPeriod != nil {
 		row("This period", fmt.Sprintf("%d sessions, %.0f min, %s", *status.SessionsThisPeriod, *status.MinutesThisPeriod, usd(*status.CostThisPeriodUSD)))
 	}
-	if status.ConcurrentDevices != nil {
-		devices := fmt.Sprint(*status.ConcurrentDevices)
-		if status.iosDevices != nil && status.androidDevices != nil {
-			devices += fmt.Sprintf(" (%d iOS, %d Android)", *status.iosDevices, *status.androidDevices)
+	if budget := status.ConcurrencyBudget; budget != nil {
+		devices := concurrentSessions(budget.ConcurrencyLimit)
+		if budget.IosConcurrencyLimit != nil && budget.AndroidConcurrencyLimit != nil {
+			devices += fmt.Sprintf(" (%d iOS, %d Android)", *budget.IosConcurrencyLimit, *budget.AndroidConcurrencyLimit)
 		}
-		row("Devices at once", devices)
+		row("Device limit", devices)
 		if onFreeOrPro && status.PaygEnrolled {
-			row("", fmt.Sprintf("Need more than %d? Talk to us: %s", *status.ConcurrentDevices, api.EnterpriseContactURL))
+			row("", fmt.Sprintf("Need more than %d? Talk to us: %s", budget.ConcurrencyLimit, api.EnterpriseContactURL))
+		}
+		if budget.WebConcurrencyLimit != nil {
+			row("Web limit", concurrentSessions(*budget.WebConcurrencyLimit))
 		}
 	}
 	if status.PrepaidBalanceUSD != nil {
@@ -556,7 +560,7 @@ func Write(w io.Writer, status Status) {
 	fmt.Fprintln(w)
 	row("With Pro", "Keep running after free minutes")
 	if payg := status.ConcurrentDevicesPayg; payg != nil && status.ConcurrentDevices != nil && *payg > *status.ConcurrentDevices {
-		row("", fmt.Sprintf("%d → %d devices at once", *status.ConcurrentDevices, *payg))
+		row("", fmt.Sprintf("%d → %d concurrent devices", *status.ConcurrentDevices, *payg))
 	}
 	row("", "No monthly fee")
 	row("", api.AddCardChargeFor(status.ProOfferTerms))
@@ -774,6 +778,13 @@ func paygConcurrency(plan api.PlanInfo) *int {
 		return terms.Concurrency
 	}
 	return nil
+}
+
+func concurrentSessions(limit int) string {
+	if limit == 1 {
+		return "1 concurrent session"
+	}
+	return fmt.Sprintf("%d concurrent sessions", limit)
 }
 
 // paygTerms are the Pro plan terms the plan read publishes, or the current

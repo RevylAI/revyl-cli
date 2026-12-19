@@ -31,7 +31,7 @@ func serveBillingFixture(t *testing.T, failSummary bool) *httptest.Server {
 		case "/api/v1/execution/billing/concurrency":
 			_, _ = w.Write([]byte(`{"concurrency_limit":20,"web_concurrency_limit":100,"web_uses_shared_concurrency":false}`))
 		case "/api/v1/execution/billing/credits":
-			_, _ = w.Write([]byte(`{"balances":[{"feature_id":"compute_credits","feature_name":"Compute credits","usage":899998,"granted":4500000,"balance":3600002},{"feature_id":"shared_concurrency","feature_name":"Shared Concurrency","usage":0,"granted":2,"balance":2}]}`))
+			_, _ = w.Write([]byte(`{"balances":[{"feature_id":"compute_credits","feature_name":"Compute credits","usage":899998,"granted":4500000,"balance":3600002},{"feature_id":"shared_concurrency","feature_name":"Shared Concurrency","usage":0,"granted":2,"balance":2},{"feature_id":"web_concurrency","feature_name":"Web Concurrency","usage":9,"granted":10,"balance":1}]}`))
 		case "/api/v1/execution/billing/rates":
 			_, _ = w.Write([]byte(`{"rates":[{"platform":"ios","device_type":"simulator","autumn_feature_id":"ios_simulator_seconds","rate_per_minute":0.15,"rate_per_second":0.0025}]}`))
 		case "/api/v1/execution/billing/summary":
@@ -92,6 +92,12 @@ func TestBillingStatusJSONComposesEveryRead(t *testing.T) {
 	}
 	if status.ConcurrentDevices == nil || *status.ConcurrentDevices != 20 || status.ConcurrentDevicesPayg == nil || *status.ConcurrentDevicesPayg != 4 {
 		t.Fatalf("concurrency = %v %v", status.ConcurrentDevices, status.ConcurrentDevicesPayg)
+	}
+	if len(status.Credits) != 1 || status.Credits[0].FeatureID != "compute_credits" {
+		t.Fatalf("credits = %+v", status.Credits)
+	}
+	if budget := status.ConcurrencyBudget; budget == nil || budget.WebConcurrencyLimit == nil || *budget.WebConcurrencyLimit != 100 {
+		t.Fatalf("budget = %+v", budget)
 	}
 	if free := status.FreeMinutes; free == nil || *free.IOSLeft != 240 || *free.IOSTotal != 300 || free.AndroidLeft != nil || free.PercentUsed != 19 {
 		t.Fatalf("free minutes = %+v", status.FreeMinutes)
