@@ -71,10 +71,16 @@ var exploreRunCmd = &cobra.Command{
 	Long: `Start an app exploration. Omit the app to use the project's configured app.
 Use --platform when the project maps more than one app.
 
+--orientation, --fold-state, --locale and --font-size set the state every
+explorer's device starts in before the app launches, as revyl device start does.
+--fold-state needs --device-model "iPhone Duo". These flags are iOS and Android only.
+
 ` + runtimeBuildSelectionHelp,
 	Example: `  revyl explore run "My App"
   revyl explore run "My App" --all-branches
   revyl explore run "My App" --branch staging
+  revyl explore run "My App" --orientation landscape --locale fr_FR --font-size ax-xl
+  revyl explore run "My App" --device-model "iPhone Duo" --fold-state unfolded
   revyl explore run "My App" --session-profile signed-in`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runExploreRun,
@@ -111,6 +117,10 @@ var (
 	exploreSessionProfile        string
 	exploreDeviceModel           string
 	exploreOSVersion             string
+	exploreOrientation           string
+	exploreFoldState             string
+	exploreLocale                string
+	exploreFontSize              string
 	exploreMaxDuration           time.Duration
 	exploreIdleTimeout           time.Duration
 	exploreTimeout               time.Duration
@@ -149,6 +159,10 @@ func configureExploreRunFlags(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&exploreSessionProfile, "session-profile", "", exploreSessionProfileFlagUsage)
 	cmd.Flags().StringVar(&exploreDeviceModel, "device-model", "", "Device model target")
 	cmd.Flags().StringVar(&exploreOSVersion, "os-version", "", "Target OS version (e.g. \"iOS 18.5\" or 18.5)")
+	cmd.Flags().StringVar(&exploreOrientation, "orientation", "", "Orientation every explorer's device starts in, before the app launches (portrait or landscape)")
+	cmd.Flags().StringVar(&exploreFoldState, "fold-state", "", "Start every explorer's foldable iPhone Duo folded or unfolded, before the app launches (needs --device-model \"iPhone Duo\")")
+	cmd.Flags().StringVar(&exploreLocale, "locale", "", "Locale every explorer's device starts in (e.g. en_US, fr_FR)")
+	cmd.Flags().StringVar(&exploreFontSize, "font-size", "", startFontSizeFlagUsage)
 	cmd.Flags().DurationVar(&exploreMaxDuration, "max-duration", 30*time.Minute, "Maximum exploration duration (at most 90m; web: at most 30m)")
 	cmd.Flags().DurationVar(&exploreIdleTimeout, "idle-timeout", 15*time.Minute, "Stop an idle explorer after this duration (web: at most 60m)")
 	cmd.Flags().DurationVar(&exploreTimeout, "timeout", defaultExploreTimeout, "Maximum time to wait locally")
@@ -415,7 +429,7 @@ func buildExploreLaunchRequest(
 	platform = appPlatform
 	maxDuration, maxIdleTimeout := 90*time.Minute, 2*time.Hour
 	if platform == "web" {
-		for _, name := range []string{"device-model", "os-version", "launch-var", "launch-env", "no-inherited-launch-vars"} {
+		for _, name := range []string{"device-model", "os-version", "launch-var", "launch-env", "no-inherited-launch-vars", "orientation", "fold-state", "locale", "font-size"} {
 			if cmd.Flags().Changed(name) {
 				return nil, nil, fmt.Errorf("--%s is not available on platform web", name)
 			}
@@ -495,8 +509,16 @@ func buildExploreLaunchRequest(
 		}
 		typedLaunchIDs = append(typedLaunchIDs, parsed)
 	}
-	if value := strings.TrimSpace(exploreDeviceModel); value != "" {
-		request.DeviceModel = &value
+	deviceModel := strings.TrimSpace(exploreDeviceModel)
+	if deviceModel != "" {
+		request.DeviceModel = &deviceModel
+	}
+	startState, err := exploreStartDeviceState(platform, deviceModel)
+	if err != nil {
+		return nil, nil, err
+	}
+	if startState != nil {
+		request.RunConfig = &api.TestRunConfig{ExecutionMode: startState}
 	}
 	if value := strings.TrimSpace(exploreOSVersion); value != "" {
 		if devicetargets.IsBareRuntime(value) {
@@ -1130,6 +1152,44 @@ func exploreReportURL(devMode bool, runID string) string {
 		strings.TrimRight(config.GetAppURL(devMode), "/"),
 		runID,
 	)
+}
+
+// exploreStartDeviceState is the device state every explorer starts in, as
+// revyl device start sends it; nil when no flag sets one.
+func exploreStartDeviceState(platform, deviceModel string) (*api.ExecutionModeConfig, error) {
+	var state api.ExecutionModeConfig
+	set := false
+	if strings.TrimSpace(exploreOrientation) != "" {
+		orientation, err := parseStartOrientation(exploreOrientation)
+		if err != nil {
+			return nil, err
+		}
+		state.InitialOrientation, set = &orientation, true
+	}
+	if value := strings.TrimSpace(exploreFoldState); value != "" {
+		foldState, err := api.ParseDeviceFoldState(strings.ToLower(value))
+		if err != nil {
+			return nil, err
+		}
+		if err := api.CheckInitialFoldStateTarget(platform, deviceModel); err != nil {
+			return nil, err
+		}
+		state.InitialFoldState, set = &foldState, true
+	}
+	if locale := strings.TrimSpace(exploreLocale); locale != "" {
+		state.InitialLocale, set = &locale, true
+	}
+	if strings.TrimSpace(exploreFontSize) != "" {
+		fontSize, err := api.ParseDeviceFontSize(exploreFontSize, platform)
+		if err != nil {
+			return nil, err
+		}
+		state.InitialFontSize, set = &fontSize, true
+	}
+	if !set {
+		return nil, nil
+	}
+	return &state, nil
 }
 
 func normalizeExplorePlatform(value string) (string, error) {

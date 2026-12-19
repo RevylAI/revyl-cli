@@ -10661,6 +10661,12 @@ type AtlasLaunchFilterResult struct {
 	UnknownRunCount int `json:"unknown_run_count"`
 }
 
+// AtlasNodeScreenshotUrl defines model for AtlasNodeScreenshotUrl.
+type AtlasNodeScreenshotUrl struct {
+	ObservationId string  `json:"observation_id"`
+	ScreenshotUrl *string `json:"screenshot_url,omitempty"`
+}
+
 // AtlasSessionAnnotationAnchorPreviewRequest defines model for AtlasSessionAnnotationAnchorPreviewRequest.
 type AtlasSessionAnnotationAnchorPreviewRequest struct {
 	// ActionId Pin to a specific report action's screenshot instead of the session's newest capture.
@@ -10786,6 +10792,9 @@ type AtlasV2GraphResponse struct {
 	LaunchFilter *AtlasLaunchFilterResult  `json:"launch_filter,omitempty"`
 	Nodes        *[]map[string]interface{} `json:"nodes,omitempty"`
 	Projection   *map[string]interface{}   `json:"projection,omitempty"`
+
+	// ScreenshotUrls Presigned links to the representative screenshots of the screens with the most observations, up to screenshot_url_limit, so the map's first cards show without a node-screenshot-urls request.
+	ScreenshotUrls *[]AtlasNodeScreenshotUrl `json:"screenshot_urls,omitempty"`
 
 	// SignInWall Whether this map stops at the app's sign-in screens.
 	SignInWall *AtlasSignInWall        `json:"sign_in_wall,omitempty"`
@@ -21054,7 +21063,10 @@ type GetAtlasV2GraphApiV1AtlasV2AppsAppIdGraphGetParams struct {
 	IncludeDetails      *bool   `form:"include_details,omitempty" json:"include_details,omitempty"`
 	IncludeFlows        *bool   `form:"include_flows,omitempty" json:"include_flows,omitempty"`
 	IncludeScreenshots  *bool   `form:"include_screenshots,omitempty" json:"include_screenshots,omitempty"`
-	Limit               *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// ScreenshotUrlLimit Without include_screenshots, presign the representative screenshots of up to this many screens with the most observations into screenshot_urls.
+	ScreenshotUrlLimit *int `form:"screenshot_url_limit,omitempty" json:"screenshot_url_limit,omitempty"`
+	Limit              *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Launch Launch-variable filter term <key>:<value>, or <key> alone for runs launched with that key set, repeatable up to 8 times. Terms for one key match any of their values; different keys are ANDed. Requires include_details=false on an app served by the ClickHouse graph reader. Runs with unknown launch configuration are excluded and counted in launch_filter.unknown_run_count. Secret keys can be filtered only by whether they were set: a term that gives a secret key a value is refused.
 	Launch *[]string `form:"launch,omitempty" json:"launch,omitempty"`

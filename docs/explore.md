@@ -43,6 +43,28 @@ require a longer local wait than the exploration duration.
 For longer or shared text, use `--instructions-file <path>` (or `-` for stdin)
 instead of `--instructions`; the two flags cannot be combined.
 
+Instructions can ask explorers to rotate the device, or to fold or unfold an
+iPhone Duo, such as `--instructions "Check checkout in landscape"`. An explorer
+changes the device only when the instructions ask for it. The change appears as
+a step in its report, and a change the device can't make becomes a finding while
+the explorer keeps going. Atlas doesn't yet label screens with the orientation
+or fold state they were captured in.
+
+To start every explorer's device in a given state before the app launches, pass
+the same flags as `revyl device start`: `--orientation` (`portrait` or
+`landscape`), `--locale` (such as `fr_FR`), `--font-size` (an iOS content size
+code such as `ax-xl`, or an Android scale from `0.5` to `2.0`), and
+`--fold-state` (`folded` or `unfolded`), which needs
+`--device-model "iPhone Duo"`. A value the platform or device model can't start
+with is refused before the run starts. Atlas maps iPhone Duo explorations only
+for organizations with multi-display mapping turned on; elsewhere a Duo run's
+steps and findings appear in its report only.
+
+```bash
+revyl explore run "My App" --orientation landscape --locale fr_FR --font-size ax-xl
+revyl explore run "My App" --device-model "iPhone Duo" --fold-state unfolded
+```
+
 CLI authentication and the app's own login are separate. Configure a seeded test
 account or [auth bypass](https://docs.revyl.com/builds/auth-bypass-deeplinks), then
 reference stored launch variables:
@@ -105,7 +127,8 @@ Without that configuration, exploration starts signed out. `--auth-instructions`
 provides guidance, not a replacement for configured sign-in; never put
 credentials in instructions.
 
-`--device-model`, `--os-version`, `--launch-var`, `--launch-env`, and
+`--device-model`, `--os-version`, `--orientation`, `--fold-state`, `--locale`,
+`--font-size`, `--launch-var`, `--launch-env`, and
 `--no-inherited-launch-vars` are not supported for Web. Inherited launch
 variables are ignored automatically. Web `--max-duration` defaults to 30 minutes
 and cannot exceed `30m`; `--idle-timeout` defaults to 15 minutes and cannot

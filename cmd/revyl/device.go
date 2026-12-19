@@ -1007,6 +1007,18 @@ Examples:
   revyl device instruction "log in with test@example.com and verify the dashboard loads"`,
 }
 
+const startFontSizeFlagUsage = "Initial text size: on an iOS simulator a content size code (xs, s, m, l, xl, xxl, xxxl, ax-m to ax-xxxl; l is the default, and no code is exactly 200%: ax-l puts body text at about 194% of the default and ax-xl at about 235%), on an Android emulator a scale from 0.5 to 2.0 (1.0 is the default, 2.0 is exactly 200% and the largest). For a 200% text-size check, use 2.0 on Android; on iOS ax-xl is the first code at or above 200% for body text, and ax-l is just under"
+
+// parseStartOrientation checks an --orientation a device starts in; empty
+// stays empty.
+func parseStartOrientation(value string) (string, error) {
+	orientation := strings.TrimSpace(strings.ToLower(value))
+	if orientation != "" && orientation != "portrait" && orientation != "landscape" {
+		return "", fmt.Errorf("invalid --orientation value %q: must be 'portrait' or 'landscape'", orientation)
+	}
+	return orientation, nil
+}
+
 var deviceStartCmd = &cobra.Command{
 	Use:   "start",
 	Short: "Start a device session",
@@ -1165,9 +1177,8 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 		initialLocale, _ := cmd.Flags().GetString("locale")
 		initialLocale = strings.TrimSpace(initialLocale)
 		initialOrientation, _ := cmd.Flags().GetString("orientation")
-		initialOrientation = strings.TrimSpace(strings.ToLower(initialOrientation))
-		if initialOrientation != "" && initialOrientation != "portrait" && initialOrientation != "landscape" {
-			return fmt.Errorf("invalid --orientation value %q: must be 'portrait' or 'landscape'", initialOrientation)
+		if initialOrientation, err = parseStartOrientation(initialOrientation); err != nil {
+			return err
 		}
 		initialFoldState, _ := cmd.Flags().GetString("fold-state")
 		fastDiagnostics, _ := cmd.Flags().GetBool(diagnosticsmode.FastFlagName)
@@ -4742,7 +4753,7 @@ func init() {
 	deviceStartCmd.Flags().StringArray("launch-env", nil, "Inline launch environment variable as KEY=VALUE applied to the app launch (repeatable; overrides --launch-var). NAME alone sends the local environment variable NAME as a secret, which reports record by key only")
 	deviceStartCmd.Flags().String("locale", "", "Initial device locale identifier (e.g. en_US, fr_FR)")
 	deviceStartCmd.Flags().String("orientation", "", "Initial device orientation (portrait or landscape)")
-	deviceStartCmd.Flags().String("font-size", "", "Initial text size: on an iOS simulator a content size code (xs, s, m, l, xl, xxl, xxxl, ax-m to ax-xxxl; l is the default, and no code is exactly 200%: ax-l puts body text at about 194% of the default and ax-xl at about 235%), on an Android emulator a scale from 0.5 to 2.0 (1.0 is the default, 2.0 is exactly 200% and the largest). For a 200% text-size check, use 2.0 on Android; on iOS ax-xl is the first code at or above 200% for body text, and ax-l is just under")
+	deviceStartCmd.Flags().String("font-size", "", startFontSizeFlagUsage)
 	deviceStartCmd.Flags().String("appearance", "", "Initial appearance on an iOS simulator, Android emulator or Chrome web session (light or dark)")
 	deviceStartCmd.Flags().Bool("bold-text", false, "Start an Android 12 (API 31) or later emulator with bold text on; iOS simulators refuse it")
 	deviceStartCmd.Flags().Bool("reduce-motion", false, "Start an Android emulator with animations removed (all three animation scales at 0), or a Chrome web session with prefers-reduced-motion: reduce; iOS simulators refuse it")
