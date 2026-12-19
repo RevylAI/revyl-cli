@@ -2,12 +2,14 @@ global --chdir= --debug --intent= --json --quiet
 feedback-type Feedback type: bug, friction, feature, or other
 command version
 command auth
-command auth login --api-key= --browser
+command auth login --api-key= --browser --no-wait --resume
 command auth logout
 command auth status
+command auth token
 command auth billing
 command auth persist-cloud-env
 command billing
+command billing plans
 command billing status
 command billing add-card --no-open
 command init --branch= --detect --force --non-interactive --project= --xcode-scheme=
