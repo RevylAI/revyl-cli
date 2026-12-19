@@ -872,9 +872,10 @@ revyl device shell --session-id <id> --json -- settings get global animator_dura
   `type` and `swipe`, not `input`, `monkey`, `uiautomator` or `screencap`.
 
 Device shell works only on Android sessions started with `revyl device start`,
-not on test or workflow runs, for Members and above using their own sign-in or
-API key, and only for organizations Revyl has enabled it for; contact Revyl
-support to turn it on. The hosted MCP server offers the same command as
+not on test or workflow runs, for the person who started the session and the
+organization's Admins and Owners, each using their own sign-in or API key, and
+only for organizations Revyl has enabled it for; contact Revyl support to turn
+it on. The hosted MCP server offers the same command as
 `run_device_shell`.
 
 ### Reach your machine from a phone session

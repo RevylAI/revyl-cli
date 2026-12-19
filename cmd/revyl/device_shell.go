@@ -52,8 +52,9 @@ getprop, dumpsys, run-as, logcat -d. To look at or interact with the screen,
 use Revyl device actions (revyl device screenshot, tap, type, swipe), not
 input, monkey, uiautomator or screencap.
 
-Device shell works only on sessions started with revyl device start, and only
-for organizations Revyl has enabled it for.`,
+Device shell works only on sessions started with revyl device start, for the
+person who started the session and the organization's Admins and Owners, and
+only for organizations Revyl has enabled it for.`,
 	Example: `  revyl device shell -- getprop ro.build.version.release
   revyl device shell -s 0 -- pm list packages -3
   revyl device shell --session-id <id> -- 'logcat -d -t 200 | grep MyTag'

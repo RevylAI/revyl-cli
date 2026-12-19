@@ -38,6 +38,8 @@ revyl device shell -s <session-id> -- 'logcat -d -t 200 | grep <Tag>'
 - Live sessions started with `revyl device start` or `revyl dev`, or with
   `start_device_session` through the MCP. Revyl test and workflow runs can't
   use device shell, so never put it in a test.
+- The person who started the session, or an Admin or Owner of the
+  organization. Other Members can't use it on that session.
 - Organizations Revyl has enabled it for. It is off until then.
 
 When Revyl refuses:
@@ -48,3 +50,5 @@ When Revyl refuses:
   session and run the command there.
 - "Device shell is only available on sessions started with revyl device
   start, not on test or workflow runs": start a device session for it instead.
+- "Device shell on this session is only for the person who started it": start
+  your own session and run the command there.
