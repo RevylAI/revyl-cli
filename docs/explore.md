@@ -62,6 +62,32 @@ stored as secret variables for that app alone. A run without auth instructions o
 its own tells explorers to sign in with it, and the values reach only the device,
 never the instructions.
 
+## Start explorers with a session profile
+
+```bash
+revyl explore run "My App" --session-profile signed-in
+revyl explore run "My App" --session-profile none
+```
+
+`--session-profile` names a profile under `session.profiles` in this checkout's
+`.revyl/config.yaml`, and Revyl's hosted runner runs it on every explorer before
+it explores, for iOS, Android and Web apps. Without the flag, a run from a
+checkout uses that file's `session.default_profile`, as `revyl device start`
+does; `none` skips it. Outside a checkout, an exploration starts without one.
+The run needs `project.id` in that file.
+
+An exploration carries no checkout files, so Revyl reads the profile and its
+script from the project's Git repository at your current Git branch, or its
+default branch when Git doesn't have that branch, or from the last
+`revyl config push` when the project's configuration isn't managed in Git.
+Commit and push a profile change before you explore with it.
+
+A session has one sign-in owner, so Revyl refuses a session profile beside
+`--auth-instructions`. With `--auth-instructions`, the default profile is
+skipped; an explicit `--session-profile` with them is refused. A backend that
+doesn't run session profiles on explorations yet refuses an explicit pick and
+skips the default with a notice. See [Session profiles](https://docs.revyl.com/devices/session-profiles).
+
 ## Web exploration
 
 Web exploration uses the same organization access as Web sessions; there is no

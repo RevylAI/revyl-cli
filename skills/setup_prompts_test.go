@@ -13,9 +13,29 @@ import (
 // The setup prompts that the Revyl web app and revyl.com hand to coding agents
 // live outside this module, so these tests read their sources as text.
 const (
-	frontendSetupPrompts = "frontend/src/lib/agentSetupPrompts.ts"
+	frontendSetupPrompts = "frontend/src/lib/agentPrompts"
 	hostedSetupPrompts   = "gtm/apps/website/src/lib/setup-command.ts"
 )
+
+// frontendSetupPromptFiles are the web app's prompts that carry setup steps.
+var frontendSetupPromptFiles = []string{
+	frontendSetupPrompts + "/uploadBuild.ts",
+	frontendSetupPrompts + "/projectConfig.ts",
+}
+
+// readSetupPrompts returns a prompt source's text, joining the web app's
+// prompt files into one.
+func readSetupPrompts(t *testing.T, path string) string {
+	t.Helper()
+	if path != frontendSetupPrompts {
+		return testutil.ReadMonorepoFile(t, path)
+	}
+	var sources []string
+	for _, file := range frontendSetupPromptFiles {
+		sources = append(sources, testutil.ReadMonorepoFile(t, file))
+	}
+	return strings.Join(sources, "\n")
+}
 
 // stringLiteralLine matches a source line that holds one prompt line: a single-
 // or double-quoted string literal and an optional trailing comma.
@@ -85,7 +105,7 @@ func validateProjectConfig(yaml string) error {
 
 func TestSetupPromptConfigExamplesPassConfigValidation(t *testing.T) {
 	for _, path := range []string{frontendSetupPrompts, hostedSetupPrompts} {
-		examples, err := yamlExamples(testutil.ReadMonorepoFile(t, path))
+		examples, err := yamlExamples(readSetupPrompts(t, path))
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
@@ -161,8 +181,8 @@ func TestConfigValidationRejectsARevylBuildOfAURLOnlyWebProfile(t *testing.T) {
 func TestEverySurfaceSkipsTheWebAppWithoutSetup(t *testing.T) {
 	collapse := func(text string) string { return strings.Join(strings.Fields(text), " ") }
 	surfaces := map[string]string{
-		hostedSetupPrompts:   testutil.ReadMonorepoFile(t, hostedSetupPrompts),
-		frontendSetupPrompts: testutil.ReadMonorepoFile(t, frontendSetupPrompts),
+		hostedSetupPrompts:   readSetupPrompts(t, hostedSetupPrompts),
+		frontendSetupPrompts: readSetupPrompts(t, frontendSetupPrompts),
 	}
 	for _, source := range []struct{ skill, path string }{
 		{RevylCLIDevLoopName, SkillFileName},

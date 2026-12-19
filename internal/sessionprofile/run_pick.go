@@ -29,6 +29,9 @@ const (
 	// profiles a test or workflow run's checkout sends, with or without its
 	// test files.
 	BackendCapabilityTestRunCheckoutSessionProfiles = "test_run_checkout_session_profiles"
+	// BackendCapabilityExplorationRunSessionProfilePicks takes a named or
+	// default session_profile, with its project, on an exploration launch.
+	BackendCapabilityExplorationRunSessionProfilePicks = "exploration_run_session_profile_picks"
 )
 
 // StartCapabilityLister reads the backend's versioned session_profile_starts

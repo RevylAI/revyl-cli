@@ -51,6 +51,10 @@ func (f *fakeExploreAPI) ListOrgLaunchVariables(context.Context) (*api.OrgLaunch
 	return &api.OrgLaunchVariablesResponse{Result: f.launchVars}, nil
 }
 
+func (f *fakeExploreAPI) GetSessionProfileStartCapabilities(context.Context) ([]string, error) {
+	return nil, nil
+}
+
 func (f *fakeExploreAPI) LaunchExploration(context.Context, string, *api.ExplorationLaunchRequest) (*api.ExplorationLaunchResponse, error) {
 	f.launchCalls++
 	if f.launch != nil {

@@ -18455,7 +18455,7 @@ type SessionProfileReport struct {
 	// GitBranchName Start response only. The Git branch whose head Revyl read the session profile at: the run's branch, or the repository's default branch when Git doesn't have it; absent for a pinned commit or a profile that takes nothing from the repository, such as a script that neither comes from it nor checks it out.
 	GitBranchName *string `json:"git_branch_name,omitempty"`
 
-	// GitCommitSha Start response only. The repository commit Revyl read for the session profile: its definition and script for git; for published_configuration and checkout, the commit Revyl looked for its script at or checks out. A Library Script's code comes from the Library, not this commit. Absent for a checkout's script that reads no repository.
+	// GitCommitSha Start response and get_device_session. The repository commit Revyl read for the session profile: its definition and script for git; for published_configuration and checkout, the commit Revyl looked for its script at or checks out. A Library Script's code comes from the Library, not this commit. Absent for a checkout's script that reads no repository.
 	GitCommitSha *string `json:"git_commit_sha,omitempty"`
 
 	// MissingGitBranchName Device and web start response only: the requested Git branch Git didn't have, so the profile was read from the default branch. A computer create refuses such a branch instead.
@@ -18465,7 +18465,7 @@ type SessionProfileReport struct {
 	// Outcome Once the run has ended, how: script_failed is a nonzero exit, script_timed_out the script's time limit, script_unavailable a missing script or project root at the commit, output_invalid an output file that broke a rule, runner_failed a failure on Revyl's side or of the checkout, script_execution_unknown a runner lost after the script was allowed to run, so whether it ran is unknown, and cancelled_before_script_execution a session that ended before the script ran.
 	Outcome *SessionProfileReportOutcome `json:"outcome,omitempty"`
 
-	// ProjectId Start response only: the project that defines the profile.
+	// ProjectId Start response and get_device_session: the project that defines the profile.
 	ProjectId *openapi_types.UUID     `json:"project_id,omitempty"`
 	ReadFrom  *SessionProfileReadFrom `json:"read_from,omitempty"`
 

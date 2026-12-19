@@ -38,7 +38,7 @@ func TestSetupPromptsNameTheBuildFieldsTheCLIPrints(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"frontend/src/lib/agentSetupPrompts.ts", "gtm/apps/website/src/lib/setup-command.ts"} {
+	for _, path := range []string{"frontend/src/lib/agentPrompts/uploadBuild.ts", "gtm/apps/website/src/lib/setup-command.ts"} {
 		source := testutil.ReadMonorepoFile(t, path)
 		for field := range printedBy {
 			if !strings.Contains(source, "`"+field+"`") {
@@ -55,7 +55,7 @@ func TestSetupPromptsNameTheBuildFieldsTheCLIPrints(t *testing.T) {
 // registered-preview upload on its own path: it creates no build job, so each
 // passage that runs it takes version_id at once and never polls a job.
 func TestSetupPromptsTakeAURLUploadBuildIDWithoutAJob(t *testing.T) {
-	for _, path := range []string{"frontend/src/lib/agentSetupPrompts.ts", "gtm/apps/website/src/lib/setup-command.ts"} {
+	for _, path := range []string{"frontend/src/lib/agentPrompts/uploadBuild.ts", "gtm/apps/website/src/lib/setup-command.ts"} {
 		passages := urlUploadPassages(testutil.ReadMonorepoFile(t, path))
 		if len(passages) == 0 {
 			t.Errorf("%s no longer has the agent run build upload --platform web --url with --json", path)

@@ -23,6 +23,7 @@ import (
 	"github.com/revyl/cli/internal/devicetargets"
 	"github.com/revyl/cli/internal/execution"
 	"github.com/revyl/cli/internal/launchvars"
+	"github.com/revyl/cli/internal/sessionprofile"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -40,6 +41,7 @@ type exploreAPI interface {
 	GetApp(context.Context, string) (*api.App, error)
 	SearchApps(context.Context, string, string, int) (*api.CLIPaginatedAppsResponse, error)
 	ListOrgLaunchVariables(context.Context) (*api.OrgLaunchVariablesResponse, error)
+	GetSessionProfileStartCapabilities(context.Context) ([]string, error)
 	LaunchExploration(context.Context, string, *api.ExplorationLaunchRequest) (*api.ExplorationLaunchResponse, error)
 	GetExploration(context.Context, string) (*api.ExplorationRunResponse, error)
 	GetExplorationReport(context.Context, string) (*api.ExplorationRunReportResponse, error)
@@ -72,7 +74,8 @@ Use --platform when the project maps more than one app.
 ` + runtimeBuildSelectionHelp,
 	Example: `  revyl explore run "My App"
   revyl explore run "My App" --all-branches
-  revyl explore run "My App" --branch staging`,
+  revyl explore run "My App" --branch staging
+  revyl explore run "My App" --session-profile signed-in`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runExploreRun,
 }
@@ -105,6 +108,7 @@ var (
 	exploreLaunchVars            []string
 	exploreLaunchEnv             []string
 	exploreNoInheritedLaunchVars bool
+	exploreSessionProfile        string
 	exploreDeviceModel           string
 	exploreOSVersion             string
 	exploreMaxDuration           time.Duration
@@ -142,6 +146,7 @@ func configureExploreRunFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArrayVar(&exploreLaunchVars, "launch-var", nil, "Stored launch variable key or ID (repeatable)")
 	cmd.Flags().StringArrayVar(&exploreLaunchEnv, "launch-env", nil, "Inline launch variable KEY=VALUE (repeatable; avoid secrets)")
 	cmd.Flags().BoolVar(&exploreNoInheritedLaunchVars, "no-inherited-launch-vars", false, "Ignore inherited launch variables")
+	cmd.Flags().StringVar(&exploreSessionProfile, "session-profile", "", exploreSessionProfileFlagUsage)
 	cmd.Flags().StringVar(&exploreDeviceModel, "device-model", "", "Device model target")
 	cmd.Flags().StringVar(&exploreOSVersion, "os-version", "", "Target OS version (e.g. \"iOS 18.5\" or 18.5)")
 	cmd.Flags().DurationVar(&exploreMaxDuration, "max-duration", 30*time.Minute, "Maximum exploration duration (at most 90m; web: at most 30m)")
@@ -207,6 +212,9 @@ func runExploreRun(cmd *cobra.Command, args []string) error {
 
 	if !jsonOutput && !quiet {
 		fmt.Fprintf(cmd.ErrOrStderr(), "Starting exploration of %s with %d explorers...\n", app.Name, exploreExplorerCount)
+		if request.SessionProfile != nil && request.SessionProfile.Name != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Every explorer starts with session profile %s\n", *request.SessionProfile.Name)
+		}
 	}
 	launch, err := client.LaunchExploration(cmd.Context(), app.ID, request)
 	if err != nil {
@@ -434,6 +442,15 @@ func buildExploreLaunchRequest(
 	if authInstructions != "" {
 		request.AuthInstructions = &authInstructions
 	}
+	profile, err := resolveExploreSessionProfile(cmd, client, authInstructions != "")
+	if err != nil {
+		return nil, nil, err
+	}
+	if profile.Instruction != nil {
+		name := profile.Instruction.Name
+		request.SessionProfile = &api.SessionProfileInstruction{Instruction: profile.Instruction.Instruction, Name: &name}
+		request.SessionProfileSource = profile.Source
+	}
 	if exploreBranchName != "" {
 		request.BranchName = &exploreBranchName
 	}
@@ -509,6 +526,86 @@ func buildExploreLaunchRequest(
 	}
 
 	return request, app, nil
+}
+
+// resolveExploreSessionProfile resolves the session profile every explorer
+// starts with the way device starts resolve theirs: --session-profile, else
+// the checkout's session.default_profile, sent by name with the checkout's
+// project and Git branch for Revyl to read from Git, since a launch carries no
+// checkout files. Outside a checkout an omitted pick sends nothing. The
+// implicit default is skipped beside --auth-instructions, which Revyl refuses
+// a profile with, and on a backend that doesn't take exploration picks yet.
+// It records the session_profile_pick analytics value of what it resolves.
+func resolveExploreSessionProfile(cmd *cobra.Command, backend sessionprofile.StartCapabilityLister, hasAuthInstructions bool) (sessionprofile.Start, error) {
+	start, err := resolveExploreSessionProfilePick(cmd, backend, hasAuthInstructions)
+	if err == nil && start.Pick != "" {
+		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Properties: map[string]any{"session_profile_pick": string(start.Pick)}})
+	}
+	return start, err
+}
+
+func resolveExploreSessionProfilePick(cmd *cobra.Command, backend sessionprofile.StartCapabilityLister, hasAuthInstructions bool) (sessionprofile.Start, error) {
+	ctx := cmd.Context()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	quiet, _ := cmd.Flags().GetBool("quiet")
+	pick := strings.TrimSpace(exploreSessionProfile)
+	if pick == config.NoSessionProfile {
+		return sessionprofile.Start{Pick: sessionprofile.PickNone}, nil
+	}
+	explicit := pick != ""
+	if explicit && !config.ValidSessionProfileName(pick) {
+		return sessionprofile.Start{}, analytics.WithSafeDiagnostic(sessionprofile.InvalidPickRefusal("--session-profile %q isn't a session profile name: use 1-64 lowercase letters, digits or hyphens, or none", pick), "session profile pick is not usable")
+	}
+	project, err := resolveLocalProjectConfiguration()
+	if err != nil {
+		if explicit {
+			return sessionprofile.Start{}, actionableLocalConfigError(err)
+		}
+		return sessionprofile.Start{}, nil
+	}
+	var session config.AuthoredSession
+	if project.Authored.Session != nil {
+		session = *project.Authored.Session
+	}
+	resolved, err := sessionprofile.ResolvePick(session, project.ConfigPath, pick)
+	if err != nil {
+		return sessionprofile.Start{}, analytics.WithSafeDiagnostic(err, "session profile is not defined")
+	}
+	if resolved.Name == "" {
+		return sessionprofile.Start{Pick: sessionprofile.PickNone}, nil
+	}
+	if !explicit {
+		skipReason := ""
+		if hasAuthInstructions {
+			skipReason = "--auth-instructions signs the explorers in instead"
+		} else if supported, err := sessionprofile.StartCapabilitySupported(ctx, backend, sessionprofile.BackendCapabilityExplorationRunSessionProfilePicks); err != nil {
+			return sessionprofile.Start{}, fmt.Errorf("session.default_profile %s: could not check whether the Revyl backend runs session profiles on explorations: %w", resolved.Name, err)
+		} else if !supported {
+			skipReason = "this Revyl backend doesn't run session profiles on explorations yet"
+		}
+		if skipReason != "" {
+			if !quiet {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Not running session.default_profile %s: %s; pass --session-profile none to skip it without this notice\n", resolved.Name, skipReason)
+			}
+			return sessionprofile.Start{Pick: sessionprofile.PickNone}, nil
+		}
+	} else if err := sessionprofile.RequireStartCapability(ctx, backend, sessionprofile.BackendCapabilityExplorationRunSessionProfilePicks, "--session-profile on revyl explore run"); err != nil {
+		return sessionprofile.Start{}, err
+	}
+	start, err := sessionprofile.ResolveStart(ctx, sessionprofile.StartOptions{
+		Session:     session,
+		ProjectRoot: project.ProjectRoot,
+		ConfigPath:  project.ConfigPath,
+		Pick:        resolved.Name,
+		Asked:       explicit,
+	})
+	if err != nil {
+		return sessionprofile.Start{}, analytics.WithSafeDiagnostic(err, "session profile is not usable")
+	}
+	start.Pick = resolved.Source
+	return start, nil
 }
 
 func resolveExploreApp(

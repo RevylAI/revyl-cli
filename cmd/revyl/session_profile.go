@@ -19,6 +19,8 @@ import (
 
 const sessionProfileFlagUsage = "Session profile from .revyl/config.yaml for Revyl to run before the session is ready (waits until it finishes), or none to skip the project's default_profile"
 
+const exploreSessionProfileFlagUsage = "Session profile from .revyl/config.yaml for Revyl to run on every explorer before it explores (Revyl reads it from Git, without uncommitted changes), or none to skip the project's default_profile, which --auth-instructions also skips"
+
 const runSessionProfileFlagUsage = "Session profile this run starts with, by name from this directory's project (-C points at another), or none to start without one; replaces the test's own pick for this run only and can't go with --cookies-file"
 
 const workflowRunSessionProfileFlagUsage = "One test's session profile for this run only, never saved, as <test-name>=<session-profile-name> from this directory's project (-C points at another), or <test-name>=none to run that test with none (repeatable, once per test); a test left out keeps its own pick"
