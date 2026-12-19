@@ -56,9 +56,7 @@ the same flags as `revyl device start`: `--orientation` (`portrait` or
 code such as `ax-xl`, or an Android scale from `0.5` to `2.0`), and
 `--fold-state` (`folded` or `unfolded`), which needs
 `--device-model "iPhone Duo"`. A value the platform or device model can't start
-with is refused before the run starts. Atlas maps iPhone Duo explorations only
-for organizations with multi-display mapping turned on; elsewhere a Duo run's
-steps and findings appear in its report only.
+with is refused before the run starts.
 
 ```bash
 revyl explore run "My App" --orientation landscape --locale fr_FR --font-size ax-xl
