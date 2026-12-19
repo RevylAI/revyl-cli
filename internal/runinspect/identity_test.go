@@ -15,28 +15,28 @@ func TestClassifyIdentity_VendorKeys(t *testing.T) {
 	}{
 		{
 			key:       "com.Statsig.InternalStore.stableIDKey",
-			value:     "C6A4E049-2CF7-490F-91EC-F44C8587D5BC",
+			value:     "00000000-0000-4000-8000-000000000001",
 			wantKind:  IdentityKindVendor,
 			wantVend:  "Statsig",
 			wantLabel: "Statsig stable ID",
 		},
 		{
 			key:       "segmentAnonymousId",
-			value:     "6BE13940-5DC8-4D5B-A598-A9D63D47629E",
+			value:     "00000000-0000-4000-8000-000000000002",
 			wantKind:  IdentityKindVendor,
 			wantVend:  "Segment",
 			wantLabel: "Segment anonymous ID",
 		},
 		{
 			key:       "sardineSessionKey",
-			value:     "0978d678-3966-4fb1-853e-62fc7ae782f1",
+			value:     "00000000-0000-4000-8000-000000000003",
 			wantKind:  IdentityKindVendor,
 			wantVend:  "Sardine",
 			wantLabel: "Sardine session key",
 		},
 		{
 			key:       "viewerIntercomHash",
-			value:     "ded197e251b8b498d3476ff8dc4f433a27a2ec5976d74570b931a74a3edaaf92",
+			value:     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 			wantKind:  IdentityKindVendor,
 			wantVend:  "Intercom",
 			wantLabel: "Intercom user identity hash",
@@ -116,7 +116,7 @@ func TestClassifyIdentity_OrgKey(t *testing.T) {
 
 func TestClassifyIdentity_AccountKey(t *testing.T) {
 	cases := []string{
-		"com.whop.accountManager.activeAccountId",
+		"com.example.accountManager.activeAccountId",
 		"activeAccountId",
 	}
 	for _, key := range cases {
@@ -178,7 +178,7 @@ func TestClassifyIdentity_EmailRequiresEmailShape(t *testing.T) {
 		want  bool
 	}{
 		{"viewerEmail", "test@example.com", true},
-		{"userEmail", "iostestbot@proton.me", true},
+		{"userEmail", "test.user@example.com", true},
 		{"viewerEmail", "not-an-email", false},
 		{"viewerEmail", "@only-after", false},
 		{"viewerEmail", "before@", false},
@@ -197,11 +197,11 @@ func TestClassifyIdentity_EmailRequiresEmailShape(t *testing.T) {
 }
 
 func TestClassifyIdentity_Username(t *testing.T) {
-	f := classifyIdentity("viewerUsername", "iostestbot")
+	f := classifyIdentity("viewerUsername", "test-user")
 	if f == nil || f.Kind != IdentityKindUsername {
 		t.Fatalf("expected username kind, got %+v", f)
 	}
-	f = classifyIdentity("viewerDisplayName", "Testbot")
+	f = classifyIdentity("viewerDisplayName", "Test User")
 	if f == nil || f.Kind != IdentityKindUsername {
 		t.Fatalf("expected username kind from displayName, got %+v", f)
 	}
@@ -247,34 +247,34 @@ func TestClassifyIdentity_BytesEncodedSkipped(t *testing.T) {
 	}
 }
 
-func TestDetectIdentity_RealisticWhopFixture(t *testing.T) {
-	// Mirrors the actual values we pulled out of the Whop run earlier
-	// in the conversation. Confirms the detector surfaces the right
+func TestDetectIdentity_RealisticAppPreferencesFixture(t *testing.T) {
+	// A synthetic app's preferences plist with the same key shapes a
+	// real run captures. Confirms the detector surfaces the right
 	// fields without us needing to enumerate every key.
 	lines := []DeviceStateLine{
 		{
 			StepID: "step-1",
 			Changed: map[string]DeviceStateChange{
-				"Library/Preferences/com.whop.whopapp.plist": {
+				"Library/Preferences/com.example.app.plist": {
 					Kind: "plist",
 					Values: map[string]interface{}{
-						"viewerUserID":      "user_8W9oSSqmk5gqa",
-						"viewerEmail":       "iostestbot@proton.me",
-						"viewerUsername":    "iostestbot",
-						"viewerDisplayName": "Testbot",
+						"viewerUserID":      "user_EXAMPLE0001",
+						"viewerEmail":       "test.user@example.com",
+						"viewerUsername":    "test-user",
+						"viewerDisplayName": "Test User",
 						"viewerIsAdmin":     false,
 						"viewerIsManager":   false,
 						"viewerIsSupport":   false,
 						"viewerIsSuspended": false,
-						"selectedOrgId":     "biz_be0uqMpB3Y9ghB",
-						"com.whop.accountManager.activeAccountId": "user_8W9oSSqmk5gqa",
-						"com.Statsig.InternalStore.stableIDKey":   "C6A4E049-2CF7-490F-91EC-F44C8587D5BC",
-						"segmentAnonymousId":                      "6BE13940-5DC8-4D5B-A598-A9D63D47629E",
-						"sardineSessionKey":                       "0978d678-3966-4fb1-853e-62fc7ae782f1",
-						"viewerIntercomHash":                      "ded197e251b8b498d3476ff8dc4f433a27a2ec5976d74570b931a74a3edaaf92",
-						"lastViewedTab":                           float64(0),
-						"isDMsEnabled":                            false,
-						"hasTrackedOnboardingEvent":               true,
+						"selectedOrgId":     "org_EXAMPLE0001",
+						"com.example.accountManager.activeAccountId": "user_EXAMPLE0001",
+						"com.Statsig.InternalStore.stableIDKey":      "00000000-0000-4000-8000-000000000001",
+						"segmentAnonymousId":                         "00000000-0000-4000-8000-000000000002",
+						"sardineSessionKey":                          "00000000-0000-4000-8000-000000000003",
+						"viewerIntercomHash":                         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+						"lastViewedTab":                              float64(0),
+						"isDMsEnabled":                               false,
+						"hasTrackedOnboardingEvent":                  true,
 					},
 				},
 			},

@@ -18,7 +18,7 @@ func TestDetectTraces_TransactionItemEmitsTraceAndTransaction(t *testing.T) {
 							EventID:     "4f8a7c1d000000000000000000000000",
 							TraceID:     "00aabbccddeeff00aabbccddeeff0011",
 							SpanID:      "1122334455667788",
-							Transaction: "POST /api/whops",
+							Transaction: "POST /api/orders",
 							Timestamp:   "2026-05-13T12:00:00Z",
 						},
 					},
@@ -40,8 +40,8 @@ func TestDetectTraces_TransactionItemEmitsTraceAndTransaction(t *testing.T) {
 	if tx.Value != "4f8a7c1d000000000000000000000000" {
 		t.Errorf("transaction value = %s, want event_id", tx.Value)
 	}
-	if tx.Transaction != "POST /api/whops" {
-		t.Errorf("transaction = %s, want 'POST /api/whops'", tx.Transaction)
+	if tx.Transaction != "POST /api/orders" {
+		t.Errorf("transaction = %s, want 'POST /api/orders'", tx.Transaction)
 	}
 	if tx.Related["trace_id"] != "00aabbccddeeff00aabbccddeeff0011" {
 		t.Errorf("trace_id in Related missing; got %+v", tx.Related)

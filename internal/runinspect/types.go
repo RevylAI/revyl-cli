@@ -42,7 +42,7 @@ type SentryEnvelopeItem struct {
 	TraceID     string `json:"trace_id,omitempty"`
 	SpanID      string `json:"span_id,omitempty"`
 	ReplayID    string `json:"replay_id,omitempty"`
-	Transaction string `json:"transaction,omitempty"` // for transactions: e.g. "POST /api/whops"
+	Transaction string `json:"transaction,omitempty"` // for transactions: e.g. "POST /api/orders"
 	Timestamp   string `json:"timestamp,omitempty"`
 }
 

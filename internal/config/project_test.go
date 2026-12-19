@@ -759,15 +759,15 @@ func TestLoadProjectConfig_CacheFileAndGlobPaths(t *testing.T) {
 	// CLI must pass all three through verbatim.
 	configPath := filepath.Join(t.TempDir(), "config.yaml")
 	raw := `project:
-  name: whop-ios
+  name: example-ios
 build:
   system: Xcode
   caches:
-    - key: whop-ios-apollo-codegen-v1
+    - key: example-ios-apollo-codegen-v1
       paths:
-        - Layers/Foundation/WhopAPI/Sources/**/*.graphql.swift
+        - Layers/Foundation/ExampleAPI/Sources/**/*.graphql.swift
         - .apollo-codegen-hash
-        - Layers/Foundation/WhopAPI/Sources/WhopAPI/Operations
+        - Layers/Foundation/ExampleAPI/Sources/ExampleAPI/Operations
 `
 	if err := os.WriteFile(configPath, []byte(raw), 0o644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
@@ -779,13 +779,13 @@ build:
 	}
 
 	caches := cfg.Build.Caches
-	if len(caches) != 1 || caches[0].Key != "whop-ios-apollo-codegen-v1" {
-		t.Fatalf("caches = %#v, want one whop-ios-apollo-codegen-v1 entry", caches)
+	if len(caches) != 1 || caches[0].Key != "example-ios-apollo-codegen-v1" {
+		t.Fatalf("caches = %#v, want one example-ios-apollo-codegen-v1 entry", caches)
 	}
 	wantPaths := []string{
-		"Layers/Foundation/WhopAPI/Sources/**/*.graphql.swift",
+		"Layers/Foundation/ExampleAPI/Sources/**/*.graphql.swift",
 		".apollo-codegen-hash",
-		"Layers/Foundation/WhopAPI/Sources/WhopAPI/Operations",
+		"Layers/Foundation/ExampleAPI/Sources/ExampleAPI/Operations",
 	}
 	if len(caches[0].Paths) != len(wantPaths) {
 		t.Fatalf("cache paths = %#v, want %#v", caches[0].Paths, wantPaths)

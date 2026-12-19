@@ -106,12 +106,12 @@ func TestInstallRemoteDevBuild_OrdersSeedAndFreshInstalls(t *testing.T) {
 			{
 				Success:  true,
 				Action:   "install",
-				BundleID: "com.whop.ios",
+				BundleID: "com.example.app",
 			},
 			{
 				Success:  true,
 				Action:   "install",
-				BundleID: "com.whop.ios",
+				BundleID: "com.example.app",
 			},
 		},
 	}
@@ -162,7 +162,7 @@ func TestInstallRemoteDevBuild_OrdersSeedAndFreshInstalls(t *testing.T) {
 		installer.requests[1].InstallMode != devicesession.DeviceInstallModeFast {
 		t.Fatalf("install modes = %q, %q; want fast", installer.requests[0].InstallMode, installer.requests[1].InstallMode)
 	}
-	if freshBundleID != "com.whop.ios" {
+	if freshBundleID != "com.example.app" {
 		t.Fatalf("fresh BundleID result = %q", freshBundleID)
 	}
 }
