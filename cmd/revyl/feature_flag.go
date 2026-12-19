@@ -239,7 +239,6 @@ func recordFeatureFlagOutcome(cmd *cobra.Command, status string) {
 
 var featureFlagRefusals = map[string]struct{ message, nextStep string }{
 	"feature_flag_change_requires_organization_admin": {"Only organization Owners and Admins can change Experiments", "Ask an Owner or Admin of your organization."},
-	"feature_flag_migration_in_progress":              {"Changes are temporarily unavailable", "Try again once the update finishes."},
 	"feature_flag_managed_by_revyl":                   {"Set by Revyl", "Contact Revyl support to change this Experiment."},
 	"feature_flag_paused_by_revyl":                    {"Paused by Revyl", "Wait for Revyl to resume this Experiment before turning it on."},
 	"feature_flag_not_self_serve":                     {"This Experiment isn't self-serve", "Check 'revyl feature-flag list' and use 'revyl feature-flag request-access' if available."},

@@ -5621,7 +5621,6 @@ const (
 	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagChangeInvalid                   FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_change_invalid"
 	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagChangeRequiresOrganizationAdmin FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_change_requires_organization_admin"
 	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagManagedByRevyl                  FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_managed_by_revyl"
-	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagMigrationInProgress             FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_migration_in_progress"
 	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagNotFound                        FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_not_found"
 	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagNotSelfServe                    FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_not_self_serve"
 	FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagPausedByRevyl                   FeatureFlagCatalogEntryUnavailableActionReason = "feature_flag_paused_by_revyl"
@@ -5642,8 +5641,6 @@ func (e FeatureFlagCatalogEntryUnavailableActionReason) Valid() bool {
 	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagChangeRequiresOrganizationAdmin:
 		return true
 	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagManagedByRevyl:
-		return true
-	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagMigrationInProgress:
 		return true
 	case FeatureFlagCatalogEntryUnavailableActionReasonFeatureFlagNotFound:
 		return true
@@ -5718,75 +5715,6 @@ func (e FeatureFlagCustomerSettingAuthorActorKind) Valid() bool {
 	case FeatureFlagCustomerSettingAuthorActorKindOrganizationAdmin:
 		return true
 	case FeatureFlagCustomerSettingAuthorActorKindRevyl:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for FeatureFlagEdit.
-const (
-	FeatureFlagEditAllow                   FeatureFlagEdit = "allow"
-	FeatureFlagEditClear                   FeatureFlagEdit = "clear"
-	FeatureFlagEditDecline                 FeatureFlagEdit = "decline"
-	FeatureFlagEditDeny                    FeatureFlagEdit = "deny"
-	FeatureFlagEditEngageKillSwitch        FeatureFlagEdit = "engage_kill_switch"
-	FeatureFlagEditGrant                   FeatureFlagEdit = "grant"
-	FeatureFlagEditReleaseKillSwitch       FeatureFlagEdit = "release_kill_switch"
-	FeatureFlagEditSetArmWeightPercentages FeatureFlagEdit = "set_arm_weight_percentages"
-	FeatureFlagEditSetCustomerExposure     FeatureFlagEdit = "set_customer_exposure"
-	FeatureFlagEditSetDefaultVariant       FeatureFlagEdit = "set_default_variant"
-	FeatureFlagEditSetGroups               FeatureFlagEdit = "set_groups"
-	FeatureFlagEditSetRolloutPercent       FeatureFlagEdit = "set_rollout_percent"
-)
-
-// Valid indicates whether the value is a known member of the FeatureFlagEdit enum.
-func (e FeatureFlagEdit) Valid() bool {
-	switch e {
-	case FeatureFlagEditAllow:
-		return true
-	case FeatureFlagEditClear:
-		return true
-	case FeatureFlagEditDecline:
-		return true
-	case FeatureFlagEditDeny:
-		return true
-	case FeatureFlagEditEngageKillSwitch:
-		return true
-	case FeatureFlagEditGrant:
-		return true
-	case FeatureFlagEditReleaseKillSwitch:
-		return true
-	case FeatureFlagEditSetArmWeightPercentages:
-		return true
-	case FeatureFlagEditSetCustomerExposure:
-		return true
-	case FeatureFlagEditSetDefaultVariant:
-		return true
-	case FeatureFlagEditSetGroups:
-		return true
-	case FeatureFlagEditSetRolloutPercent:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for FeatureFlagMigrationPhase.
-const (
-	FeatureFlagMigrationPhaseBridged  FeatureFlagMigrationPhase = "bridged"
-	FeatureFlagMigrationPhaseOpen     FeatureFlagMigrationPhase = "open"
-	FeatureFlagMigrationPhasePrepared FeatureFlagMigrationPhase = "prepared"
-)
-
-// Valid indicates whether the value is a known member of the FeatureFlagMigrationPhase enum.
-func (e FeatureFlagMigrationPhase) Valid() bool {
-	switch e {
-	case FeatureFlagMigrationPhaseBridged:
-		return true
-	case FeatureFlagMigrationPhaseOpen:
-		return true
-	case FeatureFlagMigrationPhasePrepared:
 		return true
 	default:
 		return false
@@ -6632,7 +6560,6 @@ const (
 	ProductApiErrorResponseCodeFeatureFlagChangeInvalid                   ProductApiErrorResponseCode = "feature_flag_change_invalid"
 	ProductApiErrorResponseCodeFeatureFlagChangeRequiresOrganizationAdmin ProductApiErrorResponseCode = "feature_flag_change_requires_organization_admin"
 	ProductApiErrorResponseCodeFeatureFlagManagedByRevyl                  ProductApiErrorResponseCode = "feature_flag_managed_by_revyl"
-	ProductApiErrorResponseCodeFeatureFlagMigrationInProgress             ProductApiErrorResponseCode = "feature_flag_migration_in_progress"
 	ProductApiErrorResponseCodeFeatureFlagNotFound                        ProductApiErrorResponseCode = "feature_flag_not_found"
 	ProductApiErrorResponseCodeFeatureFlagNotSelfServe                    ProductApiErrorResponseCode = "feature_flag_not_self_serve"
 	ProductApiErrorResponseCodeFeatureFlagPausedByRevyl                   ProductApiErrorResponseCode = "feature_flag_paused_by_revyl"
@@ -6705,8 +6632,6 @@ func (e ProductApiErrorResponseCode) Valid() bool {
 	case ProductApiErrorResponseCodeFeatureFlagChangeRequiresOrganizationAdmin:
 		return true
 	case ProductApiErrorResponseCodeFeatureFlagManagedByRevyl:
-		return true
-	case ProductApiErrorResponseCodeFeatureFlagMigrationInProgress:
 		return true
 	case ProductApiErrorResponseCodeFeatureFlagNotFound:
 		return true
@@ -15536,7 +15461,6 @@ type FeatureFlagChangeResult struct {
 	ChangeId       *int                `json:"change_id"`
 	Changed        bool                `json:"changed"`
 	FeatureFlagKey string              `json:"feature_flag_key"`
-	IsLive         bool                `json:"is_live"`
 	OrgId          *openapi_types.UUID `json:"org_id,omitempty"`
 }
 
@@ -15584,12 +15508,6 @@ type FeatureFlagCustomerSettingAuthor struct {
 
 // FeatureFlagCustomerSettingAuthorActorKind defines model for FeatureFlagCustomerSettingAuthor.ActorKind.
 type FeatureFlagCustomerSettingAuthorActorKind string
-
-// FeatureFlagEdit defines model for FeatureFlagEdit.
-type FeatureFlagEdit string
-
-// FeatureFlagMigrationPhase defines model for FeatureFlagMigrationPhase.
-type FeatureFlagMigrationPhase string
 
 // FeatureFlagOrganizationSettingRequest defines model for FeatureFlagOrganizationSettingRequest.
 type FeatureFlagOrganizationSettingRequest struct {
@@ -17211,7 +17129,6 @@ type ProOfferTerms struct {
 
 // ProductApiErrorResponse defines model for ProductApiErrorResponse.
 type ProductApiErrorResponse struct {
-	AcceptedEdits             *[]FeatureFlagEdit                    `json:"accepted_edits,omitempty"`
 	BillingAction             *ProductApiErrorResponseBillingAction `json:"billing_action,omitempty"`
 	BillingUrl                *string                               `json:"billing_url,omitempty"`
 	Code                      ProductApiErrorResponseCode           `json:"code"`
@@ -17221,7 +17138,6 @@ type ProductApiErrorResponse struct {
 	FeatureFlagChangeProblems *[]FeatureFlagChangeProblem           `json:"feature_flag_change_problems,omitempty"`
 	FeatureFlagKey            *string                               `json:"feature_flag_key,omitempty"`
 	FeatureRefusalReason      *string                               `json:"feature_refusal_reason,omitempty"`
-	MigrationPhase            *FeatureFlagMigrationPhase            `json:"migration_phase,omitempty"`
 
 	// UpgradeBenefits What Pro adds for a free organization, from its plan terms.
 	UpgradeBenefits *UpgradeBenefits `json:"upgrade_benefits,omitempty"`
