@@ -136,7 +136,7 @@ main() {
     printf 'Installed %s\n' "$destination" >&2
     SHELL=${SHELL:-sh}
     setup_path
-    printf "Run revyl-computer --help, then use REVYL_API_KEY or your saved 'revyl auth login' credentials to run revyl-computer ssh.\n" >&2
+    printf "Run 'revyl-computer auth login' to sign in (or set REVYL_API_KEY), then 'revyl-computer ssh'. See revyl-computer --help.\n" >&2
 }
 
 main "$@"

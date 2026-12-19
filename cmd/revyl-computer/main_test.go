@@ -25,7 +25,7 @@ func TestRootCommandIdentity(t *testing.T) {
 	if cmd.CommandPath() != "revyl-computer ssh" {
 		t.Fatalf("command path = %q", cmd.CommandPath())
 	}
-	for _, name := range []string{"auth", "device", "test", "build"} {
+	for _, name := range []string{"device", "test", "build"} {
 		if _, _, err := rootCmd.Find([]string{name}); err == nil {
 			t.Errorf("unexpected revyl subcommand %q", name)
 		}

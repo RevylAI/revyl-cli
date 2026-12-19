@@ -23,14 +23,6 @@ import (
 	"github.com/revyl/cli/internal/ui"
 )
 
-const (
-	// defaultTokenExpiration is the fallback expiration for browser auth tokens.
-	// Used only when JWT exp claim extraction fails (see auth/manager.go extractJWTExpiry).
-	// PropelAuth access tokens typically expire in 15-30 minutes; 30 minutes is a
-	// safe conservative default that matches their typical token lifetime.
-	defaultTokenExpiration = 30 * time.Minute
-)
-
 // AuthExpiredError indicates the browser session has expired and the user
 // needs to re-authenticate. Wraps the underlying API error for inspection.
 type AuthExpiredError struct {
@@ -452,18 +444,6 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 	return nil
 }
 
-// recordLoginOrigin binds the just-saved login to the backend that issued it,
-// so `revyl mcp serve` never sends it to another backend.
-func recordLoginOrigin(mgr *auth.Manager, devMode bool) {
-	origin, err := config.BackendOrigin(config.GetBackendURL(devMode))
-	if err == nil {
-		err = mgr.SetCredentialOrigin(origin)
-	}
-	if err != nil {
-		ui.PrintWarning("Could not record which backend issued this login: %v", err)
-	}
-}
-
 // completeInteractiveLogin validates, stores, and reports a fresh credential.
 //
 // Shared by both interactive paths so a device approval and a loopback login
@@ -486,7 +466,7 @@ func completeInteractiveLogin(
 	// Validate the token by making a test request
 	ui.PrintInfo("Validating credentials...")
 
-	userInfo, err := storeInteractiveLogin(mgr, devMode, result)
+	userInfo, err := mgr.StoreInteractiveLogin(devMode, result)
 	if err != nil {
 		return err
 	}
@@ -509,94 +489,6 @@ func completeInteractiveLogin(
 	printAuthNextSteps(cmd)
 
 	return nil
-}
-
-// storeInteractiveLogin validates a credential from an interactive flow and
-// saves it as the active login.
-//
-// Parameters:
-//   - mgr: The auth manager for storing credentials.
-//   - devMode: Whether to use local development URLs.
-//   - result: The credential the flow obtained.
-//
-// Returns:
-//   - *api.ValidateAPIKeyResponse: The account the credential belongs to.
-//   - error: A validation or persistence failure, already reported on stderr.
-func storeInteractiveLogin(
-	mgr *auth.Manager,
-	devMode bool,
-	result *auth.BrowserAuthResult,
-) (*api.ValidateAPIKeyResponse, error) {
-	client := api.NewClientWithDevMode(result.Token, devMode)
-	validateCtx, validateCancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer validateCancel()
-
-	userInfo, err := client.ValidateAPIKey(validateCtx)
-	if err != nil {
-		var apiErr *api.APIError
-		if errors.As(err, &apiErr) && apiErr.StatusCode == 401 {
-			ui.PrintError("Authentication token is invalid")
-			return nil, fmt.Errorf("invalid authentication token")
-		}
-		ui.PrintError("Failed to validate credentials: %v", err)
-		return nil, err
-	}
-
-	// Save credentials — persistent API key or short-lived access token
-	isPersistentKey := result.AuthMethod == "api_key" && result.APIKeyID != ""
-
-	if isPersistentKey {
-		// Backend generated a long-lived API key — store it without expiry
-		if err := mgr.SaveBrowserAPIKeyCredentials(result, result.APIKeyID); err != nil {
-			ui.PrintError("Failed to save credentials: %v", err)
-			return nil, err
-		}
-	} else {
-		// Fallback: short-lived access token (original behaviour)
-		if err := mgr.SaveBrowserCredentials(result, defaultTokenExpiration); err != nil {
-			ui.PrintError("Failed to save credentials: %v", err)
-			return nil, err
-		}
-	}
-
-	// Update with validated user info (may have more details than callback)
-	// Use GetFileCredentials to bypass env var and get the just-saved credentials
-	creds, err := mgr.GetFileCredentials()
-	if err != nil {
-		// Log warning but don't fail - credentials are saved, just not enriched
-		ui.PrintWarning("Could not enrich credentials with user info: %v", err)
-	} else if creds != nil {
-		updated := false
-		if userInfo.Email != "" && creds.Email != userInfo.Email {
-			creds.Email = userInfo.Email
-			updated = true
-		}
-		if userInfo.OrgID != "" && creds.OrgID != userInfo.OrgID {
-			creds.OrgID = userInfo.OrgID
-			updated = true
-		}
-		if userInfo.UserID != "" && creds.UserID != userInfo.UserID {
-			creds.UserID = userInfo.UserID
-			updated = true
-		}
-		if updated {
-			if err := mgr.SaveCredentials(creds); err != nil {
-				ui.PrintWarning("Could not save enriched credentials: %v", err)
-			}
-		}
-	}
-
-	recordLoginOrigin(mgr, devMode)
-
-	// When REVYL_API_KEY is set, mark the file credentials as the local
-	// interactive override so subsequent commands resolve the browser account.
-	if auth.EnvironmentAPIKeyValue() != "" {
-		if err := mgr.SetLocalAuthOverride(); err != nil {
-			ui.PrintWarning("Could not persist local auth override: %v", err)
-		}
-	}
-
-	return userInfo, nil
 }
 
 // loginWithAPIKey performs API key-based authentication.
@@ -655,7 +547,7 @@ func loginWithAPIKey(cmd *cobra.Command, mgr *auth.Manager, devMode bool, provid
 		ui.PrintError("Failed to save credentials: %v", err)
 		return err
 	}
-	recordLoginOrigin(mgr, devMode)
+	mgr.RecordLoginOrigin(devMode)
 
 	ui.Println()
 	if userInfo.Email != "" {
@@ -680,38 +572,8 @@ var authLogoutCmd = &cobra.Command{
 	Short: "Remove stored credentials",
 	Long:  `Remove stored credentials from ~/.revyl/credentials.json (or REVYL_AUTH_DIRECTORY)`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		mgr := auth.NewManager()
-		creds, _ := mgr.GetFileCredentials()
 		devMode, _ := cmd.Flags().GetBool("dev")
-
-		if err := mgr.ClearAuthenticationState(); err != nil {
-			ui.PrintError("Failed to clear authentication state: %v", err)
-			return err
-		}
-
-		if creds != nil && auth.IsInteractiveLoginAuthMethod(creds.AuthMethod) && creds.APIKeyID != "" && creds.APIKey != "" {
-			client := api.NewClientWithDevMode(creds.APIKey, devMode)
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-
-			err := client.RevokeCLIAPIKey(ctx, creds.APIKeyID)
-			if err != nil {
-				var apiErr *api.APIError
-				switch {
-				case errors.As(err, &apiErr) && (apiErr.StatusCode == 401 || apiErr.StatusCode == 404):
-					// Already revoked or no longer valid. Continue clearing local credentials.
-				default:
-					ui.PrintWarning("Could not revoke browser auth key remotely: %v", err)
-				}
-			}
-		}
-
-		ui.PrintSuccess("Cleared stored credentials")
-		if apiKey := auth.EnvironmentAPIKeyValue(); apiKey != "" && !auth.IsUnresolvedAPIKeyEnvironmentValue(apiKey) {
-			ui.PrintWarning("REVYL_API_KEY env var is still set — it will continue to authenticate.")
-			ui.PrintInfo("To fully log out: unset REVYL_API_KEY")
-		}
-		return nil
+		return auth.NewManager().LogOut(devMode)
 	},
 }
 

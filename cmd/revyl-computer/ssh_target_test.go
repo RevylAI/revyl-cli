@@ -67,7 +67,7 @@ func TestSSHTargetRequiresAuthentication(t *testing.T) {
 	defer server.Close()
 	t.Setenv("REVYL_BACKEND_URL", server.URL)
 	stdout, stderr, err := executeComputerCommand(t, context.Background(), "ssh", "mi-0123456789abcdef0")
-	if err == nil || err.Error() != "not authenticated" || stdout != "" || !strings.Contains(stderr, "revyl auth login") {
+	if err == nil || err.Error() != "not authenticated" || stdout != "" || !strings.Contains(stderr, "revyl-computer auth login") {
 		t.Fatalf("unauthenticated target: stdout=%q, stderr=%q, err=%v", stdout, stderr, err)
 	}
 }

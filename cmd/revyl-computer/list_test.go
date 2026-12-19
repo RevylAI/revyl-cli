@@ -95,7 +95,7 @@ func TestListRequiresAuthenticationAndRejectsArguments(t *testing.T) {
 				t.Fatalf("invalid invocation: stdout=%q, err=%v, requests=%d", stdout, err, calls.Load())
 			}
 			expectAuthentication := len(args) == 0 || len(args) == 1 && args[0] == "--json"
-			if expectAuthentication && (err.Error() != "not authenticated" || !strings.Contains(stderr, "revyl auth login")) {
+			if expectAuthentication && (err.Error() != "not authenticated" || !strings.Contains(stderr, "revyl-computer auth login")) {
 				t.Fatalf("missing actionable authentication failure: %v, %q", err, stderr)
 			}
 			if !expectAuthentication && err.Error() == "not authenticated" {

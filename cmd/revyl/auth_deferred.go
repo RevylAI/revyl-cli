@@ -275,7 +275,7 @@ func resumeDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode, wait b
 		return nil
 	}
 
-	userInfo, err := storeInteractiveLogin(mgr, devMode, result)
+	userInfo, err := mgr.StoreInteractiveLogin(devMode, result)
 	if err != nil {
 		return err
 	}
@@ -357,7 +357,7 @@ func finishPendingDeviceApproval(cmd *cobra.Command) {
 		return
 	}
 
-	userInfo, err := storeInteractiveLogin(mgr, devMode, result)
+	userInfo, err := mgr.StoreInteractiveLogin(devMode, result)
 	if err != nil {
 		return
 	}

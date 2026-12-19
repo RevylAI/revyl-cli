@@ -55,10 +55,11 @@ var sshCmd = &cobra.Command{
 	Long: `Open an interactive shell on the machine assigned to your organization.
 
 The connection is brokered by Revyl, so no SSH client, AWS plugin, or cloud
-credentials are required. Use REVYL_API_KEY or sign in with 'revyl auth login'.
-Optionally pass a name, serial, or instance ID from 'revyl-computer list' to
-choose a computer. Without a target, Revyl automatically selects an eligible
-assigned machine. Prefix a name with 'name:' if it looks exactly like an instance ID.
+credentials are required. Sign in with 'revyl-computer auth login' or set
+REVYL_API_KEY. Optionally pass a name, serial, or instance ID from
+'revyl-computer list' to choose a computer. Without a target, Revyl
+automatically selects an eligible assigned machine. Prefix a name with 'name:'
+if it looks exactly like an instance ID.
 Type 'exit' to end the session.
 
 EXAMPLES:
@@ -75,7 +76,7 @@ EXAMPLES:
 		token, err := mgr.GetActiveToken()
 		if err != nil || token == "" {
 			ui.PrintWarning("Not authenticated")
-			ui.PrintInfo("Set REVYL_API_KEY or run 'revyl auth login', then 'revyl-computer ssh'")
+			ui.PrintInfo("%s, then 'revyl-computer ssh'", signInHint)
 			return errors.New("not authenticated")
 		}
 

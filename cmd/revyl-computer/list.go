@@ -26,8 +26,8 @@ var listCmd = &cobra.Command{
 	Long: `List the computers assigned to the organization in your Revyl credentials.
 
 Shows each computer's name, online or offline status, last-seen time, and
-instance ID without opening a shell. Filter by status or a name prefix. Use
-REVYL_API_KEY or sign in with 'revyl auth login'.
+instance ID without opening a shell. Filter by status or a name prefix. Sign in
+with 'revyl-computer auth login' or set REVYL_API_KEY.
 
 EXAMPLES:
   revyl-computer list
@@ -49,7 +49,7 @@ EXAMPLES:
 		token, err := auth.NewManager().GetActiveToken()
 		if err != nil || token == "" {
 			ui.PrintWarning("Not authenticated")
-			ui.PrintInfo("Set REVYL_API_KEY or run 'revyl auth login', then 'revyl-computer list'")
+			ui.PrintInfo("%s, then 'revyl-computer list'", signInHint)
 			return errors.New("not authenticated")
 		}
 

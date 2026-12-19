@@ -32,6 +32,7 @@ var rootCmd = &cobra.Command{
 		quiet, _ := cmd.Flags().GetBool("quiet")
 		ui.SetQuietMode(quiet)
 		api.SetDefaultVersion(version)
+		api.SetSignInCommand("revyl-computer auth login")
 		api.SetDebugLogger(ui.PrintDebug)
 	},
 }

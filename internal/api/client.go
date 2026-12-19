@@ -48,6 +48,15 @@ func SetDefaultVersion(version string) {
 	defaultVersion = version
 }
 
+var signInCommand = "revyl auth login"
+
+// SetSignInCommand names the command that authentication hints tell the user
+// to run, for a binary that signs in with its own command. Call this once
+// during startup, before any API clients are created.
+func SetSignInCommand(command string) {
+	signInCommand = command
+}
+
 var debugLogf = func(format string, args ...interface{}) {}
 
 func SetDebugLogger(fn func(format string, args ...interface{})) {
@@ -410,7 +419,7 @@ func edgeBlockedError(response *http.Response, body []byte) *APIError {
 
 func authHintForStatus(statusCode int, serverReason string) string {
 	if statusCode == 401 {
-		return "Session may have expired. Run 'revyl auth login' to re-authenticate."
+		return "Session may have expired. Run '" + signInCommand + "' to re-authenticate."
 	}
 	if statusCode == 402 {
 		if strings.TrimSpace(serverReason) != "" {

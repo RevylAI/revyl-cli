@@ -1411,13 +1411,13 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 	if isPersistentKey {
 		err = mgr.SaveBrowserAPIKeyCredentials(result, result.APIKeyID)
 	} else {
-		err = mgr.SaveBrowserCredentials(result, defaultTokenExpiration)
+		err = mgr.SaveBrowserCredentials(result, auth.DefaultTokenExpiration)
 	}
 	if err != nil {
 		ui.PrintWarning("Failed to save credentials: %v", err)
 		// Continue anyway — the token is still usable this session.
 	} else {
-		recordLoginOrigin(mgr, devMode)
+		mgr.RecordLoginOrigin(devMode)
 	}
 
 	// Validate and enrich credentials.
@@ -1449,9 +1449,9 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 			Email:  userInfo.Email,
 			OrgID:  userInfo.OrgID,
 			UserID: userInfo.UserID,
-		}, defaultTokenExpiration)
+		}, auth.DefaultTokenExpiration)
 	}
-	recordLoginOrigin(mgr, devMode)
+	mgr.RecordLoginOrigin(devMode)
 
 	ui.PrintSuccess("Authenticated as %s", userInfo.Email)
 
