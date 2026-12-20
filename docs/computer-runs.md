@@ -1095,6 +1095,41 @@ content. The command exits 1 unless it opened. Opening runs execs in the
 guest, so it needs the same access as `exec`; a Linux computer refuses with
 `invalid_request`, and an older backend answers HTTP 404.
 
+### Playing audio into the microphone
+
+```bash
+revyl computer audio play C1 ./prompt.wav
+revyl computer audio play C1 recordings/hello.m4a --in-guest --no-wait --json
+revyl computer audio status C1
+revyl computer audio stop C1
+```
+
+A Mac computer has a microphone, Revyl Microphone, which is the guest's default
+input. `audio play` uploads a local audio file to a new folder under
+`.revyl-audio/` in the computer's workspace and plays it into that microphone, so an app recording
+from it, such as a voice assistant or a dictation field, hears the clip as if
+someone spoke; `--in-guest` plays a file already in the workspace instead. The
+file may be WAV, AIFF, CAF, MP3, M4A, AAC, FLAC, or the audio track of an MP4 or
+MOV, of at most 600 seconds. It plays once, in real time, as mono 48 kHz, and
+replaces any clip still playing; between clips the microphone records silence.
+
+By default `play` waits until the clip has ended and answers how: `played`
+when the whole clip went into the microphone, or `stopped`, exiting 1, when a
+stop or a newer clip cut it short. `--no-wait` answers `playing` with the
+clip's `clip_id` and `duration_seconds` as soon as it starts. `played` doesn't
+mean an app heard it, so check the app afterwards. `status` answers `playing`,
+with `clip_id`, `duration_seconds` and `elapsed_seconds`, or `idle`, naming
+the last clip's `clip_id` and how it `ended` (`played` or `stopped`). `stop`
+ends a clip early. Plays and stops take turns inside the computer, so a
+replaced clip never keeps playing. A play that cannot start answers `failed` and exits 1, with `reason`
+`file_not_found`, `unreadable_audio`, `audio_too_long` or
+`microphone_unavailable` (a computer started from an image without the
+microphone). The app that records needs Microphone access, as with any
+microphone: macOS asks for it the first time, and until that prompt is
+answered the guest's audio waits. Playing runs execs in the guest, so it needs
+the same access as `exec`; a Linux computer refuses with `invalid_request`,
+and an older backend answers HTTP 404.
+
 ### Local inference
 
 [Local inference on Revyl computers](computer-inference.md) walks through this

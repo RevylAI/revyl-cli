@@ -33,8 +33,9 @@
 # unchanged, so it has no request or response model to generate.
 /api/v1/mcp
 
-# Computer screen control, elements, steps, waits and opens use handwritten
-# CLI transport models.
+# Computer screen control, elements, steps, waits, opens and microphone audio
+# use handwritten CLI transport models.
+/api/v1/computer-runs/%s/audio
 /api/v1/computer-runs/%s/launches
 /api/v1/computer-runs/%s/screen/actions
 /api/v1/computer-runs/%s/screen/ax

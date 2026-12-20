@@ -781,6 +781,7 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 	addComputerScreenCommands(command)
 	addComputerViewCommand(command)
 	addComputerStepCommands(command)
+	command.AddCommand(newComputerAudioCommand())
 	command.AddCommand(newComputerInferenceCommand())
 	return command
 }
@@ -1732,6 +1733,20 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		}
 		if err := writeComputerAppOpen(cmd, result, jsonOutput); err != nil {
 			return analytics.WithSafeDiagnostic(err, "computer open output failed")
+		}
+	case *computerAudioResult:
+		completion.DomainStatus = result.State
+		switch result.State {
+		case "failed":
+			exitCode, exitMessage = 1, "computer audio failed: "+result.Reason
+			if reason, ok := computerAudioReasons[result.Reason]; ok {
+				exitMessage += ": " + reason
+			}
+		case "stopped":
+			exitCode, exitMessage = 1, "computer audio stopped before the whole clip played: a stop or a newer clip cut it short"
+		}
+		if err := writeComputerAudio(cmd, result, jsonOutput); err != nil {
+			return analytics.WithSafeDiagnostic(err, "computer audio output failed")
 		}
 	case *api.ComputerCommandResponse:
 		info, inspectErr := api.InspectComputerExecution(*result)

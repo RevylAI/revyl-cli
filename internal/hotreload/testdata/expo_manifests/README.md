@@ -4,8 +4,8 @@ These fixtures are sanitized Expo manifest shapes used by the hot reload readine
 
 ## Covered Matrix
 
-- SDK 50: captured from `revyl-ci-playground/apps/expo-minimal`
-- SDK 53: captured from `revyl-ci-playground/apps/ios-expo`
+- SDK 50: captured from a minimal Expo SDK 50 app (the since-removed `revyl-ci-playground/apps/expo-minimal`)
+- SDK 53: captured from an Expo SDK 53 app (the since-removed `revyl-ci-playground/apps/ios-expo`)
 - SDK 54 dev-client: captured from `internal-apps/bug-bazaar`
 - SDK 55: sanitized from the current `expo-template-blank@sdk-55` package family; refresh with the live command below before release
 
