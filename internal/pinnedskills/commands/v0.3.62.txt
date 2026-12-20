@@ -12,6 +12,13 @@ command billing
 command billing plans
 command billing status
 command billing add-card --no-open
+command feature-flag
+command feature-flag list
+command feature-flag show
+command feature-flag enable --yes
+command feature-flag disable
+command feature-flag request-access --note=
+command feature-flag withdraw-request
 command init --branch= --detect --force --non-interactive --project= --xcode-scheme=
 command app
 command app create --json --name= --platform=
@@ -80,6 +87,7 @@ command artifact check --json --strict --write
 command artifact preview --json --offline --open
 command artifact push --json --summary=
 command artifact upload --artifact= --json --summary= --title=
+command artifact delete --force --json
 command build --branch= --build-profile= --platform= --image= --remote --local --env= --secret= --timeout= --version= --detach --no-cache --pin --json
 command build status --json --follow
 command build list --all-branches --app= --branch= --json --limit= --page= --page-size= --platform=
@@ -213,10 +221,10 @@ command agent model-provider-connection set --base-url= --header= --models= --na
 command agent model-provider-connection check
 command agent model-provider-connection delete
 command automation
-command automation create --action-type= --description= --name= --no-enable --prompt= --prompt-file= --repository-branch= --repository-url= --run-as= --tag= --test=
+command automation create --action-type= --description= --model= --name= --no-enable --prompt= --prompt-file= --repository-branch= --repository-url= --run-as= --tag= --test=
 command automation get
 command automation list --cursor= --limit= --only-disabled --only-enabled --only-pinned --search= --tag= --trigger-event= --trigger-type=
-command automation update --action-type= --add-tag= --description= --name= --no-repository --prompt= --prompt-file= --remove-tag= --repository-branch= --repository-url= --run-as= --test=
+command automation update --action-type= --add-tag= --description= --model= --name= --no-repository --prompt= --prompt-file= --remove-tag= --repository-branch= --repository-url= --run-as= --test=
 command automation enable
 command automation disable
 command automation pin
@@ -224,9 +232,9 @@ command automation unpin
 command automation delete --yes
 command automation apply
 command automation trigger
-command automation trigger add --author= --branch= --contains= --cron= --excludes= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --label= --regex= --repository= --timezone= --trigger-event= --trigger-type=
+command automation trigger add --ack-reaction= --actor= --author= --branch= --channel= --contains= --cron= --excludes= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --grouping-window= --include-bots --label= --message-placement= --message-type= --reacted-message= --reaction= --regex= --repository= --slack-user= --slack-workspace= --thread= --timezone= --trigger-event= --trigger-type=
 command automation trigger get
-command automation trigger update --author= --branch= --contains= --cron= --excludes= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --label= --no-group-events --regex= --remove-condition= --repository= --timezone=
+command automation trigger update --ack-reaction= --actor= --author= --branch= --channel= --contains= --cron= --excludes= --group-events-by= --group-events-max-count= --group-events-max-wait= --group-events-quiet-period= --grouping-window= --include-bots --label= --message-placement= --message-type= --no-ack-reaction --no-group-events --reacted-message= --reaction= --regex= --remove-condition= --repository= --slack-user= --slack-workspace= --thread= --timezone=
 command automation trigger remove
 command automation trigger rotate-incoming-webhook-url
 command automation run
@@ -238,6 +246,16 @@ command automation run close-event-collection
 command automation run cancel
 command automation trigger-types
 command automation action-types
+command slack
+command slack status
+command slack channels --app-member-only --cursor= --include-archived --limit= --name=
+command slack post --also-send-to-channel --channel= --link-previews --text= --text-file= --thread= --user=
+command slack edit --channel= --text= --text-file=
+command slack delete --channel=
+command slack read --channel= --cursor= --limit= --thread=
+command slack react --channel= --remove
+command slack users --cursor= --email= --limit= --name=
+command slack upload --channel= --text= --text-file= --thread=
 command config
 command config path
 command config show
@@ -386,6 +404,7 @@ command device permissions set --bundle-id= --json --s= --session-id=
 command device record
 command device record start --json --s= --session-id=
 command device record stop --json --output= --recording-id= --s= --session-id=
+command device shell --s= --session-id= --timeout=
 command device state --json --s= --session-id=
 command device state list
 command device state snapshot
