@@ -4081,8 +4081,8 @@ Use --no-follow for a single snapshot. Columns adapt to the platform:
 			ui.PrintInfo("Polling session %s (%s)...", sessionDisplayLabel(session), platform)
 		}
 
-		for {
-			resp, pollErr := pollPerfWithRetry(ctx, mgr, session, cursor, 100)
+		for poll := 1; ; poll++ {
+			resp, pollErr := pollPerfWithRetry(ctx, mgr, session, cursor, 100, poll > 1)
 			if pollErr != nil {
 				if ctx.Err() != nil {
 					return nil
@@ -4185,12 +4185,12 @@ single snapshot; on Web it shows the newest 100 requests, oldest first.`,
 			ui.PrintInfo("Polling session %s (%s)...", sessionDisplayLabel(session), platform)
 		}
 
-		for {
+		for poll := 1; ; poll++ {
 			resp, pollErr := pollRequestsWithRetry(ctx, func() (*devicesession.NetworkPollResponse, error) {
 				if !follow && platform == "web" {
 					return mgr.ReadNewestWebRequestsOnSession(ctx, session, 100)
 				}
-				return mgr.PollNetworkRequestsOnSession(ctx, session, cursor, 100, 262144)
+				return mgr.PollNetworkRequestsOnSession(ctx, session, cursor, 100, 262144, poll > 1)
 			})
 			if pollErr != nil {
 				if ctx.Err() != nil {
@@ -4411,7 +4411,7 @@ On iOS and Android, add --since to return only timestamped lines from a recent w
 		linesPrinted := 0
 		var pageLinesDropped int64
 		for page := 1; ; page++ {
-			resp, pollErr := pollLogsWithRetry(ctx, mgr, session, cursor, limit, sinceUnixMs)
+			resp, pollErr := pollLogsWithRetry(ctx, mgr, session, cursor, limit, sinceUnixMs, page > 1)
 			if pollErr != nil {
 				if ctx.Err() != nil {
 					return nil
@@ -4479,6 +4479,7 @@ func pollPerfWithRetry(
 	session *devicesession.DeviceSession,
 	cursor string,
 	limit int,
+	passive bool,
 ) (*devicesession.PerfPollResponse, error) {
 	backoffs := []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second}
 	var lastErr error
@@ -4486,7 +4487,7 @@ func pollPerfWithRetry(
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		resp, err := mgr.PollPerformanceMetricsOnSession(ctx, session, cursor, limit)
+		resp, err := mgr.PollPerformanceMetricsOnSession(ctx, session, cursor, limit, passive)
 		if err == nil {
 			return resp, nil
 		}
@@ -4545,6 +4546,7 @@ func pollLogsWithRetry(
 	cursor string,
 	limit int,
 	sinceUnixMs *int64,
+	passive bool,
 ) (*devicesession.DeviceLogsPollResponse, error) {
 	backoffs := []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second}
 	var lastErr error
@@ -4552,7 +4554,7 @@ func pollLogsWithRetry(
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		resp, err := mgr.PollDeviceLogsOnSession(ctx, session, cursor, limit, sinceUnixMs)
+		resp, err := mgr.PollDeviceLogsOnSession(ctx, session, cursor, limit, sinceUnixMs, passive)
 		if err == nil {
 			return resp, nil
 		}

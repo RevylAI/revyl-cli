@@ -169,7 +169,7 @@ func TestWebLogsReadPageLogLinesAsTheLogsPanelShowsThem(t *testing.T) {
 	})
 	session.Platform = "web"
 
-	logs, err := manager.PollDeviceLogsOnSession(context.Background(), session, "7", 100, nil)
+	logs, err := manager.PollDeviceLogsOnSession(context.Background(), session, "7", 100, nil, false)
 
 	if err != nil {
 		t.Fatal(err)
@@ -198,7 +198,7 @@ func TestWebRequestsKeepOnlyRequestEntriesInTheSummaryShape(t *testing.T) {
 	})
 	session.Platform = "web"
 
-	requests, err := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", 100, 262144)
+	requests, err := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", 100, 262144, false)
 
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +248,7 @@ func TestWebRequestsReadEveryPageOfTheFeedUpToTheLimit(t *testing.T) {
 			})
 			session.Platform = "web"
 
-			requests, err := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", tc.limit, 262144)
+			requests, err := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", tc.limit, 262144, false)
 
 			if err != nil {
 				t.Fatal(err)
@@ -273,8 +273,8 @@ func TestPhoneLogAndRequestPollsKeepTheirWorkerPaths(t *testing.T) {
 	})
 	session.Platform = "ios"
 
-	logs, logsErr := manager.PollDeviceLogsOnSession(context.Background(), session, "0", 100, nil)
-	requests, requestsErr := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", 100, 262144)
+	logs, logsErr := manager.PollDeviceLogsOnSession(context.Background(), session, "0", 100, nil, false)
+	requests, requestsErr := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", 100, 262144, false)
 
 	if logsErr != nil || requestsErr != nil || logs.PageLogs != nil || requests.RuntimeSummary != nil {
 		t.Fatalf("phone polls changed: logs=%+v (%v) requests=%+v (%v)", logs, logsErr, requests, requestsErr)
@@ -410,7 +410,7 @@ func TestWebRequestsWithNothingCapturedReportCaptureRunning(t *testing.T) {
 	})
 	session.Platform = "web"
 
-	requests, err := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", 100, 262144)
+	requests, err := manager.PollNetworkRequestsOnSession(context.Background(), session, "0", 100, 262144, false)
 
 	if err != nil {
 		t.Fatal(err)

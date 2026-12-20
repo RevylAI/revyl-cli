@@ -282,8 +282,9 @@ The default viewport is 1280x800 and the default Web idle timeout is 600 seconds
 
 A Web session idles out after its idle timeout with nothing acting on it. Actions
 and reads such as screenshots, tabs and logs from the CLI, MCP or API count as
-activity; the web app's background polling in the live viewer doesn't, so a
-session left open there still idles out. An idled-out session ends as `timeout`, and its detail's `end_reason`
+activity. Background polling doesn't: neither the live viewer in the web app nor
+the repeat polls of a following `revyl device logs`, `requests` or `perf`, so a
+session left open in either still idles out. An idled-out session ends as `timeout`, and its detail's `end_reason`
 is `idle_timeout`.
 
 #### Signed-in web starts

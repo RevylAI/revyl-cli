@@ -4464,13 +4464,15 @@ func (m *DeviceSessionManager) PollDeviceLogsForSession(ctx context.Context, ind
 	if err != nil {
 		return nil, err
 	}
-	return m.PollDeviceLogsOnSession(ctx, session, cursor, limit, nil)
+	return m.PollDeviceLogsOnSession(ctx, session, cursor, limit, nil, false)
 }
 
-func (m *DeviceSessionManager) PollDeviceLogsOnSession(ctx context.Context, session *DeviceSession, cursor string, limit int, sinceUnixMs *int64) (*DeviceLogsPollResponse, error) {
+// PollDeviceLogsOnSession reads captured log lines after cursor. A passive read,
+// such as a follow loop's repeat poll, leaves the session's idle timer alone.
+func (m *DeviceSessionManager) PollDeviceLogsOnSession(ctx context.Context, session *DeviceSession, cursor string, limit int, sinceUnixMs *int64, passive bool) (*DeviceLogsPollResponse, error) {
 	if session.Platform == "web" {
 		var page api.RuntimePageLogPage
-		if err := m.readRuntimePage(ctx, session, "page_logs", cursor, limit, &page); err != nil {
+		if err := m.readRuntimePage(ctx, session, "page_logs", cursor, limit, passive, &page); err != nil {
 			return nil, err
 		}
 		if page.Entries == nil || len(page.Entries) > limit || page.NextCursor < 0 {
@@ -4487,7 +4489,7 @@ func (m *DeviceSessionManager) PollDeviceLogsOnSession(ctx context.Context, sess
 	if sinceUnixMs != nil {
 		path += "&since_unix_ms=" + strconv.FormatInt(*sinceUnixMs, 10)
 	}
-	respBody, err := m.WorkerRequestOnSession(ctx, session, path, nil)
+	respBody, err := m.WorkerRequestOnSession(ctx, session, withPassiveRead(path, passive), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -4507,12 +4509,14 @@ func (m *DeviceSessionManager) PollPerformanceMetricsForSession(ctx context.Cont
 	if err != nil {
 		return nil, err
 	}
-	return m.PollPerformanceMetricsOnSession(ctx, session, cursor, limit)
+	return m.PollPerformanceMetricsOnSession(ctx, session, cursor, limit, false)
 }
 
-func (m *DeviceSessionManager) PollPerformanceMetricsOnSession(ctx context.Context, session *DeviceSession, cursor string, limit int) (*PerfPollResponse, error) {
+// PollPerformanceMetricsOnSession reads performance samples after cursor. A
+// passive read leaves the session's idle timer alone.
+func (m *DeviceSessionManager) PollPerformanceMetricsOnSession(ctx context.Context, session *DeviceSession, cursor string, limit int, passive bool) (*PerfPollResponse, error) {
 	path := fmt.Sprintf("/performance_metrics?cursor=%s&limit=%d", url.QueryEscape(cursor), limit)
-	respBody, err := m.WorkerRequestOnSession(ctx, session, path, nil)
+	respBody, err := m.WorkerRequestOnSession(ctx, session, withPassiveRead(path, passive), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -4528,16 +4532,18 @@ func (m *DeviceSessionManager) PollNetworkRequestsForSession(ctx context.Context
 	if err != nil {
 		return nil, err
 	}
-	return m.PollNetworkRequestsOnSession(ctx, session, cursor, limit, maxBytes)
+	return m.PollNetworkRequestsOnSession(ctx, session, cursor, limit, maxBytes, false)
 }
 
-func (m *DeviceSessionManager) PollNetworkRequestsOnSession(ctx context.Context, session *DeviceSession, cursor string, limit int, maxBytes int) (*NetworkPollResponse, error) {
+// PollNetworkRequestsOnSession reads captured requests after cursor. A passive
+// read leaves the session's idle timer alone.
+func (m *DeviceSessionManager) PollNetworkRequestsOnSession(ctx context.Context, session *DeviceSession, cursor string, limit int, maxBytes int, passive bool) (*NetworkPollResponse, error) {
 	if session.Platform == "web" {
 		startCursor, err := strconv.ParseInt(cursor, 10, 64)
 		if err != nil || startCursor < 0 || limit < 1 || limit > runtimeSummaryPageMaxEntries {
 			return nil, fmt.Errorf("web requests polls require a nonnegative cursor and a limit from 1 to %d", runtimeSummaryPageMaxEntries)
 		}
-		return m.readWebRequests(ctx, session, startCursor, limit, false)
+		return m.readWebRequests(ctx, session, startCursor, limit, false, passive)
 	}
 	path := fmt.Sprintf(
 		"/network_requests?cursor=%s&limit=%d&max_bytes=%d",
@@ -4545,7 +4551,7 @@ func (m *DeviceSessionManager) PollNetworkRequestsOnSession(ctx context.Context,
 		limit,
 		maxBytes,
 	)
-	respBody, err := m.WorkerRequestOnSession(ctx, session, path, nil)
+	respBody, err := m.WorkerRequestOnSession(ctx, session, withPassiveRead(path, passive), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -4563,10 +4569,10 @@ func (m *DeviceSessionManager) ReadNewestWebRequestsOnSession(ctx context.Contex
 	if session.Platform != "web" || limit < 1 || limit > runtimeSummaryPageMaxEntries {
 		return nil, fmt.Errorf("newest web requests reads require a Web session and a limit from 1 to %d", runtimeSummaryPageMaxEntries)
 	}
-	return m.readWebRequests(ctx, session, 0, limit, true)
+	return m.readWebRequests(ctx, session, 0, limit, true, false)
 }
 
-func (m *DeviceSessionManager) readWebRequests(ctx context.Context, session *DeviceSession, startCursor int64, limit int, newest bool) (*NetworkPollResponse, error) {
+func (m *DeviceSessionManager) readWebRequests(ctx context.Context, session *DeviceSession, startCursor int64, limit int, newest bool, passive bool) (*NetworkPollResponse, error) {
 	requests := &api.RuntimeSummaryPage{Entries: []api.RuntimeLiveSummary{}, NextCursor: startCursor}
 	full := func() bool { return !newest && len(requests.Entries) == limit }
 	maxPages := webRequestPollMaxPages
@@ -4574,7 +4580,7 @@ func (m *DeviceSessionManager) readWebRequests(ctx context.Context, session *Dev
 		maxPages = webRequestNewestReadMaxPages
 	}
 	for range maxPages {
-		page, err := m.pollRuntimeSummaries(ctx, session, "requests", strconv.FormatInt(requests.NextCursor, 10), runtimeSummaryPageMaxEntries)
+		page, err := m.pollRuntimeSummaries(ctx, session, "requests", strconv.FormatInt(requests.NextCursor, 10), runtimeSummaryPageMaxEntries, passive)
 		if err != nil {
 			return nil, err
 		}
@@ -4602,6 +4608,16 @@ func (m *DeviceSessionManager) readWebRequests(ctx context.Context, session *Dev
 
 const runtimeSummaryPageMaxEntries = 100
 
+// withPassiveRead marks a worker read as automatic polling so it does not count
+// as session activity. Only passive=true is sent: the Web proxy refuses any
+// other value, and workers count a read that names neither as activity.
+func withPassiveRead(path string, passive bool) string {
+	if !passive {
+		return path
+	}
+	return path + "&passive=true"
+}
+
 // webRequestPollMaxPages bounds one Web request poll to three pages of
 // summaries, more than the 256 the Web worker keeps, so a poll reads the whole
 // feed captured when it started.
@@ -4611,9 +4627,9 @@ const webRequestPollMaxPages = 3
 // until a short page so summaries the page adds during the read still count.
 const webRequestNewestReadMaxPages = 10
 
-func (m *DeviceSessionManager) pollRuntimeSummaries(ctx context.Context, session *DeviceSession, action, cursor string, limit int) (*api.RuntimeSummaryPage, error) {
+func (m *DeviceSessionManager) pollRuntimeSummaries(ctx context.Context, session *DeviceSession, action, cursor string, limit int, passive bool) (*api.RuntimeSummaryPage, error) {
 	var page api.RuntimeSummaryPage
-	if err := m.readRuntimePage(ctx, session, action, cursor, limit, &page); err != nil {
+	if err := m.readRuntimePage(ctx, session, action, cursor, limit, passive, &page); err != nil {
 		return nil, err
 	}
 	if page.Entries == nil || len(page.Entries) > runtimeSummaryPageMaxEntries || page.NextCursor < 0 {
@@ -4622,12 +4638,12 @@ func (m *DeviceSessionManager) pollRuntimeSummaries(ctx context.Context, session
 	return &page, nil
 }
 
-func (m *DeviceSessionManager) readRuntimePage(ctx context.Context, session *DeviceSession, action, cursor string, limit int, page any) error {
+func (m *DeviceSessionManager) readRuntimePage(ctx context.Context, session *DeviceSession, action, cursor string, limit int, passive bool, page any) error {
 	parsedCursor, err := strconv.ParseInt(cursor, 10, 64)
 	if err != nil || parsedCursor < 0 || limit < 1 || limit > 100 {
 		return fmt.Errorf("web %s polls require a nonnegative cursor and a limit from 1 to 100", action)
 	}
-	body, err := m.WorkerRequestOnSession(ctx, session, fmt.Sprintf("/%s?cursor=%d&limit=%d", action, parsedCursor, limit), nil)
+	body, err := m.WorkerRequestOnSession(ctx, session, withPassiveRead(fmt.Sprintf("/%s?cursor=%d&limit=%d", action, parsedCursor, limit), passive), nil)
 	if err != nil {
 		return err
 	}
