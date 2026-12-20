@@ -214,9 +214,11 @@ still holds a device slot, and `create` only when nothing else applies. With `--
 a failure prints `error`, plus `error_code` when the refusal named one (for
 example `computer_limit` or `forbidden`). An unknown flag names the flag and
 exits non-zero; a bad flag value names the flag, never the value. `hosting` prints the app-session platforms the computer can host now, how many
-at once, and any advertised iOS simulator models; it is empty until the computer
-is running. `sessions` lists the app sessions hosted inside the computer, newest
-first (`--limit 1..100`, default 25).
+at once and how many it holds now, any advertised iOS simulator models, and the
+simulator an iOS start without `--device-model` gets; it is empty until the
+computer is running. `sessions` lists the app sessions hosted inside the computer, newest
+first (`--limit 1..100`, default 25), and after the table why each ended one
+ended when Revyl recorded a reason, such as `Computer stopped`.
 
 There is no active-computer setting, provider/image/TTL selector,
 interactive SSH/TTY or recursive sync in this family. An ordinary computer has
@@ -1304,13 +1306,16 @@ On an agent outpost's computer, phones start inside that computer by default.
 Use `--computer=none` there only for a model the computer can't run; the
 outpost stops every session it started outside its computer when it ends.
 
-`--computer` requires computer runs to be enabled for your organization. It
-starts an app session when the running computer's hosting capability lists that
+`--computer` takes a computer ID or a persistent computer's name, which runs
+the session in that computer's current run, and requires computer runs to be
+enabled for your organization. `revyl device list` shows the computer each
+app session runs inside. It starts an app session when the running computer's hosting capability lists that
 platform: iOS simulators and Web on macOS. While the computer is still starting,
 the start is refused with `409 computer_not_running` and `Retry-After`, and the
 CLI retries the start once after it. The capability also caps each
 platform (`max_children_by_platform`); a start past that cap is refused with
-`409 computer_platform_at_capacity` before anything runs. While the session
+`409 computer_platform_at_capacity` before anything runs, naming the app
+session that holds the oldest slot so you can stop it or use another computer. While the session
 holding the last slot has not started yet, the refusal carries `Retry-After`
 and the CLI retries the start once after it. An earlier session that failed to
 start frees its slot once the computer confirms its simulator or browser
@@ -1322,7 +1327,7 @@ runs it in Safari when the computer is a Mac whose hosting capability lists
 start is refused with `409 computer_cannot_host_browser`, and Safari outside a
 computer is refused locally and with `422 web_browser_unsupported`. Select an
 app and one of its builds (`--app`, optionally
-`--build-version-id`); the computer chooses
+`--build-version-id`; an iOS app alone runs its default simulator build); the computer chooses
 the device, so `--app-url`, run options and test-backed starts are refused.
 An iOS app accepts launch variables (`--launch-var`), argument sets, arguments
 and environment (`--launch-env`) when the computer's host can deliver them;

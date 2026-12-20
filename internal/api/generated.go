@@ -13556,7 +13556,11 @@ type ComputerHostedIOSSimulator struct {
 
 // ComputerHostingCapability defines model for ComputerHostingCapability.
 type ComputerHostingCapability struct {
-	Browsers *[]CognisimSchemasSchemasWebSchemaWebBrowser `json:"browsers,omitempty"`
+	Browsers            *[]CognisimSchemasSchemasWebSchemaWebBrowser `json:"browsers,omitempty"`
+	DefaultIosSimulator *ComputerHostedIOSSimulator                  `json:"default_ios_simulator,omitempty"`
+
+	// InUseByPlatform How many app sessions of each platform this computer holds now, against max_children_by_platform: those running and those still starting or stopping. Reported only when the request asks for it.
+	InUseByPlatform *map[string]int `json:"in_use_by_platform,omitempty"`
 
 	// IosSimulators iOS simulator device models and OS versions this computer can host in addition to its default simulator. Reported only when the request asks for it.
 	IosSimulators *[]ComputerHostedIOSSimulator `json:"ios_simulators,omitempty"`
@@ -13861,14 +13865,17 @@ type ComputerProcessTerminateSummary struct {
 
 // ComputerRelatedSession defines model for ComputerRelatedSession.
 type ComputerRelatedSession struct {
-	AppId           *openapi_types.UUID            `json:"app_id"`
-	AppName         *string                        `json:"app_name"`
-	CreatedAt       time.Time                      `json:"created_at"`
-	DurationSeconds *float32                       `json:"duration_seconds"`
-	EndedAt         *time.Time                     `json:"ended_at"`
-	Id              openapi_types.UUID             `json:"id"`
-	Platform        ComputerRelatedSessionPlatform `json:"platform"`
-	ReportId        *openapi_types.UUID            `json:"report_id"`
+	AppId           *openapi_types.UUID `json:"app_id"`
+	AppName         *string             `json:"app_name"`
+	CreatedAt       time.Time           `json:"created_at"`
+	DurationSeconds *float32            `json:"duration_seconds"`
+
+	// EndDetail Why the app session ended, in Revyl's own words, such as "Hosted Web session ended unexpectedly without a stop request." or "Computer stopped". Absent while it runs, or when Revyl recorded no reason of its own.
+	EndDetail *string                        `json:"end_detail,omitempty"`
+	EndedAt   *time.Time                     `json:"ended_at"`
+	Id        openapi_types.UUID             `json:"id"`
+	Platform  ComputerRelatedSessionPlatform `json:"platform"`
+	ReportId  *openapi_types.UUID            `json:"report_id"`
 
 	// Status Device session status - the single source of truth for test execution state.
 	//
@@ -14717,6 +14724,9 @@ type DeviceSessionDetailResponse struct {
 	DeviceModel            *string                                    `json:"device_model,omitempty"`
 	DeviceScaleFactor      *float32                                   `json:"device_scale_factor,omitempty"`
 	DurationSeconds        *float32                                   `json:"duration_seconds,omitempty"`
+
+	// EndDetail Why an app session inside a computer ended, in Revyl's own words, such as "Hosted Web session ended unexpectedly without a stop request." or "Computer stopped". Null while it runs, for other sessions, and when Revyl recorded no reason of its own.
+	EndDetail *string `json:"end_detail,omitempty"`
 
 	// EndReason Why the session ended, when Revyl recorded a specific reason: idle_timeout when nothing acted on it within its idle timeout, no_client when nothing connected to it in time, stopped, or failed. Null while it runs and when it ended any other way.
 	EndReason                 *DeviceSessionDetailResponseEndReason `json:"end_reason,omitempty"`
@@ -21209,6 +21219,7 @@ type GetComputerHostingApiV1ComputerRunsComputerSessionIdHostingGetParams struct
 	LaunchValues   *bool `form:"launch_values,omitempty" json:"launch_values,omitempty"`
 	LocalInference *bool `form:"local_inference,omitempty" json:"local_inference,omitempty"`
 	IosSimulators  *bool `form:"ios_simulators,omitempty" json:"ios_simulators,omitempty"`
+	InUse          *bool `form:"in_use,omitempty" json:"in_use,omitempty"`
 }
 
 // SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPostParams defines parameters for SubmitComputerOperationApiV1ComputerRunsComputerSessionIdOperationsPost.

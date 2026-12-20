@@ -643,7 +643,7 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 				case "get":
 					return client.GetComputerRun(cmd.Context(), id)
 				case "hosting":
-					return client.GetComputerHosting(cmd.Context(), id)
+					return client.GetComputerHostingInUse(cmd.Context(), id)
 				case "sessions":
 					limit, _ := cmd.Flags().GetInt("limit")
 					return client.ListComputerSessions(cmd.Context(), id, limit)

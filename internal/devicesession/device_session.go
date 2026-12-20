@@ -142,6 +142,10 @@ type DeviceSession struct {
 
 	Platform string `json:"platform"`
 
+	// ComputerSessionID is the computer an app session runs inside, empty for
+	// a standalone device or browser.
+	ComputerSessionID string `json:"computer_session_id,omitempty"`
+
 	// DeviceModel and OsVersion are the device Revyl runs the session on,
 	// including the platform default it picked when the start named none.
 	DeviceModel string `json:"device_model,omitempty"`
@@ -1765,6 +1769,7 @@ func unreachableSessionFrom(bs api.ActiveDeviceSessionItem) DeviceSession {
 		Platform:      bs.Platform,
 		BackendStatus: bs.Status,
 	}
+	applyBackendComputerSession(&session, bs)
 	switch {
 	case bs.StartedAt != nil:
 		session.StartedAt = *bs.StartedAt
@@ -2932,6 +2937,10 @@ func applyBackendIdleTimeout(session *DeviceSession, bs api.ActiveDeviceSessionI
 	if bs.IdleTimeoutSeconds != nil && *bs.IdleTimeoutSeconds > 0 {
 		session.IdleTimeout = time.Duration(*bs.IdleTimeoutSeconds) * time.Second
 	}
+}
+
+func applyBackendComputerSession(session *DeviceSession, bs api.ActiveDeviceSessionItem) {
+	session.ComputerSessionID = strings.TrimSpace(stringValue(bs.ComputerSessionId))
 }
 
 func applyBackendLastActivity(session *DeviceSession, bs api.ActiveDeviceSessionItem) {
@@ -4940,6 +4949,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 			applyBackendScreenDimensions(ls, bs.ScreenWidth, bs.ScreenHeight)
 			applyBackendDeviceTarget(ls, bs.DeviceModel, bs.OsVersion)
 			applyBackendLastActivity(ls, bs)
+			applyBackendComputerSession(ls, bs)
 			applyBackendIdleTimeout(ls, bs)
 			continue
 		}
@@ -4956,6 +4966,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 			applyBackendScreenDimensions(ls, bs.ScreenWidth, bs.ScreenHeight)
 			applyBackendDeviceTarget(ls, bs.DeviceModel, bs.OsVersion)
 			applyBackendLastActivity(ls, bs)
+			applyBackendComputerSession(ls, bs)
 			applyBackendIdleTimeout(ls, bs)
 		}
 	}
@@ -5041,6 +5052,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 				session.StartedAt = *bs.StartedAt
 			}
 			applyBackendLastActivity(session, bs)
+			applyBackendComputerSession(session, bs)
 			applyBackendIdleTimeout(session, bs)
 			m.sessions[session.Index] = session
 			m.screenAnchors[session.Index] = &screenAnchorState{ImageBytes: frame, RuntimeScreenToken: token, SessionID: bs.Id}
@@ -5093,6 +5105,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 		applyBackendScreenDimensions(session, bs.ScreenWidth, bs.ScreenHeight)
 		applyBackendDeviceTarget(session, bs.DeviceModel, bs.OsVersion)
 		applyBackendLastActivity(session, bs)
+		applyBackendComputerSession(session, bs)
 		applyBackendIdleTimeout(session, bs)
 
 		m.sessions[idx] = session

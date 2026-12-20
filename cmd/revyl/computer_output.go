@@ -429,10 +429,20 @@ func writeComputerHosting(writer io.Writer, hosting *api.ComputerHostingCapabili
 	platforms := make([]string, 0, len(hosting.Platforms))
 	for _, platform := range hosting.Platforms {
 		name := string(platform)
+		detail := ""
 		if hosting.MaxChildrenByPlatform != nil {
 			if limit, ok := (*hosting.MaxChildrenByPlatform)[name]; ok {
-				name = fmt.Sprintf("%s (%d at a time)", name, limit)
+				detail = fmt.Sprintf("%d at a time", limit)
 			}
+		}
+		if hosting.InUseByPlatform != nil {
+			if detail != "" {
+				detail += ", "
+			}
+			detail += fmt.Sprintf("%d in use", (*hosting.InUseByPlatform)[name])
+		}
+		if detail != "" {
+			name = fmt.Sprintf("%s (%s)", name, detail)
 		}
 		platforms = append(platforms, name)
 	}
@@ -445,6 +455,11 @@ func writeComputerHosting(writer io.Writer, hosting *api.ComputerHostingCapabili
 			simulators = append(simulators, fmt.Sprintf("%s (%s)", simulator.DeviceModel, simulator.OsVersion))
 		}
 		if _, err := fmt.Fprintf(writer, "iOS simulators: %s\n", strings.Join(simulators, ", ")); err != nil {
+			return err
+		}
+	}
+	if simulator := hosting.DefaultIosSimulator; simulator != nil {
+		if _, err := fmt.Fprintf(writer, "Default iOS simulator: %s (%s)\n", simulator.DeviceModel, simulator.OsVersion); err != nil {
 			return err
 		}
 	}
@@ -489,6 +504,13 @@ func writeComputerSessions(writer io.Writer, list *api.ComputerRelatedSessionLis
 	}
 	if err := writeComputerTable(writer, rows); err != nil {
 		return err
+	}
+	for _, session := range list.Sessions {
+		if session.EndDetail != nil {
+			if _, err := fmt.Fprintf(writer, "%s ended: %s\n", session.Id, *session.EndDetail); err != nil {
+				return err
+			}
+		}
 	}
 	if list.Total > len(list.Sessions) {
 		_, err := fmt.Fprintf(writer, "Showing the newest %d of %d sessions; use --limit (up to %d) for more.\n", len(list.Sessions), list.Total, api.ComputerListMaxLimit)

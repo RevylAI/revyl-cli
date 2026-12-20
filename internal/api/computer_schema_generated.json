@@ -1067,6 +1067,34 @@
           "title": "Browsers",
           "type": "array"
         },
+        "default_ios_simulator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComputerHostedIOSSimulator"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The iOS simulator device model and OS version an iOS app session inside this computer runs when its start names no device model. Reported only when the request asks for ios_simulators."
+        },
+        "in_use_by_platform": {
+          "additionalProperties": {
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "description": "How many app sessions of each platform this computer holds now, against max_children_by_platform: those running and those still starting or stopping. Reported only when the request asks for it.",
+          "propertyNames": {
+            "enum": [
+              "web",
+              "ios",
+              "android"
+            ]
+          },
+          "title": "In Use By Platform",
+          "type": "object"
+        },
         "ios_simulators": {
           "default": [],
           "description": "iOS simulator device models and OS versions this computer can host in addition to its default simulator. Reported only when the request asks for it.",
@@ -2136,6 +2164,18 @@
             }
           ],
           "title": "Duration Seconds"
+        },
+        "end_detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app session ended, in Revyl's own words, such as \"Hosted Web session ended unexpectedly without a stop request.\" or \"Computer stopped\". Absent while it runs, or when Revyl recorded no reason of its own.",
+          "title": "End Detail"
         },
         "ended_at": {
           "anyOf": [

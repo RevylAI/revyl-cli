@@ -179,6 +179,34 @@ func computerSessionIDForStart(cmd *cobra.Command) string {
 	return computerID
 }
 
+// resolveComputerFlagName replaces a persistent computer's name given to
+// --computer with its current run's ID, which the hosting preflight and the
+// start route both read.
+func resolveComputerFlagName(cmd *cobra.Command) error {
+	if !cmd.Flags().Changed("computer") {
+		return nil
+	}
+	value := computerSessionIDForStart(cmd)
+	if value == "" || looksLikeUUID(value) {
+		return nil
+	}
+	if !api.ValidComputerName(value) {
+		return fmt.Errorf("--computer takes a computer ID, a persistent computer's name, or none")
+	}
+	client, err := newDeviceAPIClient(cmd)
+	if err != nil {
+		return err
+	}
+	list, err := client.FindPersistentComputers(cmd.Context(), 1, 0, value, nil)
+	if err != nil {
+		return err
+	}
+	if len(list.Computers) == 0 {
+		return fmt.Errorf("no persistent computer named %q is in this organization; list them with revyl computer list --persistent", value)
+	}
+	return cmd.Flags().Set("computer", list.Computers[0].RunSessionId.String())
+}
+
 // sessionConfigForComputer keeps the project's auth bypass and before_script
 // for an iOS session an explicit --computer places in a computer whose host
 // delivers launch values to its apps. Any other session inside a computer,
@@ -1060,6 +1088,9 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
   revyl device start --platform ios --open=false`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		recordSetupRef(cmd)
+		if err := resolveComputerFlagName(cmd); err != nil {
+			return err
+		}
 		platform, _ := cmd.Flags().GetString("platform")
 		initialFontSize, _ := cmd.Flags().GetString("font-size")
 		if strings.TrimSpace(initialFontSize) != "" {
@@ -3873,8 +3904,11 @@ var deviceListCmd = &cobra.Command{
 				status = "running"
 			}
 			here := ""
+			if s.ComputerSessionID != "" {
+				here = "  in computer " + s.ComputerSessionID
+			}
 			if !s.StartedOrSelectedHere {
-				here = "  not started here"
+				here += "  not started here"
 				if notHere == nil {
 					notHere = &entries[i]
 				}
@@ -4767,7 +4801,7 @@ func init() {
 	deviceStartCmd.Flags().String("device-model", "", "Target device model (e.g. \"iPhone 16\")")
 	deviceStartCmd.Flags().String("os-version", "", "Target OS version (e.g. \"iOS 18.5\"); defaults to the newest runtime --device-model supports")
 	deviceStartCmd.Flags().String("device-name", "", "Named device preset (e.g. \"revyl-android-phone\", \"revyl-ios-iphone\")")
-	deviceStartCmd.Flags().String("computer", "", "Run inside a computer (default: REVYL_COMPUTER_ID); use none for a standalone device")
+	deviceStartCmd.Flags().String("computer", "", "Run inside a computer, by ID or persistent computer name (default: REVYL_COMPUTER_ID); use none for a standalone device")
 	deviceStartCmd.Flags().String("inference", "", "local: an iOS or Web session inside a computer finds tap points and checks validations on the computer's own model first, falling back to Revyl's hosted model")
 
 	// Stop

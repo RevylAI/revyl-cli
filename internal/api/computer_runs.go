@@ -292,7 +292,17 @@ func (c *Client) ListComputerSkus(ctx context.Context) (*ComputerSkuListResponse
 }
 
 func (c *Client) GetComputerHosting(ctx context.Context, id uuid.UUID) (*ComputerHostingCapability, error) {
-	response, err := c.doComputerRead(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/hosting?launch_values=true&ios_simulators=true", id))
+	return c.readComputerHosting(ctx, id, "")
+}
+
+// GetComputerHostingInUse also reads how many app sessions of each platform
+// the computer holds now.
+func (c *Client) GetComputerHostingInUse(ctx context.Context, id uuid.UUID) (*ComputerHostingCapability, error) {
+	return c.readComputerHosting(ctx, id, "&in_use=true")
+}
+
+func (c *Client) readComputerHosting(ctx context.Context, id uuid.UUID, extraQuery string) (*ComputerHostingCapability, error) {
+	response, err := c.doComputerRead(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/hosting?launch_values=true&ios_simulators=true%s", id, extraQuery))
 	body, err := readComputerBody(response, err)
 	if err != nil {
 		return nil, err
