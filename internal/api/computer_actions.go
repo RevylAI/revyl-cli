@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -49,6 +50,31 @@ type ComputerAppOpenResult struct {
 	Seconds      float64 `json:"seconds"`
 }
 
+// ComputerAppPermissionsRequest allows, denies or unsets macOS privacy
+// permissions for one signed .app bundle on a Mac computer.
+type ComputerAppPermissionsRequest struct {
+	App         string            `json:"app"`
+	Permissions map[string]string `json:"permissions"`
+	Via         string            `json:"via"`
+}
+
+type ComputerAppPermissionsResult struct {
+	Status      string            `json:"status"`
+	Reason      *string           `json:"reason"`
+	App         string            `json:"app"`
+	BundleID    *string           `json:"bundle_id"`
+	TeamID      *string           `json:"team_id"`
+	AdhocSigned *bool             `json:"adhoc_signed"`
+	Permissions map[string]string `json:"permissions"`
+}
+
+// ComputerAppPermissionNames are the macOS privacy permissions a computer
+// sets for an app; ComputerAppPermissionValues are what each can be set to.
+var (
+	ComputerAppPermissionNames  = []string{"accessibility", "screen_recording", "microphone"}
+	ComputerAppPermissionValues = []string{"allow", "deny", "unset"}
+)
+
 const (
 	ComputerWaitDefaultSeconds    = 30
 	ComputerWaitMaxSeconds        = 120
@@ -58,6 +84,8 @@ const (
 	computerWaitCheckGrace        = 60 * time.Second
 	computerAppOpenGrace          = 30 * time.Second
 	computerAppURLMaxChars        = 2048
+	computerAppPathMaxChars       = 1024
+	computerAppPermissionsTimeout = 90 * time.Second
 )
 
 var computerAppNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._+&'()-]{0,127}$`)
@@ -117,6 +145,78 @@ func ValidateComputerAppOpen(request ComputerAppOpenRequest) error {
 		return errors.New("computer open request is invalid")
 	}
 	return nil
+}
+
+// ParseComputerAppPermissions reads name=value arguments such as
+// accessibility=allow into a permissions map.
+func ParseComputerAppPermissions(assignments []string) (map[string]string, error) {
+	if len(assignments) == 0 {
+		return nil, errors.New("name at least one permission, for example accessibility=allow")
+	}
+	permissions := make(map[string]string, len(assignments))
+	for _, assignment := range assignments {
+		name, value, found := strings.Cut(strings.TrimSpace(assignment), "=")
+		name, value = strings.ToLower(strings.TrimSpace(name)), strings.ToLower(strings.TrimSpace(value))
+		if !found || !slices.Contains(ComputerAppPermissionNames, name) {
+			return nil, fmt.Errorf("permission %q must be name=value with name one of %s", assignment, strings.Join(ComputerAppPermissionNames, ", "))
+		}
+		if !slices.Contains(ComputerAppPermissionValues, value) {
+			return nil, fmt.Errorf("permission %s has value %q; use %s", name, value, strings.Join(ComputerAppPermissionValues, ", "))
+		}
+		if _, repeated := permissions[name]; repeated {
+			return nil, fmt.Errorf("permission %s is given more than once", name)
+		}
+		permissions[name] = value
+	}
+	return permissions, nil
+}
+
+func ValidateComputerAppPermissions(request ComputerAppPermissionsRequest) error {
+	app := strings.TrimRight(request.App, "/")
+	if !strings.HasPrefix(request.App, "/") || !strings.HasSuffix(app, ".app") || strings.Contains(request.App+"/", "/../") || utf8.RuneCountInString(request.App) > computerAppPathMaxChars || strings.IndexFunc(request.App, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return errors.New("--app must be the absolute path of a .app bundle inside the computer, such as /Applications/MyApp.app")
+	}
+	if len(request.Permissions) == 0 {
+		return errors.New("name at least one permission, for example accessibility=allow")
+	}
+	for name, value := range request.Permissions {
+		if !slices.Contains(ComputerAppPermissionNames, name) || !slices.Contains(ComputerAppPermissionValues, value) {
+			return errors.New("computer permissions request is invalid")
+		}
+	}
+	if request.Via != "cli" && request.Via != "mcp" && request.Via != "api" {
+		return errors.New("computer permissions request is invalid")
+	}
+	return nil
+}
+
+// SetComputerAppPermissions sets the app's permissions once and returns what
+// the computer read back. It is never retried: a lost answer is reported, and
+// the same call can be made again because setting a permission is idempotent.
+func (c *Client) SetComputerAppPermissions(ctx context.Context, id uuid.UUID, request ComputerAppPermissionsRequest) (*ComputerAppPermissionsResult, error) {
+	if id == uuid.Nil {
+		return nil, errors.New("computer permissions request is invalid")
+	}
+	if err := ValidateComputerAppPermissions(request); err != nil {
+		return nil, err
+	}
+	response, err := c.doComputerMutationOnce(ctx, fmt.Sprintf("/api/v1/computer-runs/%s/permissions", id), request, id.String(), computerAppPermissionsTimeout)
+	body, err := readComputerScreenBody(response, err)
+	if err != nil {
+		return nil, unsupportedComputerRoute(err, "permissions")
+	}
+	var result ComputerAppPermissionsResult
+	if response.StatusCode != http.StatusOK || len(body) > computerStepMaxResponseJSON || decodeComputerJSON(body, &result, "status", "app") != nil || !validComputerAppPermissionsResult(result) {
+		return nil, errors.New("computer permissions response is invalid")
+	}
+	if result.Permissions == nil {
+		result.Permissions = map[string]string{}
+	}
+	return &result, nil
+}
+
+func validComputerAppPermissionsResult(result ComputerAppPermissionsResult) bool {
+	return (result.Status == "applied" || result.Status == "refused" || result.Status == "failed") && result.App != ""
 }
 
 // WaitForComputerStatement checks the statement until it holds or the wait's

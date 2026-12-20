@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -53,7 +54,92 @@ func addComputerStepCommands(parent *cobra.Command) {
 		}
 		parent.AddCommand(command)
 	}
-	parent.AddCommand(newComputerOpenCommand(), newComputerWaitCommand(), newComputerAXCommand())
+	parent.AddCommand(newComputerOpenCommand(), newComputerWaitCommand(), newComputerAXCommand(), newComputerPermissionsCommand())
+}
+
+func newComputerPermissionsCommand() *cobra.Command {
+	permissions := &cobra.Command{Use: "permissions", Short: "Set an app's macOS privacy permissions on a Mac computer", RunE: computerHelp}
+	set := &cobra.Command{
+		Use:   "set C1 --app PATH <name=value>...",
+		Short: "Allow, deny or unset Accessibility, Screen Recording and Microphone for a signed app",
+		Long: `Set macOS privacy permissions for one signed app on a Mac computer, so the
+app can see the screen, drive the Mac and hear the microphone however it is
+launched: open, Finder or the Dock, not only through Revyl. Each argument is
+name=value: name is accessibility, screen_recording or microphone, and value
+is allow, deny or unset.
+
+--app is the absolute path of the .app bundle inside the computer. Each grant
+is keyed by the app's bundle identifier and bound to its code signature, so a
+rebuild signed by the same Developer ID keeps it and a different app that
+reuses the identifier gets nothing. An ad-hoc signed app's grant holds only
+for that exact build. Unsigned apps, Apple's apps and Revyl's own agents are
+refused. The grant lives on the computer's disk: a persistent computer, and a
+snapshot of one, keep it. It shows in the computer's Activity, and needs a
+role that may run commands on the computer.
+
+applied means the computer read every permission back as asked; refused and
+failed exit non-zero.`,
+		Example: `  revyl computer upload C1 MyApp.zip MyApp.zip
+  revyl computer exec C1 -- /usr/bin/ditto -x -k MyApp.zip /Applications
+  revyl computer permissions set C1 --app /Applications/MyApp.app accessibility=allow screen_recording=allow microphone=allow
+  revyl computer exec C1 -- /usr/bin/open /Applications/MyApp.app`,
+		Args: cobra.MinimumNArgs(2),
+	}
+	set.Flags().String("app", "", "Absolute path of the .app bundle inside the computer (required)")
+	set.RunE = func(cmd *cobra.Command, args []string) error {
+		return runComputerCommand(cmd, func(invocation *computerInvocation) (any, error) {
+			id, err := resolveComputerID(cmd, invocation, args[0])
+			if err != nil {
+				return nil, err
+			}
+			invocation.ComputerSessionID = id.String()
+			granted, err := api.ParseComputerAppPermissions(args[1:])
+			if err != nil {
+				return nil, err
+			}
+			app, _ := cmd.Flags().GetString("app")
+			request := api.ComputerAppPermissionsRequest{App: app, Permissions: granted, Via: "cli"}
+			if err := api.ValidateComputerAppPermissions(request); err != nil {
+				return nil, err
+			}
+			client, err := computerClient(cmd)
+			if err != nil {
+				return nil, err
+			}
+			return client.SetComputerAppPermissions(cmd.Context(), id, request)
+		})
+	}
+	permissions.AddCommand(set)
+	return permissions
+}
+
+func writeComputerAppPermissions(cmd *cobra.Command, result *api.ComputerAppPermissionsResult, jsonOutput bool) error {
+	if jsonOutput {
+		return writeComputerJSON(cmd.OutOrStdout(), result, api.ComputerMaxResponseJSON)
+	}
+	names := make([]string, 0, len(result.Permissions))
+	for name, value := range result.Permissions {
+		names = append(names, name+"="+value)
+	}
+	sort.Strings(names)
+	summary := fmt.Sprintf("permissions %s app=%s", result.Status, computerPrintable(result.App))
+	if result.BundleID != nil {
+		summary += " bundle_id=" + computerPrintable(*result.BundleID)
+	}
+	if result.TeamID != nil {
+		summary += " team_id=" + computerPrintable(*result.TeamID)
+	}
+	if len(names) > 0 {
+		summary += " " + strings.Join(names, " ")
+	}
+	fmt.Fprintln(cmd.OutOrStdout(), summary)
+	if result.Reason != nil {
+		fmt.Fprintln(cmd.ErrOrStderr(), "reason: "+computerPrintable(*result.Reason))
+	}
+	if result.AdhocSigned != nil && *result.AdhocSigned {
+		fmt.Fprintln(cmd.ErrOrStderr(), "This app is ad-hoc signed, so the grant holds only for this exact build; sign it with a Developer ID to keep it across rebuilds.")
+	}
+	return nil
 }
 
 func newComputerOpenCommand() *cobra.Command {

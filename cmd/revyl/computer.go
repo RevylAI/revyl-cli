@@ -1734,6 +1734,15 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		if err := writeComputerAppOpen(cmd, result, jsonOutput); err != nil {
 			return analytics.WithSafeDiagnostic(err, "computer open output failed")
 		}
+	case *api.ComputerAppPermissionsResult:
+		completion.DomainStatus = result.Status
+		completion.Properties["permission_count"] = len(result.Permissions)
+		if result.Status != "applied" {
+			exitCode, exitMessage = 1, "computer permissions "+result.Status
+		}
+		if err := writeComputerAppPermissions(cmd, result, jsonOutput); err != nil {
+			return analytics.WithSafeDiagnostic(err, "computer permissions output failed")
+		}
 	case *computerAudioResult:
 		completion.DomainStatus = result.State
 		switch result.State {

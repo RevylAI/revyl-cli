@@ -105,6 +105,7 @@ revyl computer files read "$C1" notes.txt > downloaded.bin
 revyl computer files stat "$C1" notes.txt --json
 revyl computer upload "$C1" build.tgz app/build.tgz --json
 revyl computer download "$C1" app/dist.zip dist.zip --json
+revyl computer permissions set "$C1" --app /Applications/MyApp.app accessibility=allow screen_recording=allow
 revyl computer process list "$C1" --json
 revyl computer process inspect "$C1" "$HANDLE" --json
 revyl computer process terminate "$C1" "$HANDLE" --json
@@ -387,6 +388,43 @@ Each computer is a fresh copy of the image and is deleted when it stops, so
 administrator changes never carry over to another computer. A
 [persistent computer](#persistent-computers) is the exception: it keeps
 its disk, administrator changes included, across stop and start.
+
+### App privacy permissions
+
+An app you install yourself starts with no macOS privacy permissions, so
+launched on its own (`open MyApp.app`, Finder or the Dock) it can't read the
+screen or drive the Mac, and macOS asks a person to allow it. `permissions set`
+grants them up front:
+
+```bash
+revyl computer permissions set "$C1" --app /Applications/MyApp.app \
+  accessibility=allow screen_recording=allow microphone=allow
+revyl computer exec "$C1" -- /usr/bin/open /Applications/MyApp.app
+```
+
+Each argument is `name=value`: `accessibility`, `screen_recording` or
+`microphone`, set to `allow`, `deny` or `unset`. `--app` is the absolute
+path of a `.app` bundle inside the computer. The computer keys each grant by
+the app's bundle identifier and binds it to the app's code signature, so it
+holds however the app is launched, a rebuild signed by the same Developer ID
+keeps it, and a different app that reuses the identifier gets nothing. An
+ad-hoc signed app's grant holds only for that exact build, so sign the app to
+keep it across rebuilds. Unsigned apps, Apple's apps and Revyl's own agents are
+refused. A Screen Recording grant also answers macOS's private window picker
+alert for the app, so a capture shows no prompt.
+
+`status` is `applied` when the computer read every permission back as asked,
+`refused` (`reason` `app_not_found`, `app_refused`, `app_unsigned` or
+`signature_invalid`) when it changed nothing, or `failed` (`grant_failed`,
+or `grant_uncertain` when the outcome is unknown); the result also names the
+`bundle_id`, the signer's `team_id` and whether the app is `adhoc_signed`.
+The command exits 1 unless it applied. It runs as one exec in the guest
+through `sudo`, so it needs the same access as `exec` and shows in the
+computer's Activity as that command, with the app and permissions; a Linux
+computer refuses with `invalid_request`, and an older backend answers HTTP 404.
+The grant lives on the computer's disk, so set it once on a
+[persistent computer](#persistent-computers), or in a snapshot, and every
+start keeps it; a computer that isn't persistent needs it again each run.
 
 ### Safari WebDriver
 
