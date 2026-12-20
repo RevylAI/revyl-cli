@@ -127,7 +127,6 @@ func TestComputerCreateFromSnapshotImpliesAMacAndSendsTheSnapshot(t *testing.T) 
 	}{
 		{"implied os", []string{"--from-snapshot", "golden-1"}, `"golden-1"`},
 		{"explicit os", []string{"--os", "macos", "--from-snapshot", computerSnapshotID}, fmt.Sprintf("%q", computerSnapshotID)},
-		{"linux", []string{"--os", "linux", "--from-snapshot", "golden-1"}, "refused"},
 		{"bad reference", []string{"--from-snapshot", "has space"}, "refused"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

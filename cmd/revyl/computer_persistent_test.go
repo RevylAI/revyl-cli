@@ -43,7 +43,7 @@ func persistentComputerStatusJSON(state string) string {
 	return fmt.Sprintf(`{"computer_id":%q,"state":%q,"run_session_id":%q,"saved_at":null,"durable":false,"created_at":"2026-10-10T00:00:00Z"}`, persistentComputerID, state, persistentComputerID)
 }
 
-func TestComputerCreateSendsPersistentOnlyWhenAskedAndOnlyForMacs(t *testing.T) {
+func TestComputerCreateSendsPersistentOnlyWhenAsked(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -51,7 +51,7 @@ func TestComputerCreateSendsPersistentOnlyWhenAskedAndOnlyForMacs(t *testing.T) 
 	}{
 		{"persistent", []string{"--os", "macos", "--persistent"}, "true"},
 		{"ordinary", []string{"--os", "macos"}, ""},
-		{"linux", []string{"--os", "linux", "--persistent"}, "refused"},
+		{"linux", []string{"--os", "linux", "--persistent"}, "true"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var bodies []map[string]json.RawMessage
@@ -64,12 +64,6 @@ func TestComputerCreateSendsPersistentOnlyWhenAskedAndOnlyForMacs(t *testing.T) 
 			}, append([]string{"create", "--json"}, tc.args...)...)
 			if err == nil {
 				t.Fatal("refused create returned success")
-			}
-			if tc.want == "refused" {
-				if len(bodies) != 0 || !strings.Contains(err.Error(), "--persistent requires --os macos") {
-					t.Fatalf("linux --persistent sent %d requests: %v", len(bodies), err)
-				}
-				return
 			}
 			if len(bodies) != 1 || string(bodies[0]["persistent"]) != tc.want {
 				t.Fatalf("create sent persistent %q, want %q", bodies[0]["persistent"], tc.want)

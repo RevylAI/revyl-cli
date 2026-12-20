@@ -14048,7 +14048,7 @@ type ComputerRunCreate struct {
 	// Display A computer's display in pixels, fixed when its VM boots.
 	Display *ComputerDisplaySize `json:"display,omitempty"`
 
-	// FromSnapshot ID or name of a snapshot of this organization to create the computer from. Implies a persistent macOS computer whose disk starts as the snapshot's. It does not take the snapshot's computer's inference; ask for it with inference.
+	// FromSnapshot ID or name of a snapshot of this organization to create the computer from. Implies a persistent computer whose disk starts as the snapshot's; os must be the snapshot's computer's, else invalid_request. It does not take the snapshot's computer's inference; ask for it with inference.
 	FromSnapshot *string `json:"from_snapshot,omitempty"`
 
 	// Inference macOS only: place the computer on a host whose own vision model is loaded, so its instruction, validation and extract steps run on that model. Refused with inference_unavailable when no such host is up. A persistent computer created this way keeps the request: each later start is placed on such a host too, and refused with inference_unavailable when none is up unless that start sets without_inference. The computer's inference field says whether its host's model answers.

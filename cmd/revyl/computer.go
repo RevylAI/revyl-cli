@@ -121,8 +121,8 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().String("branch", "", "Git branch the session profile reads from Git, at its head; a branch the repository doesn't have fails the create (default: this checkout's Git branch, else the repository's default branch)")
 	create.Flags().String("commit", "", "Exact commit the session profile reads from Git and checks out instead of a branch: a full or short SHA, or a tag, which this checkout's Git resolves; a commit the repository doesn't have fails the create")
 	create.MarkFlagsMutuallyExclusive("branch", "commit")
-	create.Flags().Bool("persistent", false, "Keep the whole disk when it stops or reaches its lifetime end, so it can start again under the same ID (macOS only)")
-	create.Flags().String("from-snapshot", "", "Create a persistent macOS computer whose disk starts as this snapshot's (ID or name); it does not take the snapshot's computer's --inference, so pass --inference again for that")
+	create.Flags().Bool("persistent", false, "Keep the whole disk when it stops or reaches its lifetime end, so it can start again under the same ID")
+	create.Flags().String("from-snapshot", "", "Create a persistent computer whose disk starts as this snapshot's (ID or name), with --os the snapshot's computer's; it does not take the snapshot's computer's --inference, so pass --inference again for that")
 	create.Flags().Bool("inference", false, "Place the computer on a host with its own vision model loaded, so instruction, validation and extract run on it (macOS only)")
 	create.Flags().String("sku", "", "Place the computer only on a host of this SKU, such as m5-pro-48gb; one ending in -inference runs its own vision model, which leaves the guest less memory. revyl computer skus lists the SKUs hosts serve (macOS only; default: any host)")
 	create.Flags().String("name", "", "With --persistent or --from-snapshot: a name unique among your organization's live computers, which start, get, stop and delete take in place of the ID")
@@ -139,17 +139,11 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 				if !api.ValidComputerSnapshotReference(fromSnapshot) {
 					return nil, errors.New("--from-snapshot requires a snapshot ID or name")
 				}
-				if osName != "macos" {
-					return nil, errors.New("--from-snapshot requires --os macos")
-				}
 			}
 			if osName != "macos" && osName != "linux" {
-				return nil, errors.New("--os must be macos")
+				return nil, errors.New("--os must be macos or linux")
 			}
 			persistent, _ := cmd.Flags().GetBool("persistent")
-			if persistent && osName != "macos" {
-				return nil, errors.New("--persistent requires --os macos")
-			}
 			inference, _ := cmd.Flags().GetBool("inference")
 			if inference && osName != "macos" {
 				return nil, errors.New("--inference requires --os macos")

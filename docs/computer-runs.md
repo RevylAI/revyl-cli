@@ -547,7 +547,8 @@ its limit.
 An ordinary computer is deleted when it stops. A persistent computer keeps its
 whole disk instead, so it can start again later under the same ID with your
 files, Homebrew installs, repositories, LaunchAgents, simulators and other
-system changes in place. Persistent computers are macOS only.
+system changes in place. A persistent computer runs macOS or Linux, and a
+computer created from a snapshot runs the OS of the snapshot's computer.
 [Persistent computers](https://docs.revyl.com/computers/persistent) has a
 quickstart and guides for coding agents, CI from a snapshot and troubleshooting.
 
