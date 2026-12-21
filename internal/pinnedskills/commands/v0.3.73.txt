@@ -37,7 +37,7 @@ command app branch default --app= --json
 command app branch pin --app= --json
 command app branch unpin --app= --json
 command explore
-command explore run --all-branches --auth-instructions= --branch= --build-id= --build-selection= --device-model= --explorers= --idle-timeout= --instructions= --instructions-file= --launch-env= --launch-var= --max-duration= --no-inherited-launch-vars --no-wait --open --os-version= --platform= --strategy= --timeout=
+command explore run --all-branches --auth-instructions= --branch= --build-id= --build-selection= --device-model= --explorers= --fold-state= --font-size= --idle-timeout= --instructions= --instructions-file= --launch-env= --launch-var= --locale= --max-duration= --no-inherited-launch-vars --no-wait --open --orientation= --os-version= --platform= --session-profile= --strategy= --timeout=
 command explore status
 command explore cancel
 command atlas
