@@ -603,11 +603,16 @@ var authStatusCmd = &cobra.Command{
 		orgID := creds.OrgID
 		orgName := ""
 		userID := creds.UserID
+		credentialKind := ""
+		var apiKeyName *string
+		var apiKeyExpiresAtValue *string
+		var organizationPinned *bool
 
 		devMode, _ := cmd.Flags().GetBool("dev")
 		token, _ := mgr.GetActiveToken()
 		ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 		defer cancel()
+		api.SetKeyExpiryWarner(nil)
 		info, validateErr := api.NewClientWithDevMode(token, devMode).ValidateAPIKey(ctx)
 		credentialStatus, credentialFailure := classifyCredentialValidation(validateErr)
 		analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "auth_status", DomainStatus: string(credentialStatus)})
@@ -641,6 +646,10 @@ var authStatusCmd = &cobra.Command{
 			if userID == "" {
 				userID = info.UserID
 			}
+			credentialKind = info.CredentialKind
+			apiKeyName = info.APIKeyName
+			apiKeyExpiresAtValue = info.APIKeyExpiresAt
+			organizationPinned = info.OrganizationPinned
 		}
 
 		if jsonOutput {
@@ -670,7 +679,23 @@ var authStatusCmd = &cobra.Command{
 			if creds.AuthMethod != "" {
 				result["auth_method"] = creds.AuthMethod
 			}
-			if auth.IsPersistentAPIKeyAuthMethod(creds.AuthMethod) {
+			if credentialKind != "" {
+				result["credential_kind"] = credentialKind
+			}
+			if apiKeyName != nil {
+				result["api_key_name"] = *apiKeyName
+			}
+			if apiKeyExpiresAtValue != nil {
+				result["api_key_expires_at"] = *apiKeyExpiresAtValue
+			}
+			if organizationPinned != nil {
+				result["organization_pinned"] = *organizationPinned
+			}
+			if apiKeyExpiresAt, ok := parseAPIKeyExpiresAt(apiKeyExpiresAtValue); ok {
+				remaining := time.Until(apiKeyExpiresAt)
+				result["expires_in_seconds"] = int(remaining.Seconds())
+				result["expired"] = remaining <= 0
+			} else if auth.IsPersistentAPIKeyAuthMethod(creds.AuthMethod) {
 				result["expires_in_seconds"] = nil
 				result["expired"] = false
 			} else if creds.ExpiresAt != nil {
@@ -700,10 +725,20 @@ var authStatusCmd = &cobra.Command{
 		if userID != "" {
 			ui.PrintInfo("User ID: %s", userID)
 		}
+		pinnedSuffix := ""
+		if organizationPinned != nil && *organizationPinned {
+			pinnedSuffix = ", pinned to this key"
+		}
 		if orgName != "" {
-			ui.PrintInfo("Organization: %s (%s)", orgName, orgID)
+			ui.PrintInfo("Organization: %s (%s%s)", orgName, orgID, pinnedSuffix)
 		} else if orgID != "" {
-			ui.PrintInfo("Organization: %s", orgID)
+			ui.PrintInfo("Organization: %s%s", orgID, pinnedSuffix)
+		}
+		if credentialKind != "" {
+			ui.PrintInfo("Credential: %s", credentialKindLabel(credentialKind))
+		}
+		if apiKeyName != nil && *apiKeyName != "" {
+			ui.PrintInfo("Key name: %s", *apiKeyName)
 		}
 
 		// Show auth method
@@ -716,7 +751,14 @@ var authStatusCmd = &cobra.Command{
 		}
 
 		// Show token expiration for browser auth
-		if auth.IsPersistentAPIKeyAuthMethod(creds.AuthMethod) {
+		if apiKeyExpiresAt, ok := parseAPIKeyExpiresAt(apiKeyExpiresAtValue); ok {
+			expiry := fmt.Sprintf("Key expires: %s (%s)", apiKeyExpiresAt.UTC().Format("2006-01-02"), describeTimeUntilKeyExpiry(apiKeyExpiresAt))
+			if time.Until(apiKeyExpiresAt) <= apiKeyExpiryWarningWindow {
+				ui.PrintWarning("%s", expiry)
+			} else {
+				ui.PrintInfo("%s", expiry)
+			}
+		} else if auth.IsPersistentAPIKeyAuthMethod(creds.AuthMethod) {
 			ui.PrintInfo("Token expires: never")
 		} else if creds.ExpiresAt != nil {
 			remaining := time.Until(*creds.ExpiresAt)

@@ -82,7 +82,7 @@ func (c *Client) UploadShiptokVideo(ctx context.Context, file *os.File, target S
 	if err != nil {
 		return nil, fmt.Errorf("send video upload: %w", err)
 	}
-	recordUpcomingMinimumVersion(response)
+	observeResponseHeaders(response)
 	var video ShiptokVideoUploadResponse
 	if err := parseResponse(response, &video); err != nil {
 		return nil, err

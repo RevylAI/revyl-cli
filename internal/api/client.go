@@ -711,7 +711,7 @@ func (c *Client) doRequestOnceWithClient(ctx context.Context, method, path strin
 	if err != nil {
 		return nil, fmt.Errorf("request failed: %w", err)
 	}
-	recordUpcomingMinimumVersion(resp)
+	observeResponseHeaders(resp)
 	return resp, nil
 }
 
@@ -828,7 +828,7 @@ func (c *Client) doRequestWithRetryClientUntil(ctx context.Context, method, path
 		}
 
 		resp, err := client.Do(req)
-		recordUpcomingMinimumVersion(resp)
+		observeResponseHeaders(resp)
 
 		statusCode := 0
 		if resp != nil {
@@ -2782,6 +2782,14 @@ type ValidateAPIKeyResponse struct {
 	Email string `json:"email"`
 
 	ConcurrencyLimit int `json:"concurrency_limit"`
+
+	CredentialKind string `json:"credential_kind,omitempty"`
+
+	APIKeyName *string `json:"api_key_name,omitempty"`
+
+	APIKeyExpiresAt *string `json:"api_key_expires_at,omitempty"`
+
+	OrganizationPinned *bool `json:"organization_pinned,omitempty"`
 }
 
 type RevokeCLIAPIKeyRequest struct {

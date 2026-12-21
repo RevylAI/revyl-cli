@@ -6282,6 +6282,42 @@ func (e LaunchRuntimeProbe) Valid() bool {
 	}
 }
 
+// Defines values for OrgResolutionSource.
+const (
+	OrgResolutionSourceFallbackFirstListed   OrgResolutionSource = "fallback_first_listed"
+	OrgResolutionSourceFallbackResourceOwner OrgResolutionSource = "fallback_resource_owner"
+	OrgResolutionSourceHeader                OrgResolutionSource = "header"
+	OrgResolutionSourceNone                  OrgResolutionSource = "none"
+	OrgResolutionSourcePin                   OrgResolutionSource = "pin"
+	OrgResolutionSourceRow                   OrgResolutionSource = "row"
+	OrgResolutionSourceSingleMembership      OrgResolutionSource = "single_membership"
+	OrgResolutionSourceToken                 OrgResolutionSource = "token"
+)
+
+// Valid indicates whether the value is a known member of the OrgResolutionSource enum.
+func (e OrgResolutionSource) Valid() bool {
+	switch e {
+	case OrgResolutionSourceFallbackFirstListed:
+		return true
+	case OrgResolutionSourceFallbackResourceOwner:
+		return true
+	case OrgResolutionSourceHeader:
+		return true
+	case OrgResolutionSourceNone:
+		return true
+	case OrgResolutionSourcePin:
+		return true
+	case OrgResolutionSourceRow:
+		return true
+	case OrgResolutionSourceSingleMembership:
+		return true
+	case OrgResolutionSourceToken:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrganizationAgentModelDefaultDefaultReasoningEffort.
 const (
 	OrganizationAgentModelDefaultDefaultReasoningEffortHigh    OrganizationAgentModelDefaultDefaultReasoningEffort = "high"
@@ -6426,6 +6462,30 @@ func (e PersistentComputerStatusState) Valid() bool {
 	}
 }
 
+// Defines values for PersonSessionSource.
+const (
+	PersonSessionSourceBrowser   PersonSessionSource = "browser"
+	PersonSessionSourceDelegated PersonSessionSource = "delegated"
+	PersonSessionSourceMcpOauth  PersonSessionSource = "mcp_oauth"
+	PersonSessionSourceSynthetic PersonSessionSource = "synthetic"
+)
+
+// Valid indicates whether the value is a known member of the PersonSessionSource enum.
+func (e PersonSessionSource) Valid() bool {
+	switch e {
+	case PersonSessionSourceBrowser:
+		return true
+	case PersonSessionSourceDelegated:
+		return true
+	case PersonSessionSourceMcpOauth:
+		return true
+	case PersonSessionSourceSynthetic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlanInfoBillingPeriod.
 const (
 	PlanInfoBillingPeriodMonthly PlanInfoBillingPeriod = "monthly"
@@ -6510,6 +6570,33 @@ func (e PlanInfoScheduledBillingPeriod) Valid() bool {
 	case PlanInfoScheduledBillingPeriodMonthly:
 		return true
 	case PlanInfoScheduledBillingPeriodYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrincipalKind.
+const (
+	PrincipalKindOrgKey        PrincipalKind = "org_key"
+	PrincipalKindPersonSession PrincipalKind = "person_session"
+	PrincipalKindPersonalKey   PrincipalKind = "personal_key"
+	PrincipalKindRuntime       PrincipalKind = "runtime"
+	PrincipalKindService       PrincipalKind = "service"
+)
+
+// Valid indicates whether the value is a known member of the PrincipalKind enum.
+func (e PrincipalKind) Valid() bool {
+	switch e {
+	case PrincipalKindOrgKey:
+		return true
+	case PrincipalKindPersonSession:
+		return true
+	case PrincipalKindPersonalKey:
+		return true
+	case PrincipalKindRuntime:
+		return true
+	case PrincipalKindService:
 		return true
 	default:
 		return false
@@ -7194,6 +7281,69 @@ func (e RevylProofHarnessModelId) Valid() bool {
 	case RevylProofHarnessModelIdMorphDsv41flashAbliterated:
 		return true
 	case RevylProofHarnessModelIdOpenaigpt61Terra:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuntimeKind.
+const (
+	RuntimeKindAgentOutpost      RuntimeKind = "agent_outpost"
+	RuntimeKindAgentRun          RuntimeKind = "agent_run"
+	RuntimeKindChatRuntime       RuntimeKind = "chat_runtime"
+	RuntimeKindCiRunner          RuntimeKind = "ci_runner"
+	RuntimeKindCloudAgent        RuntimeKind = "cloud_agent"
+	RuntimeKindDevComputer       RuntimeKind = "dev_computer"
+	RuntimeKindDeviceSession     RuntimeKind = "device_session"
+	RuntimeKindEmbeddedWorkspace RuntimeKind = "embedded_workspace"
+	RuntimeKindOauthApp          RuntimeKind = "oauth_app"
+	RuntimeKindPartnerConnection RuntimeKind = "partner_connection"
+	RuntimeKindPartnerSession    RuntimeKind = "partner_session"
+	RuntimeKindProof             RuntimeKind = "proof"
+	RuntimeKindRunCallback       RuntimeKind = "run_callback"
+	RuntimeKindSessionProfileRun RuntimeKind = "session_profile_run"
+	RuntimeKindSidecar           RuntimeKind = "sidecar"
+	RuntimeKindSyntheticRun      RuntimeKind = "synthetic_run"
+	RuntimeKindWebAppRuntime     RuntimeKind = "web_app_runtime"
+)
+
+// Valid indicates whether the value is a known member of the RuntimeKind enum.
+func (e RuntimeKind) Valid() bool {
+	switch e {
+	case RuntimeKindAgentOutpost:
+		return true
+	case RuntimeKindAgentRun:
+		return true
+	case RuntimeKindChatRuntime:
+		return true
+	case RuntimeKindCiRunner:
+		return true
+	case RuntimeKindCloudAgent:
+		return true
+	case RuntimeKindDevComputer:
+		return true
+	case RuntimeKindDeviceSession:
+		return true
+	case RuntimeKindEmbeddedWorkspace:
+		return true
+	case RuntimeKindOauthApp:
+		return true
+	case RuntimeKindPartnerConnection:
+		return true
+	case RuntimeKindPartnerSession:
+		return true
+	case RuntimeKindProof:
+		return true
+	case RuntimeKindRunCallback:
+		return true
+	case RuntimeKindSessionProfileRun:
+		return true
+	case RuntimeKindSidecar:
+		return true
+	case RuntimeKindSyntheticRun:
+		return true
+	case RuntimeKindWebAppRuntime:
 		return true
 	default:
 		return false
@@ -10800,24 +10950,6 @@ type AtlasV2IndexStats struct {
 	Screens  *int `json:"screens,omitempty"`
 	Shots    *int `json:"shots,omitempty"`
 	Variants *int `json:"variants,omitempty"`
-}
-
-// AuthInfo Class that represents authentication information.
-// Can be returned from the require_auth dependency.
-type AuthInfo struct {
-	AndroidConcurrencyLimit *int                `json:"android_concurrency_limit,omitempty"`
-	ApiKey                  *string             `json:"api_key,omitempty"`
-	ConcurrencyLimit        *int                `json:"concurrency_limit,omitempty"`
-	Email                   *string             `json:"email,omitempty"`
-	IosConcurrencyLimit     *int                `json:"ios_concurrency_limit,omitempty"`
-	IsRuntimePrincipal      *bool               `json:"is_runtime_principal,omitempty"`
-	OrgId                   *openapi_types.UUID `json:"org_id,omitempty"`
-	OrgName                 *string             `json:"org_name,omitempty"`
-	Permissions             *[]string           `json:"permissions,omitempty"`
-	ProxyEnabled            *bool               `json:"proxy_enabled,omitempty"`
-	Service                 *bool               `json:"service,omitempty"`
-	UserId                  string              `json:"user_id"`
-	UserRole                *string             `json:"user_role,omitempty"`
 }
 
 // AuthoredAuthBypass Optional launch-variable, deep-link, and sign-in-link auth bypass.
@@ -16759,6 +16891,9 @@ type OrgRepository struct {
 	Repo           string     `json:"repo"`
 }
 
+// OrgResolutionSource Which rule picked the organization a request acts in.
+type OrgResolutionSource string
+
 // OrganizationAgentModelDefault defines model for OrganizationAgentModelDefault.
 type OrganizationAgentModelDefault struct {
 	// DefaultModel The model a new conversation's first turn, and every automation's run, takes when it names none.
@@ -17028,6 +17163,9 @@ type PersistentComputerStatus struct {
 // PersistentComputerStatusState defines model for PersistentComputerStatus.State.
 type PersistentComputerStatusState string
 
+// PersonSessionSource How a person session reached the backend.
+type PersonSessionSource string
+
 // PlanInfo defines model for PlanInfo.
 type PlanInfo struct {
 	// AutoTopup A Pro organization's automatic prepaid-credit refill.
@@ -17124,6 +17262,48 @@ type PlatformTargetConfig struct {
 	// DefaultPair A device model + runtime combination.
 	DefaultPair DevicePair `json:"default_pair"`
 }
+
+// Principal An immutable, resolved caller.
+//
+// Attributes:
+//
+//	kind: Exact credential kind, set only by the resolver.
+//	actor_id: Who acts: a person's user id, `org-key:<api_key_id>`, or a
+//	    runtime or service principal id.
+//	runtime_kind: The runtime credential's kind when `kind` is runtime.
+//	person_session_source: How a person session arrived, when `kind` is
+//	    a person session.
+//	via_mcp: The call arrived through the hosted MCP.
+//	org_id: The organization the request acts in.
+//	role: The caller's role in that organization, if it has one.
+//	lineage_id: The stable ownership identity of an org key across
+//	    rotations, also on the run callback token of a run an org key
+//	    launched; None for every other credential.
+//	api_key_id: The provider key id when the key carries it in metadata.
+//	org_resolution: Which rule picked `org_id`.
+type Principal struct {
+	ActorId  string  `json:"actor_id"`
+	ApiKeyId *string `json:"api_key_id,omitempty"`
+
+	// Kind Who stands behind a credential.
+	Kind      PrincipalKind       `json:"kind"`
+	LineageId *openapi_types.UUID `json:"lineage_id,omitempty"`
+	OrgId     *openapi_types.UUID `json:"org_id,omitempty"`
+
+	// OrgResolution Which rule picked the organization a request acts in.
+	OrgResolution *OrgResolutionSource `json:"org_resolution,omitempty"`
+
+	// PersonSessionSource How a person session reached the backend.
+	PersonSessionSource *PersonSessionSource `json:"person_session_source,omitempty"`
+	Role                *string              `json:"role,omitempty"`
+
+	// RuntimeKind Which run, sandbox or partner holds a runtime credential.
+	RuntimeKind *RuntimeKind `json:"runtime_kind,omitempty"`
+	ViaMcp      *bool        `json:"via_mcp,omitempty"`
+}
+
+// PrincipalKind Who stands behind a credential.
+type PrincipalKind string
 
 // ProOfferTerms What enrolling in Pro charges and refills, before the organization changes anything.
 type ProOfferTerms struct {
@@ -18211,6 +18391,9 @@ type RunResultCounts struct {
 type RunTestActionConfig struct {
 	TestId openapi_types.UUID `json:"test_id"`
 }
+
+// RuntimeKind Which run, sandbox or partner holds a runtime credential.
+type RuntimeKind string
 
 // SavedSessionProfilePickBrokenByCandidate A test's saved session profile pick that publishing the candidate breaks.
 type SavedSessionProfilePickBrokenByCandidate struct {
@@ -19889,10 +20072,13 @@ type UpdateTagRequest struct {
 // variable_value is treated as "provided" when not None, so the frontend
 // omits it to keep an existing secret's value unchanged.
 type UpdateVariableModel struct {
-	IsSecret      *bool              `json:"is_secret,omitempty"`
-	TestUid       openapi_types.UUID `json:"test_uid"`
-	VariableName  *string            `json:"variable_name,omitempty"`
-	VariableValue *string            `json:"variable_value,omitempty"`
+	IsSecret *bool `json:"is_secret,omitempty"`
+
+	// ReadableByAutomatedRuns Whether any automated run in the organization can reveal this secret; omission keeps the current state, and making the variable non-secret clears it
+	ReadableByAutomatedRuns *bool              `json:"readable_by_automated_runs,omitempty"`
+	TestUid                 openapi_types.UUID `json:"test_uid"`
+	VariableName            *string            `json:"variable_name,omitempty"`
+	VariableValue           *string            `json:"variable_value,omitempty"`
 }
 
 // UpdateVariableValueModel defines model for UpdateVariableValueModel.
@@ -19982,10 +20168,13 @@ type ValidationError_Loc_Item struct {
 
 // VariableModel defines model for VariableModel.
 type VariableModel struct {
-	IsSecret      *bool              `json:"is_secret,omitempty"`
-	TestUid       openapi_types.UUID `json:"test_uid"`
-	VariableName  string             `json:"variable_name"`
-	VariableValue *string            `json:"variable_value,omitempty"`
+	IsSecret *bool `json:"is_secret,omitempty"`
+
+	// ReadableByAutomatedRuns Whether any automated run in the organization can reveal this secret. Only secrets carry it, and only a member signed in with their own login or personal API key can set it.
+	ReadableByAutomatedRuns *bool              `json:"readable_by_automated_runs,omitempty"`
+	TestUid                 openapi_types.UUID `json:"test_uid"`
+	VariableName            string             `json:"variable_name"`
+	VariableValue           *string            `json:"variable_value,omitempty"`
 }
 
 // VariableResponse Response model for single variable operations.
@@ -20005,6 +20194,9 @@ type VariableRow struct {
 
 	// IsSecret Whether the value is encrypted and masked
 	IsSecret *bool `json:"is_secret,omitempty"`
+
+	// ReadableByAutomatedRuns Whether any automated run in the organization can reveal this secret
+	ReadableByAutomatedRuns *bool `json:"readable_by_automated_runs,omitempty"`
 
 	// TestUid Test UID associated with variable
 	TestUid openapi_types.UUID `json:"test_uid"`
@@ -20154,6 +20346,56 @@ type WhileBlock struct {
 // WhileBlock_Children_Item defines model for WhileBlock.children.Item.
 type WhileBlock_Children_Item struct {
 	union json.RawMessage
+}
+
+// WhoAmIResponse `get_user_uuid`: the caller, and which kind of credential it presented.
+//
+// Attributes:
+//
+//	credential_kind: The kind of credential that authenticated the call.
+//	api_key_name: The presented key's display name, for an org key.
+//	api_key_expires_at: When the presented key expires, when it records it.
+//	organization_pinned: The presented key acts only in the organization
+//	    it was pinned to at mint.
+type WhoAmIResponse struct {
+	AndroidConcurrencyLimit *int       `json:"android_concurrency_limit,omitempty"`
+	ApiKey                  *string    `json:"api_key,omitempty"`
+	ApiKeyExpiresAt         *time.Time `json:"api_key_expires_at,omitempty"`
+	ApiKeyName              *string    `json:"api_key_name,omitempty"`
+	ConcurrencyLimit        *int       `json:"concurrency_limit,omitempty"`
+
+	// CredentialKind Who stands behind a credential.
+	CredentialKind      *PrincipalKind      `json:"credential_kind,omitempty"`
+	Email               *string             `json:"email,omitempty"`
+	IosConcurrencyLimit *int                `json:"ios_concurrency_limit,omitempty"`
+	IsRuntimePrincipal  *bool               `json:"is_runtime_principal,omitempty"`
+	OrgId               *openapi_types.UUID `json:"org_id,omitempty"`
+	OrgName             *string             `json:"org_name,omitempty"`
+	OrganizationPinned  *bool               `json:"organization_pinned,omitempty"`
+	Permissions         *[]string           `json:"permissions,omitempty"`
+
+	// Principal An immutable, resolved caller.
+	//
+	// Attributes:
+	//     kind: Exact credential kind, set only by the resolver.
+	//     actor_id: Who acts: a person's user id, `org-key:<api_key_id>`, or a
+	//         runtime or service principal id.
+	//     runtime_kind: The runtime credential's kind when `kind` is runtime.
+	//     person_session_source: How a person session arrived, when `kind` is
+	//         a person session.
+	//     via_mcp: The call arrived through the hosted MCP.
+	//     org_id: The organization the request acts in.
+	//     role: The caller's role in that organization, if it has one.
+	//     lineage_id: The stable ownership identity of an org key across
+	//         rotations, also on the run callback token of a run an org key
+	//         launched; None for every other credential.
+	//     api_key_id: The provider key id when the key carries it in metadata.
+	//     org_resolution: Which rule picked `org_id`.
+	Principal    *Principal `json:"principal,omitempty"`
+	ProxyEnabled *bool      `json:"proxy_enabled,omitempty"`
+	Service      *bool      `json:"service,omitempty"`
+	UserId       string     `json:"user_id"`
+	UserRole     *string    `json:"user_role,omitempty"`
 }
 
 // WorkerConnectionResponse Worker connection information.
