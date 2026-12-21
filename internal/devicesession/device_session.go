@@ -3437,6 +3437,12 @@ func (e *WorkerHTTPError) workerEnded() bool {
 	return e.proxyCode == "worker_gone" || e.proxyCode == "worker_unresponsive"
 }
 
+// workerUnreachable reports a request the device proxy never sent because it
+// could not connect to a worker whose session is still running.
+func (e *WorkerHTTPError) workerUnreachable() bool {
+	return e.proxyCode == "worker_unreachable"
+}
+
 func (e *WorkerHTTPError) sessionTerminating() bool {
 	switch e.workerDetail() {
 	case "Device not connected: session is terminating", "Session is terminating":
@@ -4263,6 +4269,15 @@ func (m *DeviceSessionManager) workerRequestForSession(ctx context.Context, sess
 			return respBody, err
 		}
 	}
+	if errors.As(err, &workerErr) && workerErr.workerUnreachable() {
+		respBody, err = m.retryWhileWorkerUnreachable(ctx, session, path, body, workerErr)
+		if err == nil || ctx.Err() != nil {
+			return respBody, err
+		}
+		if errors.As(err, &workerErr) && workerErr.workerUnreachable() {
+			return nil, analytics.WithFailureClass(fmt.Errorf("%w. %s", workerErr, m.nextStep(nextStepDiagnose)), analytics.FailureClassNetwork)
+		}
+	}
 	if errors.As(err, &workerErr) && workerErr.sessionTerminating() {
 		return nil, analytics.WithFailureClass(workerErr, analytics.FailureClassSessionEnded)
 	}
@@ -4341,6 +4356,36 @@ func (m *DeviceSessionManager) retryWhileDeviceConnects(ctx context.Context, ses
 	}
 }
 
+const (
+	workerUnreachableRetries    = 3
+	workerUnreachableRetryDelay = 2 * time.Second
+	workerUnreachableMaxDelay   = 5 * time.Second
+)
+
+// retryWhileWorkerUnreachable repeats a request the device proxy could not
+// connect the session's worker for. The proxy sends nothing to a worker it
+// cannot connect to, so even an input action is safe to repeat.
+func (m *DeviceSessionManager) retryWhileWorkerUnreachable(ctx context.Context, session *DeviceSession, path string, body interface{}, workerErr *WorkerHTTPError) ([]byte, error) {
+	var err error = workerErr
+	for attempt := 0; attempt < workerUnreachableRetries; attempt++ {
+		delay := workerErr.RetryAfter
+		if delay <= 0 || delay > workerUnreachableMaxDelay {
+			delay = workerUnreachableRetryDelay
+		}
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("cancelled while retrying an unreachable device worker: %w", ctx.Err())
+		case <-time.After(delay):
+		}
+		var respBody []byte
+		respBody, err = m.proxyWorkerRequestForSession(ctx, session, path, body)
+		if err == nil || !errors.As(err, &workerErr) || !workerErr.workerUnreachable() {
+			return respBody, err
+		}
+	}
+	return nil, err
+}
+
 func (m *DeviceSessionManager) explainWorkerSessionState(session *DeviceSession, err error) error {
 	if session != nil && session.Platform == "web" {
 		return err
@@ -4363,7 +4408,7 @@ func (m *DeviceSessionManager) explainWorkerSessionState(session *DeviceSession,
 		return analytics.WithFailureClass(fmt.Errorf("%w. The device session is busy with another step or app install. %s", err, m.nextStep(nextStepRetryWhenIdle)), analytics.FailureClassSessionBusy)
 	case workerErr.sessionTerminating():
 		return analytics.WithFailureClass(fmt.Errorf("%w. The device session is ending. %s", err, m.nextStep(nextStepStartNewSession)), analytics.FailureClassSessionEnded)
-	case workerErr.deviceNotConnected():
+	case workerErr.deviceNotConnected(), workerErr.workerUnreachable():
 		return err
 	case workerErr.StatusCode == http.StatusServiceUnavailable && nonIdempotentPaths[workerErr.Path]:
 		if guidance := m.sessionStateGuidance(session); guidance != "" {

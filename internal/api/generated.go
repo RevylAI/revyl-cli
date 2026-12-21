@@ -6684,6 +6684,7 @@ const (
 	ProductApiErrorResponseCodeUploadExpired                              ProductApiErrorResponseCode = "upload_expired"
 	ProductApiErrorResponseCodeWorkerError                                ProductApiErrorResponseCode = "worker_error"
 	ProductApiErrorResponseCodeWorkerGone                                 ProductApiErrorResponseCode = "worker_gone"
+	ProductApiErrorResponseCodeWorkerUnreachable                          ProductApiErrorResponseCode = "worker_unreachable"
 	ProductApiErrorResponseCodeWorkerUnresponsive                         ProductApiErrorResponseCode = "worker_unresponsive"
 )
 
@@ -6793,6 +6794,8 @@ func (e ProductApiErrorResponseCode) Valid() bool {
 	case ProductApiErrorResponseCodeWorkerError:
 		return true
 	case ProductApiErrorResponseCodeWorkerGone:
+		return true
+	case ProductApiErrorResponseCodeWorkerUnreachable:
 		return true
 	case ProductApiErrorResponseCodeWorkerUnresponsive:
 		return true
