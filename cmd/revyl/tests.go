@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -806,7 +807,7 @@ func runTestsRemote(cmd *cobra.Command, args []string) error {
 	if !jsonOutput {
 		ui.StartSpinner("Fetching tests from organization...")
 	}
-	result, err := client.ListOrgTests(cmd.Context(), testsLimit, 0)
+	tests, total, err := fetchRemoteTests(cmd.Context(), client, testsPlatform, testsLimit)
 	if !jsonOutput {
 		ui.StopSpinner()
 	}
@@ -816,43 +817,31 @@ func runTestsRemote(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Filter by platform if specified
-	tests := result.Tests
-	if testsPlatform != "" {
-		filtered := make([]api.SimpleTest, 0)
-		for _, t := range tests {
-			if t.Platform == testsPlatform {
-				filtered = append(filtered, t)
-			}
-		}
-		tests = filtered
-	}
-
 	if jsonOutput {
 		// Output as JSON
 		output := map[string]interface{}{
 			"tests": tests,
 			"count": len(tests),
-			"total": result.Count,
+			"total": total,
 		}
 		data, _ := json.MarshalIndent(output, "", "  ")
 		fmt.Println(string(data))
 		return nil
 	}
 
-	if len(result.Tests) == 0 {
-		ui.PrintInfo("No tests found in your organization")
-		ui.PrintInfo("Create tests at https://app.revyl.ai")
-		return nil
-	}
-
-	if len(tests) == 0 {
+	if len(tests) == 0 && testsPlatform != "" {
 		ui.PrintInfo("No tests found for platform: %s", testsPlatform)
 		return nil
 	}
 
+	if len(tests) == 0 {
+		ui.PrintInfo("No tests found in your organization")
+		ui.PrintInfo("Create tests at %s", config.GetAppURL(devMode))
+		return nil
+	}
+
 	ui.Println()
-	ui.PrintInfo("Tests in your organization (%d total):", result.Count)
+	ui.PrintInfo("Tests in your organization (%d total):", total)
 	ui.Println()
 
 	// Create table with dynamic column widths
@@ -867,9 +856,9 @@ func runTestsRemote(cmd *cobra.Command, args []string) error {
 
 	table.Render()
 
-	if result.Count > len(tests) {
+	if total > len(tests) {
 		ui.Println()
-		ui.PrintDim("Showing %d of %d tests. Use --limit to see more.", len(tests), result.Count)
+		ui.PrintDim("Showing %d of %d tests. Use --limit to see more.", len(tests), total)
 	}
 
 	ui.PrintNextSteps([]ui.NextStep{
@@ -878,6 +867,34 @@ func runTestsRemote(cmd *cobra.Command, args []string) error {
 	})
 
 	return nil
+}
+
+// fetchRemoteTests returns up to limit of the organization's tests and how
+// many there are in all. With a platform, it matches every test's platform
+// case-insensitively before applying the limit, since the API returns names
+// like "Android" and does not filter by platform.
+func fetchRemoteTests(ctx context.Context, client *api.Client, platform string, limit int) ([]api.SimpleTest, int, error) {
+	if platform == "" {
+		page, err := client.ListOrgTests(ctx, limit, 0)
+		if err != nil {
+			return nil, 0, err
+		}
+		return page.Tests, page.Count, nil
+	}
+	all, err := client.ListAllOrgTests(ctx, 200)
+	if err != nil {
+		return nil, 0, err
+	}
+	matching := make([]api.SimpleTest, 0)
+	for _, t := range all {
+		if strings.EqualFold(t.Platform, platform) {
+			matching = append(matching, t)
+		}
+	}
+	if limit > 0 && len(matching) > limit {
+		return matching[:limit], len(matching), nil
+	}
+	return matching, len(matching), nil
 }
 
 // runTestsRemoteWithTags lists tests filtered by tag.

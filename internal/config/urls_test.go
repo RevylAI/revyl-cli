@@ -10,7 +10,9 @@ func TestGetAppURLFollowsALoopbackBackendInsteadOfProduction(t *testing.T) {
 		{"http://localhost:8000", "http://localhost:3123"},
 		{"http://127.0.0.1:8000/", "http://localhost:3123"},
 		{"http://[::1]:8000", "http://localhost:3123"},
-		{"https://backend-staging.revyl.ai", ProdAppURL},
+		{"https://backend-staging.revyl.ai", StagingAppURL},
+		{"https://Backend-Staging.revyl.ai:443/", StagingAppURL},
+		{"https://backend.revyl.ai", ProdAppURL},
 		{"", ProdAppURL},
 	} {
 		t.Run(tc.backendURL, func(t *testing.T) {

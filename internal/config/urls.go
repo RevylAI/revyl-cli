@@ -18,6 +18,10 @@ const (
 
 	ProdAppURL = "https://app.revyl.ai"
 
+	StagingBackendURL = "https://backend-staging.revyl.ai"
+
+	StagingAppURL = "https://staging.revyl.ai"
+
 	DefaultBackendPort = "8000"
 
 	DefaultFrontendPort = "3000"
@@ -186,13 +190,18 @@ func BackendOrigin(backendURL string) (string, error) {
 
 // GetAppURL resolves the app URL in order: REVYL_APP_URL (trimmed of trailing
 // slashes), localhost via GetFrontendPortWithAutoDetect in devMode or when
-// REVYL_BACKEND_URL names a loopback host, or ProdAppURL.
+// REVYL_BACKEND_URL names a loopback host, StagingAppURL when it names the
+// staging backend, or ProdAppURL.
 func GetAppURL(devMode bool) string {
 	if envURL := os.Getenv("REVYL_APP_URL"); envURL != "" {
 		return strings.TrimRight(envURL, "/")
 	}
-	if devMode || isLoopbackURL(os.Getenv("REVYL_BACKEND_URL")) {
+	backendURL := os.Getenv("REVYL_BACKEND_URL")
+	if devMode || isLoopbackURL(backendURL) {
 		return fmt.Sprintf("http://localhost:%s", GetFrontendPortWithAutoDetect())
+	}
+	if origin, err := BackendOrigin(backendURL); err == nil && origin == StagingBackendURL {
+		return StagingAppURL
 	}
 	return ProdAppURL
 }
