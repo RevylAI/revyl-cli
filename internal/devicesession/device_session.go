@@ -167,6 +167,10 @@ type DeviceSession struct {
 
 	IdleTimeout time.Duration `json:"idle_timeout"`
 
+	// BackendOrigin is the backend that runs the session; empty for sessions
+	// cached before the CLI recorded it.
+	BackendOrigin string `json:"backend_origin,omitempty"`
+
 	BackendStatus string `json:"-"`
 
 	UsageNotice *api.UsageNotice `json:"-"`
@@ -233,6 +237,8 @@ type DeviceSessionManager struct {
 	inventoryConfirmed bool
 
 	unreachableSessions []DeviceSession
+
+	otherBackendSessions []*DeviceSession
 
 	errorSurface ErrorSurface
 
@@ -301,6 +307,52 @@ func reconcileSessionIDsByWorkflow(sessions map[int]*DeviceSession, backendIDsBy
 			s.SessionID = backendID
 		}
 	}
+}
+
+func (m *DeviceSessionManager) backendOrigin() string {
+	if m.apiClient == nil {
+		return ""
+	}
+	origin, err := config.BackendOrigin(m.apiClient.BaseURL())
+	if err != nil {
+		return ""
+	}
+	return origin
+}
+
+// runsOnOtherBackend reports whether the cache recorded that session on a
+// backend other than the one this manager talks to, whose answers about it
+// (not active, not found) therefore say nothing.
+func (m *DeviceSessionManager) runsOnOtherBackend(session *DeviceSession) bool {
+	current := m.backendOrigin()
+	return session.BackendOrigin != "" && current != "" && session.BackendOrigin != current
+}
+
+// keepThisBackendSessions returns the sessions this manager may show, target,
+// prune or stop, and remembers the rest so lookups can say where they run.
+func (m *DeviceSessionManager) keepThisBackendSessions(sessions []*DeviceSession) []*DeviceSession {
+	kept := make([]*DeviceSession, 0, len(sessions))
+	m.otherBackendSessions = nil
+	for _, session := range sessions {
+		if session == nil {
+			continue
+		}
+		if m.runsOnOtherBackend(session) {
+			m.otherBackendSessions = append(m.otherBackendSessions, session)
+			continue
+		}
+		kept = append(kept, session)
+	}
+	return kept
+}
+
+func (m *DeviceSessionManager) otherBackendSessionAtIndexLocked(index int) *DeviceSession {
+	for _, session := range m.otherBackendSessions {
+		if session.Index == index {
+			return session
+		}
+	}
+	return nil
 }
 
 // ensureOrgInfoLocked populates cached org/user info.
@@ -1682,6 +1734,13 @@ func (m *DeviceSessionManager) resolveSessionLocked(index int) (*DeviceSession, 
 	if index >= 0 {
 		s, ok := m.sessions[index]
 		if !ok {
+			if other := m.otherBackendSessionAtIndexLocked(index); other != nil {
+				return nil, &SessionLookupError{
+					Reason:  SessionLookupOnOtherBackend,
+					Index:   index,
+					message: fmt.Sprintf("no session at index %d on %s. Session %d (%s %s) runs on %s; run this command against that backend, for example with REVYL_BACKEND_URL=%s", index, m.backendOrigin(), index, other.Platform, shortPrefix(other.SessionID, 8), other.BackendOrigin, other.BackendOrigin),
+				}
+			}
 			guidance := m.nextStep(nextStepListSessions)
 			if ended := m.endedSessionAtIndexLocked(index); ended != nil {
 				guidance = m.endedSessionGuidance(ended)
@@ -1723,6 +1782,7 @@ const (
 	SessionLookupNoActiveSessions SessionLookupReason = iota + 1
 	SessionLookupIndexNotFound
 	SessionLookupNoneStartedHere
+	SessionLookupOnOtherBackend
 )
 
 // SessionLookupError reports a ResolveSession failure. Its message keeps the
@@ -2271,6 +2331,9 @@ func mergePersistedSession(existing, local *DeviceSession) {
 	if local.IdleTimeout == 0 {
 		local.IdleTimeout = existing.IdleTimeout
 	}
+	if local.BackendOrigin == "" {
+		local.BackendOrigin = existing.BackendOrigin
+	}
 }
 
 func persistedSessionIndex(sessions []*DeviceSession, identity sessionCacheIdentity) (int, bool) {
@@ -2336,10 +2399,7 @@ func (m *DeviceSessionManager) applyPersistedSessions(
 
 	reusedTimers := make(map[int]bool)
 	timersToReset := make([]int, 0)
-	for _, persisted := range sessions {
-		if persisted == nil {
-			continue
-		}
+	for _, persisted := range m.keepThisBackendSessions(sessions) {
 		m.sessions[persisted.Index] = persisted
 		identity := sessionCacheIdentityFor(persisted)
 		for previousIndex, previous := range previousSessions {
@@ -2423,6 +2483,11 @@ func (m *DeviceSessionManager) persistSessionsWithMutation(mutation sessionCache
 		}
 		existing.Ended = m.endedSessions
 		existing.StartedHere, existing.Selected, existing.LastUntargeted = m.directoryTargetingRefs()
+	}
+	for _, added := range mutation.addedSessions {
+		if added != nil && added.BackendOrigin == "" {
+			added.BackendOrigin = m.backendOrigin()
+		}
 	}
 	sessions := make([]*DeviceSession, 0, len(existing.Sessions)+len(m.sessions))
 	for _, session := range existing.Sessions {
@@ -2606,7 +2671,7 @@ func (m *DeviceSessionManager) loadLocalCache() {
 			if state.UserEmail != "" {
 				m.userEmail = state.UserEmail
 			}
-			for _, s := range state.Sessions {
+			for _, s := range m.keepThisBackendSessions(state.Sessions) {
 				m.sessions[s.Index] = s
 			}
 			m.endedSessions = mergeEndedSessions(nil, state.Ended, time.Now())
@@ -4990,6 +5055,13 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 		}
 	}
 
+	for _, other := range m.otherBackendSessions {
+		if allBackendIDs[other.SessionID] || backendIDsByWorkflow[other.WorkflowRunID] != "" {
+			other.BackendOrigin = m.backendOrigin()
+			m.sessions[other.Index] = other
+		}
+	}
+
 	endedSessions := make([]*EndedSession, 0)
 	for idx, ls := range m.sessions {
 		if sessionCacheContainsIdentity(removedSessions, ls) {
@@ -5000,6 +5072,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 	reconcileSessionIDsByWorkflow(m.sessions, backendIDsByWorkflow)
 	for _, ls := range m.sessions {
 		if bs, ok := backendSessionByID[ls.SessionID]; ok {
+			ls.BackendOrigin = m.backendOrigin()
 			ls.AppName = stringValue(bs.AppName)
 			if ls.Platform != "web" {
 				ls.WhepURL = bs.WhepUrl
@@ -5018,6 +5091,7 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 			continue
 		}
 		if bs, ok := backendSessionByWorkflow[ls.WorkflowRunID]; ok {
+			ls.BackendOrigin = m.backendOrigin()
 			ls.AppName = stringValue(bs.AppName)
 			ls.SessionID = bs.Id
 			ls.WhepURL = bs.WhepUrl

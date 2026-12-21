@@ -1720,7 +1720,7 @@ API key can own the rest, so stop one of those only by --session-id.`,
 			}
 			if err != nil {
 				var lookupErr *devicesession.SessionLookupError
-				if !errors.As(err, &lookupErr) || lookupErr.Reason == devicesession.SessionLookupNoneStartedHere {
+				if !errors.As(err, &lookupErr) || lookupErr.Reason == devicesession.SessionLookupNoneStartedHere || lookupErr.Reason == devicesession.SessionLookupOnOtherBackend {
 					return err
 				}
 				if blocker := nothingToStopBlocker(mgr); blocker != nil {

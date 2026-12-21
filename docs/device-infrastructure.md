@@ -203,6 +203,11 @@ names any listed sessions that are not ready and were not stopped. `--session-id
 and `REVYL_SESSION_ID` still target any session the backend authorizes without
 adding it to local discovery.
 
+Each cached session records the backend that runs it. A command run against
+another backend, such as a different `REVYL_BACKEND_URL`, neither lists, targets,
+stops nor ends it, and `-s` with its index names the backend it runs on, so
+switching deployments in one directory never drops a live session.
+
 If a device start fails after the backend assigns its session ID, the error
 names that ID and includes the backend failure reason when available. Reasons
 are length-limited and redact URLs and recognized credentials.

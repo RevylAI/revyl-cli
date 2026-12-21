@@ -56,10 +56,10 @@ func TestDeviceListDisplayPreservesPhoneAndJSON(t *testing.T) {
 					Index: 0, SessionID: "fixture-session", WorkflowRunID: "fixture-workflow", Platform: test.platform,
 					StartedAt: now, LastActivity: now, IdleTimeout: time.Minute,
 				}}}
-				wantFields := 10
+				wantFields := 11
 				if test.platform == "ios" {
 					state.Sessions[0].DeviceModel, state.Sessions[0].OsVersion = "iPhone 16", "iOS 18.5"
-					wantFields = 12
+					wantFields = 13
 				}
 				if startedHere {
 					state.StartedHere = []map[string]string{{"session_id": "fixture-session"}}
