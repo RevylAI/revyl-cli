@@ -46,6 +46,10 @@ func TestSkillStaysInStepWithTheGrokCopy(t *testing.T) {
 	if got := readSkill(t, filepath.Join("skills", "revyl-workspace", "SKILL.md")); got != want {
 		t.Fatal("skills/revyl-workspace/SKILL.md differs from the Grok copy beyond hostNeutralEdits; apply the same change to both")
 	}
+	antigravity := filepath.Join("..", "revyl-antigravity", "skills", "revyl-workspace", "SKILL.md")
+	if got := readSkill(t, antigravity); got != want {
+		t.Fatalf("%s differs from this copy; copy skills/revyl-workspace/SKILL.md over it", antigravity)
+	}
 }
 
 func TestSkillNamesNoHost(t *testing.T) {

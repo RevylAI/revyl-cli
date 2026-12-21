@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "revyl": {
+      "url": "https://backend.revyl.ai/api/v1/mcp",
+      "headers": {
+        "X-Revyl-Client": "antigravity_plugin"
+      }
+    }
+  }
+}
