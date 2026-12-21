@@ -4249,7 +4249,12 @@ func traceHandoffHeadersFromContext(ctx context.Context) map[string]string {
 }
 
 func (c *Client) GetDeviceTargets(ctx context.Context) (*AllPlatformTargets, error) {
-	resp, err := c.doRequest(ctx, "GET", "/api/v1/execution/device-targets", nil)
+	// Tells the backend this CLI starts a model named without an OS version on
+	// the default runtime, so it may list Android runtimes newer than that.
+	resp, err := c.doRequest(
+		ctx, "GET", "/api/v1/execution/device-targets", nil,
+		map[string]string{"X-Revyl-Client-Capabilities": "android_default_runtime"},
+	)
 	if err != nil {
 		return nil, err
 	}

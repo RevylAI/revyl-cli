@@ -4801,7 +4801,7 @@ func init() {
 	deviceStartCmd.Flags().Bool("json", false, "Output as JSON")
 	deviceStartCmd.Flags().Bool("device", false, "Interactively select device model and OS version")
 	deviceStartCmd.Flags().String("device-model", "", "Target device model (e.g. \"iPhone 16\")")
-	deviceStartCmd.Flags().String("os-version", "", "Target OS version (e.g. \"iOS 18.5\"); defaults to the newest runtime --device-model supports")
+	deviceStartCmd.Flags().String("os-version", "", "Target OS version (e.g. \"iOS 18.5\"); defaults to the Android default runtime when --device-model runs it, otherwise the newest runtime it supports")
 	deviceStartCmd.Flags().String("device-name", "", "Named device preset (e.g. \"revyl-android-phone\", \"revyl-ios-iphone\")")
 	deviceStartCmd.Flags().String("computer", "", "Run inside a computer, by ID or persistent computer name (default: REVYL_COMPUTER_ID); use none for a standalone device")
 	deviceStartCmd.Flags().String("inference", "", "local: an iOS or Web session inside a computer finds tap points and checks validations on the computer's own model first, falling back to Revyl's hosted model")
@@ -5115,15 +5115,19 @@ func init() {
 }
 
 // resolveDeviceOSVersion validates --device-model and --os-version against the
-// device-target catalog. Without --os-version it uses the newest runtime the
-// model supports and announces the choice.
+// device-target catalog. Without --os-version it uses the runtime
+// ResolveRuntime picks for the model and announces the choice.
 func resolveDeviceOSVersion(cmd *cobra.Command, catalog *devicetargets.Catalog, platform, model, osVersion string) (string, error) {
-	runtime, defaulted, err := catalog.ResolveRuntime(platform, model, osVersion)
-	if err != nil || !defaulted {
+	runtime, reason, err := catalog.ResolveRuntime(platform, model, osVersion)
+	if err != nil || reason == devicetargets.RuntimeNamed {
 		return runtime, err
 	}
-	ui.PrintInfo("Using %s for --device-model %q (the newest runtime it supports). Pass --os-version to choose another.", runtime, model)
-	recordAppliedDefault(cmd, appliedDefault{Flag: "os-version", Value: runtime, Reason: "newest_runtime_for_model"})
+	why := "the newest runtime it supports"
+	if reason == devicetargets.DefaultRuntimeForModel {
+		why = "the default Android runtime"
+	}
+	ui.PrintInfo("Using %s for --device-model %q (%s). Pass --os-version to choose another.", runtime, model, why)
+	recordAppliedDefault(cmd, appliedDefault{Flag: "os-version", Value: runtime, Reason: string(reason)})
 	return runtime, nil
 }
 

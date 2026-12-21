@@ -2,6 +2,7 @@ package devicetargets
 
 import (
 	"context"
+	"strings"
 
 	"github.com/revyl/cli/internal/api"
 )
@@ -40,26 +41,52 @@ func LoadCatalog(ctx context.Context, client LiveTargetsClient) *Catalog {
 	return NewCatalog(converted)
 }
 
+// RuntimeDefault says why ResolveRuntime chose a runtime nobody named.
+type RuntimeDefault string
+
+const (
+	RuntimeNamed           RuntimeDefault = ""
+	NewestRuntimeForModel  RuntimeDefault = "newest_runtime_for_model"
+	DefaultRuntimeForModel RuntimeDefault = "default_runtime_for_model"
+)
+
 // ResolveRuntime validates an explicitly requested device model and runtime.
 // A bare version takes its catalog label first; one the catalog doesn't name,
 // such as an Android API level, goes to the backend as typed, which resolves
-// or refuses it. An empty runtime resolves to the newest one the model
-// supports, reported through runtimeDefaulted so callers can tell the person
-// which one was used.
-func (c *Catalog) ResolveRuntime(platform, model, runtime string) (resolvedRuntime string, runtimeDefaulted bool, err error) {
+// or refuses it. An empty runtime resolves to the platform's default runtime
+// on Android when the model runs it, since newer Android runtimes are opt-in,
+// and otherwise to the newest one the model supports; the returned
+// RuntimeDefault tells callers which so they can tell the person.
+func (c *Catalog) ResolveRuntime(platform, model, runtime string) (string, RuntimeDefault, error) {
 	runtime = c.NormalizeRuntime(platform, runtime)
 	if IsBareRuntime(runtime) {
-		return runtime, false, nil
+		return runtime, RuntimeNamed, nil
 	}
+	reason := RuntimeNamed
 	if runtime == "" {
-		runtime, err = c.NewestRuntime(platform, model)
+		var err error
+		runtime, reason, err = c.defaultRuntime(platform, model)
 		if err != nil {
-			return "", false, err
+			return "", RuntimeNamed, err
 		}
-		runtimeDefaulted = true
 	}
 	if err := c.ValidateDevicePair(platform, model, runtime); err != nil {
-		return "", false, err
+		return "", RuntimeNamed, err
 	}
-	return runtime, runtimeDefaulted, nil
+	return runtime, reason, nil
+}
+
+func (c *Catalog) defaultRuntime(platform, model string) (string, RuntimeDefault, error) {
+	cfg, err := c.GetPlatformTargets(platform)
+	if err != nil {
+		return "", RuntimeNamed, err
+	}
+	if strings.EqualFold(platform, "android") && contains(cfg.AvailableModels, model) && contains(cfg.runtimesFor(model), cfg.DefaultPair.Runtime) {
+		return cfg.DefaultPair.Runtime, DefaultRuntimeForModel, nil
+	}
+	newest, err := c.NewestRuntime(platform, model)
+	if err != nil {
+		return "", RuntimeNamed, err
+	}
+	return newest, NewestRuntimeForModel, nil
 }

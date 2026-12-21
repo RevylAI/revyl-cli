@@ -1641,7 +1641,7 @@ func failedDomainStatus(status string) string {
 // interactive picker. When interactive is true it fetches the test's platform
 // via the API and presents a bubbletea selection menu. When deviceModel and
 // osVersion are provided directly they are validated against the target matrix;
-// a deviceModel without osVersion gets the newest runtime that model supports.
+// a deviceModel without osVersion gets the runtime ResolveRuntime picks for it.
 //
 // Parameters:
 //   - cmd: cobra command (used for context)
