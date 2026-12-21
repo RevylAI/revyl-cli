@@ -1,0 +1,52 @@
+{
+  "name": "degraded-tool-name-reason",
+  "expect": {
+    "status": "degraded",
+    "codes": [
+      "tool_name_reason"
+    ]
+  },
+  "request": {
+    "frames": [
+      {
+        "id": "degraded-tool-name-reason",
+        "title": "degraded-tool-name-reason",
+        "html": "<h1>Checkout keeps failing on Android</h1>\n<p inline-reason=\"get_run result\">Checkout failed in 3 of 3 runs</p>\n<rv-action do=\"ask_follow_up\">Which step fails first?</rv-action>",
+        "queries": {}
+      }
+    ]
+  },
+  "response": {
+    "kit_version": 3,
+    "status": "degraded",
+    "counts": {
+      "error": 0,
+      "warning": 1,
+      "info": 0
+    },
+    "frames": [
+      {
+        "id": "degraded-tool-name-reason",
+        "status": "degraded",
+        "html": "<h1>Checkout keeps failing on Android</h1>\n<p inline-reason=\"get_run result\">Checkout failed in 3 of 3 runs</p>\n<rv-action do=\"ask_follow_up\">Which step fails first?</rv-action>",
+        "diagnostics": [
+          {
+            "code": "tool_name_reason",
+            "severity": "warning",
+            "element": "p",
+            "attribute": "inline-reason",
+            "path": "p",
+            "line": 2,
+            "suggestion": "name the source in the reader's words, such as inline-reason=\"Nov 25 Android checkout run\"",
+            "message": "inline-reason \"get_run result\" names a tool"
+          }
+        ],
+        "evidence_used": [],
+        "queries": {},
+        "results": {},
+        "captured_at": "2026-11-30T00:00:00.000Z"
+      }
+    ],
+    "repair": "1 problem to fix (0 errors, 1 warning). Fix every error; the page is rejected until they are gone. Warnings render with a visible marker.\n1. [warning] tool_name_reason (line 2 p [inline-reason]): inline-reason \"get_run result\" names a tool Suggestion: name the source in the reader's words, such as inline-reason=\"Nov 25 Android checkout run\"."
+  }
+}

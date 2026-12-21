@@ -15,7 +15,12 @@ Design the first 400 px like a poster for the insight. What shape would still
 tell the story with the text blurred? Give that one visual the space: use the
 subject's own geometry, aligned marks, a quiet field and one decisive contrast.
 Label the proof where it happens. Lead with a table, tiles or a paragraph only
-when that best answers. If trying it teaches more, let the reader change one
+when that best answers. Fit each table in a 640 px card: four short columns at
+most and no min-width, with longer detail under the row's first cell, never in
+more columns. Keep cells in the body font (mono only for code); colour a status
+by its meaning with the status tokens (complete for pass, neutral for
+unchanged, active for changed, danger for fail, pending for not run), never one
+colour for every status. If trying it teaches more, let the reader change one
 thing with native HTML and CSS (e.g. radios and :checked), but never hide a
 side-by-side difference the reader needs behind a toggle. Start at the telling
 state; it must work at rest, on a phone and without motion. Use the reader's
@@ -123,7 +128,7 @@ Formats: int, pct, num1, money, date, datetime, text, duration, bytes.
 - Never draw or embed app imagery yourself. Captures appear only through rv-screen, rv-zoom, rv-compare, rv-flow, rv-finding, rv-mock match and rv-table capture columns; an uploaded image that is not from Atlas appears only through rv-image.
 
 ### Tokens
-Style with CSS variables only: --rv-bg, --rv-surface, --rv-surface-muted, --rv-surface-subtle, --rv-surface-raised, --rv-text, --rv-text-body, --rv-text-muted, --rv-text-subtle, --rv-link, --rv-border, --rv-border-subtle, --rv-border-strong, --rv-brand, --rv-brand-strong, --rv-status-{complete,danger,active,pending,neutral}[-surface], --rv-series-1..5, --rv-font-display, --rv-font-sans, --rv-font-mono, --rv-radius-{sm,md,lg}, --rv-text-{xs,sm,md,lg,xl}, --rv-space-1..7. The host switches light and dark by toggling the dark class on <html>; tokens follow automatically. The host already styles body, h1-h3 and p.
+Style with CSS variables only: --rv-bg, --rv-surface, --rv-surface-muted, --rv-surface-subtle, --rv-surface-raised, --rv-text, --rv-text-body, --rv-text-muted, --rv-text-subtle, --rv-link, --rv-border, --rv-border-subtle, --rv-border-strong, --rv-brand, --rv-brand-strong, --rv-status-{complete,danger,active,pending,neutral}[-surface], --rv-series-1..5, --rv-font-display, --rv-font-sans, --rv-font-mono, --rv-radius-{sm,md,lg}, --rv-text-{xs,sm,md,lg,xl}, --rv-space-1..7. The host switches light and dark by toggling the dark class on <html>; tokens follow automatically. The host already styles body, h1-h3, p and plain tables (rules between rows, a muted header row).
 
 ### Taste limits (linted)
 - max_type_sizes: 4
@@ -191,6 +196,7 @@ Older prompts and forks used these names. The linter rejects them.
 | deprecated_element | vocabulary | A deprecated element; rewritten to its replacement until the deprecation expires. |
 | deprecated_attribute | vocabulary | A deprecated attribute; rewritten to its replacement until the deprecation expires. |
 | literal_number | binding | A digit typed into page text instead of bound to a declared query with rv-value. |
+| tool_name_reason | binding | An inline-reason that names a tool or function (get_run, list_runs, a *_result) instead of the source in the reader's words. |
 | mock_invented_value | binding | An rv-mock with typed numbers and no hypothetical reason. |
 | missing_evidence | binding | An evidence id that is not a retrieved capture with an image. |
 | invalid_evidence_id | binding | An evidence id that is not shaped like an observation id. |

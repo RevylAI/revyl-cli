@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.3.88-9D61FF" alt="Version" /></a>
+  <a href="https://github.com/RevylAI/revyl-cli/releases"><img src="https://img.shields.io/badge/version-0.3.89-9D61FF" alt="Version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/RevylAI/homebrew-tap"><img src="https://img.shields.io/badge/brew-RevylAI/tap/revyl-orange" alt="Homebrew" /></a>
   <a href="https://pypi.org/project/revyl/"><img src="https://img.shields.io/pypi/v/revyl" alt="PyPI" /></a>
@@ -49,7 +49,7 @@ npx skills add RevylAI/revyl-cli#stable -y
 `#stable` matches the latest CLI release; `main` can be ahead of it. Name an
 optional skill from `revyl skill list --all` with `--skill <name>`, and refresh
 with `npx skills update`. For MCP and editor setup, see
-[MCP Setup](https://docs.revyl.com/cli/mcp-setup).
+[MCP setup](https://docs.revyl.com/agents/mcp).
 
 ## Install
 
@@ -302,6 +302,45 @@ See the [Revyl Docs](https://docs.revyl.com/) for the full authoring workflow, Y
 > fail with the valid choices. No profile or platform is stored as active or
 > default.
 
+### Hosted MCP
+
+Revyl's MCP server is hosted, so an MCP client connects to it without
+installing anything.
+
+- **Endpoint:** `https://backend.revyl.ai/api/v1/mcp`, over streamable HTTP.
+- **Account:** a Revyl account. Create a free one at
+  [app.revyl.com](https://app.revyl.com).
+- **Sign-in:** clients that support MCP OAuth open Revyl's sign-in in your
+  browser, and need no API key. Headless runs and clients without OAuth send a
+  personal API key as `Authorization: Bearer <REVYL_API_KEY>`; create one in
+  the Revyl dashboard under **Settings → API Keys**.
+
+In Claude Code, add the server, then run `/mcp`, select `revyl` and choose
+**Authenticate**:
+
+```bash
+claude mcp add --transport http revyl https://backend.revyl.ai/api/v1/mcp
+```
+
+To check it works, start a new chat and ask:
+
+```text
+Start a Revyl browser session on https://example.com, take a screenshot, then stop the session.
+```
+
+The agent calls `start_device_session`, `screenshot` and
+`stop_device_session`, and shows you the page.
+
+The hosted server alone covers cloud devices and browsers, cloud builds from
+your linked GitHub repository, saved tests and runs, and Atlas. The CLI
+steps above are needed only for work on your own machine, such as building
+local changes (`revyl build`) or the hot-reload dev loop (`revyl dev`). The
+CLI's `revyl mcp serve` relay is needed only for a client that supports
+neither OAuth nor an `Authorization` header.
+
+For other clients, API-key configurations and toolsets, see
+[MCP setup](https://docs.revyl.com/agents/mcp).
+
 ## Agent Skills
 
 For guided comparisons of Figma frames or components with Atlas screenshots,
@@ -368,7 +407,7 @@ index between Revyl markers in the repository root's `AGENTS.md`, or
 `CLAUDE.md` when that is its only instruction file; `--no-agents-md` skips it,
 and `--global` installs never write into a repository. It does not inject
 Cursor rules. For client-specific setup and optional MCP,
-see [MCP Setup](https://docs.revyl.com/cli/mcp-setup).
+see [MCP setup](https://docs.revyl.com/agents/mcp).
 
 Installation copies the complete skill package, including source-authored
 agent metadata and any references, scripts, or assets. `show <guide>` prints

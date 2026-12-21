@@ -24,7 +24,12 @@ Design the first 400 px like a poster for the insight. What shape would still
 tell the story with the text blurred? Give that one visual the space: use the
 subject's own geometry, aligned marks, a quiet field and one decisive contrast.
 Label the proof where it happens. Lead with a table, tiles or a paragraph only
-when that best answers. If trying it teaches more, let the reader change one
+when that best answers. Fit each table in a 640 px card: four short columns at
+most and no min-width, with longer detail under the row's first cell, never in
+more columns. Keep cells in the body font (mono only for code); colour a status
+by its meaning with the status tokens (complete for pass, neutral for
+unchanged, active for changed, danger for fail, pending for not run), never one
+colour for every status. If trying it teaches more, let the reader change one
 thing with native HTML and CSS (e.g. radios and :checked), but never hide a
 side-by-side difference the reader needs behind a toggle. Start at the telling
 state; it must work at rest, on a phone and without motion. Use the reader's
@@ -87,8 +92,10 @@ under 1 MiB.
 Cite only capture IDs (UUIDs) that Atlas tools such as atlas_search returned.
 No queries or uploads: skip rv-value, rv-stat, rv-table and rv-image. Chart numbers you
 computed with rv-chart data and method.
-Put numbers from a tool in plain HTML inside an element with inline-reason="<tool> result",
-such as inline-reason="get_run result". Keep digits out of the h1 and lede.
+Put numbers from a tool in plain HTML inside an element whose inline-reason names the source
+in the reader's words, such as inline-reason="Nov 25 Android checkout run". Never name a tool
+or function in the page, in inline-reason or in a source line, and rewrite any such value an
+edit carries over. Keep digits out of the h1 and lede.
 For an authorized Revyl page:
 1. Fill evidence gaps with Revyl MCP tools.
 2. Each frame has a title and html. For a new one, validate {"title":"Retry path",
@@ -102,7 +109,7 @@ For an authorized Revyl page:
    kit_version set to any publish_kit_version validate_artifact returned. Give the
    person the url.
 5. To edit: get_artifact gives latest_revision_id and each frame's frame_id and sha256;
-   read the target with action frame, following next_offset on the same revision_id.
+   read the target with read_artifact_frame, following next_offset on the same revision_id.
    Publish with artifact_id, expected_latest_revision_id, html for changed frames and
    carry_sha256 for unchanged ones. A conflict means someone published since: reread.
    Private targets are refused. If a publish result is lost, look it up before retrying.
@@ -119,7 +126,7 @@ Kit tags: rv-screen, rv-region, rv-zoom, rv-flow, rv-step, rv-compare, rv-findin
 - Never draw or embed app imagery yourself. Captures appear only through rv-screen, rv-zoom, rv-compare, rv-flow, rv-finding, rv-mock match and rv-table capture columns; an uploaded image that is not from Atlas appears only through rv-image.
 
 ### Tokens
-Style with CSS variables only: --rv-bg, --rv-surface, --rv-surface-muted, --rv-surface-subtle, --rv-surface-raised, --rv-text, --rv-text-body, --rv-text-muted, --rv-text-subtle, --rv-link, --rv-border, --rv-border-subtle, --rv-border-strong, --rv-brand, --rv-brand-strong, --rv-status-{complete,danger,active,pending,neutral}[-surface], --rv-series-1..5, --rv-font-display, --rv-font-sans, --rv-font-mono, --rv-radius-{sm,md,lg}, --rv-text-{xs,sm,md,lg,xl}, --rv-space-1..7. The host switches light and dark by toggling the dark class on <html>; tokens follow automatically. The host already styles body, h1-h3 and p.
+Style with CSS variables only: --rv-bg, --rv-surface, --rv-surface-muted, --rv-surface-subtle, --rv-surface-raised, --rv-text, --rv-text-body, --rv-text-muted, --rv-text-subtle, --rv-link, --rv-border, --rv-border-subtle, --rv-border-strong, --rv-brand, --rv-brand-strong, --rv-status-{complete,danger,active,pending,neutral}[-surface], --rv-series-1..5, --rv-font-display, --rv-font-sans, --rv-font-mono, --rv-radius-{sm,md,lg}, --rv-text-{xs,sm,md,lg,xl}, --rv-space-1..7. The host switches light and dark by toggling the dark class on <html>; tokens follow automatically. The host already styles body, h1-h3, p and plain tables (rules between rows, a muted header row).
 
 ### Taste limits (linted)
 - max_type_sizes: 4
