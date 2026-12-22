@@ -105,7 +105,7 @@ revyl computer files read "$C1" notes.txt > downloaded.bin
 revyl computer files stat "$C1" notes.txt --json
 revyl computer upload "$C1" build.tgz app/build.tgz --json
 revyl computer download "$C1" app/dist.zip dist.zip --json
-revyl computer permissions set "$C1" --app /Applications/MyApp.app accessibility=allow screen_recording=allow
+revyl computer permissions set "$C1" --app /Users/computer/workspace/MyApp.app accessibility=allow screen_recording=allow
 revyl computer process list "$C1" --json
 revyl computer process inspect "$C1" "$HANDLE" --json
 revyl computer process terminate "$C1" "$HANDLE" --json
@@ -397,14 +397,17 @@ screen or drive the Mac, and macOS asks a person to allow it. `permissions set`
 grants them up front:
 
 ```bash
-revyl computer permissions set "$C1" --app /Applications/MyApp.app \
+revyl computer upload "$C1" MyApp.zip MyApp.zip
+revyl computer exec "$C1" -- /usr/bin/ditto -x -k MyApp.zip .
+revyl computer permissions set "$C1" --app /Users/computer/workspace/MyApp.app \
   accessibility=allow screen_recording=allow microphone=allow
-revyl computer exec "$C1" -- /usr/bin/open /Applications/MyApp.app
+revyl computer exec "$C1" -- /usr/bin/open /Users/computer/workspace/MyApp.app
 ```
 
 Each argument is `name=value`: `accessibility`, `screen_recording` or
 `microphone`, set to `allow`, `deny` or `unset`. `--app` is the absolute
-path of a `.app` bundle inside the computer. The computer keys each grant by
+path of a `.app` bundle inside the computer. Copying an app into
+`/Applications` instead needs `sudo`. The computer keys each grant by
 the app's bundle identifier and binds it to the app's code signature, so it
 holds however the app is launched, a rebuild signed by the same Developer ID
 keeps it, and a different app that reuses the identifier gets nothing. An
@@ -412,6 +415,17 @@ ad-hoc signed app's grant holds only for that exact build, so sign the app to
 keep it across rebuilds. Unsigned apps, Apple's apps and Revyl's own agents are
 refused. A Screen Recording grant also answers macOS's private window picker
 alert for the app, so a capture shows no prompt.
+
+Outside `/Applications`, macOS keeps that answer by the app's path: updating the
+app in place keeps it, but set the permission again after moving the app. An app
+path containing `#` or `?` still shows the alert.
+
+Changing an app's Screen Recording permission ends every screen capture already
+running inside the computer, another app's included; a ScreenCaptureKit stream
+stops with error -3805 and can start again right away. Setting the value it
+already has ends nothing. Revyl's live screen, recording and screenshots come
+from outside the computer and continue. A change can take about 10 seconds longer
+when a capture started just before it.
 
 `status` is `applied` when the computer read every permission back as asked,
 `refused` (`reason` `app_not_found`, `app_refused`, `app_unsigned` or

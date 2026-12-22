@@ -68,7 +68,8 @@ launched: open, Finder or the Dock, not only through Revyl. Each argument is
 name=value: name is accessibility, screen_recording or microphone, and value
 is allow, deny or unset.
 
---app is the absolute path of the .app bundle inside the computer. Each grant
+--app is the absolute path of the .app bundle inside the computer; copying an
+app into /Applications needs sudo, and the workspace does not. Each grant
 is keyed by the app's bundle identifier and bound to its code signature, so a
 rebuild signed by the same Developer ID keeps it and a different app that
 reuses the identifier gets nothing. An ad-hoc signed app's grant holds only
@@ -80,9 +81,9 @@ role that may run commands on the computer.
 applied means the computer read every permission back as asked; refused and
 failed exit non-zero.`,
 		Example: `  revyl computer upload C1 MyApp.zip MyApp.zip
-  revyl computer exec C1 -- /usr/bin/ditto -x -k MyApp.zip /Applications
-  revyl computer permissions set C1 --app /Applications/MyApp.app accessibility=allow screen_recording=allow microphone=allow
-  revyl computer exec C1 -- /usr/bin/open /Applications/MyApp.app`,
+  revyl computer exec C1 -- /usr/bin/ditto -x -k MyApp.zip .
+  revyl computer permissions set C1 --app /Users/computer/workspace/MyApp.app accessibility=allow screen_recording=allow microphone=allow
+  revyl computer exec C1 -- /usr/bin/open /Users/computer/workspace/MyApp.app`,
 		Args: cobra.MinimumNArgs(2),
 	}
 	set.Flags().String("app", "", "Absolute path of the .app bundle inside the computer (required)")

@@ -174,7 +174,7 @@ func ParseComputerAppPermissions(assignments []string) (map[string]string, error
 func ValidateComputerAppPermissions(request ComputerAppPermissionsRequest) error {
 	app := strings.TrimRight(request.App, "/")
 	if !strings.HasPrefix(request.App, "/") || !strings.HasSuffix(app, ".app") || strings.Contains(request.App+"/", "/../") || utf8.RuneCountInString(request.App) > computerAppPathMaxChars || strings.IndexFunc(request.App, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
-		return errors.New("--app must be the absolute path of a .app bundle inside the computer, such as /Applications/MyApp.app")
+		return errors.New("--app must be the absolute path of a .app bundle inside the computer, such as /Users/computer/workspace/MyApp.app")
 	}
 	if len(request.Permissions) == 0 {
 		return errors.New("name at least one permission, for example accessibility=allow")
