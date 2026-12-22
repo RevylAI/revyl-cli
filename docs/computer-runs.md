@@ -1511,9 +1511,11 @@ lifetime the server allows and a live host serves, and the CLI
 prints it as the largest `--timeout` to retry with. `revyl computer extend C1 --timeout DURATION` moves `expires_at` to at least
 DURATION from now, never earlier and never past 72 hours from creation; repeating
 it is safe. A computer whose host predates extend answers
-`extend_unsupported` (HTTP 409) and keeps its expiry. Hosted app sessions started
-before an extend keep the expiry they started with, and a hosted app session
-runs at most 24 hours from its own start; start a new one to keep going. The returned `expires_at` is
+`extend_unsupported` (HTTP 409) and keeps its expiry. An extend also moves the
+end of every hosted app session already open in the computer. An iOS or Android
+session still runs at most 24 hours from its own start, and a Web session at most
+1 hour; start a new one to keep going. A host that predates this ends an open app
+session at the expiry it started with, and the session then says so. The returned `expires_at` is
 authoritative. Operations accept
 `--timeout 1ms..5m` (`exec` up to `60m`; default 30s), additionally bounded by run
 lifetime. Exec accepts at most 64 arguments, 64 environment variables named
