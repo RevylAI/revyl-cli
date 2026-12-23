@@ -68,6 +68,8 @@ var computerFailureReasons = map[string]string{
 	"host_start_failed":    "Its host couldn't start this computer. Start it again; contact support if this keeps happening",
 	"control_plane_failed": "Revyl couldn't connect to this computer after its host started it. Start it again; contact support if this keeps happening",
 	"host_unavailable":     "Its host stopped answering while this computer ran, so Revyl ended it. Start it again; contact support if this keeps happening",
+	"guest_restarted":      "This computer was restarted or shut down from inside while it ran, which ends the run. Start it again, and don't restart or shut it down from inside",
+	"command_unanswered":   "This computer stopped answering: a command was sent to it and never got an answer, so Revyl ended it. Start it again; contact support if this keeps happening",
 	"connection_lost":      "Revyl lost its connection to this computer while it ran, so it ended. Start it again; contact support if this keeps happening",
 	"disk_not_saved":       "Its host couldn't save this computer's disk when it stopped, so the computer is back on its last save without this session's changes",
 }

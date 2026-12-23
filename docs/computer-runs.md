@@ -613,7 +613,9 @@ couldn't connect to the computer its Mac started (start it again), or
 `retried` when Revyl started the computer again in a new run in its place, so
 the computer itself is fine; `list` and the Sessions page leave such a run out
 and show only the run that replaced it. A run that went active and then failed reads
-`host_unavailable` when its Mac stopped answering, `vm_exited` when the
+`host_unavailable` when its Mac stopped answering, `guest_restarted` when the
+computer was restarted or shut down from inside, `command_unanswered` when a
+command was sent to it and it never answered, `vm_exited` when the
 computer's virtual machine stopped on its own, `lazy_source_unavailable`
 when its Mac was still loading the saved disk and couldn't reach storage for
 minutes, or `connection_lost` when Revyl lost its connection to the computer;
