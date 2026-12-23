@@ -26,7 +26,7 @@ show_banner() {
     printf '  ║   ██   ██ ██       ██  ██     ██    ██   ║\n'
     printf '  ║   ██   ██ ███████   ████      ██    ███  ║\n'
     printf '  ║                                          ║\n'
-    printf '  ║   Mobile Reliability                     ║\n'
+    printf '  ║   Verification Infrastructure for Agents ║\n'
     printf '  ║                                          ║\n'
     printf '  ╚══════════════════════════════════════════╝\n'
     printf '\n'
