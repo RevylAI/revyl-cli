@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	_ "embed"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -57,33 +56,6 @@ const claudeUserConfig = `{
 var portedSkills = []struct{ source, name string }{
 	{"skills/revyl-cli-auth-bypass", "revyl-cli-auth-bypass"},
 	{"cursor-plugin/skills/revyl-ci-sync", "revyl-ci-sync"},
-}
-
-var fencedRevylCommand = regexp.MustCompile(`(^|[\s;&|(])revyl(\s)`)
-
-//go:embed ported-skill-launcher.md
-var portedSkillLauncher string
-
-// routeThroughLauncher rewrites the Revyl commands in a ported skill's code
-// fences to the bundled launcher and, for SKILL.md, adds the launcher section
-// after the title.
-func routeThroughLauncher(markdown []byte, skill bool) []byte {
-	var lines []string
-	inFence := false
-	addSection := skill
-	for _, line := range strings.Split(string(markdown), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			inFence = !inFence
-		} else if inFence {
-			line = fencedRevylCommand.ReplaceAllString(line, `${1}"$$LAUNCHER"${2}`)
-		}
-		lines = append(lines, line)
-		if addSection && strings.HasPrefix(line, "# ") {
-			lines = append(lines, "", strings.TrimSuffix(portedSkillLauncher, "\n"))
-			addSection = false
-		}
-	}
-	return []byte(strings.Join(lines, "\n"))
 }
 
 type codexInterface struct {
@@ -168,7 +140,6 @@ func syncPlugin(root string, check bool, client *http.Client) error {
 		{"cursor-plugin/hooks/launch-revyl.ps1", "scripts/launch-runtime.ps1"},
 		{"cursor-plugin/hooks/launch-revyl.cmd", "scripts/launch-revyl.cmd"},
 		{"cursor-plugin/assets/icon.svg", "assets/icon.svg"},
-		{"skills/revyl-cli-dev-loop/SKILL.md", "references/revyl-cli-dev-loop.md"},
 	} {
 		source := filepath.FromSlash(copy.source)
 		content, err := packageRoot.ReadFile(source)
@@ -204,7 +175,7 @@ func syncPlugin(root string, check bool, client *http.Client) error {
 						return err
 					}
 				}
-				content = routeThroughLauncher(content, relative == "SKILL.md")
+				content = pinnedskills.RouteThroughLauncher(content, relative == "SKILL.md")
 			}
 			files = append(files, generatedFile{
 				path: filepath.Join(pluginRoot, "skills", port.name, filepath.FromSlash(relative)), content: content, mode: 0644,

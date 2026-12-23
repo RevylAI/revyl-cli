@@ -92,7 +92,7 @@ clean:
 	@rm -f $(BINARY) $(COMPUTER_BINARY)
 
 ## test: Run tests with summary
-test: revstack
+test: revstack skill-copies
 	@echo "Running tests..."
 	@$(SCRIPTS_DIR)/go-test-summary.sh ./...
 
@@ -312,6 +312,22 @@ b: build
 ## t: Shortcut for 'make test'
 t: test
 
+.PHONY: sync-skills skill-copies check-skills
+
+## sync-skills: Regenerate every skill copy from integrations/skills/ and the packages that copy them
+sync-skills:
+	@$(GOCMD) run ./cmd/sync-skills
+	@$(MAKE) --no-print-directory sync-router-references sync-cursor-plugin-skills sync-codex-plugin
+
+## skill-copies: Write the skill copies Git ignores, which packages publish but the monorepo does not commit
+skill-copies:
+	@$(GOCMD) run ./cmd/sync-skills --ignored
+
+## check-skills: Fail when a skill copy is stale
+check-skills:
+	@$(GOCMD) run ./cmd/sync-skills --check
+	@$(MAKE) --no-print-directory check-router-references check-codex-plugin
+
 .PHONY: sync-codex-plugin check-codex-plugin
 
 sync-codex-plugin:
@@ -330,7 +346,7 @@ prepare-openai-plugin-icon:
 	@mkdir -p plugins/revyl-openai/assets
 	@rsvg-convert --width 400 --height 400 --output plugins/revyl-openai/assets/icon.png cursor-plugin/assets/icon.svg
 
-package-openai-plugin:
+package-openai-plugin: skill-copies
 	@$(GOCMD) run ./cmd/package-openai-plugin $(ARGS)
 
 check-openai-plugin:
@@ -372,8 +388,9 @@ bump-revstack:
 # Cursor plugin skill sync
 # Copied skills come from skills/ (source of truth, embedded by embed.go),
 # rendered for the plugin's pinned CLI runtime by internal/pinnedskills.
-# Authored plugin skills (revyl-cloud-agent, revyl-ci-sync, revyl-proof-ci)
-# are maintained directly in cursor-plugin/skills/ and are NOT synced.
+# revyl-cloud-agent and revyl-ci-sync are maintained directly in
+# cursor-plugin/skills/; revyl-proof-ci and revyl-proof-automation come from
+# integrations/skills/ through sync-skills.
 .PHONY: record-pinned-commands sync-cursor-plugin-skills prepare-cursor-plugin-release cursor-plugin-release cursor-plugin-bump-patch cursor-plugin-bump-minor cursor-plugin-bump-major
 
 CURSOR_PLUGIN_COPY_SKILLS := \

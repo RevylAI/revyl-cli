@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { beforeEach, mock, test } from 'node:test'
 import plugin, { devicePoint, imageSize, moduleFromToolSearch, SHIP_NOTE } from './index.ts'
-import { devLoopSkillIsStale } from './scripts/sync-skills.mjs'
 
 const PNG_1x1 =
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -244,11 +243,10 @@ for (const { scenario, screenshot, session, error } of [
 	})
 }
 
-test('bundled skills are registered, fresh, and list every plugin tool', async () => {
+test('bundled skills are registered and list every plugin tool', async () => {
 	const loaded = loadPlugin(calls)
 	await plugin(loaded.amp as any)
 	assert.deepEqual(loaded.skills, ['skills/revyl-device-loop', 'skills/revyl-cli-dev-loop'])
-	assert.equal(devLoopSkillIsStale(), false)
 	const skill = readFileSync(new URL('./skills/revyl-device-loop/SKILL.md', import.meta.url), 'utf8')
 	const listed = [...skill.split('\n---')[0].matchAll(/^  - (\S+)$/gm)].map((match) => match[1])
 	assert.deepEqual(listed.sort(), Object.keys(loaded.tools).sort())

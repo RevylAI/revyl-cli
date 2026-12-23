@@ -5,9 +5,11 @@ import type {
 	PluginUI,
 	QuickAction,
 } from '@ampcode/plugin'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 const API_URL = (process.env.REVYL_API_URL ?? 'https://backend.revyl.ai').replace(/\/+$/, '')
 const API_TIMEOUT_MS = 60_000
+const MAC_READY_TIMEOUT_MS = 120_000
 const EDIT_TOOLS = new Set(['edit_file', 'create_file', 'apply_patch'])
 const EDIT_SCREENSHOT_INTERVAL_MS = 15_000
 const EDIT_SETTLE_MS = 2_000
@@ -81,7 +83,7 @@ export function structuredResult(result: McpResult): Record<string, unknown> {
 }
 
 export function platformLabel(platform: string): string {
-	return { ios: 'iOS', android: 'Android', web: 'browser' }[platform] ?? platform
+	return { ios: 'iOS', android: 'Android', web: 'browser', macos: 'Mac' }[platform] ?? platform
 }
 
 export function shipNote(screens: { before?: Screen; after?: Screen }[]): string {
@@ -141,6 +143,20 @@ export default async function (amp: PluginAPI) {
 		return screen
 	}
 
+	// A Mac session starts before its screen does, so its first screenshot and
+	// action fail until the desktop is ready.
+	async function captureWhenReady(tools: Tools, device: Device, signal: AbortSignal): Promise<Screen> {
+		const deadline = Date.now() + MAC_READY_TIMEOUT_MS
+		for (let waitMs = 500; ; waitMs = Math.min(waitMs * 2, 2_000)) {
+			try {
+				return await capture(tools, device)
+			} catch (error) {
+				if (device.platform !== 'macos' || device.last || Date.now() + waitMs > deadline) throw error
+				await sleep(waitMs, undefined, { signal })
+			}
+		}
+	}
+
 	const screenedDevices = (state: ThreadDevices): Device[] => [...state.devices.values(), ...state.ended]
 
 	const imageBlock = (screen: Screen): PluginToolResultContentBlock =>
@@ -148,12 +164,15 @@ export default async function (amp: PluginAPI) {
 			? { type: 'image', mimeType: screen.mimeType, url: screen.url }
 			: { type: 'image', mimeType: screen.mimeType, data: screen.data }
 
-	const withScreen = (text: string, screen: Screen): PluginToolResultContentBlock[] => [
+	const pointTools: Record<string, string> = { ios: 'revyl_tap, revyl_type and revyl_swipe take', android: 'revyl_tap, revyl_type and revyl_swipe take', macos: 'revyl_computer_action takes' }
+	const withScreen = (text: string, screen: Screen, platform: string): PluginToolResultContentBlock[] => [
 		{
 			type: 'text',
-			text: screen.size
-				? `${text}\nScreen is ${screen.size.width}x${screen.size.height} pixels; revyl_tap, revyl_type and revyl_swipe take points in these pixels.`
-				: `${text}\nThis screenshot's size is unreadable, so raw taps, typing and swipes wait for the next screenshot.`,
+			text: !pointTools[platform]
+				? text
+				: screen.size
+					? `${text}\nScreen is ${screen.size.width}x${screen.size.height} pixels; ${pointTools[platform]} points in these pixels.`
+					: `${text}\nThis screenshot's size is unreadable, so actions at a point wait for the next screenshot.`,
 		},
 		imageBlock(screen),
 	]
@@ -264,6 +283,11 @@ export default async function (amp: PluginAPI) {
 		body: (point: { x: number; y: number }) => Record<string, unknown>,
 	): Promise<PluginToolResultContentBlock[]> {
 		const device = pickDevice(stateFor(ctx.thread.id), input.session_id)
+		if (device.platform === 'web' || device.platform === 'macos') {
+			throw new Error(
+				`Raw taps, typing and swipes work on iOS and Android. Act on this ${platformLabel(device.platform)} with ${device.platform === 'macos' ? 'revyl_computer_action' : 'revyl_device_instruction'}.`,
+			)
+		}
 		const screen = device.last?.size
 		if (!screen) throw new Error('Take a readable screenshot of this session first; raw input takes points in its pixels.')
 		const key = await revylApiKey(ctx.ui)
@@ -289,7 +313,7 @@ export default async function (amp: PluginAPI) {
 			ctx.signal,
 		)
 		if (result.success === false) throw new Error(String(result.error ?? `${action} failed`))
-		return withScreen(`Sent ${action} at device point (${point.x}, ${point.y}) on ${device.sessionId}.`, await capture(ctx.tools, device))
+		return withScreen(`Sent ${action} at device point (${point.x}, ${point.y}) on ${device.sessionId}.`, await capture(ctx.tools, device), device.platform)
 	}
 
 	const sessionIdProperty = {
@@ -306,16 +330,21 @@ export default async function (amp: PluginAPI) {
 		title: 'Start Revyl device',
 		transcriptGroup: { active: 'Starting Revyl device', complete: 'Started Revyl device' },
 		description:
-			"Start a Revyl cloud iOS or Android device with an app installed, wait until it boots, and return its first screen as an image. Uses the organization's device time until stopped, so call it only when the user asks for a device. Find app_id with Revyl's list_apps tool. Adds Watch live and Stop devices buttons to the thread.",
+			"Start a Revyl cloud session, wait until it boots, and return its first screen as an image: an iOS or Android device with an app installed, a web browser on a Web app (platform web, app_id required), or a Mac computer (platform macos, no app). A Mac started with persistent keeps its disk when it stops, and computer_id or computer_name starts a stopped persistent Mac again; find them with Revyl's list_persistent_computers tool. Uses the organization's device time until stopped, so call it only when the user asks for a device. Find app_id with Revyl's list_apps tool. Adds Watch live and Stop devices buttons to the thread.",
 		inputSchema: {
 			type: 'object',
 			properties: {
-				platform: { type: 'string', enum: ['ios', 'android'] },
-				app_id: { type: 'string', description: "The app's ID from list_apps; installs its default build." },
+				platform: { type: 'string', enum: ['ios', 'android', 'web', 'macos'] },
+				app_id: { type: 'string', description: "ios, android, web: the app's ID from list_apps; installs or opens its default build. Required for web." },
 				build_id: { type: 'string', description: 'One exact build ID instead of the default build.' },
 				branch: { type: 'string', description: "Use this branch's newest completed build." },
 				device_model: { type: 'string', description: 'Device to start instead of the default, such as "iPhone 16" or "Pixel 7".' },
 				os_version: { type: 'string', description: 'OS version for device_model, such as "iOS 18.5". Defaults to the newest that model supports.' },
+				persistent: { type: 'boolean', description: 'macos: create a persistent Mac whose disk is saved when it stops.' },
+				from_snapshot: { type: 'string', description: 'macos: create a persistent Mac from this snapshot ID or name (list_computer_snapshots).' },
+				name: { type: 'string', description: 'macos: a name for a new persistent Mac.' },
+				computer_id: { type: 'string', description: 'macos: start this stopped persistent Mac again.' },
+				computer_name: { type: 'string', description: 'macos: start the stopped persistent Mac with this name again.' },
 				intent: { type: 'string', description: 'What the device is for, in a few plain words. No secrets or code.' },
 			},
 			required: ['platform'],
@@ -326,7 +355,7 @@ export default async function (amp: PluginAPI) {
 			const device: Device = {
 				sessionId: started.session_id,
 				platform: String(started.platform ?? input.platform),
-				viewerUrl: typeof started.viewer_url === 'string' ? started.viewer_url : undefined,
+				viewerUrl: [started.viewer_url, started.computer_url].find((url): url is string => typeof url === 'string'),
 			}
 			const state = stateFor(ctx.thread.id)
 			state.tools = ctx.tools
@@ -334,7 +363,7 @@ export default async function (amp: PluginAPI) {
 			refreshQuickActions(ctx.thread, state)
 			const summary = JSON.stringify(started)
 			try {
-				return withScreen(`Started: ${summary}`, await capture(ctx.tools, device))
+				return withScreen(`Started: ${summary}`, await captureWhenReady(ctx.tools, device, ctx.signal), device.platform)
 			} catch (error) {
 				return `Started: ${summary}\nThe first screenshot failed (${error instanceof Error ? error.message : error}); call revyl_screenshot to wait for the device.`
 			}
@@ -349,7 +378,7 @@ export default async function (amp: PluginAPI) {
 		inputSchema: { type: 'object', properties: { session_id: sessionIdProperty } },
 		async execute(input, ctx) {
 			const device = pickDevice(stateFor(ctx.thread.id), input.session_id)
-			return withScreen(`Screen of ${device.sessionId}.`, await capture(ctx.tools, device))
+			return withScreen(`Screen of ${device.sessionId}.`, await captureWhenReady(ctx.tools, device, ctx.signal), device.platform)
 		},
 	})
 
@@ -361,7 +390,7 @@ export default async function (amp: PluginAPI) {
 			name: tool,
 			title: verb,
 			transcriptGroup: { active: `${verb} on Revyl`, complete: `${verb} on Revyl` },
-			description: `${verb} of a Revyl iOS or Android session in plain language, as a person testing the app would say it, through Revyl's ${mcpTool} tool. Returns Revyl's verdict and the screen afterwards as an image.`,
+			description: `${verb} of a Revyl iOS, Android or web session in plain language, as a person testing the app would say it, through Revyl's ${mcpTool} tool. Returns Revyl's verdict and the screen afterwards as an image. For a Mac, use revyl_computer_action.`,
 			inputSchema: {
 				type: 'object',
 				properties: { session_id: sessionIdProperty, description: { type: 'string' } },
@@ -369,6 +398,7 @@ export default async function (amp: PluginAPI) {
 			},
 			async execute(input, ctx) {
 				const device = pickDevice(stateFor(ctx.thread.id), input.session_id)
+				if (device.platform === 'macos') throw new Error('That session is a Mac. Act on it with revyl_computer_action.')
 				let step = structuredResult(
 					await callRevyl(ctx.tools, mcpTool, { session_id: device.sessionId, description: input.description }),
 				)
@@ -377,10 +407,45 @@ export default async function (amp: PluginAPI) {
 						await callRevyl(ctx.tools, 'get_device_step', { session_id: device.sessionId, step_id: step.step_id }),
 					)
 				}
-				return withScreen(JSON.stringify(step), await capture(ctx.tools, device))
+				return withScreen(JSON.stringify(step), await capture(ctx.tools, device), device.platform)
 			},
 		})
 	}
+
+	amp.registerTool({
+		name: 'revyl_computer_action',
+		title: 'Act on Revyl Mac',
+		transcriptGroup: { active: 'Acting on Revyl Mac', complete: 'Acted on Revyl Mac' },
+		description:
+			"Do one mouse or keyboard action on a Revyl Mac this thread started, through Revyl's computer_action tool: click a target described in plain words or a point, type text, press keys, scroll, move or drag. Returns the screen afterwards as an image.",
+		inputSchema: {
+			type: 'object',
+			properties: {
+				session_id: sessionIdProperty,
+				action: { type: 'string', enum: ['click', 'type', 'key', 'scroll', 'move', 'drag'] },
+				target: { type: 'string', description: "click: what to click in plain words, such as 'the Save button', instead of x and y." },
+				x: { type: 'integer', minimum: 0 },
+				y: { type: 'integer', minimum: 0 },
+				end_x: { type: 'integer', minimum: 0, description: 'drag: where to drop, across.' },
+				end_y: { type: 'integer', minimum: 0, description: 'drag: where to drop, down.' },
+				button: { type: 'string', enum: ['left', 'right', 'middle'] },
+				count: { type: 'integer', minimum: 1, maximum: 3, description: 'click: 2 for a double click.' },
+				text: { type: 'string', description: 'type: the text to type into whatever has focus. Never secrets.' },
+				keys: { type: 'string', description: "key: a key or chord, or several separated by spaces, such as 'cmd+s' or 'Return'." },
+				direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] },
+				amount: { type: 'integer', minimum: 1, maximum: 20, description: 'scroll: how many steps.' },
+			},
+			required: ['action'],
+		},
+		async execute(input, ctx) {
+			const device = pickDevice(stateFor(ctx.thread.id), input.session_id)
+			if (device.platform !== 'macos') throw new Error('That session is not a Mac. Use revyl_device_instruction.')
+			if (!device.last) await captureWhenReady(ctx.tools, device, ctx.signal)
+			const { session_id: _, ...action } = input
+			const result = structuredResult(await callRevyl(ctx.tools, 'computer_action', { ...action, session_id: device.sessionId }))
+			return withScreen(JSON.stringify(result), await capture(ctx.tools, device), device.platform)
+		},
+	})
 
 	amp.registerTool({
 		name: 'revyl_tap',

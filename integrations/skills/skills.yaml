@@ -1,0 +1,95 @@
+# The one source of every Revyl agent skill that more than one package ships
+# (the CLI, a plugin, or a connector); a skill only one package ships stays in
+# that package until a second needs it. Each skill under integrations/skills/<source>/ renders once per
+# output: a SKILL.md.tmpl (or any *.tmpl) is a Go text/template that sees the
+# output's host fields plus .Host, and every other file is copied as is.
+# `files` limits an output to the named files; `pinned` applies the named CLI
+# skill's pinned-runtime overrides (internal/pinnedskills); `launcher` routes
+# its Revyl commands through the Codex and Claude Code plugin's launcher.
+# `copies` bundles a generated skill, or one maintained in the CLI's skills/
+# directory, into a package verbatim.
+# make -C revyl-cli sync-skills writes every output; check-skills fails on
+# drift.
+hosts:
+  cli: {surface: cli}
+  codex: {surface: cli, name: Claude Code and Codex}
+  cursor: {surface: cli, name: Cursor}
+  openai: {surface: hosted, name: ChatGPT, views: none, shell: true}
+  claude: {surface: hosted, name: Claude, views: verified_only, inside: " from Claude"}
+  grok: {surface: hosted, name: Grok, views: embedded, inside: " inside Grok"}
+  vscode: {surface: hosted, name: VS Code, views: embedded, inside: " inside VS Code"}
+  mcp: {surface: hosted, views: none}
+  amp: {surface: plugin, name: Amp}
+  bb: {surface: plugin, name: bb}
+
+skills:
+  - source: revyl-dev-loop
+    outputs:
+      - {host: cli, to: skills/revyl-cli-dev-loop}
+      - {host: mcp, to: skills/revyl-mcp-dev-loop, files: [SKILL.md, agents/openai.yaml]}
+      - {host: codex, to: plugins/revyl/skills/revyl-dev-loop, files: [SKILL.md], pinned: revyl-cli-dev-loop, launcher: true}
+      - {host: amp, to: plugins/revyl-amp/skills/revyl-device-loop, files: [SKILL.md]}
+      - {host: bb, to: plugins/revyl-bb/skills/revyl-device-loop, files: [SKILL.md]}
+
+  # Job-named entries to the dev loop that skill directories list.
+  - source: revyl-job-entry
+    outputs:
+      - host: cli
+        to: skills/cloud-android-emulator
+        vars:
+          name: cloud-android-emulator
+          description: Use when you need a cloud Android emulator to install, run, see or test an Android app, without a local emulator, Android Studio or KVM. Revyl runs the emulator in the cloud and streams a live viewer.
+          title: Cloud Android emulator
+          intro: |-
+            Run an Android app in a cloud Android emulator: no local emulator, Android
+            Studio or KVM needed. The `revyl` CLI starts it, installs the app and drives it.
+          platform: android
+          shell: the running emulator
+      - host: cli
+        to: skills/ios-simulator-from-linux
+        vars:
+          name: ios-simulator-from-linux
+          description: Use when you need to run, see or test an iOS app in an iOS simulator from Linux, a container, CI or any machine without a Mac or Xcode. Revyl runs the simulator in the cloud and streams a live viewer.
+          title: iOS simulator from Linux
+          intro: |-
+            Run an iOS app in a real iOS simulator without a Mac: Revyl runs the simulator
+            in the cloud and the `revyl` CLI drives it from Linux, a container or CI.
+          platform: ios
+          shell: ""
+      - host: cli
+        to: skills/verify-mobile-change
+        vars:
+          name: verify-mobile-change
+          description: Use after changing a mobile app (React Native, Expo, Swift, Kotlin or Flutter) to check the change on a real iOS simulator or Android emulator and show the user a live viewer and screenshots, even without a Mac or a local emulator.
+          title: Verify a mobile change
+          intro: |-
+            Check a change to a mobile app on a real iOS simulator or Android emulator in
+            Revyl's cloud before you call it done, and show your user the running app.
+          platform: <ios-or-android>
+          shell: a running Android session
+
+  - source: revyl-workspace
+    outputs:
+      - {host: vscode, to: plugins/revyl-vscode/skills/revyl-workspace}
+      - {host: openai, to: plugins/revyl-openai/skills/revyl-workspace}
+      - {host: mcp, to: plugins/revyl-mcp/skills/revyl-workspace}
+      - {host: mcp, to: plugins/revyl-opencode/skills/revyl-workspace}
+
+  - source: revyl-proof-ci
+    outputs:
+      - {host: codex, to: plugins/revyl/skills/revyl-proof-ci, launcher: true}
+      - {host: cursor, to: cursor-plugin/skills/revyl-proof-ci}
+
+  - source: revyl-proof-automation
+    outputs:
+      - {host: codex, to: plugins/revyl/skills/revyl-proof-automation, launcher: true}
+      - {host: cursor, to: cursor-plugin/skills/revyl-proof-automation, files: [SKILL.md]}
+
+copies:
+  - {from: examples/cursor-automation/prove-mobile-pr/PROMPT.md, to: cursor-plugin/skills/revyl-proof-automation/PROMPT.md}
+  - {from: skills/revyl-cli-dev-loop, to: plugins/revyl-amp/skills/revyl-cli-dev-loop}
+  - {from: skills/revyl-cli-dev-loop, to: plugins/revyl-bb/skills/revyl-cli-dev-loop}
+  - {from: skills/revyl-cli-dev-loop, to: plugins/revyl-opencode/skills/revyl-cli-dev-loop}
+  - {from: skills/revyl-cli-atlas, to: plugins/revyl-opencode/skills/revyl-cli-atlas}
+  - {from: skills/revyl-cli-create, to: plugins/revyl-opencode/skills/revyl-cli-create}
+  - {from: skills/revyl-cli-auth-bypass, to: plugins/revyl-opencode/skills/revyl-cli-auth-bypass}

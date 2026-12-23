@@ -63,7 +63,6 @@ func TestDistributionAttributesSurvivePackageExport(t *testing.T) {
 		"plugins/revyl/scripts/launch-runtime",
 		"plugins/revyl/scripts/launch-runtime.ps1",
 		"plugins/revyl/assets/icon.svg",
-		"plugins/revyl/references/revyl-cli-dev-loop.md",
 		"plugins/revyl/skills/revyl-dev-loop/SKILL.md",
 		"plugins/revyl/skills/revyl-proof-ci/SKILL.md",
 	} {
@@ -138,7 +137,7 @@ func TestSyncPluginCreatesPrivateDirectories(t *testing.T) {
 	if err := syncPlugin(root, false, releaseClient(t, "")); err != nil {
 		t.Fatal(err)
 	}
-	for _, directory := range []string{"scripts", "assets", "references"} {
+	for _, directory := range []string{"scripts", "assets"} {
 		info, err := os.Stat(filepath.Join(root, "plugins", "revyl", directory))
 		if err != nil {
 			t.Fatal(err)
@@ -161,7 +160,6 @@ func TestSyncPluginRejectsSymlinkEscapes(t *testing.T) {
 			"cursor-plugin/hooks/launch-revyl.ps1",
 			"cursor-plugin/hooks/launch-revyl.cmd",
 			"cursor-plugin/assets/icon.svg",
-			"skills/revyl-cli-dev-loop/SKILL.md",
 			"plugins/revyl/runtime-manifest.json",
 			"plugins/revyl/.claude-plugin/plugin.json",
 			"plugins/revyl/scripts/launch-runtime",

@@ -30,7 +30,6 @@ const pluginSchema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json
 const mcpSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 
 var bundledPaths = []string{
-	"references/revyl-cli-dev-loop.md",
 	"runtime-manifest.json",
 	"runtime-version",
 	"scripts/launch-revyl",

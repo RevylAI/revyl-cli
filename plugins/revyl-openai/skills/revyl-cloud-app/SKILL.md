@@ -106,9 +106,8 @@ shell. For a Web app, add `--app-id <web-app-id>`:
 
 Return the viewer URL promptly. If `open_revyl_workspace` is available, request
 this same session with `view="device"` and its session ID; do not start another
-session through MCP. Present its returned `chatgpt_url`, when available, as an
-**Open in ChatGPT** link. The user clicks it to navigate the persistent panel;
-a successful tool call is not proof that the viewer is visible or playing.
+session through MCP. A successful tool call is not proof that the viewer is
+visible or playing.
 Discover `device instruction`, interaction, and extraction
 commands through their help as needed. Pass the returned server-issued session
 ID to every session-scoped command. Open screenshots before describing them;
@@ -163,7 +162,7 @@ cancels or the deadline expires, use
 `"$LAUNCHER" explore cancel <run-id> --json` and confirm terminal status.
 
 When mapping is complete, use `open_revyl_workspace(view="atlas", app_id=...)`
-if available and present its `chatgpt_url` when returned. Otherwise return the authenticated report URL from the CLI;
+if available and give the user its `workspace_url`. Otherwise return the authenticated report URL from the CLI;
 never invent a tool, claim an iframe loaded, or publish a share to bypass
 access controls. A failed exploration can still leave partial evidence; label
 it accurately instead of claiming a complete map.

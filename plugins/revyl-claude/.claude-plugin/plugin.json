@@ -1,19 +1,28 @@
 {
   "name": "revyl",
-  "version": "0.1.6",
-  "description": "Browse Revyl Atlas, your team's shared record of how your app behaves, and start, screenshot and stop live iOS and Android cloud devices, web browsers and macOS computers through Revyl's hosted MCP server. Sign in with your Revyl account on first connection; no API key or local install needed.",
+  "displayName": "Revyl",
+  "version": "0.1.7",
+  "description": "Run your app on Revyl cloud iOS and Android devices, web browsers and macOS computers, run its saved tests, and read Revyl Atlas, your team's shared record of how your app behaves, through Revyl's hosted MCP server. Sign in with your Revyl account on first connection; no API key or local install needed.",
+  "icon": ".claude-plugin/icon.png",
   "author": {
-    "name": "Revyl",
     "email": "support@revyl.ai",
+    "name": "Revyl",
     "url": "https://revyl.com"
   },
   "homepage": "https://revyl.com",
   "repository": "https://github.com/RevylAI/revyl-cli",
   "license": "MIT",
+  "privacyPolicyUrl": "https://revyl.com/privacy",
   "keywords": [
     "revyl",
     "revyl atlas",
     "revyl device",
-    "revyl session"
+    "mobile",
+    "ios",
+    "android",
+    "web",
+    "macos",
+    "cloud devices",
+    "app testing"
   ]
 }

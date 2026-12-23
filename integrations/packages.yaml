@@ -1,0 +1,76 @@
+# The Revyl facts every plugin and connector package shares, and one entry per
+# package that make -C revyl-cli sync-skills writes from them. README.md here
+# explains how to add a package.
+brand:
+  id: revyl
+  name: Revyl
+  description: Run your app on Revyl cloud iOS and Android devices, web browsers and macOS computers, run its saved tests, and read Revyl Atlas, your team's shared record of how your app behaves, through Revyl's hosted MCP server. Sign in with your Revyl account on first connection; no API key or local install needed.
+  keywords: [revyl, revyl atlas, revyl device, mobile, ios, android, web, macos, cloud devices, app testing]
+  prompts:
+    - List my Revyl apps and open the Atlas map of the one I'm working on
+    - Start a cloud iOS simulator with my latest build and show me its home screen
+    - Run my saved Revyl tests for this app and summarize any failures
+  author: {name: Revyl, email: support@revyl.ai, url: https://revyl.com}
+  homepage: https://revyl.com
+  docs: https://docs.revyl.com/agents/mcp
+  privacy: https://revyl.com/privacy
+  repo: https://github.com/RevylAI/revyl-cli
+  license: MIT
+  mcp: https://backend.revyl.ai/api/v1/mcp
+  oauth: https://auth.revyl.ai/oauth/2.1
+  app: https://app.revyl.ai
+  icons: {.svg: integrations/brand/icon.svg, .png: integrations/brand/icon.png}
+
+# Every field but name and to is optional. format writes the manifest in
+# packages/formats/<format>/ and the README; host is the skills.yaml host the
+# package's skills render for; mcp writes its hosted-server connection file;
+# icon is where the brand icon with that extension goes; install is README
+# Markdown, rendered like a template.
+packages:
+  - name: Claude
+    to: plugins/revyl-claude
+    format: claude
+    host: claude
+    icon: .claude-plugin/icon.png
+    mcp: {path: .mcp.json, server: revyl-workspace, type: http}
+    skills: [revyl-workspace]
+
+  - name: Grok Build
+    to: plugins/revyl-grok
+    format: grok
+    host: grok
+    icon: assets/icon.svg
+    mcp: {path: .mcp.json, server: revyl-workspace, type: http}
+    skills: [revyl-workspace]
+
+  - name: Antigravity
+    to: plugins/revyl-antigravity
+    format: antigravity
+    host: mcp
+    icon: assets/logo.svg
+    mcp: {path: mcp_config.json, server: revyl, client: antigravity_plugin}
+    skills: [revyl-workspace]
+    install: |-
+      From the Antigravity CLI:
+
+      ```bash
+      agy plugin install {{.Brand.repo}}/tree/main/{{.To}}
+      ```
+
+      The plugin installs enabled. If it shows **Sign in required**, open it
+      under **Plugins > Installed** (or `/plugin` in the CLI) and choose
+      **Sign in**. Headless runs that can't complete a browser sign-in can add
+      the server with a personal Revyl API key instead:
+
+      ```bash
+      agy mcp add --type http -H "Authorization: Bearer $REVYL_API_KEY" {{.MCP.Server}} {{.Brand.mcp}}
+      ```
+
+  - name: Codex and Claude Code
+    to: plugins/revyl
+    mcp: {path: .mcp.json, server: revyl-workspace, type: http}
+
+  - name: Cursor
+    to: cursor-plugin
+    icon: assets/icon.svg
+    mcp: {path: mcp.json, server: revyl-workspace}

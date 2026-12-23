@@ -64,7 +64,6 @@
     "screenshots"
   ],
   "scripts": {
-    "sync-skills": "node scripts/sync-skills.mjs",
     "test": "node --test server.test.ts",
     "typecheck": "tsc --noEmit",
     "build": "bb plugin build"

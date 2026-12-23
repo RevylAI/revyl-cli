@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "revyl",
   "displayName": "Revyl",
-  "version": "1.0.0",
-  "description": "Run your app on Revyl cloud iOS and Android devices and web browsers, run its saved tests, read its Atlas map and use Revyl cloud Macs.",
+  "version": "1.0.1",
+  "description": "Run your app on Revyl cloud iOS and Android devices, web browsers and macOS computers, run its saved tests, and read Revyl Atlas, your team's shared record of how your app behaves, through Revyl's hosted MCP server. Sign in with your Revyl account on first connection; no API key or local install needed.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "List my Revyl apps and open the Atlas map of the one I'm working on",
@@ -11,8 +11,8 @@
     "Run my saved Revyl tests for this app and summarize any failures"
   ],
   "author": {
-    "name": "Revyl",
     "email": "support@revyl.ai",
+    "name": "Revyl",
     "url": "https://revyl.com"
   },
   "homepage": "https://docs.revyl.com/agents/mcp",
@@ -20,12 +20,14 @@
   "license": "MIT",
   "keywords": [
     "revyl",
+    "revyl atlas",
+    "revyl device",
     "mobile",
     "ios",
     "android",
     "web",
+    "macos",
     "cloud devices",
-    "app testing",
-    "atlas"
+    "app testing"
   ]
 }

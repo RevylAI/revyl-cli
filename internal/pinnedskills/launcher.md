@@ -1,6 +1,6 @@
 ## Run Revyl through this plugin
 
-This skill is shared with the standalone Revyl CLI. In this plugin, run each
+This skill is shared with Revyl's other agent packages. In this plugin, run each
 Revyl command it shows through the plugin's pinned launcher, never `revyl`
 from `PATH` or another installed CLI. Resolve the launcher from this skill's
 own directory:

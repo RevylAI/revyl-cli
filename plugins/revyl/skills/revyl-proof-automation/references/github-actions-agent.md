@@ -76,7 +76,7 @@ commit to prove), HEAD_BRANCH, and REVYL_SESSION_FILE.
    HEAD_SHA: revyl build list --app <app-id> --branch "$HEAD_BRANCH" --limit 100 --json,
    then the same without --branch if nothing matches. A build matches when
    metadata.scm_head_sha, metadata.commit_sha, metadata.source_metadata.commit_sha,
-   or metadata.git.commit equals HEAD_SHA and metadata.git.dirty is not true. If none exists after one retry a
+   or metadata.git.commit equals HEAD_SHA, or its version is HEAD_SHA, and metadata.git.dirty is not true. If none exists after one retry a
    minute later, comment that proof didn't run and stop. Never build.
 3. Start one device on that build with revyl device start --platform <platform>
    --build-version-id <build-id> --json --open=false (for a web app, add

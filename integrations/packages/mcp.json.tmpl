@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    {{json .MCP.Server}}: {
+{{- with .MCP.Type}}
+      "type": {{json .}},
+{{- end}}
+      "url": {{json .Brand.mcp}}
+{{- with .MCP.Client}},
+      "headers": {
+        "X-Revyl-Client": {{json .}}
+      }
+{{- end}}
+    }
+  }
+}

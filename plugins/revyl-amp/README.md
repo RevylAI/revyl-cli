@@ -1,7 +1,7 @@
 # Revyl for Amp
 
-This Amp plugin lets the agent use Revyl cloud iOS and Android devices through
-Revyl's hosted MCP server. Every device tool returns the screen as an image
+This Amp plugin lets the agent use Revyl cloud iOS and Android devices, web
+browsers and Mac computers through Revyl's hosted MCP server. Every device tool returns the screen as an image
 that the model sees and Amp shows in the thread.
 
 ## Install
@@ -30,25 +30,27 @@ that the model sees and Amp shows in the thread.
 
 ## Tools
 
-- `revyl_start_device` starts a device with an app from Revyl's `list_apps`
-  and returns its first screen.
+- `revyl_start_device` starts an iOS or Android device with an app from
+  Revyl's `list_apps`, a browser on a Web app, or a Mac, and returns its first
+  screen.
 - `revyl_screenshot` returns the current screen.
-- `revyl_device_instruction` and `revyl_device_validation` act on the
-  device or check it from a plain-language step.
+- `revyl_device_instruction` and `revyl_device_validation` act on a device or
+  browser or check it from a plain-language step.
+- `revyl_computer_action` does one click, typing, key press, scroll, move or
+  drag on a Mac.
 - `revyl_tap`, `revyl_type` and `revyl_swipe` send raw input at a point
   in the latest screenshot's pixels, scaled to the device's screen, and refuse
   while either size is unknown. They call Revyl's device API with the
-  API key, because the hosted server has no raw-input tool for iOS and
-  Android.
+  API key rather than the hosted server's `device_action`.
 - `revyl_stop_devices` stops the sessions this thread started.
 
-Revyl's own MCP tools, including Mac computers, builds and tests, stay
+Revyl's own MCP tools, including persistent Macs, builds and tests, stay
 available to the agent beside these.
 
 ## In the thread
 
-- **Watch iOS live** and **Watch Android live** buttons open each session's
-  live viewer. A **Stop devices** button stops every device the thread
+- **Watch iOS live**, **Watch Android live**, **Watch browser live** and
+  **Watch Mac live** buttons open each session's live viewer. A **Stop devices** button stops every device the thread
   started.
 - Reloading the plugin or quitting Amp stops the devices it started. Closing a
   thread doesn't, so stop them first or the sessions idle out on their own.
@@ -66,9 +68,11 @@ available to the agent beside these.
 ## Skills
 
 - `skills/revyl-device-loop/` tells the agent how to use these tools.
-- `skills/revyl-cli-dev-loop/` is a copy of `revyl-cli/skills/revyl-cli-dev-loop/`.
-  Don't edit it here; run `node scripts/sync-skills.mjs` after changing the
-  source.
+- `skills/revyl-cli-dev-loop/` is the Revyl CLI's dev loop, for when the CLI is
+  installed.
+
+Both are generated from `revyl-cli/integrations/skills/` by
+`make -C revyl-cli sync-skills`; don't edit them here.
 
 ## Tests
 

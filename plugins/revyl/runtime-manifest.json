@@ -2,7 +2,7 @@
   "schema_version": 1,
   "generated_by": "make -C revyl-cli sync-codex-plugin",
   "prepared": true,
-  "plugin_version": "0.2.46",
+  "plugin_version": "0.2.47",
   "runtime_version": "0.3.84",
   "release_tag": "v0.3.84",
   "release_base_url": "https://github.com/RevylAI/revyl-cli/releases/download/v0.3.84",

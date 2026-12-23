@@ -1,7 +1,7 @@
 {
   "name": "revyl",
   "displayName": "Revyl",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Open your app's Revyl Atlas map and live cloud iOS, Android and web sessions in a Revyl panel beside your code and inside GitHub Copilot Chat, through Revyl's hosted MCP server. macOS computers open in your browser. Sign in with your Revyl account on first use; no API key or local install needed.",
   "publisher": "revyl",
   "license": "MIT",
@@ -90,7 +90,6 @@
   },
   "scripts": {
     "vscode:prepublish": "tsc -p .",
-    "sync-skill": "node scripts/sync-skill.mjs",
     "test": "tsc -p . && node --test",
     "package": "vsce package --out revyl.vsix"
   },

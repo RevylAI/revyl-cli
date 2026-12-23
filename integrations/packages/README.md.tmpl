@@ -1,0 +1,70 @@
+# Revyl plugin for {{.Name}}
+
+{{.Description}}
+
+The plugin contains one MCP server configuration and one skill. It has no
+hooks, runs no local commands, and downloads nothing.
+{{- with .Install}}
+
+## Install
+
+{{.}}
+{{- end}}
+
+## What you can ask
+
+- **Live sessions:** start, watch, screenshot and stop cloud iOS and Android
+  devices, browsers on your web apps, and Mac computers, including persistent
+  Macs that keep their disk and snapshots of them.
+- **Act and check:** carry out plain-language steps and checks on a session,
+  or exact taps, typing and swipes; read the screen's UI tree, app storage,
+  device logs and network requests.
+- **Builds:** follow the build a pull request produced, build from your linked
+  GitHub repository, or add a build from a file or link.
+- **Tests:** list, run and read saved tests and workflows with each run's
+  failing step, screenshot and evidence; create or change a test when you ask.
+- **Atlas:** answer how the app works from its screens and flows, compare two
+  builds, explore an app to fill in its map, and read or reply to feedback
+  pinned on its screens.
+- **Sharing:** share a run report or an Atlas map when you ask, and make
+  Revyl pages and boards, publishing one to your organization only when you
+  ask or when everyone in it may see it.
+
+Starting a session, running a test, exploring an app and building use your
+organization's device time or build minutes, so the skill does these, and
+creates or changes saved tests, only when you ask. Revyl's MCP tool reference
+is at <https://docs.revyl.com/reference/mcp-tools>.
+
+{{if eq .Views "embedded"}}{{.Name}} shows the Atlas map and live device and browser sessions inside the
+conversation. Each tool that opens a view also returns a link to it in Revyl,
+which is how Mac computers open.
+{{- else if eq .Views "verified_only"}}Each tool that opens a view returns a link to it in Revyl. Under a Verified
+directory listing, {{.Name}} can also show the Atlas and device views inside the
+conversation; elsewhere, open the link in your browser.
+{{- else}}Each tool that opens Atlas or a live session returns a link that opens it in
+your browser.
+{{- end}}
+
+## Network endpoints and credentials
+
+- `{{.Brand.mcp}}`: Revyl's hosted MCP server, configured in
+  `{{.MCP.Path}}` as `{{.MCP.Server}}`.
+- `{{.Brand.oauth}}`: OAuth sign-in for that server, which {{.Name}}
+  opens on first connection so you can choose the organization to connect.
+- `{{.Brand.app}}`: the Atlas and device pages the tools link to.
+
+The plugin carries no API key.
+
+## Privacy
+
+The plugin itself stores nothing and sends nothing outside the endpoints
+above. Requests reach Revyl's server with your sign-in token, and Revyl handles
+your apps, device sessions and screenshots under its privacy policy:
+<{{.Brand.privacy}}>. Questions go to {{.Brand.author.email}}.
+
+For other editors and the Revyl CLI, see
+[Revyl's IDE and MCP setup guide]({{.Brand.docs}}).
+
+## License
+
+{{.Brand.license}}

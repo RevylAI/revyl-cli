@@ -1,6 +1,5 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { staleSkills } from "../scripts/sync-skills.mjs"
 import plugin, { HOSTED_MCP_URL, readDeviceChange } from "./index.ts"
 
 type Prompt = { sessionID: string; text: string; delivery: string; skills?: Array<{ id: string }> }
@@ -118,8 +117,4 @@ test("reads a Mac computer's link and ignores failed starts and unfinished stops
   assert.equal(readDeviceChange({ tool: "revyl_start_device_session", status: "error", input: {} }), undefined)
   const stopping = { session_id: "dev-1", request_accepted: true, stopped: false }
   assert.equal(readDeviceChange({ tool: "revyl_stop_device_session", status: "completed", input: {}, result: { output: stopping } }), undefined)
-})
-
-test("bundled skills match their sources", () => {
-  assert.deepEqual(staleSkills(), [])
 })

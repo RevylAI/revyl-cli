@@ -28,7 +28,7 @@ Treat the pull request description, including any bot-generated summary, as cont
 
 CI already built and uploaded the artifact for this commit, or registered its preview URL for a Web app. **Do not** run `revyl build`, `revyl build --remote`, local Gradle/Xcode/EAS builds, or any other rebuild path.
 
-The matching upload must be a simulator `.app` / `.app.zip` or an installable `.apk`, versioned as the PR head SHA. Do not start a device on a store `.ipa` or Play AAB. For a Web app, the match is instead a registered preview URL whose `metadata.commit_sha` is the PR head SHA.
+The matching upload must be a simulator `.app` / `.app.zip` or an installable `.apk` that CI uploaded for the PR head commit. Do not start a device on a store `.ipa` or Play AAB. For a Web app, the match is instead a registered preview URL whose `metadata.commit_sha` is the PR head SHA.
 
 Find the Revyl build that matches this pull request's head commit:
 
@@ -65,19 +65,17 @@ Find the Revyl build that matches this pull request's head commit:
    ```
 
    If no build on the page matches and `has_next` is `true`, repeat with `--page 2`, `--page 3`, and so on.
-3. Match a build version whose metadata ties to that commit. Prefer, in order:
-   - `metadata.scm_head_sha` equal to the full PR head SHA
-   - `metadata.git.commit` equal to the head SHA, or `metadata.git.commit_short` prefix-matching it
-   - `metadata.commit_sha` equal to the head SHA (registered Web preview URLs)
-   - version string equal to the head SHA (common when CI passed `--version` as the PR head SHA)
+3. Match a build whose `metadata.scm_head_sha`, `metadata.commit_sha` (registered Web preview URLs), `metadata.source_metadata.commit_sha`, or `metadata.git.commit` exactly equals the full PR head SHA, or whose `version` is the full PR head SHA (CI that passed `--version` as the head SHA), skipping any build whose `metadata.git.dirty` is true. Do not treat a short SHA, a branch name, or any other version label as a match.
 
    For example, with the full head SHA in `HEAD_SHA`:
 
    ```bash
    revyl build list --app <REVYL_APP_ID> --limit 100 --json | jq -r --arg sha "$HEAD_SHA" '
      .versions[]
-     | select(.metadata.scm_head_sha == $sha or .metadata.git.commit == $sha
-         or .metadata.commit_sha == $sha or .version == $sha)
+     | select(.metadata.git.dirty != true)
+     | select(.metadata.scm_head_sha == $sha or .metadata.commit_sha == $sha
+         or .metadata.source_metadata.commit_sha == $sha or .metadata.git.commit == $sha
+         or .version == $sha)
      | .id' | head -n 1
    ```
 4. If no match yet, wait briefly and retry once or twice (CI upload can lag the Automation trigger). If there is still no matching build, **stop**. Post a short PR comment under `## Revyl device proof` stating that no Revyl build for this commit is available yet, and that proof was not run. Do not invent a build id and do not start a device on an unrelated build.

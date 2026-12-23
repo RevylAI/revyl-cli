@@ -155,7 +155,7 @@ func TestPackageRoundTrip(t *testing.T) {
 				t.Fatal(err)
 			}
 			contents, entries := readArchive(t, out)
-			expected := []string{"assets/icon.png", "references/revyl-cli-dev-loop.md", "runtime-manifest.json", "runtime-version", "scripts/launch-revyl", "scripts/launch-revyl.cmd", "scripts/launch-revyl.ps1", "scripts/launch-runtime", "scripts/launch-runtime.ps1", "skills/revyl-dev-loop/SKILL.md", "skills/revyl-proof-ci/SKILL.md", "skills/revyl-workspace/SKILL.md", "skills/revyl-cloud-app/SKILL.md", "plugin.json", mode.connection}
+			expected := []string{"assets/icon.png", "runtime-manifest.json", "runtime-version", "scripts/launch-revyl", "scripts/launch-revyl.cmd", "scripts/launch-revyl.ps1", "scripts/launch-runtime", "scripts/launch-runtime.ps1", "skills/revyl-dev-loop/SKILL.md", "skills/revyl-proof-ci/SKILL.md", "skills/revyl-workspace/SKILL.md", "skills/revyl-cloud-app/SKILL.md", "plugin.json", mode.connection}
 			slices.Sort(expected)
 			var names []string
 			for _, entry := range entries {

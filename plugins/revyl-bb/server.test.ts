@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import plugin from "./server.ts";
-import { devLoopSkillIsStale } from "./scripts/sync-skills.mjs";
 
 const MCP_URL = "https://revyl.example/api/v1/mcp";
 const AUTH = "https://auth.example/oauth/2.1";
@@ -460,8 +459,4 @@ describe("devices", () => {
       inputSchema: schema,
     });
   });
-});
-
-test("the bundled CLI dev-loop skill matches its source", () => {
-  assert.equal(devLoopSkillIsStale(), false);
 });

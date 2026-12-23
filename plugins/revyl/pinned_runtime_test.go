@@ -27,7 +27,7 @@ func TestPluginTextUsesOnlyCommandsThePinnedRuntimeHas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{"skills", "references", "agents"} {
+	for _, dir := range []string{"skills", "agents"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".md") {
 				return err

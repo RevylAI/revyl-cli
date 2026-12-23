@@ -61,9 +61,11 @@ conversation.
 ## Skills
 
 - `skills/revyl-device-loop/` tells the agent how to use these tools.
-- `skills/revyl-cli-dev-loop/` is a copy of `revyl-cli/skills/revyl-cli-dev-loop/`.
-  Don't edit it here; run `node scripts/sync-skills.mjs` after changing the
-  source.
+- `skills/revyl-cli-dev-loop/` is the Revyl CLI's dev loop, for when the CLI is
+  installed.
+
+Both are generated from `revyl-cli/integrations/skills/` by
+`make -C revyl-cli sync-skills`; don't edit them here.
 
 ## Develop
 

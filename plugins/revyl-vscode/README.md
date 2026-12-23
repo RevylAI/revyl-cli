@@ -61,8 +61,9 @@ also covers other editors and the Revyl CLI.
 
 ## Maintainers
 
-`skills/revyl-workspace/SKILL.md` is generated from the Grok plugin's skill
-by `npm run sync-skill`, and `npm test` fails when it is stale. Changes merged
+`skills/revyl-workspace/SKILL.md` is generated from
+`revyl-cli/integrations/skills/` by `make -C revyl-cli sync-skills`; don't edit
+it here. Changes merged
 to staging get an automatic patch-version bump in `package.json`; for a minor
 or major release, raise the version in the same change. Publishing runs only
 from the **Publish VS Code Extension** workflow

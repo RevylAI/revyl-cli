@@ -1,0 +1,236 @@
+{{- $codex := eq .Host "codex" -}}
+{{- $cursor := eq .Host "cursor" -}}
+---
+name: revyl-proof-automation
+{{- if $cursor}}
+description: Set up a Cursor Automation that proves each pull request on a Revyl cloud device using a CI-uploaded build. Use when creating Cursor proof, BYO-CI device proof, proof of changes without the Revyl GitHub App, or wiring revyl build upload plus a Cursor Automation.
+{{- else}}
+description: Set up automatic device proof for every pull request - Revyl's own proof of changes on builds the Revyl GitHub App makes, the same proof on builds CI uploads, a Cursor Automation, or a GitHub Actions job that runs claude -p or codex exec to prove the CI build. Use when asked to make CI or GitHub prove each pull request on a device, or to set up proof of changes.
+{{- end}}
+---
+
+# {{if $cursor}}Revyl Proof Automation Setup{{else}}Set up pull-request proof{{end}}
+
+Make each pull request get checked on a Revyl device automatically. This skill
+writes configuration and CI files in the repository and explains the one-time
+steps only the user can take. It starts no device and spends nothing; to prove
+one pull request {{if $codex}}now, use `revyl-proof`{{else}}that already has a matching CI build, use
+`revyl-proof-ci`{{end}}.
+{{- if $cursor}}
+
+This plugin sets up [Cursor proof (BYO-CI)](https://docs.revyl.com/integrations/cursor/proof):
+CI uploads the build and a Cursor Automation proves it. It cannot create the
+Automation in Cursor's UI, and it does not connect the Revyl GitHub App.
+{{- end}}
+
+## Sign-in and links
+
+If a command needs sign-in, run `revyl auth login` and hand the user its
+approval link; wait for approval. Never print or ask for credentials.
+{{- if $codex}} The
+launcher detects the host itself; never set `REVYL_PLUGIN_HOST`.
+
+Never open a browser or claim one opened. Give each sign-in, viewer, or report
+URL to the user as soon as you have it:
+
+- **Claude Code**: the full `https://` URL on its own line.
+- **Codex**: a Markdown link, such as `[Open the Revyl device](URL)`.
+{{- else}} Post each URL
+as a clickable Markdown link. Automations and Cloud Agents set
+`REVYL_API_KEY` themselves.
+{{- end}}
+{{- if $codex}}
+
+## Pick a path
+
+Run `revyl github status --json` in the app directory first, then recommend
+one path:
+
+1. **Revyl builds and proves** (recommended): the Revyl GitHub App builds each
+   pull request from a build profile and Revyl's proof agent checks it. Nothing
+   runs in CI.
+2. **CI builds, Revyl proves**: CI keeps building and uploads the artifact;
+   the GitHub App matches the upload to the pull request and proves it.
+3. **CI builds, an agent proves in GitHub Actions**: a workflow runs
+   `claude -p` or `codex exec` against the uploaded build. Use it only when the
+   team wants its own agent and prompt in CI.
+
+A team on Cursor can instead prove CI uploads with a Cursor Automation; Revyl's
+Cursor plugin sets that up, as
+[Cursor proof](https://docs.revyl.com/integrations/cursor/proof) describes.
+
+Paths 1 and 2 need the Revyl GitHub App connected with access to the
+repository. If `connected` or `repository.access_granted` is false, offer
+`revyl-setup` for that step; never issue the install link without a yes.
+
+## Path 1: Revyl builds and proves
+
+The project needs a build profile that makes a standalone build (see
+`revyl-build-config`), then this in `.revyl/config.yaml`:
+
+```yaml
+pr_review:
+  enabled: true
+  build:
+    kind: revyl
+    profile: preview
+  proof_of_changes:
+    enabled: true
+    harness:
+      kind: revyl
+```
+
+Validate with `revyl config validate --json`, then publish once the user
+agrees. `revyl github setup` completes the `pr_review` block, binds the apps
+it needs, and publishes in one step, but it needs an interactive terminal:
+ask the user to run it in their own terminal. Otherwise publish the file you
+wrote with `revyl config push`. When the default branch manages the
+configuration (`project.authority` is `git_default_branch`), `config push`
+refuses and the change takes effect when this file merges there.
+
+## Path 2: CI builds, Revyl proves
+
+Add the upload step with `revyl-build-ci-upload`, then point pull-request
+review at those uploads by app instead of a profile:
+
+```yaml
+pr_review:
+  enabled: true
+  build:
+    kind: ci_upload_to_revyl
+    app_ids:
+      ios: <ios-app-uuid>
+      android: <android-app-uuid>
+  proof_of_changes:
+    enabled: true
+    harness:
+      kind: revyl
+```
+
+`app_ids` needs at least one platform, and `profile` isn't allowed with this
+kind. Validate and publish as in path 1.
+
+## Proof options for paths 1 and 2
+
+- `proof_of_changes.harness.kind` chooses who proves: `revyl` (Revyl's agent),
+  `capy`, `cursor` (then run `revyl config authorize-cursor-proof` after
+  publishing), or `devin`. `model_id` is
+  allowed for `capy` and `cursor` only; `capy_project_id` is allowed for `capy` only.
+- `proof_of_changes.always_verify` lists checks to make on every pull request
+  in addition to what the change touches.
+- `pr_review.review_triggers.paths` limits which changed files trigger builds
+  and proofs. Paths are repository-root globs; a quoted `"!glob"` excludes.
+  Other trigger fields depend on the pinned CLI; validate before relying on
+  one.
+
+People retrigger from the pull request with a comment:
+`@revyl rerun` or `@revyl retry`, optionally followed by `ios`, `android`, or
+`web` and extra guidance.
+
+## Path 3: an agent proves in GitHub Actions
+
+Keep the upload step from `revyl-build-ci-upload` in the build job, then add a
+second job that runs after it. [references/github-actions-agent.md](references/github-actions-agent.md)
+has the workflow and prompt. It needs `REVYL_API_KEY` plus the agent's own key
+(`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) as repository secrets; tell the user
+to add them, and never ask for their values.
+{{- else}}
+
+## 1. Add one upload step to the job that already builds the app
+
+Inspect the existing GitHub Actions (or equivalent) workflows. After the job
+that already produces a simulator `.app` or an installable `.apk`, add an
+upload step to that workflow; do not add a second, unrelated workflow file.
+
+```bash
+revyl build upload \
+  --file path/to/app.app.zip \
+  --app "<your-app-id>" \
+  --platform ios \
+  --version "${{"{{"}} github.event.pull_request.head.sha || github.sha {{"}}"}}" \
+  --yes \
+  --json
+```
+
+Use `--platform ios` with a simulator `.app.zip`, or `--platform android` with
+an `.apk`, to match the Revyl app. For a web app, there is no file: run
+`revyl build upload --platform web --url <preview-url> --app "<web-app-id>" --json`
+after the preview deploys. Web uploads take no `--version`: GitHub Actions
+supplies the commit, and outside supported CI pass
+`--repo <owner>/<repo> --commit <sha>`. Do not guess Android; wait until the
+platform is known before writing the upload command. Use the PR head SHA, and
+store `REVYL_API_KEY` as a CI secret. Bake the app ID into the command rather
+than adding a `REVYL_APP_ID` GitHub variable. GitHub Actions metadata
+(`scm_head_sha`, the PR number, and related fields) is stamped automatically.
+
+Hard rules for CI:
+
+- The file is a simulator `.app` / `.app.zip` or an installable `.apk`, not a
+  store `.ipa` or Play AAB.
+- The upload job **only uploads**. It does not start a device, prove, or
+  comment.
+- Signing keys, Expo tokens, and store credentials stay in CI; the
+  Automation never needs them.
+- No Cursor API key belongs in GitHub.
+
+## 2. Emit the Automation checklist
+
+The agent cannot create the Automation. Tell the user to finish at
+[cursor.com/automations](https://cursor.com/automations):
+
+1. Paste the contents of [PROMPT.md](PROMPT.md) in this skill directory
+   **verbatim** as the Automation instructions. Read that file and show it in a
+   copy-ready block. Do not paraphrase.
+2. Enable **Comment on pull request** and **shell**. Do not enable Revyl MCP.
+   Do not call `start_dev_loop` or `list_builds`.
+3. Trigger must be **CI completed** / **Workflow run completed** scoped to the
+   upload job. Do not recommend Pull request pushed as the default.
+4. Add secret `REVYL_API_KEY` (a Revyl CLI API key from Settings) and
+   variable `REVYL_APP_ID`.
+5. Surface, do not pretend to fix: paid Cursor plan, and the repo connected in
+   Cursor so Comment on pull request works.
+
+The Automation runner must install the CLI itself (the install command in
+PROMPT.md). The desktop plugin pin does not apply there.
+
+Do **not** rely on `gh` or the GitHub API for commenting. The native Comment
+tool posts as the Automation identity.
+
+| Name | Kind | Where |
+| --- | --- | --- |
+| `REVYL_API_KEY` | Secret | CI + Cursor Automation |
+| `REVYL_APP_ID` | Variable | Automation only |
+| Signing / Expo / store credentials | Secret | CI only |
+
+## What the Automation will do
+
+```text
+CI builds the app
+  → revyl build upload (commit metadata stamped)
+  → Cursor Automation starts
+  → matches Revyl build for the PR head SHA
+  → revyl device start --build-version-id …
+  → screenshots / validations
+  → revyl report annotations create … (pinned findings, as discovered)
+  → session share + publish
+  → ## Revyl device proof comment on the PR (findings digest + write-up)
+```
+
+If no matching build exists after a brief wait, it comments that proof was not
+run and stops. It never rebuilds and never claims proof without a device
+session.
+{{- end}}
+
+## Finish
+
+Show the diff, run `revyl config validate --json`, and list what the user
+still has to do outside the repository (connect GitHub, add secrets, create
+the Automation, merge).
+{{- if $cursor}}
+
+## Related
+
+- Prove a PR that already has a CI-uploaded build: `revyl-proof-ci`
+- Cloud agent hygiene: `revyl-cloud-agent`
+- Docs: [Cursor proof (BYO-CI)](https://docs.revyl.com/integrations/cursor/proof)
+{{- end}}

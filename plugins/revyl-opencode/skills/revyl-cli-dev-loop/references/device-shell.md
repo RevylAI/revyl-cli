@@ -46,9 +46,11 @@ When Revyl refuses:
 
 - "Device shell is not enabled for your organization": tell the user, and
   don't work around it.
-- "Device shell wasn't enabled when this session started": start a new
-  session and run the command there.
+- "Device shell wasn't enabled when this session started": offer to start a
+  new session, which uses device time, and run the command there once the
+  user agrees.
 - "Device shell is only available on sessions started with revyl device
-  start, not on test or workflow runs": start a device session for it instead.
-- "Device shell on this session is only for the person who started it": start
-  your own session and run the command there.
+  start, not on test or workflow runs": offer to start a device session for
+  it instead.
+- "Device shell on this session is only for the person who started it": offer
+  to start your own session and run the command there once the user agrees.

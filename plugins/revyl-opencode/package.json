@@ -1,6 +1,6 @@
 {
   "name": "opencode-revyl",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "Revyl for OpenCode: cloud iOS, Android, web, and Mac sessions, builds, tests, and Atlas through Revyl's hosted MCP server, with Revyl's agent skills and a /revyl command.",
   "license": "MIT",
   "author": "Revyl <support@revyl.ai>",
@@ -49,7 +49,6 @@
     }
   },
   "scripts": {
-    "sync-skills": "node scripts/sync-skills.mjs",
     "test": "node --test src/index.test.ts"
   }
 }

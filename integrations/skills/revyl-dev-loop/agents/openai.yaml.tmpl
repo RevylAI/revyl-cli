@@ -1,0 +1,10 @@
+interface:
+{{- if eq .Host "mcp"}}
+  display_name: "Revyl MCP Dev Loop"
+  short_description: "Explore and verify mobile apps through Revyl MCP"
+{{- else}}
+  display_name: "Revyl Dev Loop"
+  short_description: "Build and verify app changes on live mobile devices"
+{{- end}}
+policy:
+  allow_implicit_invocation: true

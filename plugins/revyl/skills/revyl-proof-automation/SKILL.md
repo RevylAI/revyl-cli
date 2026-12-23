@@ -1,20 +1,16 @@
 ---
 name: revyl-proof-automation
-description: Set up automatic device proof for every pull request - Revyl's own proof of changes on builds the Revyl GitHub App makes, the same proof on builds CI uploads, or a GitHub Actions job that runs claude -p or codex exec to prove the CI build. Use when asked to make CI or GitHub prove each pull request on a device, or to set up proof of changes.
+description: Set up automatic device proof for every pull request - Revyl's own proof of changes on builds the Revyl GitHub App makes, the same proof on builds CI uploads, a Cursor Automation, or a GitHub Actions job that runs claude -p or codex exec to prove the CI build. Use when asked to make CI or GitHub prove each pull request on a device, or to set up proof of changes.
 ---
 
 # Set up pull-request proof
 
-Make each pull request get checked on a Revyl device automatically. This skill
-writes configuration and CI files in the repository and explains the one-time
-steps only the user can take. It starts no device and spends nothing; to prove
-one pull request now, use `revyl-proof`.
+## Run Revyl through this plugin
 
-## Launcher and links
-
-Run every Revyl command through this plugin's pinned launcher, never `revyl`
-from `PATH` or another installed CLI. Resolve it from this skill's own
-directory:
+This skill is shared with Revyl's other agent packages. In this plugin, run each
+Revyl command it shows through the plugin's pinned launcher, never `revyl`
+from `PATH` or another installed CLI. Resolve the launcher from this skill's
+own directory:
 
 - **Claude Code** substitutes that directory here: `${CLAUDE_SKILL_DIR}`.
 - **Codex** lists the path of this `SKILL.md`; use its absolute parent
@@ -22,15 +18,24 @@ directory:
   rule instead.
 
 The launcher is `../../scripts/launch-revyl` from that directory on POSIX and
-`../../scripts/launch-revyl.cmd` on Windows. Shell variables don't persist
-between tool calls in either host, so write the resolved absolute path into
-each command; below, `"$LAUNCHER"` stands for it. Run each command from the app
-directory (the one holding `.revyl/config.yaml`), never from the plugin's own
-folder: the CLI reads the current directory's Git branch, commit, and config,
-so a command run inside the plugin resolves the wrong build or project. The
-launcher detects the host itself; never set `REVYL_PLUGIN_HOST`. If a command
-needs sign-in, run `"$LAUNCHER" auth login` and hand the user its approval
-link. Never print or ask for credentials.
+`../../scripts/launch-revyl.cmd` on Windows. Write its resolved absolute path
+into each command; the commands below show it as `"$LAUNCHER"`, and a `revyl`
+command named in prose means the same command through the launcher. Run each
+command from the app directory (the one holding `.revyl/config.yaml`), never
+from the plugin's own folder: the CLI reads the current directory's Git branch,
+commit, and config, so a command run inside the plugin resolves the wrong build
+or project.
+
+Make each pull request get checked on a Revyl device automatically. This skill
+writes configuration and CI files in the repository and explains the one-time
+steps only the user can take. It starts no device and spends nothing; to prove
+one pull request now, use `revyl-proof`.
+
+## Sign-in and links
+
+If a command needs sign-in, run `revyl auth login` and hand the user its
+approval link; wait for approval. Never print or ask for credentials. The
+launcher detects the host itself; never set `REVYL_PLUGIN_HOST`.
 
 Never open a browser or claim one opened. Give each sign-in, viewer, or report
 URL to the user as soon as you have it:
@@ -40,8 +45,8 @@ URL to the user as soon as you have it:
 
 ## Pick a path
 
-Run `"$LAUNCHER" github status --json` in the app directory first, then
-recommend one path:
+Run `revyl github status --json` in the app directory first, then recommend
+one path:
 
 1. **Revyl builds and proves** (recommended): the Revyl GitHub App builds each
    pull request from a build profile and Revyl's proof agent checks it. Nothing
@@ -51,6 +56,10 @@ recommend one path:
 3. **CI builds, an agent proves in GitHub Actions**: a workflow runs
    `claude -p` or `codex exec` against the uploaded build. Use it only when the
    team wants its own agent and prompt in CI.
+
+A team on Cursor can instead prove CI uploads with a Cursor Automation; Revyl's
+Cursor plugin sets that up, as
+[Cursor proof](https://docs.revyl.com/integrations/cursor/proof) describes.
 
 Paths 1 and 2 need the Revyl GitHub App connected with access to the
 repository. If `connected` or `repository.access_granted` is false, offer
@@ -73,11 +82,11 @@ pr_review:
       kind: revyl
 ```
 
-Validate with `"$LAUNCHER" config validate --json`, then publish once the user
+Validate with `revyl config validate --json`, then publish once the user
 agrees. `revyl github setup` completes the `pr_review` block, binds the apps
 it needs, and publishes in one step, but it needs an interactive terminal:
 ask the user to run it in their own terminal. Otherwise publish the file you
-wrote with `"$LAUNCHER" config push`. When the default branch manages the
+wrote with `revyl config push`. When the default branch manages the
 configuration (`project.authority` is `git_default_branch`), `config push`
 refuses and the change takes effect when this file merges there.
 
@@ -106,7 +115,7 @@ kind. Validate and publish as in path 1.
 ## Proof options for paths 1 and 2
 
 - `proof_of_changes.harness.kind` chooses who proves: `revyl` (Revyl's agent),
-  `capy`, `cursor` (then run `"$LAUNCHER" config authorize-cursor-proof` after
+  `capy`, `cursor` (then run `revyl config authorize-cursor-proof` after
   publishing), or `devin`. `model_id` is
   allowed for `capy` and `cursor` only; `capy_project_id` is allowed for `capy` only.
 - `proof_of_changes.always_verify` lists checks to make on every pull request
@@ -130,5 +139,6 @@ to add them, and never ask for their values.
 
 ## Finish
 
-Show the diff, run `"$LAUNCHER" config validate --json`, and list what the user
-still has to do outside the repository (connect GitHub, add secrets, merge).
+Show the diff, run `revyl config validate --json`, and list what the user
+still has to do outside the repository (connect GitHub, add secrets, create
+the Automation, merge).
