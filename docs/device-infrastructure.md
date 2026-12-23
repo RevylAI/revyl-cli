@@ -242,6 +242,19 @@ that session. `--session-profile none` starts without one.
 
 ## 3. Control the device and capture evidence
 
+### Snapshot or stream live data
+
+`revyl device requests`, `revyl device logs`, and `revyl device perf` stream
+until Ctrl-C when stdout is a terminal. With `--json`, a pipe, or redirected
+stdout, they print a snapshot and exit. Use `--no-follow` to take a snapshot
+in a terminal or `--follow` (`-f`) to keep streaming in a script.
+
+```bash
+revyl device requests --no-follow
+revyl device requests --json > requests.json
+revyl device requests --follow --json | jq -c .
+```
+
 ### Web sessions
 
 Web sessions open a URL or managed bundle build of a Web app. Start a website

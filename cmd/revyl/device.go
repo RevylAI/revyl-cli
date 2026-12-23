@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/revyl/cli/internal/agentstart"
 	"github.com/revyl/cli/internal/analytics"
@@ -4028,18 +4029,36 @@ Examples:
 	},
 }
 
+const deviceCaptureHelp = `By default, stream to a terminal until Ctrl-C. With --json or when stdout
+is piped or redirected, print a snapshot and exit. Use --follow to stream
+in any mode or --no-follow to force a snapshot.`
+
+func deviceCaptureFollows(cmd *cobra.Command, jsonOutput bool) bool {
+	flags := cmd.Flags()
+	if noFollow, _ := flags.GetBool("no-follow"); noFollow {
+		return false
+	}
+	if flags.Changed("follow") {
+		follow, _ := flags.GetBool("follow")
+		return follow
+	}
+	stdout, ok := cmd.OutOrStdout().(*os.File)
+	return !jsonOutput && ok && term.IsTerminal(int(stdout.Fd()))
+}
+
 var devicePerfCmd = &cobra.Command{
 	Use:   "perf",
 	Short: "Poll live performance metrics (CPU%, RSS, FPS) from an active session",
 	Long: `Stream live performance metrics from a device session.
 
-By default, polls continuously (--follow) printing one compact line per batch.
-Use --no-follow for a single snapshot. Columns adapt to the platform:
+` + deviceCaptureHelp + `
+
+Columns adapt to the platform:
   Android: TIME  CPU%  RSS  SYS MEM
   iOS:     TIME  CPU%  RSS  FPS`,
 	Example: `  revyl device perf
   revyl device perf --no-follow
-  revyl device perf --interval 5s --json
+  revyl device perf --follow --interval 5s --json
   revyl device perf -s 0 -f --json`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		mgr, err := getDeviceSessionMgr(cmd)
@@ -4051,17 +4070,13 @@ Use --no-follow for a single snapshot. Columns adapt to the platform:
 			return err
 		}
 
-		follow, _ := cmd.Flags().GetBool("follow")
-		noFollow, _ := cmd.Flags().GetBool("no-follow")
-		if noFollow {
-			follow = false
-		}
+		jsonOutput, _ := cmd.Flags().GetBool("json")
+		follow := deviceCaptureFollows(cmd, jsonOutput)
 		intervalStr, _ := cmd.Flags().GetString("interval")
 		interval, parseErr := time.ParseDuration(intervalStr)
 		if parseErr != nil {
 			interval = 2 * time.Second
 		}
-		jsonOutput, _ := cmd.Flags().GetBool("json")
 
 		ctx, cancel := context.WithCancel(cmd.Context())
 		defer cancel()
@@ -4129,18 +4144,20 @@ var deviceRequestsCmd = &cobra.Command{
 	Short: "Poll live network requests from an active session (iOS, Android, and Web)",
 	Long: `Stream live network requests from a device session (iOS, Android, and Web).
 
-By default, polls continuously (--follow) printing one compact row per request:
+` + deviceCaptureHelp + `
+
+Each row shows one request:
 method, status, timing and URL on iOS and Android; method, status, outcome,
 origin and route on Web. A Web route keeps the path's literal segments and
 replaces IDs, UUIDs, emails and tokens with :id, :uuid, :email, :token or
 :segment, and never shows the query or fragment; a session on an older worker
 shows its redacted route pattern and no method. A Web request that fails or is
 blocked before a response gets a row with outcome failed or blocked. Android
-captures a debuggable app launched with the session. Use --no-follow for a
-single snapshot; on Web it shows the newest 100 requests, oldest first.`,
+captures a debuggable app launched with the session. On Web a snapshot
+shows the newest 100 requests, oldest first.`,
 	Example: `  revyl device requests
   revyl device requests --no-follow
-  revyl device requests --interval 5s --json
+  revyl device requests --follow --interval 5s --json
   revyl device requests -s 0 -f --json`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		mgr, err := getDeviceSessionMgr(cmd)
@@ -4152,17 +4169,13 @@ single snapshot; on Web it shows the newest 100 requests, oldest first.`,
 			return err
 		}
 
-		follow, _ := cmd.Flags().GetBool("follow")
-		noFollow, _ := cmd.Flags().GetBool("no-follow")
-		if noFollow {
-			follow = false
-		}
+		jsonOutput, _ := cmd.Flags().GetBool("json")
+		follow := deviceCaptureFollows(cmd, jsonOutput)
 		intervalStr, _ := cmd.Flags().GetString("interval")
 		interval, parseErr := time.ParseDuration(intervalStr)
 		if parseErr != nil {
 			interval = 2 * time.Second
 		}
-		jsonOutput, _ := cmd.Flags().GetBool("json")
 
 		ctx, cancel := context.WithCancel(cmd.Context())
 		defer cancel()
@@ -4334,23 +4347,23 @@ var deviceLogsCmd = &cobra.Command{
 	Short: "Stream live device logs or read a saved mobile snapshot",
 	Long: `Stream live device logs from a device session.
 
-By default, polls continuously (--follow) printing one captured log line per entry
+` + deviceCaptureHelp + `
+
+Print one captured log line per entry
 (logcat on Android, OSLog/NSLog on iOS; debug level and above on both). On Web,
 each line is the page's console, exception or failed-request line, redacted, as
 the session's Logs panel shows it.
-Use --no-follow to print everything captured so far, then exit.
 For an ended iOS or Android session, pass its session ID and --no-follow
 without --since to read the saved log after upload finishes.
 On iOS and Android, add --since to return only timestamped lines from a recent window.`,
 	Example: `  revyl device logs
   revyl device logs --no-follow
   revyl device logs --no-follow --since 30s
-  revyl device logs --interval 5s --json
+  revyl device logs --follow --interval 5s --json
   revyl device logs -s 0 -f --json`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		follow, _ := cmd.Flags().GetBool("follow")
-		noFollow, _ := cmd.Flags().GetBool("no-follow")
-		follow = follow && !noFollow
+		jsonOutput, _ := cmd.Flags().GetBool("json")
+		follow := deviceCaptureFollows(cmd, jsonOutput)
 
 		var sinceUnixMs *int64
 		if cmd.Flags().Changed("since") {
@@ -4394,7 +4407,6 @@ On iOS and Android, add --since to return only timestamped lines from a recent w
 		if parseErr != nil {
 			interval = 2 * time.Second
 		}
-		jsonOutput, _ := cmd.Flags().GetBool("json")
 
 		ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGINT, syscall.SIGTERM)
 		defer stop()
@@ -5080,28 +5092,15 @@ func init() {
 	deviceCmd.AddCommand(deviceTargetsCmd)
 	deviceCmd.AddCommand(deviceHistoryCmd)
 
-	// Perf
-	deviceCmd.AddCommand(devicePerfCmd)
-	sessionFlag(devicePerfCmd)
-	devicePerfCmd.Flags().BoolP("follow", "f", true, "Continuously poll (default: true)")
-	devicePerfCmd.Flags().Bool("no-follow", false, "Single snapshot then exit")
-	devicePerfCmd.Flags().String("interval", "2s", "Poll interval (e.g. 1s, 500ms)")
-	devicePerfCmd.Flags().Bool("json", false, "Output raw JSON per poll")
-
-	deviceCmd.AddCommand(deviceRequestsCmd)
-	sessionFlag(deviceRequestsCmd)
-	deviceRequestsCmd.Flags().BoolP("follow", "f", true, "Continuously poll (default: true)")
-	deviceRequestsCmd.Flags().Bool("no-follow", false, "Single snapshot then exit")
-	deviceRequestsCmd.Flags().String("interval", "2s", "Poll interval (e.g. 1s, 500ms)")
-	deviceRequestsCmd.Flags().Bool("json", false, "Output raw JSON per poll")
-
-	deviceCmd.AddCommand(deviceLogsCmd)
-	sessionFlag(deviceLogsCmd)
-	deviceLogsCmd.Flags().BoolP("follow", "f", true, "Continuously poll (default: true)")
-	deviceLogsCmd.Flags().Bool("no-follow", false, "Single snapshot then exit")
-	deviceLogsCmd.Flags().Duration("since", 0, "Only include iOS or Android log lines from this duration (e.g. 30s); requires --no-follow")
-	deviceLogsCmd.Flags().String("interval", "2s", "Poll interval (e.g. 1s, 500ms)")
-	deviceLogsCmd.Flags().Bool("json", false, "Output raw JSON per poll")
+	for _, cmd := range []*cobra.Command{devicePerfCmd, deviceRequestsCmd, deviceLogsCmd} {
+		deviceCmd.AddCommand(cmd)
+		sessionFlag(cmd)
+		cmd.Flags().BoolP("follow", "f", false, "Poll continuously (default when stdout is a terminal without --json)")
+		cmd.Flags().Bool("no-follow", false, "Take a snapshot and exit")
+		cmd.Flags().String("interval", "2s", "Poll interval (e.g. 1s, 500ms)")
+		cmd.Flags().Bool("json", false, "Output raw JSON per poll; add --follow to stream")
+	}
+	deviceLogsCmd.Flags().Duration("since", 0, "Only include iOS or Android log lines from this duration (e.g. 30s); snapshot mode only")
 
 	devicePushCmd.Flags().String("title", "", "Notification title")
 	devicePushCmd.Flags().String("body", "", "Notification body")
