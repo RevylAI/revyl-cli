@@ -472,7 +472,11 @@ computer runs a write only while no exec runs; `upload` and `download` run as an
 move files beside a running command. The wait counts toward the command's `--timeout`. A command
 whose timeout passes while it waits never starts: `exec` and `files` exit 124 with "Command never
 started", and the JSON result is `timed_out` with `"termination":"confirmed"` and
-`"queued":true`. Nothing ran, so retrying it is safe. A command whose process
+`"queued":true`. A command also ends this way, without waiting for its timeout,
+when the check made before the command is sent gets no answer from the computer's
+host, or the host doesn't find the computer running. The computer itself ends if
+its host no longer has it, or stays unreachable. In each case the command wasn't
+sent and nothing ran, so retrying it is safe. A command whose process
 the computer can't confirm killed after its timeout, such as one stuck reading a
 disk that is still being restored, ends `timed_out` with `"termination":"unknown"`;
 the computer keeps running and kills it once it can. On a computer started from

@@ -1781,7 +1781,7 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			exitCode = 124
 			exitMessage = "Command timed out"
 			if info.Queued {
-				exitMessage = "Command never started: the computer stayed busy with its running commands for the whole --timeout, so nothing ran; retry with a longer --timeout or once they end"
+				exitMessage = "Command never started: it wasn't sent to the computer, so nothing ran and it's safe to try again; if the computer is busy with other commands, use a longer --timeout"
 			}
 		case "unknown":
 			exitCode = 125
