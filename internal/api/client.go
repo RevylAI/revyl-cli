@@ -6621,6 +6621,17 @@ func (c *Client) ListGlobalVariables(ctx context.Context) (*GlobalVariablesRespo
 type GlobalVariableWriteOptions struct {
 	IsSecret                *bool
 	ReadableByAutomatedRuns *bool
+	AuthenticatorKey        *bool
+}
+
+func (o GlobalVariableWriteOptions) addVariableType(body map[string]interface{}) {
+	if o.AuthenticatorKey == nil {
+		return
+	}
+	body["var_type"] = "text"
+	if *o.AuthenticatorKey {
+		body["var_type"] = "totp"
+	}
 }
 
 // RevealGlobalVariable returns one global variable with its plaintext value,
@@ -6651,6 +6662,7 @@ func (c *Client) AddGlobalVariable(ctx context.Context, name, value string, opts
 	if opts.ReadableByAutomatedRuns != nil {
 		body["readable_by_automated_runs"] = *opts.ReadableByAutomatedRuns
 	}
+	opts.addVariableType(body)
 	resp, err := c.doRequest(ctx, "POST", "/api/v1/variables/global", body)
 	if err != nil {
 		return nil, err
@@ -6677,6 +6689,7 @@ func (c *Client) UpdateGlobalVariable(ctx context.Context, variableID, name stri
 	if opts.ReadableByAutomatedRuns != nil {
 		body["readable_by_automated_runs"] = *opts.ReadableByAutomatedRuns
 	}
+	opts.addVariableType(body)
 	path := fmt.Sprintf("/api/v1/variables/global/%s", variableID)
 	resp, err := c.doRequest(ctx, "PUT", path, body)
 	if err != nil {

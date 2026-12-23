@@ -21,6 +21,7 @@ var (
 	globalVarSetNoSecret                bool
 	globalVarSetFromStdin               bool
 	globalVarSetReadableByAutomatedRuns bool
+	globalVarSetAuthenticatorKey        bool
 )
 
 // globalCmd is the parent command for org-wide global resources.
@@ -108,6 +109,11 @@ can then read it. Only a member signed in with their own login or personal API
 key can set or clear it (--readable-by-automated-runs=false). Without '=VALUE',
 it changes only the mark of an existing variable.
 
+--authenticator-key says the secret is the setup key an authenticator app would
+store: a step that types {{global.NAME}} then enters its current 6-digit 2FA
+code. Without '=VALUE' it marks a secret you already saved, keeping its value
+(--authenticator-key=false clears the mark).
+
 EXAMPLES:
   revyl global var set login-email=testuser@example.com
   revyl global var set password --secret
@@ -115,6 +121,8 @@ EXAMPLES:
   revyl global var set "password=new value" --no-secret
   revyl global var set password --readable-by-automated-runs
   revyl global var set password --readable-by-automated-runs=false
+  revyl global var set login-2fa --secret --authenticator-key
+  revyl global var set login-2fa --authenticator-key
   revyl global var set otp-code`,
 	Args: cobra.ExactArgs(1),
 	RunE: runGlobalVarSet,
@@ -139,6 +147,7 @@ func init() {
 	globalVarSetCmd.Flags().BoolVar(&globalVarSetNoSecret, "no-secret", false, "Store the value as plaintext")
 	globalVarSetCmd.Flags().BoolVar(&globalVarSetFromStdin, "stdin", false, "Read the value from stdin instead of the command line")
 	globalVarSetCmd.Flags().BoolVar(&globalVarSetReadableByAutomatedRuns, "readable-by-automated-runs", false, "Let any automated run in the organization reveal this secret (=false clears)")
+	globalVarSetCmd.Flags().BoolVar(&globalVarSetAuthenticatorKey, "authenticator-key", false, "The secret is an authenticator setup key: steps type its current 6-digit code (=false clears)")
 }
 
 // globalVarSetupClient creates an API client for global variable operations.
@@ -179,6 +188,16 @@ func requireAutomatedRunsMarkApplied(requested, returned *bool) error {
 	return fmt.Errorf("the variable was saved, but the server did not apply --readable-by-automated-runs=%t; it may not support this flag yet", *requested)
 }
 
+// requireAuthenticatorKeyApplied fails a write whose requested type the server
+// did not return: a backend that predates the type ignores the field, and steps
+// would then type the setup key itself.
+func requireAuthenticatorKeyApplied(requested *bool, returned *api.GlobalVariableRowVarType) error {
+	if requested == nil || (returned != nil && (*returned == "totp") == *requested) {
+		return nil
+	}
+	return fmt.Errorf("the variable was saved, but the server did not apply --authenticator-key=%t; it may not support this flag yet", *requested)
+}
+
 func globalVarWriteOptions(cmd *cobra.Command, existing *api.GlobalVariableRow) (api.GlobalVariableWriteOptions, error) {
 	secretChanged := cmd.Flags().Changed("secret")
 	noSecretChanged := cmd.Flags().Changed("no-secret")
@@ -189,6 +208,9 @@ func globalVarWriteOptions(cmd *cobra.Command, existing *api.GlobalVariableRow) 
 	if cmd.Flags().Changed("readable-by-automated-runs") {
 		opts.ReadableByAutomatedRuns = &globalVarSetReadableByAutomatedRuns
 	}
+	if cmd.Flags().Changed("authenticator-key") {
+		opts.AuthenticatorKey = &globalVarSetAuthenticatorKey
+	}
 	switch {
 	case secretChanged:
 		isSecret := true
@@ -196,7 +218,7 @@ func globalVarWriteOptions(cmd *cobra.Command, existing *api.GlobalVariableRow) 
 	case noSecretChanged:
 		isSecret := false
 		opts.IsSecret = &isSecret
-	case existing != nil && globalVarIsSecret(*existing):
+	case (existing != nil && globalVarIsSecret(*existing)) || globalVarSetAuthenticatorKey:
 		keepSecret := true
 		opts.IsSecret = &keepSecret
 	}
@@ -392,7 +414,7 @@ func runGlobalVarSet(cmd *cobra.Command, args []string) error {
 
 	if existingVar != nil {
 		valuePtr := &value
-		if !hasValue && opts.ReadableByAutomatedRuns != nil {
+		if !hasValue && (opts.ReadableByAutomatedRuns != nil || opts.AuthenticatorKey != nil) {
 			valuePtr = nil
 		}
 		ui.StartSpinner("Updating variable...")
@@ -407,8 +429,17 @@ func runGlobalVarSet(cmd *cobra.Command, args []string) error {
 			ui.PrintError("%v", err)
 			return err
 		}
+		if err := requireAuthenticatorKeyApplied(opts.AuthenticatorKey, resp.Result.VarType); err != nil {
+			ui.PrintError("%v", err)
+			return err
+		}
 		ui.PrintSuccess("Updated global variable '%s'", name)
 	} else {
+		if globalVarSetAuthenticatorKey && !hasValue {
+			err := fmt.Errorf("no global variable named '%s'; to add it, run 'revyl global var set %s --secret --authenticator-key' and enter the setup key", name, name)
+			ui.PrintError("%v", err)
+			return err
+		}
 		ui.StartSpinner("Adding variable...")
 		resp, err := client.AddGlobalVariable(cmd.Context(), name, value, opts)
 		ui.StopSpinner()
@@ -418,6 +449,10 @@ func runGlobalVarSet(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		if err := requireAutomatedRunsMarkApplied(opts.ReadableByAutomatedRuns, resp.Result.ReadableByAutomatedRuns); err != nil {
+			ui.PrintError("%v", err)
+			return err
+		}
+		if err := requireAuthenticatorKeyApplied(opts.AuthenticatorKey, resp.Result.VarType); err != nil {
 			ui.PrintError("%v", err)
 			return err
 		}

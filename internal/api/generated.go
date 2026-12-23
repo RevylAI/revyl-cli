@@ -5859,6 +5859,60 @@ func (e GithubTriggerUpdateEvent) Valid() bool {
 	}
 }
 
+// Defines values for GlobalVariableCreateVarType.
+const (
+	GlobalVariableCreateVarTypeText GlobalVariableCreateVarType = "text"
+	GlobalVariableCreateVarTypeTotp GlobalVariableCreateVarType = "totp"
+)
+
+// Valid indicates whether the value is a known member of the GlobalVariableCreateVarType enum.
+func (e GlobalVariableCreateVarType) Valid() bool {
+	switch e {
+	case GlobalVariableCreateVarTypeText:
+		return true
+	case GlobalVariableCreateVarTypeTotp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GlobalVariableRowVarType.
+const (
+	GlobalVariableRowVarTypeText GlobalVariableRowVarType = "text"
+	GlobalVariableRowVarTypeTotp GlobalVariableRowVarType = "totp"
+)
+
+// Valid indicates whether the value is a known member of the GlobalVariableRowVarType enum.
+func (e GlobalVariableRowVarType) Valid() bool {
+	switch e {
+	case GlobalVariableRowVarTypeText:
+		return true
+	case GlobalVariableRowVarTypeTotp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GlobalVariableUpdateVarType.
+const (
+	GlobalVariableUpdateVarTypeText GlobalVariableUpdateVarType = "text"
+	GlobalVariableUpdateVarTypeTotp GlobalVariableUpdateVarType = "totp"
+)
+
+// Valid indicates whether the value is a known member of the GlobalVariableUpdateVarType enum.
+func (e GlobalVariableUpdateVarType) Valid() bool {
+	switch e {
+	case GlobalVariableUpdateVarTypeText:
+		return true
+	case GlobalVariableUpdateVarTypeTotp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GooglePlayDeployInputsReleaseStatus.
 const (
 	GooglePlayDeployInputsReleaseStatusCompleted  GooglePlayDeployInputsReleaseStatus = "completed"
@@ -15856,12 +15910,18 @@ type GlobalVariableCreate struct {
 	// ReadableByAutomatedRuns Whether any automated run in the organization can reveal this secret. Only secrets carry it, and only a member signed in with their own login or personal API key can set it.
 	ReadableByAutomatedRuns *bool `json:"readable_by_automated_runs,omitempty"`
 
+	// VarType 'totp' when the secret is an authenticator app's setup key: steps that use it type its current 6-digit code
+	VarType *GlobalVariableCreateVarType `json:"var_type,omitempty"`
+
 	// VariableName Name of the variable
 	VariableName string `json:"variable_name"`
 
 	// VariableValue Value of the variable
 	VariableValue *string `json:"variable_value,omitempty"`
 }
+
+// GlobalVariableCreateVarType 'totp' when the secret is an authenticator app's setup key: steps that use it type its current 6-digit code
+type GlobalVariableCreateVarType string
 
 // GlobalVariableResponse Response model for single global variable operations.
 type GlobalVariableResponse struct {
@@ -15901,12 +15961,18 @@ type GlobalVariableRow struct {
 	// UpdatedAt Last update timestamp
 	UpdatedAt time.Time `json:"updated_at"`
 
+	// VarType 'totp' when the secret is an authenticator app's setup key
+	VarType *GlobalVariableRowVarType `json:"var_type,omitempty"`
+
 	// VariableName Name of the variable
 	VariableName string `json:"variable_name"`
 
 	// VariableValue Value. Null for a secret, except in a reveal response, which carries the secret's plaintext.
 	VariableValue *string `json:"variable_value,omitempty"`
 }
+
+// GlobalVariableRowVarType 'totp' when the secret is an authenticator app's setup key
+type GlobalVariableRowVarType string
 
 // GlobalVariableUpdate Request model for updating a global variable.
 type GlobalVariableUpdate struct {
@@ -15919,12 +15985,18 @@ type GlobalVariableUpdate struct {
 	// ReadableByAutomatedRuns Whether any automated run in the organization can reveal this secret; omission keeps the current state, and making the variable non-secret clears it
 	ReadableByAutomatedRuns *bool `json:"readable_by_automated_runs,omitempty"`
 
+	// VarType New type; omission keeps the current one, and making the variable non-secret resets it to 'text'
+	VarType *GlobalVariableUpdateVarType `json:"var_type,omitempty"`
+
 	// VariableName New name
 	VariableName *string `json:"variable_name,omitempty"`
 
 	// VariableValue New value
 	VariableValue *string `json:"variable_value,omitempty"`
 }
+
+// GlobalVariableUpdateVarType New type; omission keeps the current one, and making the variable non-secret resets it to 'text'
+type GlobalVariableUpdateVarType string
 
 // GlobalVariablesResponse Response model for global variable list operations.
 type GlobalVariablesResponse struct {
