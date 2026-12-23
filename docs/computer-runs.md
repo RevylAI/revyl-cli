@@ -26,7 +26,10 @@ computer was recorded but could not be started returns `start_failed`, and
 that computer reads as `failed`. A computer that isn't persistent, restored
 or a snapshot, and whose first Mac started it but couldn't connect it to
 Revyl, is started once more on another Mac under the same ID before it reads
-`failed`; it reads `starting` meanwhile. Reading and stopping an existing computer
+`failed`; it reads `starting` meanwhile. So does a persistent computer, or one
+created from a snapshot, whose Mac couldn't start it from its saved disk, while
+Revyl arranges to restore it on another Mac; stopping it then cancels that
+second start. Reading and stopping an existing computer
 still work. A hosted server admits only organizations enabled for computers,
 and only while its device lane has headroom (`computer_limit`): queued work
 counts against that lane, a computer takes one slot of the budget its iOS
