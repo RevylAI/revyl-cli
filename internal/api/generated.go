@@ -17218,6 +17218,9 @@ type PlanInfo struct {
 
 	// UsagePeriodStart Current compute-credit entitlement-period start in Unix milliseconds.
 	UsagePeriodStart *int `json:"usage_period_start,omitempty"`
+
+	// WeeklyCredits Compute credits a promo code grants for one week, which lapse at its end.
+	WeeklyCredits *WeeklyCredits `json:"weekly_credits,omitempty"`
 }
 
 // PlanInfoBillingPeriod defines model for PlanInfo.BillingPeriod.
@@ -20328,6 +20331,16 @@ type WebViewport struct {
 	DeviceScaleFactor *float32 `json:"device_scale_factor,omitempty"`
 	Height            *int     `json:"height,omitempty"`
 	Width             *int     `json:"width,omitempty"`
+}
+
+// WeeklyCredits Compute credits a promo code grants for one week, which lapse at its end.
+type WeeklyCredits struct {
+	Granted   float32 `json:"granted"`
+	Remaining float32 `json:"remaining"`
+	Usage     float32 `json:"usage"`
+
+	// WeekEndsAtMs When this week's unused credits lapse, in Unix milliseconds.
+	WeekEndsAtMs *int `json:"week_ends_at_ms"`
 }
 
 // WhileBlock Block for loop logic.
