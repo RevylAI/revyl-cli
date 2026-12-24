@@ -169,9 +169,17 @@ computer.
 | Refusal | HTTP | When | What to do |
 | --- | --- | --- | --- |
 | `sku_unsupported` | 422 | No host serves that SKU. The refusal lists the SKUs hosts serve now, and the CLI prints them. | Pick one from `revyl computer skus`, or omit `--sku`. |
-| `sku_unavailable` | 409 | Hosts serve that SKU, but none that could run this computer is up and free right now, on create or on a persistent computer's start. The refusal comes at once instead of after a wait for a busy host, though a request that races another for the last free host, or that arrives while host capacity can't be read, can still wait and fail to start. | Retry later, or create with another SKU from `revyl computer skus`. |
+| `sku_unavailable` | 409 | At most one host of that SKU could run this computer, and it isn't free right now, on create or on a persistent computer's start. | Retry later, or create with another SKU from `revyl computer skus`. |
 
-Neither refusal creates or starts anything.
+Neither refusal creates or starts anything. When several hosts of the SKU could
+run the computer and all are busy, the create or start waits, `starting`, up to
+two minutes for one to free up; Revyl never places it on another SKU. If none
+does, the computer ends `failed` with `failure_reason` `no_host`, and a
+persistent computer is `stopped` again with its disk unchanged. A persistent
+computer's start waits for the Mac holding its disk before it waits for any
+host of the SKU, so it can take about four minutes to end. The wait takes one
+of your organization's device slots and isn't billed. `revyl computer stop`
+ends it.
 
 Create uses `--os macos`, the default, so a bare `revyl computer create`
 starts a Mac; it takes an optional proposed `--id`; otherwise it
@@ -179,7 +187,7 @@ generates C1 once. Create returns as soon as the computer is recorded, usually
 still `starting`. Add `--wait` to return only once it is `active` and accepts
 operations: the CLI re-reads the computer every 250 ms and prints the report
 the way create does. `--wait-timeout`
-(default 2m, 1s to 30m, only with `--wait`) counts from the create request; it
+(default 3m, 1s to 30m, only with `--wait`) counts from the create request; it
 was `--timeout` before `--timeout` became the lifetime, and create refuses
 `--wait` with `--timeout` but no `--wait-timeout` before creating anything. A
 computer that ends instead of becoming active exits non-zero and names its
@@ -768,7 +776,8 @@ revyl computer delete build-mac --yes
   digit, are never a UUID, and are never `persistent` or `snapshots`. A name is
   unique among your organization's live computers: a create or rename to a name
   another live computer holds is refused with `computer_name_taken`, and
-  deleting a computer frees its name. `create --name` and `rename` set it;
+  deleting a computer frees its name. So does a create that never gets a Mac,
+  which leaves nothing to start. `create --name` and `rename` set it;
   `rename --clear` removes it. Computers created before names existed have none
   until you rename them.
 - **Where a name works:** every `revyl computer` command that takes a
@@ -838,7 +847,7 @@ prefers the Mac that saved the snapshot, except while the snapshot's source
 computer is starting or running there, which keeps that Mac. When the new
 computer lands on another Mac than the one that saved the snapshot, its disk is
 restored first and becoming active can take several minutes, longer than
-create's default 2m `--wait-timeout`; a create still starting at its timeout
+create's default 3m `--wait-timeout`; a create still starting at its timeout
 exits 124 and keeps starting, so pass a longer `--wait-timeout` or check it
 with `get`.
 

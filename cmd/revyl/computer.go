@@ -32,6 +32,10 @@ const computerSessionProfileFlagUsage = "Session profile from .revyl/config.yaml
 // computer to start and its session profile to finish.
 const computerSessionProfileWait = 10 * time.Minute
 
+// computerCreateWait is how long create --wait waits by default: longer than the
+// two minutes a start may wait for a host, so its outcome arrives first.
+const computerCreateWait = 3 * time.Minute
+
 const computerHostFlagUsage = "Internal Revyl-staff host pin: run only on the host with this label; the server refuses other organizations"
 
 func addComputerHostFlag(command *cobra.Command) {
@@ -71,6 +75,8 @@ type computerInvocation struct {
 	readFileSizeBytes  *int
 	streamedJSON       bool
 	createRefused      bool
+	sku                string
+	startFailure       string
 }
 
 type computerPerformanceResult struct {
@@ -115,7 +121,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 	create.Flags().String("display", "", "Display size in pixels as WIDTHxHEIGHT, fixed at boot: even width 800-1920 and even height 600-1080 (default 1280x800)")
 	create.Flags().Duration("timeout", 0, "Lifetime from creation (the API's timeout_seconds), whole seconds from 1m (9m for a persistent computer) up to the server's cap, 72h today (default 2h)")
 	create.Flags().Bool("wait", false, "Wait until the computer is active; exits non-zero if it ends or is still starting at --wait-timeout")
-	create.Flags().Duration("wait-timeout", 2*time.Minute, "How long --wait waits, counted from the create request (1s-30m); 10m by default with --session-profile")
+	create.Flags().Duration("wait-timeout", computerCreateWait, "How long --wait waits, counted from the create request (1s-30m); 10m by default with --session-profile")
 	create.Flags().String("session-profile", "", computerSessionProfileFlagUsage)
 	create.Flags().Bool(fromCheckoutFlagName, true, "Send the session profile's definition and script from this checkout, uncommitted changes included; false lets Revyl read them, and the project's default profile, from Git, or the definition and default from the last revyl config push when the project's configuration isn't managed in Git")
 	create.Flags().String("branch", "", "Git branch the session profile reads from Git, at its head; a branch the repository doesn't have fails the create (default: this checkout's Git branch, else the repository's default branch)")
@@ -230,6 +236,7 @@ Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 			}
 			if sku != "" {
 				request.Sku = &sku
+				invocation.sku = sku
 			}
 			if name != "" {
 				request.Name = &name
@@ -476,7 +483,13 @@ less memory. A persistent computer keeps its SKU on every start.`}
 			if err != nil || !wait {
 				return status, err
 			}
-			return awaitPersistentComputerStart(ctx, cmd, client, invocation, status)
+			started, err := awaitPersistentComputerStart(ctx, cmd, client, invocation, status)
+			if err == nil && status.State == api.PersistentComputerStatusStateStarting && started.State == api.PersistentComputerStatusStateStopped {
+				if run, readErr := client.GetComputerRun(ctx, started.RunSessionId); readErr == nil && run.FailureReason != nil {
+					invocation.startFailure = ". " + computerFailureText(*run.FailureReason, run.Inference != nil)
+				}
+			}
+			return started, err
 		})
 	}
 	command.AddCommand(start)
@@ -1923,6 +1936,9 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 				exitCode, exitMessage = 125, fmt.Sprintf("computer is %s (release %s), not active", status.State, status.Release)
 				if result.FailureReason != nil {
 					exitMessage += ". " + computerFailureText(*result.FailureReason, result.Inference != nil)
+					if *result.FailureReason == "no_host" && invocation.sku != "" && result.Inference == nil {
+						exitMessage = fmt.Sprintf("no host of SKU %s freed up in time, so computer %s did not start. Retry later, or pick another SKU from revyl computer skus", invocation.sku, result.ComputerSessionId)
+					}
 				}
 			case invocation.waited && status.State == "starting":
 				exitCode, exitMessage = 124, "computer is still starting at --wait-timeout; check it with revyl computer get, or stop it"
@@ -1976,7 +1992,7 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			case cmd.Name() == "start" && result.State == api.PersistentComputerStatusStateStarting:
 				exitCode, exitMessage = 124, "computer is still starting at --wait-timeout; check it with revyl computer get, or stop it"
 			case cmd.Name() == "start" && result.State == api.PersistentComputerStatusStateStopped:
-				exitCode, exitMessage = 1, "computer ended before it became active, so it is stopped again with its saved disk unchanged; start it again later"
+				exitCode, exitMessage = 1, "computer ended before it became active, so it is stopped again with its saved disk unchanged; start it again later"+invocation.startFailure
 			case cmd.Name() == "stop" && result.State != api.PersistentComputerStatusStateStopped, cmd.Name() == "start" && result.State != api.PersistentComputerStatusStateRunning:
 				exitCode, exitMessage = 1, fmt.Sprintf("computer is %s", result.State)
 			}

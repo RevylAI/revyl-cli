@@ -597,7 +597,7 @@ func TestComputerGetSaysWhyAStartFailed(t *testing.T) {
 		said       string
 		inference  bool
 	}{
-		{"no_host", false, "No Mac was free to start this computer", false},
+		{"no_host", false, "No Mac was free to start this computer. If it was created with a SKU, every Mac of that SKU was busy: retry later, or create one with another SKU from revyl computer skus", false},
 		{"no_host", true, "", false},
 		{"no_host", false, "No Mac with its own vision model was free to start this computer. Enterprise gets dedicated local inference capacity: " + api.EnterpriseContactURL, true},
 		{"device_limit", false, "All of your organization's device slots were in use, so this computer didn't start", false},
