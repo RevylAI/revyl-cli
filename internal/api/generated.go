@@ -21660,6 +21660,9 @@ type GetSessionHistoryApiV1ExecutionDeviceSessionsHistoryGetParams struct {
 // GetDeviceSessionByIdApiV1ExecutionDeviceSessionsSessionIdGetParams defines parameters for GetDeviceSessionByIdApiV1ExecutionDeviceSessionsSessionIdGet.
 type GetDeviceSessionByIdApiV1ExecutionDeviceSessionsSessionIdGetParams struct {
 	IncludeComputers *bool `form:"include_computers,omitempty" json:"include_computers,omitempty"`
+
+	// WaitSeconds While a device or web session is queued or starting, answer once it runs or ends, or after this many seconds. A computer answers at once; wait on its computer run instead.
+	WaitSeconds *float32 `form:"wait_seconds,omitempty" json:"wait_seconds,omitempty"`
 }
 
 // StopDeviceSessionApiV1ExecutionDeviceSessionsSessionIdStopPostParams defines parameters for StopDeviceSessionApiV1ExecutionDeviceSessionsSessionIdStopPost.

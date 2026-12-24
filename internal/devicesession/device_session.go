@@ -961,7 +961,7 @@ func (m *DeviceSessionManager) StartSession(
 	if profile.Runs() {
 		deadline = profileReadyDeadline
 	}
-	nextSessionCheck := pollStarted
+	nextSessionCheck := pollStarted.Add(deviceSessionStateCheckDelay)
 	var lastHealthErr error
 	for {
 		if health, err := m.healthCheckSession(tmpSession); err == nil {
@@ -970,8 +970,10 @@ func (m *DeviceSessionManager) StartSession(
 			break
 		} else {
 			lastHealthErr = err
-			if reason, ended := m.checkSessionStatusOnFailure(tmpSession); ended {
-				return -1, nil, m.workerStartFailureError(ctx, sessionID, errors.New(reason))
+			if !errors.Is(err, errWorkerDeviceNotConnected) {
+				if reason, ended := m.checkSessionStatusOnFailure(tmpSession); ended {
+					return -1, nil, m.workerStartFailureError(ctx, sessionID, errors.New(reason))
+				}
 			}
 		}
 		if !time.Now().Before(nextSessionCheck) {
@@ -2192,7 +2194,7 @@ func (m *DeviceSessionManager) resetIdleTimerForSessionLocked(index int, ctx con
 func (m *DeviceSessionManager) waitForWorkerURL(ctx context.Context, workflowRunID, sessionID string, timeout time.Duration) (string, error) {
 	pollStarted := time.Now()
 	deadline := pollStarted.Add(timeout)
-	nextSessionCheck := pollStarted
+	nextSessionCheck := pollStarted.Add(deviceSessionStateCheckDelay)
 
 	for time.Now().Before(deadline) {
 		resp, err := m.apiClient.GetWorkerWSURL(ctx, workflowRunID)
@@ -2954,13 +2956,17 @@ func DoctorDeviceHealth(platform string, body []byte) (status string, detail str
 	return "pass", ""
 }
 
+// errWorkerDeviceNotConnected is a worker that answered while its device is
+// still coming up, so its session has not ended.
+var errWorkerDeviceNotConnected = errors.New("worker healthy but device not connected")
+
 func parseWorkerHealth(body []byte) (workerHealthResponse, error) {
 	var health workerHealthResponse
 	if jsonErr := json.Unmarshal(body, &health); jsonErr != nil {
 		return workerHealthResponse{}, fmt.Errorf("worker health response is not valid JSON: %w", jsonErr)
 	}
 	if !health.DeviceConnected {
-		return health, fmt.Errorf("worker healthy but device not connected")
+		return health, errWorkerDeviceNotConnected
 	}
 	return health, nil
 }
