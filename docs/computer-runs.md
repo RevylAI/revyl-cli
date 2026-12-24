@@ -392,6 +392,22 @@ administrator changes never carry over to another computer. A
 [persistent computer](#persistent-computers) is the exception: it keeps
 its disk, administrator changes included, across stop and start.
 
+### Keep automatic login on `computer`
+
+Revyl shows the screen and runs iOS and web app sessions in the `computer` account's desktop, so
+leave automatic login set to `computer` and its password set to `revyl`. If either changes, a saved
+computer still starts, but it takes a few minutes longer, and only commands and files work. To
+repair it, set both back, then stop and start the computer:
+
+```bash
+revyl computer exec "$C1" -- sudo dscl . -passwd /Users/computer revyl
+revyl computer exec "$C1" -- sudo sh -c "umask 077; printf '\017\354\044\132\276\274\335\352\243\271\037\175' > /etc/kcpassword; defaults write /Library/Preferences/com.apple.loginwindow autoLoginUser computer"
+```
+
+The second command writes `revyl` in the form macOS keeps the automatic login password in.
+`sysadminctl -autologin set` can't do it here: it prints `SACSetAutoLoginPassword error:22` and leaves
+the old password in place.
+
 ### App privacy permissions
 
 An app you install yourself starts with no macOS privacy permissions, so

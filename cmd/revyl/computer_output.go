@@ -425,7 +425,7 @@ func writeComputerSnapshotList(writer io.Writer, list *api.ComputerSnapshotListR
 
 func writeComputerHosting(writer io.Writer, hosting *api.ComputerHostingCapability) error {
 	if len(hosting.Platforms) == 0 {
-		_, err := fmt.Fprintln(writer, "This computer can't host app sessions right now; it may still be starting.")
+		_, err := fmt.Fprintln(writer, "This computer can't host app sessions right now. It may still be starting. If its automatic login or `computer` password was changed, change them back with `revyl computer exec` as https://docs.revyl.com/computers#keep-automatic-login-on-computer shows, then stop and start it.")
 		return err
 	}
 	platforms := make([]string, 0, len(hosting.Platforms))
