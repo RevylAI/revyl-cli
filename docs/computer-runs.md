@@ -428,6 +428,8 @@ On an updated Mac host, a computer survives a restart of its macOS, such as
   `"termination":"confirmed"`: it may have run only in part.
 - A new command is refused with `computer_restarting` and isn't run. Retry it
   after the `Retry-After` wait.
+- The screen can't be opened or controlled. It comes back by itself, and you
+  take control again if you had it.
 - Running programs, open windows and unsaved work are lost, and app and web
   sessions inside the computer end. Start new ones once it is back.
 

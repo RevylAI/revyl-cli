@@ -549,7 +549,7 @@ func (c *Client) AwaitPersistentComputer(ctx context.Context, status *Persistent
 			return status, nil
 		case <-time.After(computerPersistentPollInterval):
 		}
-		read, err := c.readPersistentComputer(ctx, status.ComputerId)
+		read, err := c.readPersistentComputer(ctx, status)
 		switch {
 		case read != nil:
 			status = read
@@ -562,14 +562,27 @@ func (c *Client) AwaitPersistentComputer(ctx context.Context, status *Persistent
 	return status, nil
 }
 
-// readPersistentComputer reads a persistent computer's status once, returning
-// neither a status nor an error when the read failed transiently.
-func (c *Client) readPersistentComputer(ctx context.Context, id uuid.UUID) (*PersistentComputerStatus, error) {
+// ComputerNeverStartedError says a persistent computer's first run failed
+// before it got a Mac, so Revyl deleted the computer and freed its name.
+type ComputerNeverStartedError struct {
+	Run *ComputerReportDetail
+}
+
+func (e *ComputerNeverStartedError) Error() string {
+	return "computer never got a Mac, so there is nothing to start and its name is free; create it again later"
+}
+
+// readPersistentComputer reads a persistent computer's status once after last,
+// returning neither a status nor an error when the read failed transiently.
+func (c *Client) readPersistentComputer(ctx context.Context, last *PersistentComputerStatus) (*PersistentComputerStatus, error) {
+	id := last.ComputerId
 	detail, err := c.GetComputerRun(ctx, id)
 	var apiErr *APIError
 	switch {
 	case err == nil && detail.Persistent != nil && detail.Persistent.ComputerId == id:
 		return detail.Persistent, nil
+	case err == nil && detail.Persistent == nil && detail.ComputerSessionId == id && last.RunSessionId == id && detail.FailureReason != nil && (*detail.FailureReason == "no_host" || *detail.FailureReason == "device_limit"):
+		return nil, &ComputerNeverStartedError{Run: detail}
 	case err == nil:
 		return nil, errComputerResponse
 	case ctx.Err() != nil, errors.Is(err, errComputerReadFailed), errors.As(err, &apiErr) && (apiErr.Code == "evidence_unavailable" || apiErr.Code == "" && apiErr.StatusCode >= 500):
@@ -599,7 +612,7 @@ func (c *Client) AwaitPersistentComputerStart(ctx context.Context, status *Persi
 				return starting, nil
 			case <-time.After(wait):
 			}
-			if status, err = c.readPersistentComputer(ctx, stopped.ComputerId); err != nil {
+			if status, err = c.readPersistentComputer(ctx, stopped); err != nil {
 				return nil, err
 			}
 		}

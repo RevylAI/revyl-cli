@@ -484,6 +484,10 @@ less memory. A persistent computer keeps its SKU on every start.`}
 				return status, err
 			}
 			started, err := awaitPersistentComputerStart(ctx, cmd, client, invocation, status)
+			var neverStarted *api.ComputerNeverStartedError
+			if errors.As(err, &neverStarted) {
+				err = fmt.Errorf("%w. %s", err, computerFailureText(*neverStarted.Run.FailureReason, neverStarted.Run.Inference != nil))
+			}
 			if err == nil && status.State == api.PersistentComputerStatusStateStarting && started.State == api.PersistentComputerStatusStateStopped {
 				if run, readErr := client.GetComputerRun(ctx, started.RunSessionId); readErr == nil && run.FailureReason != nil {
 					invocation.startFailure = ". " + computerFailureText(*run.FailureReason, run.Inference != nil)
@@ -670,7 +674,13 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 						if persistent.State == api.PersistentComputerStatusStateStarting {
 							waitText = "waiting for the computer's start to end"
 						}
-						return awaitPersistentComputer(ctx, cmd, client, invocation, persistent, waitText, api.PersistentComputerStatusStateStopping, api.PersistentComputerStatusStateStarting)
+						stopped, err := awaitPersistentComputer(ctx, cmd, client, invocation, persistent, waitText, api.PersistentComputerStatusStateStopping, api.PersistentComputerStatusStateStarting)
+						var neverStarted *api.ComputerNeverStartedError
+						if errors.As(err, &neverStarted) {
+							report, _, err = client.StopComputerRun(ctx, id)
+							return report, err
+						}
+						return stopped, err
 					}
 					if err != nil || !api.ComputerRunUnsettled(*report) {
 						return report, err
