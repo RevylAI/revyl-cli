@@ -44,6 +44,8 @@ const (
 	tunnelSessionCheck      = 30 * time.Second
 	tunnelActivityReport    = time.Minute
 	tunnelReattachAttempts  = 3
+
+	computerTunnelHoldsExecs = "This computer runs one exec at a time and the tunnel holds it, so revyl computer exec, upload, download and files write wait until you stop the tunnel; screenshots, screen actions, files read and process list still work."
 )
 
 var (
@@ -564,7 +566,7 @@ func runComputerTunnel(cmd *cobra.Command, args []string) error {
 	}
 	defer run.stop()
 
-	forwarder := &computerForwarder{client: client, computer: id, run: run, name: "revyl-tunnel-" + uuid.NewString()[:8] + ".cjs"}
+	forwarder := newComputerForwarder(client, id, run)
 	sessionEnded, err := forwarder.start(ctx)
 	defer forwarder.stop(cmd.Context())
 	if err != nil {
@@ -575,7 +577,7 @@ func runComputerTunnel(cmd *cobra.Command, args []string) error {
 	printTunnelActive(cmd, tunnelStatusOutput{Status: "active", Computer: id.String(), Platform: "computer", Selectors: tunnelDestinations(selectors), Endpoints: tunnelEndpoints(selectors)}, "computer "+id.String())
 	switch forwarder.execConcurrency(ctx) {
 	case tunnelExecsWait:
-		ui.PrintWarning("This computer runs one exec at a time and the tunnel holds it, so revyl computer exec, upload, download and files write wait until you stop the tunnel; screenshots, screen actions, files read and process list still work.")
+		ui.PrintWarning("%s", computerTunnelHoldsExecs)
 	case tunnelExecsRunBeside:
 		ui.PrintInfo("revyl computer exec, upload and download run beside the tunnel; files write waits until you stop it.")
 	default:
@@ -601,6 +603,11 @@ type computerForwarder struct {
 	known      map[uuid.UUID]bool
 	owned      []api.ComputerProcessHandle
 	generation int
+	claimed    int
+}
+
+func newComputerForwarder(client *api.Client, computer uuid.UUID, run *tunnelRun) *computerForwarder {
+	return &computerForwarder{client: client, computer: computer, run: run, name: "revyl-tunnel-" + uuid.NewString()[:8] + ".cjs"}
 }
 
 type computerForwarderListener struct {
@@ -713,11 +720,12 @@ func (f *computerForwarder) runningProcesses(ctx context.Context) ([]api.Compute
 	return running, nil
 }
 
-// claimForwarderProcess records the forwarder's process while its current
-// generation listens. A computer runs one exec at a time, so the forwarder is
-// then the one running process no earlier listing showed; with any other
-// count it claims nothing rather than guess.
-func (f *computerForwarder) claimForwarderProcess(ctx context.Context) {
+// claimForwarderProcess records the process of a generation that just started
+// to listen. The forwarder is then running, so it is the one running process
+// no earlier listing showed; when another exec started too, it claims nothing
+// rather than guess. Later, that one process can be another exec, so a
+// generation is claimed only at its start.
+func (f *computerForwarder) claimForwarderProcess(ctx context.Context, generation int) {
 	running, err := f.runningProcesses(ctx)
 	if err != nil {
 		ui.PrintDebug("tunnel forwarder process list: %v", err)
@@ -737,6 +745,7 @@ func (f *computerForwarder) claimForwarderProcess(ctx context.Context) {
 	}
 	f.known[unknown[0].HandleId] = true
 	f.owned = append(f.owned, unknown[0])
+	f.claimed = generation
 }
 
 // awaitListening waits until the given forwarder generation listens, fails,
@@ -788,9 +797,11 @@ func (f *computerForwarder) forwarderStatus(ctx context.Context) []byte {
 // start writes the forwarder into the computer, launches it, and returns once
 // it listens; the channel reports a forwarder that stops for good.
 func (f *computerForwarder) start(ctx context.Context) (<-chan error, error) {
-	if _, err := f.operation(ctx, 30*time.Second, func(request *api.ComputerCommandRequest, timeoutMs int) error {
-		return request.Command.FromComputerFileWrite(api.ComputerFileWrite{Path: f.name, Data: api.EncodeComputerBytes([]byte(tunnelForwarderScript)), TimeoutMs: &timeoutMs})
-	}); err != nil {
+	written, err := f.exec(ctx, 30*time.Second, []byte(tunnelForwarderScript), "/bin/sh", "-c", `cat > "$0"`, f.name)
+	if err == nil && written.ExitCode != nil && *written.ExitCode != 0 {
+		err = forwarderExitError(written)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("could not write the tunnel forwarder into the computer: %w", err)
 	}
 	existing, err := f.runningProcesses(ctx)
@@ -805,7 +816,7 @@ func (f *computerForwarder) start(ctx context.Context) (<-chan error, error) {
 	if err := f.awaitListening(ctx, generation, generationEnded); err != nil {
 		return nil, fmt.Errorf("the tunnel forwarder didn't start in the computer: %w", err)
 	}
-	f.claimForwarderProcess(ctx)
+	f.claimForwarderProcess(ctx, generation)
 	ended := make(chan error, 1)
 	go func() {
 		for {
@@ -824,7 +835,7 @@ func (f *computerForwarder) start(ctx context.Context) (<-chan error, error) {
 					}
 					return
 				}
-				f.claimForwarderProcess(ctx)
+				f.claimForwarderProcess(ctx, generation)
 			}
 		}
 	}()
@@ -919,23 +930,26 @@ func forwarderExitError(result api.ComputerExecution) error {
 	return fmt.Errorf("it exited with code %d", *result.ExitCode)
 }
 
+// stop ends the forwarder by the handle claimed when it started or, without
+// one, by the random script name only its own command line carries. If neither
+// lands, the forwarder exits by itself once the caller revokes the relay.
 func (f *computerForwarder) stop(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tunnelDetachTimeout)
 	defer cancel()
 	f.mu.Lock()
-	generation := f.generation
-	f.mu.Unlock()
-	if reply := lastForwarderReply(f.forwarderStatus(ctx)); f.known != nil && reply.Generation == generation && reply.Listening > 0 {
-		f.claimForwarderProcess(ctx)
-	}
-	f.mu.Lock()
 	owned := append([]api.ComputerProcessHandle{}, f.owned...)
+	unclaimed := f.claimed != f.generation
 	f.mu.Unlock()
 	for _, handle := range owned {
 		if _, err := f.operation(ctx, 10*time.Second, func(request *api.ComputerCommandRequest, timeoutMs int) error {
 			return request.Command.FromComputerProcessTerminate(api.ComputerProcessTerminate{Handle: handle, TimeoutMs: &timeoutMs})
 		}); err != nil {
 			ui.PrintDebug("tunnel forwarder terminate: %v", err)
+		}
+	}
+	if unclaimed {
+		if _, err := f.exec(ctx, 10*time.Second, nil, "/usr/bin/pkill", "-f", f.name); err != nil {
+			ui.PrintDebug("tunnel forwarder stop by name: %v", err)
 		}
 	}
 	if _, err := f.exec(ctx, 10*time.Second, nil, "/bin/rm", "-f", f.name, f.statusPath()); err != nil {

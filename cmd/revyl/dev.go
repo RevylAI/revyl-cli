@@ -856,7 +856,9 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 	manager.SetTargetPlatform(devicePlatform)
 	manager.SetForceHotReload(devStartForceHotReload)
 	manager.SetPackagerHostLaunch(packagerHostLaunch)
-	if computer.Local && devicePlatform == "ios" && externalTunnel.tunnelURL == "" {
+	hostsMetroHere := devicePlatform == "ios" && computer.SessionID != "" && externalTunnel.tunnelURL == ""
+	metroThroughComputer := hostsMetroHere && packagerHostLaunch && !computer.Local
+	if metroThroughComputer || (hostsMetroHere && computer.Local) {
 		manager.SetTransportPreference(hotreload.TransportLocal)
 	}
 	if cmd.Flags().Changed("ready-timeout") {
@@ -1014,6 +1016,17 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 		return err
 	}
 	defer devTunnel.stop(cmd)
+	var metroTunnel *devLoopTunnel
+	defer func() { metroTunnel.stop(cmd) }()
+	if metroThroughComputer {
+		metroTunnel, err = startDevComputerMetroTunnel(ctx, cmd, client, computer.SessionID, startResult.DevServerPort)
+		if err != nil {
+			if isUserCanceled(err) {
+				return nil
+			}
+			return err
+		}
+	}
 
 	// Explicitly install the dev build via worker endpoint so dev loop behavior
 	// is deterministic even if backend start-device flows skip installation.
@@ -1289,6 +1302,19 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 	defer restoreTerminal()
 	ticker := time.NewTicker(defaultDevSessionPollInterval)
 	defer ticker.Stop()
+	sessionEnded := func() bool {
+		checkCtx, checkCancel := context.WithTimeout(ctx, 5*time.Second)
+		defer checkCancel()
+		alive, reason := deviceMgr.CheckSessionAlive(checkCtx, session)
+		if !alive {
+			ui.PrintWarning("%s", formatHotReloadRuntimeFailure(hotreload.RuntimeFailure{
+				Kind:   hotreload.RuntimeFailureDeviceSessionEnded,
+				Detail: reason,
+				Fatal:  false,
+			}))
+		}
+		return !alive
+	}
 	runtimeFailures := manager.Failures()
 
 	var lastRebuildStart time.Time
@@ -1348,16 +1374,14 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 			msg := formatHotReloadRuntimeFailure(failure)
 			ui.PrintWarning("%s", msg)
 			continue
+		case tunnelErr := <-metroTunnel.failures():
+			if sessionEnded() {
+				cancel()
+				return nil
+			}
+			return fmt.Errorf("the tunnel between computer %s and Metro on this machine died, so the app can't load changes: %w. Run revyl dev again", computer.SessionID, tunnelErr)
 		case <-ticker.C:
-			checkCtx, checkCancel := context.WithTimeout(ctx, 5*time.Second)
-			alive, reason := deviceMgr.CheckSessionAlive(checkCtx, session)
-			checkCancel()
-			if !alive {
-				ui.PrintWarning("%s", formatHotReloadRuntimeFailure(hotreload.RuntimeFailure{
-					Kind:   hotreload.RuntimeFailureDeviceSessionEnded,
-					Detail: reason,
-					Fatal:  false,
-				}))
+			if sessionEnded() {
 				cancel()
 				return nil
 			}

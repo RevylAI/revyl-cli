@@ -1525,9 +1525,18 @@ Inside a computer it runs the project's `session.before_script` and
 `session.auth_bypass` only for an iOS loop started with an explicit
 `--computer` whose host can deliver launch values; otherwise it launches that
 build with the app's defaults. Launch variables and arguments that the computer
-can't take are refused before any build starts. Passing `--computer` with another computer's ID, or
-from outside a computer, still hosts the device in that computer and keeps the
-relay, since the dev server isn't on that computer's network.
+can't take are refused before any build starts.
+
+Passing `--computer` with another computer's ID, or from outside a computer,
+still hosts the device in that computer while the dev server stays on your
+machine. An Expo dev client reaches it through the relay. A bare React Native
+app, or an Expo app without `expo-dev-client`, can't load from the relay, so for
+an iOS device `revyl dev` tunnels the Metro port as `revyl computer tunnel`
+does, and the app loads its bundle from `http://127.0.0.1:<port>` inside the
+computer. If something in the computer already listens on that port, pass
+another with `--port`. If the tunnel dies, the loop stops with an error; run
+`revyl dev` again. The tunnel renews about once an hour, which drops open
+connections; when the app then says Fast Refresh is disconnected, reload it.
 
 ### Tunnel to your machine
 
