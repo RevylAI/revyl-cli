@@ -228,7 +228,7 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 		if decodeComputerJSON(body, &safe, "detail") == nil {
 			code, _ := safe.Detail.AsComputerAPIErrorDetail0()
 			switch string(code) {
-			case "inaccessible", "invalid_request", "request_conflict", "run_conflict", "owner_unavailable", "run_closed", "operation_limit", "invalid_handle", "operation_not_found", "evidence_conflict", "evidence_unavailable", "start_failed", "runtime_unavailable", "outcome_unknown", "computer_limit", "computer_not_enabled", "persistent_computers_not_enabled", "display_unsupported", "lifetime_unsupported", "unauthenticated", "forbidden", "authentication_unavailable", "screen_control_held", "screen_input_unavailable", "screen_unavailable", "screen_input_uncertain", "screen_text_unsupported", "screen_point_outside", "screen_key_unsupported", "screen_target_not_found", "screen_target_unavailable", "screen_ax_unsupported", "screen_ax_unavailable", "screen_ax_act_unsupported", "screen_ax_ref_stale", "screen_ax_ref_unknown", "screen_ax_action_unsupported", "screen_ax_text_not_found", "screen_ax_not_focused", "exec_options_unsupported", "exec_stream_unsupported", "extend_unsupported", "computer_long_limit", "computer_not_persistent", "saved_disk_unavailable", "saved_disk_expired", "computer_not_stopped", "saved_disk_not_durable", "snapshot_name_taken", "computer_name_taken", "snapshot_expired", "repository_unavailable", "session_profile_running", "step_engine_unavailable", "step_engine_busy", "inference_unavailable", "inference_not_enabled", "persistent_computer_limit", "snapshot_limit", "transfer_not_found", "host_pin_forbidden", "host_unavailable", "sku_unsupported", "sku_unavailable":
+			case "inaccessible", "invalid_request", "request_conflict", "run_conflict", "owner_unavailable", "run_closed", "operation_limit", "invalid_handle", "operation_not_found", "evidence_conflict", "evidence_unavailable", "start_failed", "runtime_unavailable", "outcome_unknown", "computer_limit", "computer_not_enabled", "persistent_computers_not_enabled", "display_unsupported", "lifetime_unsupported", "unauthenticated", "forbidden", "authentication_unavailable", "screen_control_held", "screen_input_unavailable", "screen_unavailable", "screen_input_uncertain", "screen_text_unsupported", "screen_point_outside", "screen_key_unsupported", "screen_target_not_found", "screen_target_unavailable", "screen_ax_unsupported", "screen_ax_unavailable", "screen_ax_act_unsupported", "screen_ax_ref_stale", "screen_ax_ref_unknown", "screen_ax_action_unsupported", "screen_ax_text_not_found", "screen_ax_not_focused", "exec_options_unsupported", "exec_stream_unsupported", "extend_unsupported", "computer_long_limit", "computer_not_persistent", "saved_disk_unavailable", "saved_disk_expired", "computer_not_stopped", "saved_disk_not_durable", "snapshot_name_taken", "computer_name_taken", "snapshot_expired", "repository_unavailable", "session_profile_running", "step_engine_unavailable", "step_engine_busy", "inference_unavailable", "inference_not_enabled", "persistent_computer_limit", "snapshot_limit", "transfer_not_found", "host_pin_forbidden", "host_unavailable", "sku_unsupported", "sku_unavailable", "computer_restarting":
 				refusal.Code, refusal.Message = string(code), "computer request refused: "+string(code)
 				if refusal.Code == "lifetime_unsupported" && safe.MaxTimeoutSeconds != nil && *safe.MaxTimeoutSeconds > 0 {
 					refusal.Message = "no computer host can run that long yet; request a timeout of " + wholeDuration(time.Duration(*safe.MaxTimeoutSeconds)*time.Second) + " or less"
@@ -288,6 +288,11 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 				}
 				if refusal.Code == "session_profile_running" {
 					refusal.Message = "the computer is still running its session profile; retry once revyl computer get shows it succeeded"
+				}
+				if refusal.Code == "computer_restarting" {
+					refusal.RetryAfter = ParseRetryAfter(response.Header.Get("Retry-After"))
+					refusal.Message = "the computer's operating system is restarting, so nothing was run; it keeps its ID and files"
+					refusal.Hint = "Retry in " + computerRetryWait(refusal.RetryAfter, 10*time.Second) + "; revyl computer get shows Restarting until it is back."
 				}
 				if refusal.Code == "computer_not_enabled" && safe.UnlocksWithCard != nil {
 					refusal.UnlocksWithCard = *safe.UnlocksWithCard
@@ -587,6 +592,7 @@ type ComputerExecution struct {
 	Stderr          []byte
 	Data            []byte
 	Queued          bool
+	Terminated      bool
 	OutputTruncated bool
 	StdoutByteCount *int
 	StderrByteCount *int
@@ -647,6 +653,7 @@ func InspectComputerExecution(response ComputerCommandResponse) (ComputerExecuti
 			return info, errComputerResponse
 		}
 		info.ErrorCode = string(result.ErrorCode)
+		info.Terminated = computerString(result.Termination, "unknown") == "confirmed"
 	default:
 		return info, errComputerResponse
 	}

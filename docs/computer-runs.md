@@ -408,6 +408,33 @@ The second command writes `revyl` in the form macOS keeps the automatic login pa
 `sysadminctl -autologin set` can't do it here: it prints `SACSetAutoLoginPassword error:22` and leaves
 the old password in place.
 
+### Restart macOS inside a computer
+
+On an updated Mac host, a computer survives a restart of its macOS, such as
+`sudo shutdown -r now`. It keeps its ID, files, session and expiry, and stays
+`active`. While it restarts:
+
+- `revyl computer get` shows a **Restarting** row, and `--json` carries
+  `restarting_since`.
+- A command that was running ends as `unknown` with `lost_ack` and
+  `"termination":"confirmed"`: it may have run only in part.
+- A new command is refused with `computer_restarting` and isn't run. Retry it
+  after the `Retry-After` wait.
+- Running programs, open windows and unsaved work are lost, and app and web
+  sessions inside the computer end. Start new ones once it is back.
+
+A computer that isn't back within 5 minutes ends with `guest_restarted`. One
+still loading its saved disk gets longer. A shutdown from inside, such as
+`sudo shutdown -h now`, also ends the computer. A persistent computer keeps its
+disk either way.
+
+On a host that hasn't been updated yet, a restart ends the run, usually as
+`host_unavailable`.
+
+Turning on FileVault and installing macOS updates inside a computer aren't
+supported: FileVault stops macOS at an unlock screen that Revyl can't get past,
+and an update can take longer than Revyl waits.
+
 ### App privacy permissions
 
 An app you install yourself starts with no macOS privacy permissions, so
@@ -630,7 +657,8 @@ couldn't connect to the computer its Mac started (start it again), or
 the computer itself is fine; `list` and the Sessions page leave such a run out
 and show only the run that replaced it. A run that went active and then failed reads
 `host_unavailable` when its Mac stopped answering, `guest_restarted` when the
-computer was restarted or shut down from inside, `command_unanswered` when a
+computer was shut down from inside, or restarted and didn't come back (see
+[Restart macOS inside a computer](#restart-macos-inside-a-computer)), `command_unanswered` when a
 command was sent to it and it never answered, `vm_exited` when the
 computer's virtual machine stopped on its own, `lazy_source_unavailable`
 when its Mac was still loading the saved disk and couldn't reach storage for
@@ -1667,7 +1695,7 @@ Execution outcome (`succeeded`, `failed`, `timed_out`, `unknown`), evidence heal
 | 124 | Execution timed out (`Command timed out`); JSON retains termination certainty. |
 | 124 | Performance watch reached its timeout; the computer is not stopped. |
 | 130 | Performance watch was canceled; the computer is not stopped. |
-| 125 | Execution is unknown (`Command outcome unknown: <code>`; `stopped` means the computer was stopped or deleted, or reached the end of its lifetime, while the command ran, so it may have run only in part), release is unknown past the computer's lifetime or on a failed or lost-owner computer, or creation returned failed/lost-owner state. |
+| 125 | Execution is unknown (`Command outcome unknown: <code>`; `stopped` means the computer was stopped or deleted, or reached the end of its lifetime, while the command ran, so it may have run only in part; `lost_ack` means the computer didn't confirm the result, with `"termination":"confirmed"` in JSON when it restarted, which ended the command), release is unknown past the computer's lifetime or on a failed or lost-owner computer, or creation returned failed/lost-owner state. |
 
 A report read succeeds even when describing a failed historical operation. Stop
 does not delete evidence or treat unknown physical release as confirmation.

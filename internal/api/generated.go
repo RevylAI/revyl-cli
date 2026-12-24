@@ -3174,6 +3174,7 @@ func (e CompileSourceType) Valid() bool {
 // Defines values for ComputerAPIErrorCode.
 const (
 	ComputerAPIErrorCodeAgentRunStartNotRecordable ComputerAPIErrorCode = "agent_run_start_not_recordable"
+	ComputerAPIErrorCodeComputerRestarting         ComputerAPIErrorCode = "computer_restarting"
 	ComputerAPIErrorCodeRepositoryUnavailable      ComputerAPIErrorCode = "repository_unavailable"
 	ComputerAPIErrorCodeSessionProfileRunning      ComputerAPIErrorCode = "session_profile_running"
 	ComputerAPIErrorCodeStepEngineBusy             ComputerAPIErrorCode = "step_engine_busy"
@@ -3183,6 +3184,8 @@ const (
 func (e ComputerAPIErrorCode) Valid() bool {
 	switch e {
 	case ComputerAPIErrorCodeAgentRunStartNotRecordable:
+		return true
+	case ComputerAPIErrorCodeComputerRestarting:
 		return true
 	case ComputerAPIErrorCodeRepositoryUnavailable:
 		return true
@@ -3200,6 +3203,7 @@ const (
 	ComputerAPIErrorDetail0ComputerNameTaken         ComputerAPIErrorDetail0 = "computer_name_taken"
 	ComputerAPIErrorDetail0ComputerNotPersistent     ComputerAPIErrorDetail0 = "computer_not_persistent"
 	ComputerAPIErrorDetail0ComputerNotStopped        ComputerAPIErrorDetail0 = "computer_not_stopped"
+	ComputerAPIErrorDetail0ComputerRestarting        ComputerAPIErrorDetail0 = "computer_restarting"
 	ComputerAPIErrorDetail0EvidenceConflict          ComputerAPIErrorDetail0 = "evidence_conflict"
 	ComputerAPIErrorDetail0EvidenceUnavailable       ComputerAPIErrorDetail0 = "evidence_unavailable"
 	ComputerAPIErrorDetail0ExecOptionsUnsupported    ComputerAPIErrorDetail0 = "exec_options_unsupported"
@@ -3255,6 +3259,8 @@ func (e ComputerAPIErrorDetail0) Valid() bool {
 	case ComputerAPIErrorDetail0ComputerNotPersistent:
 		return true
 	case ComputerAPIErrorDetail0ComputerNotStopped:
+		return true
+	case ComputerAPIErrorDetail0ComputerRestarting:
 		return true
 	case ComputerAPIErrorDetail0EvidenceConflict:
 		return true
@@ -3770,6 +3776,7 @@ const (
 	ComputerExecErrorEventDetailComputerNameTaken         ComputerExecErrorEventDetail = "computer_name_taken"
 	ComputerExecErrorEventDetailComputerNotPersistent     ComputerExecErrorEventDetail = "computer_not_persistent"
 	ComputerExecErrorEventDetailComputerNotStopped        ComputerExecErrorEventDetail = "computer_not_stopped"
+	ComputerExecErrorEventDetailComputerRestarting        ComputerExecErrorEventDetail = "computer_restarting"
 	ComputerExecErrorEventDetailEvidenceConflict          ComputerExecErrorEventDetail = "evidence_conflict"
 	ComputerExecErrorEventDetailEvidenceUnavailable       ComputerExecErrorEventDetail = "evidence_unavailable"
 	ComputerExecErrorEventDetailExecOptionsUnsupported    ComputerExecErrorEventDetail = "exec_options_unsupported"
@@ -3825,6 +3832,8 @@ func (e ComputerExecErrorEventDetail) Valid() bool {
 	case ComputerExecErrorEventDetailComputerNotPersistent:
 		return true
 	case ComputerExecErrorEventDetailComputerNotStopped:
+		return true
+	case ComputerExecErrorEventDetailComputerRestarting:
 		return true
 	case ComputerExecErrorEventDetailEvidenceConflict:
 		return true
@@ -13203,7 +13212,7 @@ type CompiledIntentStep struct {
 type ComputerAPIError struct {
 	ChannelFailure *ComputerScreenChannelFailure `json:"channel_failure,omitempty"`
 
-	// Code The refusal code session profile, step_engine_busy and agent_run_start_not_recordable refusals carry; equals detail here.
+	// Code The refusal code session profile, step_engine_busy, agent_run_start_not_recordable and computer_restarting refusals carry; equals detail here.
 	Code   *ComputerAPIErrorCode   `json:"code,omitempty"`
 	Detail ComputerAPIError_Detail `json:"detail"`
 
@@ -13253,7 +13262,7 @@ type ComputerAPIError struct {
 	UnlocksWithCard *bool `json:"unlocks_with_card,omitempty"`
 }
 
-// ComputerAPIErrorCode The refusal code session profile, step_engine_busy and agent_run_start_not_recordable refusals carry; equals detail here.
+// ComputerAPIErrorCode The refusal code session profile, step_engine_busy, agent_run_start_not_recordable and computer_restarting refusals carry; equals detail here.
 type ComputerAPIErrorCode string
 
 // ComputerAPIErrorDetail0 defines model for ComputerAPIError.Detail.0.
@@ -14102,7 +14111,7 @@ type ComputerReport struct {
 	ExecutionStartedAt   *time.Time                          `json:"execution_started_at,omitempty"`
 	ExpiresAt            time.Time                           `json:"expires_at"`
 
-	// FailureReason Why the run failed, or why a run that went active lost its changes when it stopped. A run that failed before it started: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, host_start_failed when its host couldn't start the computer for another reason, control_plane_failed when Revyl couldn't connect to the computer its host started, and retried when Revyl started the computer again in a new run in its place. A run that failed after it went active: host_unavailable when its host or guest stopped answering, guest_restarted when the operating system inside the computer was restarted or shut down, command_unanswered when a command was sent to the computer and it never answered, vm_exited when the computer's virtual machine stopped on its own, lazy_source_unavailable when the storage its host was still loading the computer's saved disk from stayed unreachable for minutes, and connection_lost when Revyl lost its connection to the computer. A failed or stopped run that went active: disk_not_saved when its host couldn't save the persistent computer's disk, so the computer is back on its last save without this run's changes. Other values may be added; show an unknown one as it is.
+	// FailureReason Why the run failed, or why a run that went active lost its changes when it stopped. A run that failed before it started: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, host_start_failed when its host couldn't start the computer for another reason, control_plane_failed when Revyl couldn't connect to the computer its host started, and retried when Revyl started the computer again in a new run in its place. A run that failed after it went active: host_unavailable when its host or guest stopped answering, guest_restarted when the operating system inside the computer was shut down, or restarted and did not come back, command_unanswered when a command was sent to the computer and it never answered, vm_exited when the computer's virtual machine stopped on its own, lazy_source_unavailable when the storage its host was still loading the computer's saved disk from stayed unreachable for minutes, and connection_lost when Revyl lost its connection to the computer. A failed or stopped run that went active: disk_not_saved when its host couldn't save the persistent computer's disk, so the computer is back on its last save without this run's changes. Other values may be added; show an unknown one as it is.
 	FailureReason *string `json:"failure_reason,omitempty"`
 
 	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
@@ -14113,6 +14122,9 @@ type ComputerReport struct {
 	Release    *ComputerReportRelease   `json:"release,omitempty"`
 	ReleasedAt *time.Time               `json:"released_at,omitempty"`
 	ReportId   openapi_types.UUID       `json:"report_id"`
+
+	// RestartingSince While an active computer's operating system restarts, when Revyl lost it to the restart. The run stays active and keeps its ID, files and expiry; operations are refused with computer_restarting, without running, until it is back.
+	RestartingSince *time.Time `json:"restarting_since,omitempty"`
 
 	// SessionProfile The session profile a computer runs on its Mac once it is active.
 	SessionProfile *ComputerSessionProfile `json:"session_profile,omitempty"`
@@ -14160,7 +14172,7 @@ type ComputerReportDetail struct {
 	ExecutionStartedAt   *time.Time                                `json:"execution_started_at,omitempty"`
 	ExpiresAt            time.Time                                 `json:"expires_at"`
 
-	// FailureReason Why the run failed, or why a run that went active lost its changes when it stopped. A run that failed before it started: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, host_start_failed when its host couldn't start the computer for another reason, control_plane_failed when Revyl couldn't connect to the computer its host started, and retried when Revyl started the computer again in a new run in its place. A run that failed after it went active: host_unavailable when its host or guest stopped answering, guest_restarted when the operating system inside the computer was restarted or shut down, command_unanswered when a command was sent to the computer and it never answered, vm_exited when the computer's virtual machine stopped on its own, lazy_source_unavailable when the storage its host was still loading the computer's saved disk from stayed unreachable for minutes, and connection_lost when Revyl lost its connection to the computer. A failed or stopped run that went active: disk_not_saved when its host couldn't save the persistent computer's disk, so the computer is back on its last save without this run's changes. Other values may be added; show an unknown one as it is.
+	// FailureReason Why the run failed, or why a run that went active lost its changes when it stopped. A run that failed before it started: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, host_start_failed when its host couldn't start the computer for another reason, control_plane_failed when Revyl couldn't connect to the computer its host started, and retried when Revyl started the computer again in a new run in its place. A run that failed after it went active: host_unavailable when its host or guest stopped answering, guest_restarted when the operating system inside the computer was shut down, or restarted and did not come back, command_unanswered when a command was sent to the computer and it never answered, vm_exited when the computer's virtual machine stopped on its own, lazy_source_unavailable when the storage its host was still loading the computer's saved disk from stayed unreachable for minutes, and connection_lost when Revyl lost its connection to the computer. A failed or stopped run that went active: disk_not_saved when its host couldn't save the persistent computer's disk, so the computer is back on its last save without this run's changes. Other values may be added; show an unknown one as it is.
 	FailureReason *string `json:"failure_reason,omitempty"`
 
 	// HostLocalModel Whether that host runs its own local vision model, which leaves the computer less memory; null whenever host_sku is.
@@ -14183,6 +14195,9 @@ type ComputerReportDetail struct {
 	Release    *ComputerReportDetailRelease `json:"release,omitempty"`
 	ReleasedAt *time.Time                   `json:"released_at,omitempty"`
 	ReportId   openapi_types.UUID           `json:"report_id"`
+
+	// RestartingSince While an active computer's operating system restarts, when Revyl lost it to the restart. The run stays active and keeps its ID, files and expiry; operations are refused with computer_restarting, without running, until it is back.
+	RestartingSince *time.Time `json:"restarting_since,omitempty"`
 
 	// SessionProfile The session profile a computer runs on its Mac once it is active.
 	SessionProfile *ComputerSessionProfile `json:"session_profile,omitempty"`
@@ -14417,7 +14432,7 @@ type ComputerStopReport struct {
 	ExecutionStartedAt   *time.Time                              `json:"execution_started_at,omitempty"`
 	ExpiresAt            time.Time                               `json:"expires_at"`
 
-	// FailureReason Why the run failed, or why a run that went active lost its changes when it stopped. A run that failed before it started: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, host_start_failed when its host couldn't start the computer for another reason, control_plane_failed when Revyl couldn't connect to the computer its host started, and retried when Revyl started the computer again in a new run in its place. A run that failed after it went active: host_unavailable when its host or guest stopped answering, guest_restarted when the operating system inside the computer was restarted or shut down, command_unanswered when a command was sent to the computer and it never answered, vm_exited when the computer's virtual machine stopped on its own, lazy_source_unavailable when the storage its host was still loading the computer's saved disk from stayed unreachable for minutes, and connection_lost when Revyl lost its connection to the computer. A failed or stopped run that went active: disk_not_saved when its host couldn't save the persistent computer's disk, so the computer is back on its last save without this run's changes. Other values may be added; show an unknown one as it is.
+	// FailureReason Why the run failed, or why a run that went active lost its changes when it stopped. A run that failed before it started: no_host when no host was free, device_limit when the organization's device slots were all in use, restore_failed when its host couldn't load the computer's saved disk, host_start_failed when its host couldn't start the computer for another reason, control_plane_failed when Revyl couldn't connect to the computer its host started, and retried when Revyl started the computer again in a new run in its place. A run that failed after it went active: host_unavailable when its host or guest stopped answering, guest_restarted when the operating system inside the computer was shut down, or restarted and did not come back, command_unanswered when a command was sent to the computer and it never answered, vm_exited when the computer's virtual machine stopped on its own, lazy_source_unavailable when the storage its host was still loading the computer's saved disk from stayed unreachable for minutes, and connection_lost when Revyl lost its connection to the computer. A failed or stopped run that went active: disk_not_saved when its host couldn't save the persistent computer's disk, so the computer is back on its last save without this run's changes. Other values may be added; show an unknown one as it is.
 	FailureReason *string `json:"failure_reason,omitempty"`
 
 	// Inference Only when the computer was created with inference and this run didn't start without it: ready when its inference endpoint would serve it now, unavailable when it would not (its host serves no endpoint or its model doesn't answer) or when local inference is no longer enabled for the organization, and unknown while the computer is not active or its host cannot be asked.
@@ -14434,6 +14449,9 @@ type ComputerStopReport struct {
 	Release    *ComputerStopReportRelease `json:"release,omitempty"`
 	ReleasedAt *time.Time                 `json:"released_at,omitempty"`
 	ReportId   openapi_types.UUID         `json:"report_id"`
+
+	// RestartingSince While an active computer's operating system restarts, when Revyl lost it to the restart. The run stays active and keeps its ID, files and expiry; operations are refused with computer_restarting, without running, until it is back.
+	RestartingSince *time.Time `json:"restarting_since,omitempty"`
 
 	// SessionProfile The session profile a computer runs on its Mac once it is active.
 	SessionProfile *ComputerSessionProfile `json:"session_profile,omitempty"`

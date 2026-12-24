@@ -1375,6 +1375,10 @@ var computerUnknownOutcomes = map[string]string{
 	"lost_ack":   "the computer stopped answering before it confirmed the command's result, so it may have run only in part",
 }
 
+// computerRestartedOutcome explains a lost answer whose process certainly
+// ended: only a restart of the computer's operating system proves that.
+const computerRestartedOutcome = "the computer restarted while the command ran, which ended it, so it may have run only in part"
+
 const computerExecStreamFallbackNotice = "revyl: this computer can't stream exec output yet, so its output prints when the command ends; it also runs one exec at a time, so this one first waits for any exec already running there, such as a revyl computer tunnel"
 
 // computerExecEnv reads --env entries: NAME=VALUE, or NAME to copy that local
@@ -1787,6 +1791,9 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			exitCode = 125
 			exitMessage = "Command outcome unknown: " + info.ErrorCode
 			if reason, ok := computerUnknownOutcomes[info.ErrorCode]; ok {
+				if info.ErrorCode == "lost_ack" && info.Terminated {
+					reason = computerRestartedOutcome
+				}
 				exitMessage += ": " + reason
 			}
 		}
@@ -1858,7 +1865,7 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			if result.DiskSpace != nil && result.DiskSpace.LowDisk {
 				fmt.Fprintf(cmd.ErrOrStderr(), "revyl: warning: guest disk space is low (%s free of %s); builds, installs, or disk saves may fail until space is freed\n", formatComputerDiskGiB(result.DiskSpace.FreeBytes), formatComputerDiskGiB(result.DiskSpace.TotalBytes))
 			}
-			if status.State == "active" && !api.ComputerSessionProfileUnsettled(result.SessionProfile) {
+			if status.State == "active" && result.RestartingSince == nil && !api.ComputerSessionProfileUnsettled(result.SessionProfile) {
 				printComputerNextSteps(cmd, result.ComputerSessionId.String(), true)
 			} else if status.State == "starting" || status.State == "active" {
 				printComputerNotReadyStep(cmd, result.ComputerSessionId.String())
