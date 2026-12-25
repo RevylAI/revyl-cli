@@ -99,7 +99,7 @@ For a restricted or headless runner, see [Sandboxed environments](docs/sandboxed
 
 ## Authenticate
 
-Create a free account at [app.revyl.com](https://app.revyl.com), then log in via the CLI:
+Create a free account at [app.revyl.ai](https://app.revyl.ai), then log in via the CLI:
 
 ```bash
 revyl auth login                        # Approve in a browser, then credentials are stored locally
@@ -309,7 +309,7 @@ installing anything.
 
 - **Endpoint:** `https://backend.revyl.ai/api/v1/mcp`, over streamable HTTP.
 - **Account:** a Revyl account. Create a free one at
-  [app.revyl.com](https://app.revyl.com).
+  [app.revyl.ai](https://app.revyl.ai).
 - **Sign-in:** clients that support MCP OAuth open Revyl's sign-in in your
   browser, and need no API key. Headless runs and clients without OAuth send a
   personal API key as `Authorization: Bearer <REVYL_API_KEY>`; create one in
