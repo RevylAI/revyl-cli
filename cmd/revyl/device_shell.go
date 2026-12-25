@@ -16,6 +16,7 @@ import (
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/devicesession"
+	"github.com/revyl/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -132,10 +133,10 @@ func runDeviceShell(cmd *cobra.Command, args []string) error {
 
 	if jsonOutput, _ := cmd.Flags().GetBool("json"); jsonOutput {
 		data, _ := json.MarshalIndent(result, "", "  ")
-		fmt.Fprintln(cmd.OutOrStdout(), string(data))
+		fmt.Fprintln(ui.UnwrapWriter(cmd.OutOrStdout()), string(data))
 	} else {
-		fmt.Fprint(cmd.OutOrStdout(), result.Stdout)
-		fmt.Fprint(cmd.ErrOrStderr(), result.Stderr)
+		fmt.Fprint(ui.UnwrapWriter(cmd.OutOrStdout()), result.Stdout)
+		fmt.Fprint(ui.UnwrapWriter(cmd.ErrOrStderr()), result.Stderr)
 		if result.StdoutTruncated || result.StderrTruncated {
 			fmt.Fprintln(cmd.ErrOrStderr(), "revyl: output was cut off at 1 MiB per stream; narrow the command with grep, head or tail")
 		}

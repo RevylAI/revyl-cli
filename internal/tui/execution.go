@@ -408,7 +408,7 @@ func (m executionModel) View() string {
 	b.WriteString("  " + separator(min(w-4, 56)) + "\n")
 	b.WriteString("  " + m.renderHelp() + "\n")
 
-	return b.String()
+	return ui.CleanPreservingSGR(b.String())
 }
 
 func (m executionModel) phaseIcon() string {

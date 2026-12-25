@@ -146,7 +146,7 @@ func runFeedback(cmd *cobra.Command, requestType, ref string, args []string, opt
 
 	jsonOutput, _ := cmd.Root().PersistentFlags().GetBool("json")
 	if jsonOutput {
-		encoder := json.NewEncoder(cmd.OutOrStdout())
+		encoder := json.NewEncoder(rawCommandStdout(cmd))
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(result)
 	}

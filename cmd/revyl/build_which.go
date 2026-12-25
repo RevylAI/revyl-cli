@@ -111,7 +111,7 @@ func runBuildWhich(cmd *cobra.Command, _ []string) error {
 	jsonOutput, _ := cmd.Flags().GetBool("json")
 	globalJSON, _ := cmd.Root().PersistentFlags().GetBool("json")
 	if jsonOutput || globalJSON {
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+		return json.NewEncoder(rawCommandStdout(cmd)).Encode(result)
 	}
 	defaultBuild := "Latest build"
 	if mode == api.BuildSelectionModePinned {

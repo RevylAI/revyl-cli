@@ -94,21 +94,21 @@ func Println() {
 }
 
 func PrintSuccess(format string, args ...interface{}) {
-	msg := fmt.Sprintf(format, args...)
-	observeOutput("success", msg)
-	fmt.Fprintln(stderrW, SuccessStyle.Render("✓ "+msg))
+	raw := fmt.Sprintf(format, args...)
+	observeOutput("success", raw)
+	fmt.Fprintln(stderrW, SuccessStyle.Render("✓ "+CleanTerminalText(raw)))
 }
 
 func PrintError(format string, args ...interface{}) {
-	msg := fmt.Sprintf(format, args...)
-	observeOutput("error", msg)
-	fmt.Fprintln(stderrW, ErrorStyle.Render("✗ "+msg))
+	raw := fmt.Sprintf(format, args...)
+	observeOutput("error", raw)
+	fmt.Fprintln(stderrW, ErrorStyle.Render("✗ "+CleanTerminalText(raw)))
 }
 
 func PrintWarning(format string, args ...interface{}) {
-	msg := fmt.Sprintf(format, args...)
-	observeOutput("warning", msg)
-	lines := strings.Split("⚠ "+msg, "\n")
+	raw := fmt.Sprintf(format, args...)
+	observeOutput("warning", raw)
+	lines := strings.Split("⚠ "+CleanTerminalText(raw), "\n")
 	for i, line := range lines {
 		lines[i] = WarningStyle.Render(line)
 	}
@@ -119,18 +119,18 @@ func PrintInfo(format string, args ...interface{}) {
 	if quietMode {
 		return
 	}
-	msg := fmt.Sprintf(format, args...)
-	observeOutput("info", msg)
-	fmt.Fprintln(stderrW, InfoStyle.Render(msg))
+	raw := fmt.Sprintf(format, args...)
+	observeOutput("info", raw)
+	fmt.Fprintln(stderrW, InfoStyle.Render(CleanTerminalText(raw)))
 }
 
 func PrintDim(format string, args ...interface{}) {
 	if quietMode {
 		return
 	}
-	msg := fmt.Sprintf(format, args...)
-	observeOutput("dim", msg)
-	fmt.Fprintln(stderrW, DimStyle.Render(msg))
+	raw := fmt.Sprintf(format, args...)
+	observeOutput("dim", raw)
+	fmt.Fprintln(stderrW, DimStyle.Render(CleanTerminalText(raw)))
 }
 
 // PrintProgressLine writes msg to stderr as one plain line even in quiet mode,
@@ -138,16 +138,16 @@ func PrintDim(format string, args ...interface{}) {
 // alive. Callers decide when to print it (device instruction skips it under
 // --quiet). It stays out of the command's diagnostic output tail.
 func PrintProgressLine(msg string) {
-	fmt.Fprintln(stderrW, msg)
+	fmt.Fprintln(stderrW, CleanTerminalCell(msg))
 }
 
 func PrintDebug(format string, args ...interface{}) {
 	if !debugMode {
 		return
 	}
-	msg := fmt.Sprintf(format, args...)
-	observeOutput("debug", msg)
-	fmt.Fprintln(stderrW, DimStyle.Render("[debug] "+msg))
+	raw := fmt.Sprintf(format, args...)
+	observeOutput("debug", raw)
+	fmt.Fprintln(stderrW, DimStyle.Render("[debug] "+CleanTerminalText(raw)))
 }
 
 // PrintDebugUnobserved prints like PrintDebug but keeps the message out of
@@ -157,7 +157,7 @@ func PrintDebugUnobserved(format string, args ...interface{}) {
 	if !debugMode {
 		return
 	}
-	fmt.Fprintln(stderrW, DimStyle.Render("[debug] "+fmt.Sprintf(format, args...)))
+	fmt.Fprintln(stderrW, DimStyle.Render("[debug] "+CleanTerminalText(fmt.Sprintf(format, args...))))
 }
 
 func PrintLink(label, url string) {
@@ -165,15 +165,17 @@ func PrintLink(label, url string) {
 		return
 	}
 	observeOutput("link", label+" "+url)
-	fmt.Fprintf(stderrW, "%s %s\n", DimStyle.Render(label+":"), LinkStyle.Render(url))
+	cleanLabel := CleanTerminalCell(label)
+	cleanURL := CleanTerminalCell(url)
+	fmt.Fprintf(stderrW, "%s %s\n", DimStyle.Render(cleanLabel+":"), LinkStyle.Render(cleanURL))
 }
 
 func PrintBox(title, content string) {
 	if quietMode {
 		return
 	}
-	titleStyled := BoxTitleStyle.Render(title)
-	box := BoxStyle.Render(titleStyled + "\n" + content)
+	titleStyled := BoxTitleStyle.Render(CleanTerminalCell(title))
+	box := BoxStyle.Render(titleStyled + "\n" + CleanPreservingSGR(content))
 	fmt.Fprintln(stderrW, box)
 }
 
@@ -210,10 +212,10 @@ func PrintPreflightBox(input PreflightBoxInput) {
 	var lines []string
 
 	for _, row := range input.Rows {
-		keyStyled := DimStyle.Render(fmt.Sprintf("  %-16s", row.Key))
-		valueText := row.Value
+		keyStyled := DimStyle.Render(fmt.Sprintf("  %-16s", CleanTerminalCell(row.Key)))
+		valueText := CleanTerminalCell(row.Value)
 		if row.Icon != "" {
-			valueText = row.Icon + " " + valueText
+			valueText = CleanTerminalCell(row.Icon) + " " + valueText
 		}
 		lines = append(lines, fmt.Sprintf("%s %s", keyStyled, InfoStyle.Render(valueText)))
 	}
@@ -221,22 +223,23 @@ func PrintPreflightBox(input PreflightBoxInput) {
 	lines = append(lines, "")
 
 	var verdictIcon, verdictLine string
+	verdictText := CleanTerminalCell(input.VerdictText)
 	switch input.Verdict {
 	case PreflightPass:
 		verdictIcon = SuccessStyle.Render("✓")
-		verdictLine = fmt.Sprintf("  %s %s", verdictIcon, SuccessStyle.Render(input.VerdictText))
+		verdictLine = fmt.Sprintf("  %s %s", verdictIcon, SuccessStyle.Render(verdictText))
 	case PreflightFail:
 		verdictIcon = ErrorStyle.Render("✗")
-		verdictLine = fmt.Sprintf("  %s %s", verdictIcon, ErrorStyle.Render(input.VerdictText))
+		verdictLine = fmt.Sprintf("  %s %s", verdictIcon, ErrorStyle.Render(verdictText))
 	case PreflightWarn:
 		verdictIcon = WarningStyle.Render("⚠")
-		verdictLine = fmt.Sprintf("  %s %s", verdictIcon, WarningStyle.Render(input.VerdictText))
+		verdictLine = fmt.Sprintf("  %s %s", verdictIcon, WarningStyle.Render(verdictText))
 	}
 	lines = append(lines, verdictLine)
 
 	if input.Explanation != "" && input.Verdict != PreflightPass {
 		lines = append(lines, "")
-		for _, expLine := range strings.Split(input.Explanation, "\n") {
+		for _, expLine := range strings.Split(CleanTerminalText(input.Explanation), "\n") {
 			lines = append(lines, "  "+DimStyle.Render(expLine))
 		}
 	}
@@ -244,15 +247,15 @@ func PrintPreflightBox(input PreflightBoxInput) {
 	if len(input.FixCommands) > 0 && input.Verdict == PreflightFail {
 		lines = append(lines, "")
 		if input.FixHeader != "" {
-			lines = append(lines, "  "+InfoStyle.Render(input.FixHeader))
+			lines = append(lines, "  "+InfoStyle.Render(CleanTerminalCell(input.FixHeader)))
 		}
 		for _, cmd := range input.FixCommands {
-			lines = append(lines, "    "+AccentStyle.Render(cmd))
+			lines = append(lines, "    "+AccentStyle.Render(CleanTerminalCell(cmd)))
 		}
 	}
 
 	for _, w := range input.Warnings {
-		lines = append(lines, "  "+WarningStyle.Render("⚠ "+w))
+		lines = append(lines, "  "+WarningStyle.Render("⚠ "+CleanTerminalCell(w)))
 	}
 
 	content := strings.Join(lines, "\n")
@@ -286,8 +289,8 @@ func PrintNextSteps(steps []NextStep) {
 	PrintDim("Next:")
 	for _, s := range steps {
 		fmt.Fprintf(stderrW, "  %s  %s\n",
-			DimStyle.Render(s.Label),
-			InfoStyle.Render(s.Command))
+			DimStyle.Render(CleanTerminalCell(s.Label)),
+			InfoStyle.Render(CleanTerminalCell(s.Command)))
 	}
 }
 
@@ -297,7 +300,7 @@ func PrintStepHeader(step, total int, title string) {
 	}
 	separator := DimStyle.Render("─────────────────────────────────────────────────")
 	stepNum := AccentStyle.Render(fmt.Sprintf("Step %d/%d", step, total))
-	titleStyled := TitleStyle.Render(title)
+	titleStyled := TitleStyle.Render(CleanTerminalCell(title))
 	fmt.Fprintln(stderrW)
 	fmt.Fprintln(stderrW, separator)
 	fmt.Fprintf(stderrW, "%s  %s\n", stepNum, titleStyled)
@@ -310,7 +313,7 @@ func PrintSectionHeader(title string) {
 		return
 	}
 	separator := DimStyle.Render("─────────────────────────────────────────────────")
-	titleStyled := TitleStyle.Render(title)
+	titleStyled := TitleStyle.Render(CleanTerminalCell(title))
 	fmt.Fprintln(stderrW)
 	fmt.Fprintln(stderrW, separator)
 	fmt.Fprintln(stderrW, titleStyled)
@@ -322,8 +325,8 @@ func PrintKeyValue(key, value string) {
 	if quietMode {
 		return
 	}
-	keyStyled := DimStyle.Render(fmt.Sprintf("  %-16s", key))
-	fmt.Fprintf(stderrW, "%s %s\n", keyStyled, InfoStyle.Render(value))
+	keyStyled := DimStyle.Render(fmt.Sprintf("  %-16s", CleanTerminalCell(key)))
+	fmt.Fprintf(stderrW, "%s %s\n", keyStyled, InfoStyle.Render(CleanPreservingSGR(value)))
 }
 
 type WizardSummaryItem struct {
@@ -347,9 +350,9 @@ func PrintWizardSummary(items []WizardSummaryItem) {
 			icon = DimStyle.Render("–")
 		}
 		if item.Detail != "" {
-			line = fmt.Sprintf("%s %s  %s", icon, InfoStyle.Render(item.Title), DimStyle.Render(item.Detail))
+			line = fmt.Sprintf("%s %s  %s", icon, InfoStyle.Render(CleanTerminalCell(item.Title)), DimStyle.Render(CleanTerminalCell(item.Detail)))
 		} else {
-			line = fmt.Sprintf("%s %s", icon, InfoStyle.Render(item.Title))
+			line = fmt.Sprintf("%s %s", icon, InfoStyle.Render(CleanTerminalCell(item.Title)))
 		}
 		lines = append(lines, line)
 	}
@@ -363,7 +366,7 @@ func PrintDiff(diff string) {
 	if quietMode {
 		return
 	}
-	lines := strings.Split(diff, "\n")
+	lines := strings.Split(CleanTerminalText(diff), "\n")
 	for _, line := range lines {
 		switch {
 		case strings.HasPrefix(line, "+"):
@@ -402,13 +405,13 @@ func PrintVerboseStatus(statusStr string, progress int, currentStep string, comp
 	if displayStatus != "" {
 		statusLine := fmt.Sprintf("%s %s", statusIcon, InfoStyle.Render(displayStatus))
 		if duration != "" {
-			statusLine += DimStyle.Render(fmt.Sprintf(" (%s)", duration))
+			statusLine += DimStyle.Render(fmt.Sprintf(" (%s)", CleanTerminalCell(duration)))
 		}
 		fmt.Fprintln(stderrW, statusLine)
 		return
 	}
 
-	statusLine := fmt.Sprintf("%s %s", statusIcon, InfoStyle.Render(statusStr))
+	statusLine := fmt.Sprintf("%s %s", statusIcon, InfoStyle.Render(CleanTerminalCell(statusStr)))
 
 	if totalSteps > 0 {
 		statusLine += fmt.Sprintf(" [%d/%d steps]", completedSteps, totalSteps)
@@ -417,13 +420,13 @@ func PrintVerboseStatus(statusStr string, progress int, currentStep string, comp
 	}
 
 	if duration != "" {
-		statusLine += DimStyle.Render(fmt.Sprintf(" (%s)", duration))
+		statusLine += DimStyle.Render(fmt.Sprintf(" (%s)", CleanTerminalCell(duration)))
 	}
 
 	fmt.Fprintln(stderrW, statusLine)
 
 	if currentStep != "" {
-		fmt.Fprintf(stderrW, "  %s %s\n", DimStyle.Render("→"), currentStep)
+		fmt.Fprintf(stderrW, "  %s %s\n", DimStyle.Render("→"), CleanTerminalCell(currentStep))
 	}
 }
 
@@ -451,7 +454,7 @@ func PrintBasicStatus(statusStr string, progress int, currentStep string, comple
 		return
 	}
 
-	statusLine := fmt.Sprintf("%s %s", statusIcon, statusStr)
+	statusLine := fmt.Sprintf("%s %s", statusIcon, CleanTerminalCell(statusStr))
 
 	if totalSteps > 0 {
 		statusLine += fmt.Sprintf(" [%d/%d steps]", completedSteps, totalSteps)
@@ -460,7 +463,7 @@ func PrintBasicStatus(statusStr string, progress int, currentStep string, comple
 	}
 
 	if currentStep != "" {
-		statusLine += DimStyle.Render(fmt.Sprintf(" → %s", currentStep))
+		statusLine += DimStyle.Render(fmt.Sprintf(" → %s", CleanTerminalCell(currentStep)))
 	}
 
 	printStatusLine(statusLine)
@@ -536,7 +539,7 @@ func PrintVerboseWorkflowStatus(statusStr string, completedTests, totalTests, pa
 
 	statusIcon := getStyledStatusIcon(statusStr)
 
-	statusLine := fmt.Sprintf("%s %s", statusIcon, InfoStyle.Render(statusStr))
+	statusLine := fmt.Sprintf("%s %s", statusIcon, InfoStyle.Render(CleanTerminalCell(statusStr)))
 
 	completedTests, passedTests, failedTests = workflowProgressCounts(childTests, totalTests, completedTests, passedTests, failedTests)
 	if totalTests > 0 {
@@ -550,7 +553,7 @@ func PrintVerboseWorkflowStatus(statusStr string, completedTests, totalTests, pa
 	}
 
 	if duration != "" {
-		statusLine += DimStyle.Render(fmt.Sprintf(" (%s)", duration))
+		statusLine += DimStyle.Render(fmt.Sprintf(" (%s)", CleanTerminalCell(duration)))
 	}
 
 	fmt.Fprintln(stderrW, statusLine)
@@ -562,7 +565,7 @@ func PrintBasicWorkflowStatus(statusStr string, completedTests, totalTests int, 
 
 	statusIcon := getStyledStatusIcon(statusStr)
 
-	statusLine := fmt.Sprintf("%s %s", statusIcon, statusStr)
+	statusLine := fmt.Sprintf("%s %s", statusIcon, CleanTerminalCell(statusStr))
 
 	completedTests, _, _ = workflowProgressCounts(childTests, totalTests, completedTests, 0, 0)
 	if totalTests > 0 {
@@ -582,7 +585,7 @@ func PrintBasicWorkflowStatus(statusStr string, completedTests, totalTests int, 
 func printChildTestLines(children []ChildTestInfo) {
 	for _, ct := range children {
 		icon := "  " + status.StatusIcon(ct.Status)
-		result := ct.Status
+		result := CleanTerminalCell(ct.Status)
 		if ct.Success != nil {
 			if *ct.Success {
 				icon = "  ✓"
@@ -592,13 +595,13 @@ func printChildTestLines(children []ChildTestInfo) {
 				result = "failed"
 			}
 		}
-		line := fmt.Sprintf("%s %s", icon, ct.TestName)
+		line := fmt.Sprintf("%s %s", icon, CleanTerminalCell(ct.TestName))
 		if ct.Platform != "" {
-			line += fmt.Sprintf(" (%s)", ct.Platform)
+			line += fmt.Sprintf(" (%s)", CleanTerminalCell(ct.Platform))
 		}
 		line += fmt.Sprintf("  %s", result)
 		if ct.Duration != "" {
-			line += fmt.Sprintf("  %s", ct.Duration)
+			line += fmt.Sprintf("  %s", CleanTerminalCell(ct.Duration))
 		}
 		fmt.Fprintln(stderrW, line)
 	}
@@ -657,8 +660,12 @@ type Table struct {
 }
 
 func NewTable(headers ...string) *Table {
+	cleanHeaders := make([]string, len(headers))
+	for i, h := range headers {
+		cleanHeaders[i] = CleanTerminalCell(h)
+	}
 	return &Table{
-		Headers:   headers,
+		Headers:   cleanHeaders,
 		Rows:      make([][]string, 0),
 		MinWidths: make(map[int]int),
 		MaxWidths: make(map[int]int),
@@ -666,7 +673,11 @@ func NewTable(headers ...string) *Table {
 }
 
 func (t *Table) AddRow(values ...string) {
-	t.Rows = append(t.Rows, values)
+	cleanValues := make([]string, len(values))
+	for i, v := range values {
+		cleanValues[i] = CleanTerminalCell(v)
+	}
+	t.Rows = append(t.Rows, cleanValues)
 }
 
 // SetMinWidth sets the minimum byte width for column index col.

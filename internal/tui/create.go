@@ -15,6 +15,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/execution"
+	"github.com/revyl/cli/internal/ui"
 )
 
 type createStep int
@@ -613,5 +614,5 @@ func (m createModel) View() string {
 		b.WriteString("\n  " + helpStyle.Render("enter to select, l to show/hide editor link") + "\n")
 	}
 
-	return b.String()
+	return ui.CleanPreservingSGR(b.String())
 }

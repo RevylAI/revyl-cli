@@ -536,11 +536,11 @@ func printDoctorResults(result DoctorResult) {
 		}
 
 		// Print check name and message
-		fmt.Printf("  %s %-16s %s\n", icon, check.Name+":", check.Message)
+		fmt.Printf("  %s %-16s %s\n", icon, ui.CleanTerminalCell(check.Name)+":", ui.CleanTerminalText(check.Message))
 
 		// Print details if present
 		if check.Details != "" {
-			fmt.Printf("    %s\n", ui.DimStyle.Render(check.Details))
+			fmt.Printf("    %s\n", ui.DimStyle.Render(ui.CleanTerminalText(check.Details)))
 		}
 	}
 

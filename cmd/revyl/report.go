@@ -318,8 +318,8 @@ func runTestReport(cmd *cobra.Command, args []string) error {
 		resultIcon, resultText = ui.AccentStyle.Render("●"), capitalizeFirst(runResult)
 	}
 	fmt.Printf("  %s %s  %s\n", resultIcon,
-		ui.TitleStyle.Render(displayName),
-		ui.DimStyle.Render(fmt.Sprintf("— %s", resultText)))
+		ui.TitleStyle.Render(ui.CleanTerminalCell(displayName)),
+		ui.DimStyle.Render(fmt.Sprintf("— %s", ui.CleanTerminalCell(resultText))))
 	ui.Println()
 
 	// Metadata
@@ -426,8 +426,8 @@ func runTestReport(cmd *cobra.Command, args []string) error {
 
 			// Right-aligned number, dimmed type, normal description, status icon
 			numStr := fmt.Sprintf("%*d", numWidth, step.ExecutionOrder)
-			typeStr := fmt.Sprintf("%-*s", typeWidth, stepType)
-			descStr := fmt.Sprintf("%-*s", descWidth, truncateStep(desc, descWidth))
+			typeStr := fmt.Sprintf("%-*s", typeWidth, ui.CleanTerminalCell(stepType))
+			descStr := fmt.Sprintf("%-*s", descWidth, ui.CleanTerminalCell(truncateStep(desc, descWidth)))
 
 			fmt.Printf("  %s  %s  %s  %s\n",
 				ui.DimStyle.Render(numStr),
@@ -447,7 +447,7 @@ func runTestReport(cmd *cobra.Command, args []string) error {
 				indent := numWidth + 2 + typeWidth + 2
 				fmt.Printf("  %s%s\n",
 					strings.Repeat(" ", indent),
-					ui.DimStyle.Render(truncateStep(reason, 60)))
+					ui.DimStyle.Render(ui.CleanTerminalCell(truncateStep(reason, 60))))
 			}
 		}
 
@@ -653,8 +653,8 @@ func printRuntimeCheckerFindings(findings []api.IOSRuntimeCheckerFindingSummary)
 		}
 		fmt.Printf("    %s %s  %s  %s\n",
 			icon,
-			ui.DimStyle.Render(label),
-			ui.InfoStyle.Render(truncateStep(sanitizeDesc(finding.Title), 72)),
+			ui.DimStyle.Render(ui.CleanTerminalCell(label)),
+			ui.InfoStyle.Render(ui.CleanTerminalCell(truncateStep(sanitizeDesc(finding.Title), 72))),
 			ui.DimStyle.Render(fmt.Sprintf("×%d", finding.Occurrences)))
 		if len(finding.Stacks) > 0 && len(finding.Stacks[0].Frames) > 0 {
 			frame := finding.Stacks[0].Frames[0]
@@ -662,7 +662,7 @@ func printRuntimeCheckerFindings(findings []api.IOSRuntimeCheckerFindingSummary)
 			if location := stringValue(frame.Location); location != "" {
 				where += " — " + location
 			}
-			fmt.Printf("      %s\n", ui.DimStyle.Render(truncateStep(sanitizeDesc(where), 96)))
+			fmt.Printf("      %s\n", ui.DimStyle.Render(ui.CleanTerminalCell(truncateStep(sanitizeDesc(where), 96))))
 		}
 	}
 	ui.PrintDim("    Available details: revyl test report <id> --json (runtime_checker_findings)")

@@ -10,6 +10,7 @@ import (
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/devicesession"
+	"github.com/revyl/cli/internal/ui"
 )
 
 type webActionResult struct {
@@ -349,7 +350,7 @@ func printWebTabs(tabs []api.RuntimeTab) {
 		if tab.URLPath != nil {
 			location = tab.URLOrigin + *tab.URLPath
 		}
-		fmt.Printf("%-6s  %-8s  %-32s  %s\n", active, shortTabID(tab.TabID), truncatePrefix(tab.Title, 32), truncateLiveRequestURL(location, 96))
+		fmt.Printf("%-6s  %-8s  %-32s  %s\n", active, ui.CleanTerminalCell(shortTabID(tab.TabID)), ui.CleanTerminalCell(truncatePrefix(tab.Title, 32)), ui.CleanTerminalCell(truncateLiveRequestURL(location, 96)))
 	}
 }
 

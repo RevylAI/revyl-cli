@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/hotreload"
+	"github.com/revyl/cli/internal/ui"
 	"github.com/revyl/cli/internal/util"
 )
 
@@ -130,7 +131,7 @@ func (r *REPL) Run(ctx context.Context) error {
 	r.session.SetOnLog(func(msg string) {
 		// Skip startup logs once the ready prompt is shown.
 		if !readyPromptShown.Load() {
-			fmt.Println(r.styles.Dim.Render("  " + msg))
+			fmt.Println(r.styles.Dim.Render("  " + ui.CleanTerminalText(msg)))
 		}
 	})
 
@@ -176,7 +177,7 @@ func (r *REPL) Run(ctx context.Context) error {
 	r.printWelcome()
 
 	frontendURL := r.session.GetFrontendURL()
-	fmt.Println(r.styles.Info.Render("Live preview: " + frontendURL))
+	fmt.Println(r.styles.Info.Render("Live preview: " + ui.CleanTerminalCell(frontendURL)))
 	fmt.Println()
 
 	r.printReadyBanner()
@@ -214,7 +215,7 @@ func (r *REPL) Run(ctx context.Context) error {
 				r.running.Store(false)
 				continue
 			}
-			fmt.Println(r.styles.Error.Render(fmt.Sprintf("Error reading input: %v", err)))
+			fmt.Println(r.styles.Error.Render(fmt.Sprintf("Error reading input: %s", ui.CleanTerminalText(err.Error()))))
 			continue
 
 		case input := <-inputChan:
@@ -223,14 +224,14 @@ func (r *REPL) Run(ctx context.Context) error {
 			}
 
 			if err := r.executeCommand(ctx, input); err != nil {
-				fmt.Println(r.styles.Error.Render(fmt.Sprintf("Error: %v", err)))
+				fmt.Println(r.styles.Error.Render(fmt.Sprintf("Error: %s", ui.CleanTerminalText(err.Error()))))
 			}
 		}
 	}
 
 	fmt.Println(r.styles.Info.Render("Stopping session..."))
 	if err := r.session.Stop(); err != nil {
-		fmt.Println(r.styles.Error.Render(fmt.Sprintf("Warning: %v", err)))
+		fmt.Println(r.styles.Error.Render(fmt.Sprintf("Warning: %s", ui.CleanTerminalText(err.Error()))))
 	}
 	fmt.Println(r.styles.Success.Render("Session stopped."))
 
@@ -306,8 +307,8 @@ func (r *REPL) executeStep(ctx context.Context, cmd *ParsedCommand) error {
 		r.styles.Running.Render("●"),
 		r.styles.Info.Render(fmt.Sprintf("Step %d", stepNum)))
 	fmt.Printf("    %s %s\n",
-		r.styles.StepType.Render(string(cmd.Type)),
-		r.styles.Dim.Render(instruction))
+		r.styles.StepType.Render(ui.CleanTerminalCell(string(cmd.Type))),
+		r.styles.Dim.Render(ui.CleanTerminalCell(instruction)))
 	fmt.Printf("    %s\n", r.styles.Running.Render("⋯ executing"))
 
 	_, err := r.session.ExecuteStep(ctx, cmd.Type, instruction)
@@ -320,7 +321,7 @@ func (r *REPL) handleUndo() error {
 		return err
 	}
 
-	fmt.Println(r.styles.Success.Render(fmt.Sprintf("Removed step %d: %s", step.Index+1, step.Instruction)))
+	fmt.Println(r.styles.Success.Render(fmt.Sprintf("Removed step %d: %s", step.Index+1, ui.CleanTerminalCell(step.Instruction))))
 	return nil
 }
 
@@ -347,7 +348,7 @@ func (r *REPL) handleSave(args []string) error {
 	}
 
 	if _, err := os.Stat(filename); err == nil {
-		fmt.Printf("  %s File %s already exists\n", r.styles.Error.Render("!"), filename)
+		fmt.Printf("  %s File %s already exists\n", r.styles.Error.Render("!"), ui.CleanTerminalCell(filename))
 		fmt.Printf("  %s Use 'save <new-filename>' to save with a different name\n", r.styles.Dim.Render("→"))
 		return nil
 	}
@@ -359,7 +360,7 @@ func (r *REPL) handleSave(args []string) error {
 	}
 
 	fmt.Println()
-	fmt.Printf("  %s Saved %d steps to %s\n", r.styles.Success.Render("✓"), len(steps), r.styles.Info.Render(filename))
+	fmt.Printf("  %s Saved %d steps to %s\n", r.styles.Success.Render("✓"), len(steps), r.styles.Info.Render(ui.CleanTerminalCell(filename)))
 	return nil
 }
 
@@ -400,7 +401,7 @@ func (r *REPL) handleReplay(ctx context.Context, args []string) error {
 	}
 
 	step := steps[index]
-	fmt.Println(r.styles.Info.Render(fmt.Sprintf("Replaying step %d: %s", index+1, step.Instruction)))
+	fmt.Println(r.styles.Info.Render(fmt.Sprintf("Replaying step %d: %s", index+1, ui.CleanTerminalCell(step.Instruction))))
 
 	cmdType := StepTypeToCommandType(step.StepType)
 	_, err := r.session.ExecuteStep(ctx, cmdType, step.Instruction)
@@ -416,7 +417,7 @@ func (r *REPL) handleRun(ctx context.Context) error {
 	fmt.Println(r.styles.Info.Render(fmt.Sprintf("Running %d steps...", len(steps))))
 
 	for i, step := range steps {
-		fmt.Println(r.styles.Info.Render(fmt.Sprintf("Step %d/%d: %s", i+1, len(steps), step.Instruction)))
+		fmt.Println(r.styles.Info.Render(fmt.Sprintf("Step %d/%d: %s", i+1, len(steps), ui.CleanTerminalCell(step.Instruction))))
 
 		cmdType := StepTypeToCommandType(step.StepType)
 		_, err := r.session.ExecuteStep(ctx, cmdType, step.Instruction)
@@ -520,10 +521,10 @@ func (r *REPL) printStatus() {
 	fmt.Println()
 	fmt.Println(r.styles.Header.Render("Session Status"))
 	fmt.Println()
-	fmt.Printf("  State:        %s\n", r.session.State())
-	fmt.Printf("  Platform:     %s\n", r.session.GetPlatform())
-	fmt.Printf("  Test ID:      %s\n", r.session.GetTestID())
-	fmt.Printf("  Workflow Run: %s\n", r.session.WorkflowRunID())
+	fmt.Printf("  State:        %s\n", ui.CleanTerminalCell(string(r.session.State())))
+	fmt.Printf("  Platform:     %s\n", ui.CleanTerminalCell(r.session.GetPlatform()))
+	fmt.Printf("  Test ID:      %s\n", ui.CleanTerminalCell(r.session.GetTestID()))
+	fmt.Printf("  Workflow Run: %s\n", ui.CleanTerminalCell(r.session.WorkflowRunID()))
 	fmt.Printf("  Steps:        %d\n", len(r.session.Steps()))
 	fmt.Println()
 }
@@ -541,7 +542,7 @@ func (r *REPL) printSteps() {
 
 	for _, step := range steps {
 		indexStr := r.styles.StepIndex.Render(fmt.Sprintf("%3d.", step.Index+1))
-		typeStr := r.styles.StepType.Render(fmt.Sprintf("[%s]", step.StepType))
+		typeStr := r.styles.StepType.Render(fmt.Sprintf("[%s]", ui.CleanTerminalCell(string(step.StepType))))
 
 		statusIcon := "○"
 		if step.Success != nil {
@@ -552,10 +553,10 @@ func (r *REPL) printSteps() {
 			}
 		}
 
-		fmt.Printf("  %s %s %s %s\n", indexStr, statusIcon, typeStr, step.Instruction)
+		fmt.Printf("  %s %s %s %s\n", indexStr, statusIcon, typeStr, ui.CleanTerminalCell(step.Instruction))
 
 		if step.Error != "" {
-			fmt.Printf("      %s\n", r.styles.Error.Render(step.Error))
+			fmt.Printf("      %s\n", r.styles.Error.Render(ui.CleanTerminalText(step.Error)))
 		}
 	}
 	fmt.Println()
@@ -575,7 +576,7 @@ func (r *REPL) printStepResult(step *StepRecord) {
 			r.styles.Duration.Render(durationStr))
 	} else if step.Success != nil && !*step.Success {
 		fmt.Printf("    %s\n", r.styles.Error.Render("✗ failed"))
-		fmt.Printf("      %s\n", r.styles.Error.Render(step.Error))
+		fmt.Printf("      %s\n", r.styles.Error.Render(ui.CleanTerminalText(step.Error)))
 	} else {
 		fmt.Printf("    %s\n", r.styles.Dim.Render("○ executed"))
 	}
@@ -586,7 +587,7 @@ func (r *REPL) printStepResult(step *StepRecord) {
 			if desc == "" {
 				desc = action.Type
 			}
-			fmt.Printf("      %s %s\n", r.styles.Action.Render("→"), r.styles.Action.Render(desc))
+			fmt.Printf("      %s %s\n", r.styles.Action.Render("→"), r.styles.Action.Render(ui.CleanTerminalCell(desc)))
 		}
 	}
 }
@@ -617,7 +618,7 @@ func (r *REPL) printStepProgress(msg *api.StepStreamMessage) {
 	}
 
 	if progressInfo != "" {
-		fmt.Printf("    %s %s: %s\n", statusIcon, r.styles.Running.Render(statusText), r.styles.Action.Render(progressInfo))
+		fmt.Printf("    %s %s: %s\n", statusIcon, r.styles.Running.Render(statusText), r.styles.Action.Render(ui.CleanTerminalCell(progressInfo)))
 	} else {
 		fmt.Printf("    %s %s\n", statusIcon, r.styles.Running.Render(statusText))
 	}
@@ -628,11 +629,11 @@ func (r *REPL) printStepProgress(msg *api.StepStreamMessage) {
 			if len(reasoning) > 80 {
 				reasoning = reasoning[:77] + "..."
 			}
-			fmt.Printf("      %s %s\n", r.styles.Dim.Render("💭"), r.styles.Dim.Render(reasoning))
+			fmt.Printf("      %s %s\n", r.styles.Dim.Render("💭"), r.styles.Dim.Render(ui.CleanTerminalCell(reasoning)))
 		}
 
 		if msg.Result.ActionDescription != "" {
-			fmt.Printf("      %s %s\n", r.styles.Action.Render("→"), r.styles.Action.Render(msg.Result.ActionDescription))
+			fmt.Printf("      %s %s\n", r.styles.Action.Render("→"), r.styles.Action.Render(ui.CleanTerminalCell(msg.Result.ActionDescription)))
 		}
 	}
 }

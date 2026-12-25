@@ -1346,7 +1346,7 @@ func computerExecStreams(cmd *cobra.Command) bool {
 		return stream
 	}
 	jsonOutput, _ := cmd.Flags().GetBool("json")
-	stdout, ok := cmd.OutOrStdout().(*os.File)
+	stdout, ok := ui.UnwrapWriter(cmd.OutOrStdout()).(*os.File)
 	return !jsonOutput && ok && term.IsTerminal(int(stdout.Fd()))
 }
 

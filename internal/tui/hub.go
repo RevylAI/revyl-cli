@@ -3341,6 +3341,10 @@ func statusIcon(status string) string {
 }
 
 func (m hubModel) View() string {
+	return ui.CleanPreservingSGR(m.renderView())
+}
+
+func (m hubModel) renderView() string {
 	if m.buildPicker != nil {
 		return m.buildPicker.View()
 	}

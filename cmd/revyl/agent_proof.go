@@ -731,7 +731,7 @@ func finishAgentProof(
 func writeAgentProofOutput(cmd *cobra.Command, output agentProofOutput, outcome string, jsonOutput bool) error {
 	var writeErr error
 	if jsonOutput {
-		encoder := json.NewEncoder(cmd.OutOrStdout())
+		encoder := json.NewEncoder(rawCommandStdout(cmd))
 		encoder.SetEscapeHTML(false)
 		writeErr = encoder.Encode(output)
 	} else if message := stringValue(output.MessageMarkdown); message != "" {

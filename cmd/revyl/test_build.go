@@ -140,7 +140,7 @@ func runTestBuildClear(cmd *cobra.Command, args []string) error {
 }
 
 func writeSavedTestBuildSelection(cmd *cobra.Command, testID string, selection *api.SavedBuildSelection, legacyVersion string) error {
-	return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
+	return json.NewEncoder(rawCommandStdout(cmd)).Encode(struct {
 		TestID string `json:"test_id"`
 		*api.SavedBuildSelection
 		PinnedVersion string `json:"pinned_version,omitempty"`

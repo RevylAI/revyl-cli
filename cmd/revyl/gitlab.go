@@ -105,7 +105,7 @@ func runGitlabConnect(cmd *cobra.Command) error {
 	}
 	recordGitlabOutcome(cmd, "connect", "connected")
 	if projectConfigurationJSON(cmd) {
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(connection)
+		return json.NewEncoder(rawCommandStdout(cmd)).Encode(connection)
 	}
 	ui.PrintSuccess("Connected to GitLab at %s", instance)
 	ui.PrintDim("Run revyl gitlab setup in your project; webhook delivery is verified separately.")
@@ -229,7 +229,7 @@ func runGitlabStatus(cmd *cobra.Command) error {
 		return err
 	}
 	if projectConfigurationJSON(cmd) {
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(report)
+		return json.NewEncoder(rawCommandStdout(cmd)).Encode(report)
 	}
 	ui.PrintKeyValue("API connected:", fmt.Sprint(report.Connected))
 	if report.InstanceURL != nil {

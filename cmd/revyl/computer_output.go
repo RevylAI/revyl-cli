@@ -21,6 +21,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/ui"
 )
 
 func readComputerInput(reader io.Reader, maxBytes int) ([]byte, error) {
@@ -41,7 +42,7 @@ func writeComputerOutput(writer io.Writer, data []byte, maxBytes int) error {
 	if maxBytes <= 0 || len(data) > maxBytes {
 		return errors.New("computer output exceeds the byte limit")
 	}
-	written, err := writer.Write(data)
+	written, err := ui.UnwrapWriter(writer).Write(data)
 	if err != nil || written != len(data) {
 		return errors.New("computer output could not be written")
 	}

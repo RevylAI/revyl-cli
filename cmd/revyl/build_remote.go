@@ -352,7 +352,7 @@ func runRemoteBuildWithOptions(cmd *cobra.Command, apiKey string, opts remoteBui
 	jobID := triggerResp.BuildJobId
 	if quiet, _ := cmd.Flags().GetBool("quiet"); opts.JSON && opts.Wait && !quiet {
 		fmt.Fprintf(os.Stderr, "Remote build queued: job %s (%s); follow with: revyl build status %s --follow\n",
-			jobID, remoteBuildDashboardURL(devMode, appID.String(), jobID), jobID)
+			ui.CleanTerminalCell(jobID), ui.CleanTerminalCell(remoteBuildDashboardURL(devMode, appID.String(), jobID)), ui.CleanTerminalCell(jobID))
 	}
 	if interactiveOutput {
 		if !debugOutput {
@@ -766,7 +766,7 @@ func printRemoteBuildPhaseTimings(timings *[]api.RemoteBuildPhaseTiming) {
 		if timing.DurationMs != nil {
 			duration = (time.Duration(*timing.DurationMs) * time.Millisecond).Round(time.Millisecond).String()
 		}
-		fmt.Fprintf(os.Stderr, "  %-14s %s\n", phase+":", duration)
+		fmt.Fprintf(os.Stderr, "  %-14s %s\n", ui.CleanTerminalCell(phase)+":", duration)
 	}
 }
 
@@ -806,7 +806,7 @@ func (f *remoteBuildLogFormatter) Print(event api.RemoteBuildLogEvent) {
 		f.printPlain(command)
 		return
 	case strings.HasPrefix(message, "step:end "):
-		label := f.completionLabel(message)
+		label := ui.CleanTerminalCell(f.completionLabel(message))
 		fmt.Fprintf(os.Stderr, "%s\n", ui.SuccessStyle.Render("✓ "+label+" completed"+durationSuffix(message)))
 		f.currentCommand = ""
 		f.printedAny = true
@@ -821,7 +821,7 @@ func (f *remoteBuildLogFormatter) Print(event api.RemoteBuildLogEvent) {
 	case message == "fingerprint:new":
 		return
 	case strings.HasPrefix(message, "step:failed "):
-		label := f.completionLabel(message)
+		label := ui.CleanTerminalCell(f.completionLabel(message))
 		fmt.Fprintf(os.Stderr, "%s\n", ui.ErrorStyle.Render("✗ "+label+" failed"+durationSuffix(message)))
 		f.currentCommand = ""
 		f.printedAny = true
@@ -836,19 +836,20 @@ func (f *remoteBuildLogFormatter) Print(event api.RemoteBuildLogEvent) {
 	if event.Level != nil {
 		level = strings.ToLower(strings.TrimSpace(*event.Level))
 	}
+	cleanMessage := ui.CleanTerminalText(message)
 	switch level {
 	case "warning", "warn":
-		fmt.Fprintf(os.Stderr, "%s%s\n", indent, ui.WarningStyle.Render(message))
+		fmt.Fprintf(os.Stderr, "%s%s\n", indent, ui.WarningStyle.Render(cleanMessage))
 	case "error":
-		fmt.Fprintf(os.Stderr, "%s%s\n", indent, ui.ErrorStyle.Render(message))
+		fmt.Fprintf(os.Stderr, "%s%s\n", indent, ui.ErrorStyle.Render(cleanMessage))
 	default:
-		fmt.Fprintf(os.Stderr, "%s%s\n", indent, message)
+		fmt.Fprintf(os.Stderr, "%s%s\n", indent, cleanMessage)
 	}
 	f.printedAny = true
 }
 
 func (f *remoteBuildLogFormatter) printPlain(message string) {
-	fmt.Fprintln(os.Stderr, message)
+	fmt.Fprintln(os.Stderr, ui.CleanTerminalText(message))
 	f.printedAny = true
 }
 
@@ -908,7 +909,7 @@ func printRemoteBuildLogTail(ctx context.Context, client *api.Client, jobID stri
 		formatter.Print(event)
 	}
 	printBuildFailureExcerpt(fetchRemoteBuildFailureExcerpt(ctx, client, jobID))
-	fmt.Fprintf(os.Stderr, "Full log: revyl build logs %s\n", jobID)
+	fmt.Fprintf(os.Stderr, "Full log: revyl build logs %s\n", ui.CleanTerminalCell(jobID))
 }
 
 // fetchRemoteBuildLogEvents returns the latest structured log events for a

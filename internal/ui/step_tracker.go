@@ -61,21 +61,21 @@ func (t *StepTracker) Update(status *StepStatus) {
 
 func (t *StepTracker) printCompletedStep(stepDescription string) {
 	clearLine()
-	fmt.Fprintln(os.Stderr, SuccessStyle.Render("✓ "+stepDescription))
+	fmt.Fprintln(os.Stderr, SuccessStyle.Render("✓ "+CleanTerminalCell(stepDescription)))
 }
 
 func (t *StepTracker) printCurrentStatus(status *StepStatus) {
 	clearLine()
 
 	icon := getStyledStatusIcon(status.Status)
-	statusLine := fmt.Sprintf("%s %s", icon, status.CurrentStep)
+	statusLine := fmt.Sprintf("%s %s", icon, CleanTerminalCell(status.CurrentStep))
 
 	if status.TotalSteps > 0 {
 		statusLine += DimStyle.Render(fmt.Sprintf(" [%d/%d steps]", status.CompletedSteps+1, status.TotalSteps))
 	}
 
 	if t.verbose && status.Duration != "" {
-		statusLine += DimStyle.Render(fmt.Sprintf(" (%s)", status.Duration))
+		statusLine += DimStyle.Render(fmt.Sprintf(" (%s)", CleanTerminalCell(status.Duration)))
 	}
 
 	fmt.Fprint(os.Stderr, statusLine)

@@ -137,11 +137,12 @@ func printBuildFailureExcerpt(lines []string) {
 	}
 	fmt.Fprintln(os.Stderr, "\n--- Build errors ---")
 	for _, line := range lines {
+		cleanLine := ui.CleanTerminalText(line)
 		if line != buildFailureExcerptGapMarker && buildFailureLinePattern.MatchString(strings.TrimSpace(line)) {
-			fmt.Fprintln(os.Stderr, ui.ErrorStyle.Render(line))
+			fmt.Fprintln(os.Stderr, ui.ErrorStyle.Render(cleanLine))
 			continue
 		}
-		fmt.Fprintln(os.Stderr, line)
+		fmt.Fprintln(os.Stderr, cleanLine)
 	}
 }
 

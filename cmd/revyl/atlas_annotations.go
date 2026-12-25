@@ -120,7 +120,7 @@ func annotationClientAndApp(cmd *cobra.Command, appInput string) (*api.Client, *
 
 func printAnnotationResult(cmd *cobra.Command, value interface{}) error {
 	if atlasJSONOutput(cmd) {
-		encoder := json.NewEncoder(cmd.OutOrStdout())
+		encoder := json.NewEncoder(rawCommandStdout(cmd))
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(value)
 	}
@@ -128,7 +128,7 @@ func printAnnotationResult(cmd *cobra.Command, value interface{}) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(cmd.OutOrStdout(), string(data))
+	_, err = fmt.Fprintln(rawCommandStdout(cmd), string(data))
 	return err
 }
 

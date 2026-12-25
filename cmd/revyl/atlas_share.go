@@ -243,7 +243,7 @@ func optionalText(value string) *string {
 }
 
 func writeAtlasJSON(cmd *cobra.Command, result map[string]interface{}) error {
-	encoder := json.NewEncoder(cmd.OutOrStdout())
+	encoder := json.NewEncoder(rawCommandStdout(cmd))
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(result)
 }

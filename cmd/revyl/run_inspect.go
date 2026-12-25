@@ -69,7 +69,7 @@ func runSummaryRun(cmd *cobra.Command, args []string) error {
 	identity := runinspect.DetectIdentityHighlights(lines, report)
 	summary := runinspect.BuildSummary(report, identity)
 	if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-		enc := json.NewEncoder(cmd.OutOrStdout())
+		enc := json.NewEncoder(rawCommandStdout(cmd))
 		enc.SetIndent("", "  ")
 		return enc.Encode(summary)
 	}
@@ -146,7 +146,7 @@ func runStateRun(cmd *cobra.Command, args []string) error {
 		// No --path: list every captured path + brief metadata.
 		listing := runinspect.ListCapturedPaths(lines, indexer, atStep)
 		if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-			enc := json.NewEncoder(cmd.OutOrStdout())
+			enc := json.NewEncoder(rawCommandStdout(cmd))
 			enc.SetIndent("", "  ")
 			return enc.Encode(map[string]any{
 				"task_id": taskID,
@@ -165,7 +165,7 @@ func runStateRun(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("no captured state for path %q in this run", path)
 	}
 	if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-		enc := json.NewEncoder(cmd.OutOrStdout())
+		enc := json.NewEncoder(rawCommandStdout(cmd))
 		enc.SetIndent("", "  ")
 		return enc.Encode(map[string]any{
 			"task_id":  taskID,
@@ -376,7 +376,7 @@ func runLogsRun(cmd *cobra.Command, args []string) error {
 	}
 	filtered = runinspect.LogContext(lines, filtered, contextLines)
 	if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-		enc := json.NewEncoder(cmd.OutOrStdout())
+		enc := json.NewEncoder(rawCommandStdout(cmd))
 		enc.SetIndent("", "  ")
 		return enc.Encode(map[string]any{
 			"task_id":              taskID,
@@ -544,7 +544,7 @@ func runNetworkRun(cmd *cobra.Command, args []string) error {
 	page, matched, hasMore := networkRequestPage(filtered, minimumDurationMs, slowestFirst, compact, limit, offset)
 
 	if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
-		enc := json.NewEncoder(cmd.OutOrStdout())
+		enc := json.NewEncoder(rawCommandStdout(cmd))
 		enc.SetIndent("", "  ")
 		return enc.Encode(map[string]any{
 			"task_id":  taskID,
@@ -756,7 +756,7 @@ func runPerfRun(cmd *cobra.Command, args []string) error {
 		if memOK {
 			out["memory"] = mem
 		}
-		enc := json.NewEncoder(cmd.OutOrStdout())
+		enc := json.NewEncoder(rawCommandStdout(cmd))
 		enc.SetIndent("", "  ")
 		return enc.Encode(out)
 	}

@@ -270,7 +270,7 @@ func tunnelSelectorValues(cmd *cobra.Command, positional []string) []string {
 func printTunnelActive(cmd *cobra.Command, output tunnelStatusOutput, target string) {
 	if jsonOutput, _ := cmd.Flags().GetBool("json"); jsonOutput {
 		data, _ := json.Marshal(output)
-		fmt.Fprintln(cmd.OutOrStdout(), string(data))
+		fmt.Fprintln(rawCommandStdout(cmd), string(data))
 	}
 	ui.PrintSuccess("Tunnel active: %s reaches %s on this machine.", target, strings.Join(output.Selectors, ", "))
 	printTunnelEndpoints(output.Endpoints)

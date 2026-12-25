@@ -164,7 +164,7 @@ var deviceStateUserDefaultsCmd = &cobra.Command{
 			return fmt.Errorf("userdefaults read failed: %s", out.Error)
 		}
 		pretty, _ := json.MarshalIndent(out.Value, "", "  ")
-		fmt.Fprintln(cmd.OutOrStdout(), string(pretty))
+		fmt.Fprintln(rawCommandStdout(cmd), string(pretty))
 		return nil
 	},
 }
@@ -243,7 +243,7 @@ func writeDeviceStateJSONOrFailure(cmd *cobra.Command, action string, body []byt
 	if jsonOut, _ := cmd.Flags().GetBool("json"); !jsonOut {
 		return false, failure
 	}
-	if _, err := cmd.OutOrStdout().Write(body); err != nil {
+	if _, err := rawCommandStdout(cmd).Write(body); err != nil {
 		return true, err
 	}
 	return true, failure

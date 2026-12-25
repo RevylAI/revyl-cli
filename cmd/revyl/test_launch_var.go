@@ -85,7 +85,7 @@ func runTestLaunchVarList(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	for _, v := range resp.Result {
-		fmt.Printf("  %-32s  %s\n", v.Key, v.ID)
+		fmt.Printf("  %-32s  %s\n", ui.CleanTerminalCell(v.Key), ui.CleanTerminalCell(v.ID))
 	}
 	return nil
 }

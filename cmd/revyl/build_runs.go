@@ -29,7 +29,7 @@ func newBuildRunsCommand() *cobra.Command {
 		}
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		if jsonOutput {
-			return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+			return json.NewEncoder(rawCommandStdout(cmd)).Encode(result)
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "%d runs on page %d (%d total)\n", len(result.Items), result.Page, result.Total)
 		for _, run := range result.Items {

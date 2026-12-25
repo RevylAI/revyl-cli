@@ -1109,7 +1109,7 @@ func runDevList(cmd *cobra.Command, _ []string) error {
 			ownership = " (attached)"
 		}
 		fmt.Printf("%s %-16s %-16s %-10s %-10s %-8s %s%s\n",
-			marker, ctx.Name, ctx.Profile, ctx.Platform, ctx.State, sessionShort, ctx.ViewerURL, ownership)
+			marker, ui.CleanTerminalCell(ctx.Name), ui.CleanTerminalCell(ctx.Profile), ui.CleanTerminalCell(ctx.Platform), ui.CleanTerminalCell(ctx.State), ui.CleanTerminalCell(sessionShort), ui.CleanTerminalCell(ctx.ViewerURL), ownership)
 	}
 	ui.Println()
 	ui.PrintDim("* current context. Switch with: revyl dev use <context>")

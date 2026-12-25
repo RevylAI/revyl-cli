@@ -99,7 +99,7 @@ func runWebURLUpload(cmd *cobra.Command, apiKey string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintln(cmd.OutOrStdout(), string(data))
+		fmt.Fprintln(rawCommandStdout(cmd), string(data))
 		return nil
 	}
 

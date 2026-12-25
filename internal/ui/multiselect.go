@@ -62,7 +62,7 @@ func (m multiSelectModel) View() string {
 		return ""
 	}
 	var output strings.Builder
-	output.WriteString(InfoStyle.Render(m.message) + "\n\n")
+	output.WriteString(InfoStyle.Render(CleanTerminalCell(m.message)) + "\n\n")
 	start := max(0, m.cursor-7)
 	end := min(len(m.options), start+8)
 	for i := start; i < end; i++ {
@@ -75,9 +75,9 @@ func (m multiSelectModel) View() string {
 		if i == m.cursor {
 			prefix = "> "
 		}
-		fmt.Fprintf(&output, "%s%s %s\n", prefix, marker, option.Label)
+		fmt.Fprintf(&output, "%s%s %s\n", prefix, marker, CleanTerminalCell(option.Label))
 		if i == m.cursor && option.Description != "" {
-			output.WriteString("      " + DimStyle.Render(option.Description) + "\n")
+			output.WriteString("      " + DimStyle.Render(CleanTerminalCell(option.Description)) + "\n")
 		}
 	}
 	if len(m.options) > 8 {

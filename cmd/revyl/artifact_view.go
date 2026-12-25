@@ -24,7 +24,7 @@ import (
 var (
 	artifactOpenBrowserFn = ui.OpenBrowser
 	artifactIsTerminalFn  = func(w io.Writer) bool {
-		file, ok := w.(*os.File)
+		file, ok := ui.UnwrapWriter(w).(*os.File)
 		return ok && term.IsTerminal(int(file.Fd()))
 	}
 	artifactSlugUnsafe = regexp.MustCompile("[^a-z0-9]+")

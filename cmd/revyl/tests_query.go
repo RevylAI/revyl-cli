@@ -70,7 +70,7 @@ func newTestsQueryCommand() *cobra.Command {
 		}{items, len(page.Tests), offset, nextOffset, hasMore, page.TotalCount, filterScope, page.StatusCounts}
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		if jsonOutput {
-			return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+			return json.NewEncoder(rawCommandStdout(cmd)).Encode(result)
 		}
 		if counts := page.StatusCounts; counts != nil {
 			fmt.Fprintf(cmd.OutOrStdout(), "Tests page: %d total, %d passing, %d failing, %d not run\n", counts.Total, counts.Passing, counts.Failing, counts.NotRun)

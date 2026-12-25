@@ -10,6 +10,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/devicesession"
 	"github.com/revyl/cli/internal/sessionprofile"
+	"github.com/revyl/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -309,7 +310,7 @@ func runDeviceA11yGet(cmd *cobra.Command, _ []string) error {
 			jsonOrPrint(cmd, settings, "")
 			return nil
 		}
-		fmt.Println(describeWebA11ySettings(settings))
+		fmt.Println(ui.CleanTerminalText(describeWebA11ySettings(settings)))
 		return nil
 	}
 	var settings api.DeviceAccessibilitySettings
@@ -320,7 +321,7 @@ func runDeviceA11yGet(cmd *cobra.Command, _ []string) error {
 		jsonOrPrint(cmd, settings, "")
 		return nil
 	}
-	fmt.Println(describeDeviceA11ySettings(settings))
+	fmt.Println(ui.CleanTerminalText(describeDeviceA11ySettings(settings)))
 	return nil
 }
 

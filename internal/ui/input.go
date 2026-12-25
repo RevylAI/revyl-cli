@@ -29,7 +29,7 @@ func getStdinReader() *bufio.Reader {
 }
 
 func Prompt(message string) (string, error) {
-	fmt.Fprintf(os.Stderr, "%s ", InfoStyle.Render(message))
+	fmt.Fprintf(os.Stderr, "%s ", InfoStyle.Render(CleanTerminalCell(message)))
 
 	reader := getStdinReader()
 	input, err := reader.ReadString('\n')
@@ -50,7 +50,7 @@ func PromptSecret(message string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprintf(os.Stderr, "%s ", InfoStyle.Render(message))
+	fmt.Fprintf(os.Stderr, "%s ", InfoStyle.Render(CleanTerminalCell(message)))
 	value, err := term.ReadPassword(stdinFD)
 	restoreErr := term.Restore(stdinFD, state)
 	fmt.Fprintln(os.Stderr)
@@ -140,21 +140,22 @@ func (m selectModel) View() string {
 	}
 
 	var b strings.Builder
-	b.WriteString(InfoStyle.Render(m.message))
+	b.WriteString(InfoStyle.Render(CleanTerminalCell(m.message)))
 	b.WriteString("\n")
 
 	for i, opt := range m.options {
 		number := AccentStyle.Render(fmt.Sprintf("[%d]", i+1))
+		cleanOpt := CleanTerminalCell(opt)
 		if i == m.cursor {
 			marker := AccentStyle.Render(">")
-			label := TitleStyle.Render(opt)
+			label := TitleStyle.Render(cleanOpt)
 			b.WriteString(fmt.Sprintf("  %s %s %s\n", marker, number, label))
 		} else {
-			label := InfoStyle.Render(opt)
+			label := InfoStyle.Render(cleanOpt)
 			b.WriteString(fmt.Sprintf("    %s %s\n", number, label))
 		}
 		if i < len(m.descriptions) && m.descriptions[i] != "" {
-			b.WriteString(fmt.Sprintf("      %s\n", DimStyle.Render(m.descriptions[i])))
+			b.WriteString(fmt.Sprintf("      %s\n", DimStyle.Render(CleanTerminalCell(m.descriptions[i]))))
 		}
 	}
 
@@ -202,10 +203,10 @@ func runSelectTea(message string, options []string, descriptions []string, initi
 }
 
 func promptSelectFallback(message string, options []string) (int, error) {
-	fmt.Fprintln(os.Stderr, InfoStyle.Render(message))
+	fmt.Fprintln(os.Stderr, InfoStyle.Render(CleanTerminalCell(message)))
 
 	for i, opt := range options {
-		fmt.Fprintf(os.Stderr, "    %s %s\n", AccentStyle.Render(fmt.Sprintf("[%d]", i+1)), InfoStyle.Render(opt))
+		fmt.Fprintf(os.Stderr, "    %s %s\n", AccentStyle.Render(fmt.Sprintf("[%d]", i+1)), InfoStyle.Render(CleanTerminalCell(opt)))
 	}
 
 	for {
@@ -240,19 +241,20 @@ type SelectOption struct {
 }
 
 func selectFallback(message string, options []SelectOption, current int) (int, string, error) {
-	fmt.Fprintln(os.Stderr, InfoStyle.Render(message))
+	fmt.Fprintln(os.Stderr, InfoStyle.Render(CleanTerminalCell(message)))
 	for i, opt := range options {
 		number := AccentStyle.Render(fmt.Sprintf("[%d]", i+1))
+		cleanLabel := CleanTerminalCell(opt.Label)
 		if i == current {
 			marker := AccentStyle.Render(">")
-			label := TitleStyle.Render(opt.Label)
+			label := TitleStyle.Render(cleanLabel)
 			fmt.Fprintf(os.Stderr, "  %s %s %s\n", marker, number, label)
 		} else {
-			label := InfoStyle.Render(opt.Label)
+			label := InfoStyle.Render(cleanLabel)
 			fmt.Fprintf(os.Stderr, "    %s %s\n", number, label)
 		}
 		if opt.Description != "" {
-			fmt.Fprintf(os.Stderr, "      %s\n", DimStyle.Render(opt.Description))
+			fmt.Fprintf(os.Stderr, "      %s\n", DimStyle.Render(CleanTerminalCell(opt.Description)))
 		}
 	}
 

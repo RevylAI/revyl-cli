@@ -607,7 +607,7 @@ func (m buildPickerModel) View() string {
 	if m.allowCreate && m.step == buildPickerBranch {
 		b.WriteString("  n new branch")
 	}
-	return b.String()
+	return ui.CleanPreservingSGR(b.String())
 }
 
 func buildSelectionLabel(selection api.BuildSelection) string {

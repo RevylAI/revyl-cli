@@ -115,7 +115,7 @@ that pull request, or updates its own earlier ShipTok comment there.`,
 				Domain: "shiptok_upload", DomainStatus: uploadStatus,
 			})
 			if jsonOutput {
-				if err := json.NewEncoder(cmd.OutOrStdout()).Encode(video); err != nil {
+				if err := json.NewEncoder(rawCommandStdout(cmd)).Encode(video); err != nil {
 					return err
 				}
 			} else if _, err := fmt.Fprintln(cmd.OutOrStdout(), "#shiptok "+video.Url); err != nil {

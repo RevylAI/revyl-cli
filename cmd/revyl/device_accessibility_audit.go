@@ -14,6 +14,7 @@ import (
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/devicesession"
+	"github.com/revyl/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -132,7 +133,7 @@ func runDeviceAudit(cmd *cobra.Command, _ []string) error {
 		jsonOrPrint(cmd, json.RawMessage(body), "")
 		return nil
 	}
-	fmt.Println(describeDeviceAccessibilityAudit(audit))
+	fmt.Println(ui.CleanTerminalText(describeDeviceAccessibilityAudit(audit)))
 	return nil
 }
 

@@ -258,8 +258,8 @@ func printWorkflowStatusSummary(
 	}
 
 	fmt.Printf("  %s %s  %s\n", statusIcon,
-		ui.TitleStyle.Render(displayName),
-		ui.DimStyle.Render(fmt.Sprintf("— %s", resultText)))
+		ui.TitleStyle.Render(ui.CleanTerminalCell(displayName)),
+		ui.DimStyle.Render(fmt.Sprintf("— %s", ui.CleanTerminalCell(resultText))))
 	ui.Println()
 
 	testsValue := fmt.Sprintf("%d/%d completed", status.CompletedTests, status.TotalTests)
@@ -283,7 +283,7 @@ func printWorkflowStatusSummary(
 		ui.PrintKeyValue("Date:", formatAbsoluteTime(status.StartedAt))
 	}
 	if status.ErrorMessage != "" {
-		ui.PrintKeyValue("Error:", ui.ErrorStyle.Render(status.ErrorMessage))
+		ui.PrintKeyValue("Error:", ui.ErrorStyle.Render(ui.CleanTerminalText(status.ErrorMessage)))
 	}
 
 	if status.ExecutionID != "" {
@@ -737,8 +737,8 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Printf("  %s %s  %s\n", statusIcon,
-		ui.TitleStyle.Render(displayName),
-		ui.DimStyle.Render(fmt.Sprintf("— %s", resultText)))
+		ui.TitleStyle.Render(ui.CleanTerminalCell(displayName)),
+		ui.DimStyle.Render(fmt.Sprintf("— %s", ui.CleanTerminalCell(resultText))))
 	ui.Println()
 
 	// Duration
@@ -838,8 +838,8 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 			}
 
 			numStr := fmt.Sprintf("%*d", numWidth, i+1)
-			nameStr := fmt.Sprintf("%-*s", nameWidth, truncateStep(testName, nameWidth))
-			platStr := fmt.Sprintf("%-*s", platformWidth, platform)
+			nameStr := fmt.Sprintf("%-*s", nameWidth, ui.CleanTerminalCell(truncateStep(testName, nameWidth)))
+			platStr := fmt.Sprintf("%-*s", platformWidth, ui.CleanTerminalCell(platform))
 
 			line := fmt.Sprintf("  %s  %s  %s  %s",
 				ui.DimStyle.Render(numStr),
@@ -850,7 +850,7 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 			if stepsStr != "" {
 				line += fmt.Sprintf("  %s", ui.DimStyle.Render(stepsStr))
 			}
-			line += fmt.Sprintf("  %s", ui.DimStyle.Render(durationStr))
+			line += fmt.Sprintf("  %s", ui.DimStyle.Render(ui.CleanTerminalCell(durationStr)))
 
 			fmt.Println(line)
 			if ct.BranchName != "" || ct.BuildID != "" {
@@ -860,7 +860,7 @@ func runWorkflowReport(cmd *cobra.Command, args []string) error {
 			// Error message for failed tests
 			if ct.ErrorMessage != "" && ct.Success != nil && !*ct.Success && !isCancelledWorkflowChild(status) {
 				indent := numWidth + 2
-				reason := truncateStep(ct.ErrorMessage, 60)
+				reason := ui.CleanTerminalCell(truncateStep(ct.ErrorMessage, 60))
 				fmt.Printf("  %s%s\n",
 					strings.Repeat(" ", indent),
 					ui.DimStyle.Render(reason))

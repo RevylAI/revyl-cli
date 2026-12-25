@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/revyl/cli/internal/timing"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,7 +52,7 @@ var rootCmd = &cobra.Command{
 
 		if tui.ShouldRunTUI(jsonOutput, quiet) {
 			if err := tui.RunHub(version, devMode); err != nil {
-				fmt.Fprintf(os.Stderr, "TUI error: %v\n", err)
+				fmt.Fprintf(os.Stderr, "TUI error: %s\n", ui.CleanTerminalText(err.Error()))
 				os.Exit(1)
 			}
 			return
@@ -59,7 +60,7 @@ var rootCmd = &cobra.Command{
 
 		fmt.Print(ui.GetCondensedHelp())
 		if !isSignedIn() {
-			fmt.Printf("\n%s\n", notSignedInGuidance(cmd.Context(), devMode, false).Text())
+			fmt.Printf("\n%s\n", ui.CleanTerminalText(notSignedInGuidance(cmd.Context(), devMode, false).Text()))
 		}
 	},
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
@@ -68,7 +69,7 @@ var rootCmd = &cobra.Command{
 		// easily lost between tool calls).
 		if chdir, _ := cmd.Flags().GetString("chdir"); strings.TrimSpace(chdir) != "" {
 			if err := os.Chdir(chdir); err != nil {
-				fmt.Fprintf(os.Stderr, "Error: --chdir %s: %v\n", chdir, err)
+				fmt.Fprintf(os.Stderr, "Error: --chdir %s: %s\n", ui.CleanTerminalCell(chdir), ui.CleanTerminalText(err.Error()))
 				os.Exit(1)
 			}
 		}
@@ -89,6 +90,7 @@ var rootCmd = &cobra.Command{
 		quiet, _ := cmd.Flags().GetBool("quiet")
 		jsonFlag, _ := cmd.Flags().GetBool("json")
 		ui.SetQuietMode(quiet || jsonFlag)
+		configureHumanOutputCleaning(cmd, jsonFlag)
 
 		// Propagate CLI version to the API package so every client
 		// automatically sends the correct User-Agent header.
@@ -215,17 +217,63 @@ func (e *commandExitError) Error() string { return e.err.Error() }
 func (e *commandExitError) Unwrap() error { return e.err }
 
 func executeWithNotices(root *cobra.Command) error {
+	origOut := root.OutOrStdout()
+	origErr := root.ErrOrStderr()
+	root.SetErr(ui.NewCleanWriter(origErr))
+	defer func() {
+		_ = ui.FlushWriter(root.OutOrStdout())
+		_ = ui.FlushWriter(root.ErrOrStderr())
+		root.SetOut(origOut)
+		root.SetErr(origErr)
+	}()
+
 	cmd, err := root.ExecuteC()
-	writeBillingErrorJSON(root.OutOrStdout(), cmd, err)
-	writeTargetNotFoundJSON(root.OutOrStdout(), cmd, err)
+	writeBillingErrorJSON(origOut, cmd, err)
+	writeTargetNotFoundJSON(origOut, cmd, err)
 	printBillingRefusalGuidance(root.ErrOrStderr(), cmd, err)
-	writeNotSignedInGuidance(root.OutOrStdout(), root.ErrOrStderr(), cmd, err)
+	writeNotSignedInGuidance(origOut, root.ErrOrStderr(), cmd, err)
 	printVersionWarning(cmd)
 	printUncommittedConfigMigrationReminder(cmd)
 	printAgentFrictionHint(root.ErrOrStderr(), cmd)
 	printAgentFeedbackHint(root.ErrOrStderr(), cmd, err)
 	printAgentSkillPointerAfter(root.ErrOrStderr(), cmd, err)
 	return err
+}
+
+func rawCommandStdout(cmd *cobra.Command) io.Writer {
+	return ui.NewJSONSafeWriter(cmd.OutOrStdout())
+}
+
+func configureHumanOutputCleaning(cmd *cobra.Command, jsonFlag bool) {
+	if cmd == nil {
+		return
+	}
+	root := cmd.Root()
+	root.SetErr(ui.NewCleanWriter(root.ErrOrStderr()))
+	if jsonFlag || !shouldCleanCommandStdout(cmd) {
+		root.SetOut(ui.UnwrapWriter(root.OutOrStdout()))
+		return
+	}
+	root.SetOut(ui.NewConditionalCleanWriter(root.OutOrStdout(), func() bool {
+		if v, err := cmd.Flags().GetBool("json"); err == nil && v {
+			return true
+		}
+		v, _ := root.PersistentFlags().GetBool("json")
+		return v
+	}))
+}
+
+func shouldCleanCommandStdout(cmd *cobra.Command) bool {
+	if cmd == nil {
+		return false
+	}
+	for c := cmd; c != nil; c = c.Parent() {
+		switch c.Name() {
+		case "tools", "completion":
+			return false
+		}
+	}
+	return true
 }
 
 func init() {
@@ -463,7 +511,7 @@ var docsCmd = &cobra.Command{
 func main() {
 	auth.ReadInheritedAPIKey()
 	if err := concealAPIKeyBeforeRepositoryCode(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "Error: "+err.Error())
+		fmt.Fprintln(os.Stderr, "Error: "+ui.CleanTerminalText(err.Error()))
 		os.Exit(1)
 	}
 	if analytics.IsTelemetryHelper() {

@@ -3914,7 +3914,8 @@ var deviceListCmd = &cobra.Command{
 					notHere = &entries[i]
 				}
 			}
-			fmt.Printf("%s %-3s %-10s %-10s %-12s %s%s\n", marker, index, label, status, idShort, uptime, here)
+			fmt.Printf("%s %-3s %-10s %-10s %-12s %s%s\n",
+				marker, index, ui.CleanTerminalCell(label), ui.CleanTerminalCell(status), ui.CleanTerminalCell(idShort), uptime, ui.CleanTerminalCell(here))
 		}
 		if notReady != nil {
 			ui.PrintDim("Sessions without a # have no ready device yet; target one by ID, e.g. -s %s.", notReady.SessionID)
@@ -4042,7 +4043,7 @@ func deviceCaptureFollows(cmd *cobra.Command, jsonOutput bool) bool {
 		follow, _ := flags.GetBool("follow")
 		return follow
 	}
-	stdout, ok := cmd.OutOrStdout().(*os.File)
+	stdout, ok := ui.UnwrapWriter(cmd.OutOrStdout()).(*os.File)
 	return !jsonOutput && ok && term.IsTerminal(int(stdout.Fd()))
 }
 
@@ -4672,7 +4673,7 @@ func printWebRequestEntries(entries []api.RuntimeLiveSummary) {
 		} else if entry.RoutePattern != nil {
 			url += *entry.RoutePattern
 		}
-		fmt.Printf("%-7s  %-6s  %-10s  %s\n", method, status, entry.Outcome, truncateLiveRequestURL(url, 96))
+		fmt.Printf("%-7s  %-6s  %-10s  %s\n", ui.CleanTerminalCell(method), ui.CleanTerminalCell(status), ui.CleanTerminalCell(entry.Outcome), ui.CleanTerminalCell(truncateLiveRequestURL(url, 96)))
 	}
 }
 
@@ -4685,13 +4686,13 @@ func printRequestItems(resp *devicesession.NetworkPollResponse) {
 		url := truncateLiveRequestURL(item.URL, 72)
 		fmt.Printf(
 			"%-8s  %-6s  %-6s  %-8s  %-8s  %-7s  %s\n",
-			formatLiveRequestStart(item),
-			truncatePrefix(strings.ToUpper(item.Method), 6),
-			status,
+			ui.CleanTerminalCell(formatLiveRequestStart(item)),
+			ui.CleanTerminalCell(truncatePrefix(strings.ToUpper(item.Method), 6)),
+			ui.CleanTerminalCell(status),
 			dur,
 			size,
-			reqType,
-			url,
+			ui.CleanTerminalCell(reqType),
+			ui.CleanTerminalCell(url),
 		)
 	}
 }

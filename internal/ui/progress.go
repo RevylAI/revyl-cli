@@ -20,6 +20,7 @@ func StartSpinner(message string) {
 	if quietMode {
 		return
 	}
+	message = CleanTerminalCell(message)
 
 	spinnerMu.Lock()
 	defer spinnerMu.Unlock()
@@ -115,7 +116,7 @@ func (p *ProgressBar) render() {
 
 	line := fmt.Sprintf("\r%s %s", styledBar, styledPercent)
 	if p.message != "" {
-		styledMsg := DimStyle.Render(p.message)
+		styledMsg := DimStyle.Render(CleanTerminalCell(p.message))
 		line += fmt.Sprintf(" %s", styledMsg)
 	}
 

@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/revyl/cli/internal/api"
+	"github.com/revyl/cli/internal/ui"
 )
 
 type appCreateStep int
@@ -322,5 +323,5 @@ func (m createAppModel) View() string {
 		b.WriteString("\n  " + helpStyle.Render("enter to select") + "\n")
 	}
 
-	return b.String()
+	return ui.CleanPreservingSGR(b.String())
 }

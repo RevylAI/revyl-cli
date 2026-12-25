@@ -615,7 +615,7 @@ func parseSetupReport(platform, outcome, reason string) (setupReportOutput, erro
 }
 
 func writeSetupJSON(w io.Writer, value any) error {
-	encoder := json.NewEncoder(w)
+	encoder := json.NewEncoder(ui.NewJSONSafeWriter(w))
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(value)
 }

@@ -838,7 +838,7 @@ func workflowHasSavedApps(buildConfig map[string]interface{}) bool {
 }
 
 func writeWorkflowAppSelection(cmd *cobra.Command, workflowID string, enabled bool, buildConfig map[string]interface{}) error {
-	return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
+	return json.NewEncoder(rawCommandStdout(cmd)).Encode(struct {
 		WorkflowID          string                 `json:"workflow_id"`
 		OverrideBuildConfig bool                   `json:"override_build_config"`
 		BuildConfig         map[string]interface{} `json:"build_config,omitempty"`

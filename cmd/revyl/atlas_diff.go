@@ -724,7 +724,7 @@ Counts are observation counts; the graph does not serve per-screen run counts.`,
 				completeness = "partial"
 			}
 			analytics.SetCommandCompletion(cmd.Context(), analytics.CommandCompletion{Domain: "atlas_scope_diff", DomainStatus: form + "_" + completeness})
-			return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+			return json.NewEncoder(rawCommandStdout(cmd)).Encode(result)
 		},
 	}
 	command.Long = fmt.Sprintf(command.Long, atlasDiffMaxPartitionValues)

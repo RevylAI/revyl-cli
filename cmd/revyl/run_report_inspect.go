@@ -31,7 +31,7 @@ func runReportInspect(cmd *cobra.Command, args []string) (resultErr error) {
 		var failure *investigationError
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		if jsonOutput && errors.As(resultErr, &failure) {
-			if err := json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
+			if err := json.NewEncoder(rawCommandStdout(cmd)).Encode(struct {
 				SchemaVersion int                 `json:"schema_version"`
 				Error         *investigationError `json:"error"`
 			}{1, failure}); err != nil {
@@ -93,7 +93,7 @@ func runReportInspect(cmd *cobra.Command, args []string) (resultErr error) {
 		}
 		return invalid(err)
 	}
-	encoder := json.NewEncoder(cmd.OutOrStdout())
+	encoder := json.NewEncoder(rawCommandStdout(cmd))
 	if jsonOutput, _ := cmd.Flags().GetBool("json"); !jsonOutput {
 		encoder.SetIndent("", "  ")
 	}

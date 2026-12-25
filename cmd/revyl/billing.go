@@ -225,7 +225,7 @@ func readBillingPlan(ctx context.Context, devMode bool) (*api.PlanInfo, string) 
 }
 
 func writeIndentedJSON(w io.Writer, value interface{}) error {
-	encoder := json.NewEncoder(w)
+	encoder := json.NewEncoder(ui.NewJSONSafeWriter(w))
 	encoder.SetEscapeHTML(false)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(value)

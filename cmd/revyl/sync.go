@@ -467,7 +467,7 @@ func printSyncSection(title string, items []syncItem) {
 
 	ui.Println()
 	fmt.Fprintf(os.Stderr, "%s %s\n",
-		ui.TitleStyle.Render(title),
+		ui.TitleStyle.Render(ui.CleanTerminalCell(title)),
 		ui.AccentStyle.Render(fmt.Sprintf("(%d)", len(items))))
 
 	type groupKey struct{ status, action string }
@@ -493,7 +493,7 @@ func printSyncSection(title string, items []syncItem) {
 		grp := groups[k]
 		meta := syncGroupDisplay(k.status, k.action)
 
-		header := fmt.Sprintf("  %s %s (%d)", meta.icon, meta.label, len(grp))
+		header := fmt.Sprintf("  %s %s (%d)", meta.icon, ui.CleanTerminalCell(meta.label), len(grp))
 		fmt.Fprintln(os.Stderr, meta.style(header))
 
 		visible := len(grp)
@@ -517,13 +517,13 @@ func printSyncSection(title string, items []syncItem) {
 // printSyncItemLine renders a single sync item as an indented line with the
 // test name (truncated to 45 chars) and an optional abbreviated ID.
 func printSyncItemLine(it syncItem) {
-	name := it.Name
+	name := ui.CleanTerminalCell(it.Name)
 	if len(name) > 45 {
 		name = name[:42] + "..."
 	}
 	line := fmt.Sprintf("%-45s", name)
 	if it.ID != "" {
-		line += "  " + truncatePrefix(it.ID, 8)
+		line += "  " + ui.CleanTerminalCell(truncatePrefix(it.ID, 8))
 	}
 	if it.Error != "" {
 		ui.PrintError("    %s  %s", line, it.Error)

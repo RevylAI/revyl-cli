@@ -171,7 +171,7 @@ func printReportAnnotationResult(cmd *cobra.Command, value interface{}) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(cmd.OutOrStdout(), string(data))
+	_, err = fmt.Fprintln(rawCommandStdout(cmd), string(data))
 	return err
 }
 

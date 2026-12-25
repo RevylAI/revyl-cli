@@ -295,7 +295,7 @@ func automationProgress(cmd *cobra.Command) io.Writer {
 }
 
 func writeAutomationJSON(cmd *cobra.Command, value any) error {
-	encoder := json.NewEncoder(cmd.OutOrStdout())
+	encoder := json.NewEncoder(rawCommandStdout(cmd))
 	encoder.SetEscapeHTML(false)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(value)

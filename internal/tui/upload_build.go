@@ -16,6 +16,7 @@ import (
 
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/buildselection"
+	"github.com/revyl/cli/internal/ui"
 )
 
 type uploadStep int
@@ -552,7 +553,7 @@ func (m uploadBuildModel) View() string {
 		b.WriteString("\n  " + helpStyle.Render("enter to select") + "\n")
 	}
 
-	return b.String()
+	return ui.CleanPreservingSGR(b.String())
 }
 
 func formatFileSize(bytes int64) string {

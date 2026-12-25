@@ -298,7 +298,7 @@ func installSelectedSkills(cmd *cobra.Command, names []string) (returnErr error)
 		result.Selection = skillSelectionDefault
 	}
 	if skillInstallJSON {
-		if err := json.NewEncoder(cmd.OutOrStdout()).Encode(result); err != nil {
+		if err := json.NewEncoder(rawCommandStdout(cmd)).Encode(result); err != nil {
 			return err
 		}
 	}
@@ -598,7 +598,7 @@ func runSkillUpdate(cmd *cobra.Command, names []string) error {
 		ui.PrintInfo("No installed skills in this scope; nothing changed.")
 	}
 	if skillUpdateJSON {
-		if err := json.NewEncoder(cmd.OutOrStdout()).Encode(result); err != nil {
+		if err := json.NewEncoder(rawCommandStdout(cmd)).Encode(result); err != nil {
 			return err
 		}
 	}
@@ -699,7 +699,7 @@ func runSkillConsolidate(cmd *cobra.Command) error {
 		ui.PrintDim("Reload your agent's skills or restart it if the change does not appear.")
 	}
 	if skillUpdateJSON {
-		if err := json.NewEncoder(cmd.OutOrStdout()).Encode(result); err != nil {
+		if err := json.NewEncoder(rawCommandStdout(cmd)).Encode(result); err != nil {
 			return err
 		}
 	}
@@ -753,7 +753,7 @@ func printSkillCatalog(cmd *cobra.Command) error {
 			}
 		}
 		if skillListJSON {
-			return json.NewEncoder(cmd.OutOrStdout()).Encode(skillInstallResult{Skills: entries})
+			return json.NewEncoder(rawCommandStdout(cmd)).Encode(skillInstallResult{Skills: entries})
 		}
 		for _, entry := range entries {
 			line := entry.Name + "\t" + entry.Path
@@ -788,7 +788,7 @@ func printSkillCatalog(cmd *cobra.Command) error {
 	}
 	bundles := []skillBundleEntry{revstackBundleEntry()}
 	if skillListJSON {
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
+		return json.NewEncoder(rawCommandStdout(cmd)).Encode(struct {
 			Skills  []catalogEntry     `json:"skills"`
 			Bundles []skillBundleEntry `json:"bundles"`
 		}{Skills: entries, Bundles: bundles})

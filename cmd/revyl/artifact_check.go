@@ -414,7 +414,7 @@ check that is not rejected, or a successful push, resets it.`,
 				}
 			}
 			if artifactJSONOutput(cmd) {
-				if _, err := cmd.OutOrStdout().Write(append(bytes.TrimRight(raw, "\n"), '\n')); err != nil {
+				if _, err := rawCommandStdout(cmd).Write(append(bytes.TrimRight(raw, "\n"), '\n')); err != nil {
 					return err
 				}
 			} else if err := writeArtifactCheckSummary(cmd.OutOrStdout(), folder, response); err != nil {

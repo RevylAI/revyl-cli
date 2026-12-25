@@ -26,7 +26,7 @@ func newTestInspectCommand() *cobra.Command {
 		if !jsonOutput {
 			fmt.Fprintln(cmd.ErrOrStderr(), "Current saved definition; past executions may have used a different version or overrides.")
 		}
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(definition)
+		return json.NewEncoder(rawCommandStdout(cmd)).Encode(definition)
 	}}
 	command.Flags().Bool("json", false, "Output the current definition as JSON")
 	return command

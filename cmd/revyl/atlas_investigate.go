@@ -73,7 +73,7 @@ func newAtlasReportsCommand() *cobra.Command {
 			}
 			memberships = append(memberships, atlasReportMembership{ReportID: id, ScreenIDs: ids, Mapping: mapping, Graph: graph})
 		}
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
+		return json.NewEncoder(rawCommandStdout(cmd)).Encode(struct {
 			Contract       string                  `json:"contract"`
 			AppID          string                  `json:"app_id"`
 			Reports        []atlasReportMembership `json:"reports"`
@@ -214,7 +214,7 @@ func newAtlasCompareCommand() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
+		return json.NewEncoder(rawCommandStdout(cmd)).Encode(struct {
 			Contract       string                  `json:"contract"`
 			AppID          string                  `json:"app_id"`
 			BaseBuildID    string                  `json:"base_build_id"`

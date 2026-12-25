@@ -1078,7 +1078,7 @@ func pointerSessions(value *[]api.ExplorationSessionResponse) []api.ExplorationS
 
 func writeExploreOutput(cmd *cobra.Command, output exploreOutput, jsonOutput bool) error {
 	if jsonOutput {
-		encoder := json.NewEncoder(cmd.OutOrStdout())
+		encoder := json.NewEncoder(rawCommandStdout(cmd))
 		encoder.SetEscapeHTML(false)
 		return encoder.Encode(output)
 	}

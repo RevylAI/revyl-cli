@@ -267,7 +267,7 @@ func runWebDeviceStart(cmd *cobra.Command) error {
 		if hostedComputerID != "" {
 			output.ComputerSessionID = &hostedComputerID
 		}
-		if err := json.NewEncoder(cmd.OutOrStdout()).Encode(withAppliedDefaults(cmd, output)); err != nil {
+		if err := json.NewEncoder(rawCommandStdout(cmd)).Encode(withAppliedDefaults(cmd, output)); err != nil {
 			return err
 		}
 	} else {
