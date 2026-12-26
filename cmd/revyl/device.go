@@ -588,6 +588,17 @@ func requireActionSuccess(result ActionResult) error {
 	return fmt.Errorf("device %s failed", actionName)
 }
 
+// requestDeviceAction fails when the device reports success: false, which the
+// worker answers with HTTP 200.
+func requestDeviceAction(ctx context.Context, mgr *devicesession.DeviceSessionManager, session *devicesession.DeviceSession, action, path string, body any) error {
+	response, err := mgr.WorkerRequestOnSession(ctx, session, path, body)
+	if err != nil {
+		return err
+	}
+	failure := requireActionSuccess(buildActionResult(action, 0, 0, "", response))
+	return analytics.WithSafeDiagnostic(failure, "device "+strings.ReplaceAll(action, "_", "-")+" failed")
+}
+
 func buildGroundedTapActionResult(x, y int, target string, workerBody []byte) (ActionResult, error) {
 	result := buildActionResult("tap", x, y, "", workerBody)
 	result.X = x
@@ -2382,8 +2393,7 @@ var deviceWaitCmd = &cobra.Command{
 			return fmt.Errorf("--duration-ms must be >= 0")
 		}
 		body := map[string]int{"duration_ms": durationMs}
-		_, err = mgr.WorkerRequestOnSession(cmd.Context(), session, "/wait", body)
-		if err != nil {
+		if err := requestDeviceAction(cmd.Context(), mgr, session, "wait", "/wait", body); err != nil {
 			return err
 		}
 		jsonOrPrint(cmd, body, fmt.Sprintf("Waited %dms", durationMs))
@@ -2545,8 +2555,7 @@ var deviceShakeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		_, err = mgr.WorkerRequestOnSession(cmd.Context(), session, "/shake", nil)
-		if err != nil {
+		if err := requestDeviceAction(cmd.Context(), mgr, session, "shake", "/shake", nil); err != nil {
 			return err
 		}
 		jsonOrPrint(cmd, map[string]bool{"success": true}, "Triggered shake gesture")
@@ -2881,8 +2890,7 @@ var deviceHomeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		_, err = mgr.WorkerRequestOnSession(cmd.Context(), session, "/go_home", nil)
-		if err != nil {
+		if err := requestDeviceAction(cmd.Context(), mgr, session, "home", "/go_home", nil); err != nil {
 			return err
 		}
 		jsonOrPrint(cmd, map[string]bool{"success": true}, "Returned to home screen")
@@ -2902,8 +2910,7 @@ var deviceKillAppCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		_, err = mgr.WorkerRequestOnSession(cmd.Context(), session, "/kill_app", nil)
-		if err != nil {
+		if err := requestDeviceAction(cmd.Context(), mgr, session, "kill_app", "/kill_app", nil); err != nil {
 			return err
 		}
 		jsonOrPrint(cmd, map[string]bool{"success": true}, "Killed installed app")
@@ -2935,8 +2942,7 @@ var deviceOpenAppCmd = &cobra.Command{
 		}
 		bundleID := devicesession.ResolveSystemApp(session.Platform, appName)
 		body := map[string]string{"bundle_id": bundleID}
-		_, err = mgr.WorkerRequestOnSession(cmd.Context(), session, "/launch", body)
-		if err != nil {
+		if err := requestDeviceAction(cmd.Context(), mgr, session, "open_app", "/launch", body); err != nil {
 			return err
 		}
 		if bundleID != appName {
@@ -3027,8 +3033,7 @@ var deviceSetLocationCmd = &cobra.Command{
 			return fmt.Errorf("--lon must be between -180 and 180, got %f", lon)
 		}
 		body := map[string]float64{"latitude": lat, "longitude": lon}
-		_, err = mgr.WorkerRequestOnSession(cmd.Context(), session, "/set_location", body)
-		if err != nil {
+		if err := requestDeviceAction(cmd.Context(), mgr, session, "set_location", "/set_location", body); err != nil {
 			return err
 		}
 		jsonOrPrint(cmd, map[string]interface{}{"latitude": lat, "longitude": lon, "status": "set"},

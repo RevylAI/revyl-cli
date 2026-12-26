@@ -295,11 +295,7 @@ func (t *deviceViewTarget) InputSpace(frameWidthPx, frameHeightPx int) termview.
 }
 
 func (t *deviceViewTarget) action(ctx context.Context, name, path string, body interface{}) error {
-	respBody, err := t.mgr.WorkerRequestOnSession(ctx, t.session, path, body)
-	if err != nil {
-		return err
-	}
-	return requireActionSuccess(buildActionResult(name, 0, 0, "", respBody))
+	return requestDeviceAction(ctx, t.mgr, t.session, name, path, body)
 }
 
 func (t *deviceViewTarget) Tap(ctx context.Context, x, y int) error {

@@ -36,9 +36,8 @@ var systemApps = map[string]map[string]string{
 }
 
 func ResolveSystemApp(platform, appName string) string {
-	appName = strings.ToLower(appName)
 	if apps, ok := systemApps[platform]; ok {
-		if bundleID, ok := apps[appName]; ok {
+		if bundleID, ok := apps[strings.ToLower(appName)]; ok {
 			return bundleID
 		}
 	}
