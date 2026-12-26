@@ -13763,7 +13763,7 @@ type ComputerHostingCapability struct {
 	// IosSimulators iOS simulator device models and OS versions this computer can host in addition to its default simulator. Reported only when the request asks for it.
 	IosSimulators *[]ComputerHostedIOSSimulator `json:"ios_simulators,omitempty"`
 
-	// LaunchValues Whether the computer's host delivers launch variables, environment and arguments to the iOS apps it hosts. Reported only when the request asks for it.
+	// LaunchValues Whether the computer's host delivers launch variables and environment to the iOS and Android apps it hosts, and launch arguments to the iOS ones. Reported only when the request asks for it.
 	LaunchValues *bool `json:"launch_values,omitempty"`
 
 	// LocalInference Whether the computer's host runs its own vision model, so an iOS or Web app session inside it can start with `inference: local`. Reported only when the request asks for it.

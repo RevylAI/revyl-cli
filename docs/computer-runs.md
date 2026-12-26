@@ -1408,12 +1408,12 @@ eligible build recipe. Managed Web bundles keep running as standalone Web
 sessions when only `REVYL_COMPUTER_ID` supplies the target; explicit
 `--computer` still requires a registered deployment URL build.
 
-An iOS start that passes `--computer` explicitly runs the project's
+An iOS or Android start that passes `--computer` explicitly runs the project's
 `session.before_script` and applies `session.auth_bypass`, as a standalone
 start does, when the computer's host can deliver launch values to its apps.
 When it can't yet, the CLI warns and starts the app with its defaults instead
 of running either. Implicit starts, where only `REVYL_COMPUTER_ID` places the
-session in the computer, and Android starts always use the app's defaults. No
+session in the computer, always use the app's defaults. No
 app session started inside a computer runs a session profile, and a
 `--session-profile <name>` pick there is refused; run the profile on the
 computer itself with `computer create --session-profile`. Use `--computer=none` when
@@ -1449,9 +1449,9 @@ the device, so `--app-url`, run options and test-backed starts are refused.
 An iOS app accepts launch variables (`--launch-var`), argument sets, arguments
 and environment (`--launch-env`) when the computer's host can deliver them;
 otherwise the start is refused with `409 computer_launch_values_unsupported`
-before anything runs. Secret launch variables are refused with
-`422 secret_launch_variable_refused`, and Android apps inside a computer accept
-no launch values. For hosted iOS starts, `--device-model "iPhone Air"` runs an iPhone
+before anything runs. An Android app accepts launch variables and environment
+the same way, but no launch arguments. Secret launch variables are refused with
+`422 secret_launch_variable_refused`. For hosted iOS starts, `--device-model "iPhone Air"` runs an iPhone
 Air when the computer's image supports it; otherwise the backend refuses the
 start.
 An iOS or Android start with no app selected or configured runs the device with no app.
@@ -1524,7 +1524,7 @@ revyl dev --platform ios --computer=none   # standalone device through the relay
 
 The dev loop uses an existing simulator build, as a standalone loop does.
 Inside a computer it runs the project's `session.before_script` and
-`session.auth_bypass` only for an iOS loop started with an explicit
+`session.auth_bypass` only for an iOS or Android loop started with an explicit
 `--computer` whose host can deliver launch values; otherwise it launches that
 build with the app's defaults. Launch variables and arguments that the computer
 can't take are refused before any build starts.

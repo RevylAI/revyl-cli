@@ -1108,7 +1108,7 @@
         },
         "launch_values": {
           "default": false,
-          "description": "Whether the computer's host delivers launch variables, environment and arguments to the iOS apps it hosts. Reported only when the request asks for it.",
+          "description": "Whether the computer's host delivers launch variables and environment to the iOS and Android apps it hosts, and launch arguments to the iOS ones. Reported only when the request asks for it.",
           "title": "Launch Values",
           "type": "boolean"
         },

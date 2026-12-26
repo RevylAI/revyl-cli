@@ -167,7 +167,7 @@ standalone device, or unset `REVYL_COMPUTER_ID` to disable the default.
 The viewer stays closed by default for an implicit computer start; pass
 `--open` to open it on the computer's desktop.
 Implicit computer starts skip `session.before_script` and `session.auth_bypass`
-and use the app's defaults. An iOS start with an explicit `--computer` keeps
+and use the app's defaults. An iOS or Android start with an explicit `--computer` keeps
 them when the computer's host can deliver launch values, and skips them with a
 warning otherwise. No app session started inside a computer runs a session
 profile (run one on the computer itself with

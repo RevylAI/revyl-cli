@@ -209,7 +209,7 @@ func resolveComputerFlagName(cmd *cobra.Command) error {
 }
 
 // sessionConfigForComputer keeps the project's auth bypass and before_script
-// for an iOS session an explicit --computer places in a computer whose host
+// for an iOS or Android session an explicit --computer places in a computer whose host
 // delivers launch values to its apps. Any other session inside a computer,
 // including the implicit REVYL_COMPUTER_ID default, launches with the app's
 // defaults, so neither runs.
@@ -217,7 +217,7 @@ func sessionConfigForComputer(ctx context.Context, cmd *cobra.Command, client *a
 	if computerSessionID == "" || (session.AuthBypass == nil && session.BeforeScript == nil) {
 		return session, nil
 	}
-	if cmd.Flags().Changed("computer") && platform == "ios" {
+	if cmd.Flags().Changed("computer") && (platform == "ios" || platform == "android") {
 		id, err := uuid.Parse(computerSessionID)
 		if err != nil {
 			return session, fmt.Errorf("--computer must be a computer ID or none")
@@ -225,6 +225,9 @@ func sessionConfigForComputer(ctx context.Context, cmd *cobra.Command, client *a
 		hosting, err := client.GetComputerHosting(ctx, id)
 		if err != nil {
 			return session, fmt.Errorf("read what computer %s can host: %w; check it with `revyl computer get %s`, or pass --computer=none for a standalone device", computerSessionID, err, computerSessionID)
+		}
+		if !slices.Contains(hosting.Platforms, api.ComputerHostingCapabilityPlatforms(platform)) {
+			return session, fmt.Errorf("computer %s can't host %s devices right now; pass --computer=none for a standalone device", computerSessionID, platform)
 		}
 		if hosting.LaunchValues != nil && *hosting.LaunchValues {
 			return session, nil

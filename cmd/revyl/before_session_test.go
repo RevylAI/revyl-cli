@@ -336,7 +336,8 @@ func TestSessionConfigForComputerKeepsSettingsOnlyForExplicitIOSOnACapableHost(t
 		{name: "explicit iOS whose hosting read fails", platform: "ios", args: []string{"--computer", devTestComputerID}, hostingStatus: http.StatusServiceUnavailable, hosting: `{"detail":"unavailable"}`, wantHostingRead: true, wantError: true},
 		{name: "explicit iOS on a capable host", platform: "ios", args: []string{"--computer", devTestComputerID}, hosting: `{"platforms":["ios"],"max_children":2,"launch_values":true}`, wantKept: true, wantHostingRead: true},
 		{name: "explicit iOS on an older host", platform: "ios", args: []string{"--computer", devTestComputerID}, hosting: `{"platforms":["ios"],"max_children":2}`, wantHostingRead: true},
-		{name: "explicit Android", platform: "android", args: []string{"--computer", devTestComputerID}},
+		{name: "explicit Android on a capable host", platform: "android", args: []string{"--computer", devTestComputerID}, hosting: `{"platforms":["android"],"max_children":1,"launch_values":true}`, wantKept: true, wantHostingRead: true},
+		{name: "explicit Android on an older host", platform: "android", args: []string{"--computer", devTestComputerID}, hosting: `{"platforms":["android"],"max_children":1}`, wantHostingRead: true},
 		{name: "implicit computer default", environment: devTestComputerID, platform: "ios"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -387,7 +388,8 @@ func TestPrepareSessionStartOptions_RunsScriptOnlyForComputerStartsThatTakeLaunc
 		wantError string
 	}{
 		{platform: "ios"},
-		{platform: "android", wantError: "only iOS sessions inside a computer accept launch variables"},
+		{platform: "android"},
+		{platform: "web", wantError: "only iOS and Android sessions inside a computer accept launch variables"},
 	} {
 		t.Run(tc.platform, func(t *testing.T) {
 			skipBeforeSessionPOSIXShellFixture(t)

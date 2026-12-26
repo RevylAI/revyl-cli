@@ -492,8 +492,11 @@ func ValidateComputerSessionStart(opts StartSessionOptions, platform, computerSe
 	if opts.DeviceRunnerID != "" || strings.TrimSpace(opts.AppURL) != "" || strings.TrimSpace(opts.TestID) != "" {
 		return fmt.Errorf("a session inside a computer uses an uploaded build; omit the device runner, app URL and test")
 	}
-	if platform != "ios" && (len(opts.LaunchVars) > 0 || len(opts.LaunchArgSets) > 0 || len(opts.LaunchEnv) > 0 || len(opts.LaunchArguments) > 0) {
-		return fmt.Errorf("only iOS sessions inside a computer accept launch variables, arguments and environment; omit them")
+	if platform != "ios" && platform != "android" && (len(opts.LaunchVars) > 0 || len(opts.LaunchEnv) > 0) {
+		return fmt.Errorf("only iOS and Android sessions inside a computer accept launch variables and environment; omit them")
+	}
+	if platform != "ios" && (len(opts.LaunchArgSets) > 0 || len(opts.LaunchArguments) > 0) {
+		return fmt.Errorf("only iOS sessions inside a computer accept launch arguments; omit them")
 	}
 	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialLocale) != "" || strings.TrimSpace(opts.InitialFontSize) != "" || strings.TrimSpace(opts.InitialAppearance) != "" || opts.InitialBoldText != nil || opts.InitialReduceMotion != nil || strings.TrimSpace(opts.InitialDisplaySize) != "" || opts.InitialIncreaseContrast != nil || strings.TrimSpace(opts.InitialFoldState) != "" || opts.DiagnosticsMode != "" {
 		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, orientation, locale, font size, appearance, accessibility settings, fold state and diagnostics mode")
