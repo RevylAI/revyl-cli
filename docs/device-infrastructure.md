@@ -627,8 +627,9 @@ revyl device set-orientation portrait --session-id "$SESSION_ID"
 `set-orientation` takes `portrait` or `landscape`. An Android device that
 supports exact rotation also takes `landscape_left`, `landscape_right`, and
 `upside_down`; iOS refuses those before it contacts the device. The app keeps
-its state, and the screen size changes, so take a new screenshot before you tap
-by coordinates. With `--json`, `set-orientation landscape` prints
+its state. On iOS the screen size changes, so take a new screenshot before you
+tap by coordinates. Android points stay those of the upright screen, so on a
+turned Android screen tap by `--target` instead. With `--json`, `set-orientation landscape` prints
 `{"orientation": "landscape", "status": "set"}`. Web sessions refuse it.
 
 `revyl device info --json` reports `screen_width` and `screen_height` in iOS

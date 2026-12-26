@@ -413,6 +413,11 @@ func removeLiveStepImageFields(value any) {
 	}
 }
 
+const (
+	deviceXUsage = "X coordinate in device units: iOS points, Android and Web pixels. Android points are always those of the upright screen, even while it is turned sideways"
+	deviceYUsage = "Y coordinate in device units: iOS points, Android and Web pixels. Android points are always those of the upright screen, even while it is turned sideways"
+)
+
 const deviceStartPostLaunchCleanupTimeout = 15 * time.Second
 
 type deviceStartSessionIdentity struct {
@@ -4845,30 +4850,30 @@ func init() {
 
 	// Tap
 	deviceTapCmd.Flags().String("target", "", "Element description (grounded)")
-	deviceTapCmd.Flags().Int("x", 0, "X coordinate in device units: iOS points, Android and Web pixels")
-	deviceTapCmd.Flags().Int("y", 0, "Y coordinate in device units: iOS points, Android and Web pixels")
+	deviceTapCmd.Flags().Int("x", 0, deviceXUsage)
+	deviceTapCmd.Flags().Int("y", 0, deviceYUsage)
 	deviceTapCmd.Flags().Bool("json", false, "Output as JSON")
 	sessionFlag(deviceTapCmd)
 
 	// Double Tap
 	deviceDoubleTapCmd.Flags().String("target", "", "Element description (grounded)")
-	deviceDoubleTapCmd.Flags().Int("x", 0, "X coordinate in device units: iOS points, Android and Web pixels")
-	deviceDoubleTapCmd.Flags().Int("y", 0, "Y coordinate in device units: iOS points, Android and Web pixels")
+	deviceDoubleTapCmd.Flags().Int("x", 0, deviceXUsage)
+	deviceDoubleTapCmd.Flags().Int("y", 0, deviceYUsage)
 	deviceDoubleTapCmd.Flags().Bool("json", false, "Output as JSON")
 	sessionFlag(deviceDoubleTapCmd)
 
 	// Long Press
 	deviceLongPressCmd.Flags().String("target", "", "Element description (grounded)")
-	deviceLongPressCmd.Flags().Int("x", 0, "X coordinate in device units: iOS points, Android and Web pixels")
-	deviceLongPressCmd.Flags().Int("y", 0, "Y coordinate in device units: iOS points, Android and Web pixels")
+	deviceLongPressCmd.Flags().Int("x", 0, deviceXUsage)
+	deviceLongPressCmd.Flags().Int("y", 0, deviceYUsage)
 	deviceLongPressCmd.Flags().Int("duration", 1500, "Press duration in ms")
 	deviceLongPressCmd.Flags().Bool("json", false, "Output as JSON")
 	sessionFlag(deviceLongPressCmd)
 
 	// Type
 	deviceTypeCmd.Flags().String("target", "", "Element description (grounded)")
-	deviceTypeCmd.Flags().Int("x", 0, "X coordinate in device units: iOS points, Android and Web pixels")
-	deviceTypeCmd.Flags().Int("y", 0, "Y coordinate in device units: iOS points, Android and Web pixels")
+	deviceTypeCmd.Flags().Int("x", 0, deviceXUsage)
+	deviceTypeCmd.Flags().Int("y", 0, deviceYUsage)
 	deviceTypeCmd.Flags().String("text", "", "Text to type (mutually exclusive with --text-env)")
 	deviceTypeCmd.Flags().String("text-env", "", "Local environment variable name containing text to type; never pass its value. On web sessions, only types into a focused password field")
 	deviceTypeCmd.Flags().Bool("clear-first", true, "Clear field before typing")
@@ -4877,8 +4882,8 @@ func init() {
 
 	// Swipe
 	deviceSwipeCmd.Flags().String("target", "", "Element description (grounded)")
-	deviceSwipeCmd.Flags().Int("x", 0, "X coordinate in device units: iOS points, Android and Web pixels")
-	deviceSwipeCmd.Flags().Int("y", 0, "Y coordinate in device units: iOS points, Android and Web pixels")
+	deviceSwipeCmd.Flags().Int("x", 0, deviceXUsage)
+	deviceSwipeCmd.Flags().Int("y", 0, deviceYUsage)
 	deviceSwipeCmd.Flags().String("direction", "", "Direction: up, down, left, right (required)")
 	deviceSwipeCmd.Flags().Int("duration", 500, "Swipe duration in ms")
 	deviceSwipeCmd.Flags().Bool("json", false, "Output as JSON")
@@ -4899,8 +4904,8 @@ func init() {
 
 	// Pinch
 	devicePinchCmd.Flags().String("target", "", "Element description (grounded)")
-	devicePinchCmd.Flags().Int("x", 0, "X coordinate in device units: iOS points, Android and Web pixels")
-	devicePinchCmd.Flags().Int("y", 0, "Y coordinate in device units: iOS points, Android and Web pixels")
+	devicePinchCmd.Flags().Int("x", 0, deviceXUsage)
+	devicePinchCmd.Flags().Int("y", 0, deviceYUsage)
 	devicePinchCmd.Flags().Float64("scale", 2.0, "Zoom scale (>1 zoom in, <1 zoom out)")
 	devicePinchCmd.Flags().Int("duration", 300, "Pinch duration in ms")
 	devicePinchCmd.Flags().Bool("json", false, "Output as JSON")
@@ -4908,8 +4913,8 @@ func init() {
 
 	// Clear Text
 	deviceClearTextCmd.Flags().String("target", "", "Element description (grounded)")
-	deviceClearTextCmd.Flags().Int("x", 0, "X coordinate in device units: iOS points, Android and Web pixels")
-	deviceClearTextCmd.Flags().Int("y", 0, "Y coordinate in device units: iOS points, Android and Web pixels")
+	deviceClearTextCmd.Flags().Int("x", 0, deviceXUsage)
+	deviceClearTextCmd.Flags().Int("y", 0, deviceYUsage)
 	deviceClearTextCmd.Flags().Bool("json", false, "Output as JSON")
 	sessionFlag(deviceClearTextCmd)
 

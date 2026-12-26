@@ -70,8 +70,9 @@ var deviceSetOrientationCmd = &cobra.Command{
 	Use:   "set-orientation <portrait|landscape>",
 	Short: "Rotate a running iOS or Android device without restarting the session",
 	Long: `Rotate the device in a running session. The session, app and app state stay
-as they are; take a new screenshot before you tap by coordinates, because the
-screen size changes.
+as they are. On iOS the screen size changes, so take a new screenshot before you
+tap by coordinates. Android points stay those of the upright screen, so on a
+turned Android screen tap by --target instead.
 
 An iOS device rotates to portrait or landscape. An Android device that supports
 exact rotation also takes landscape_left, landscape_right and upside_down;
