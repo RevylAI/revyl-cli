@@ -283,7 +283,7 @@ command global launch-var delete --force
 command global var
 command global var list
 command global var get --reveal
-command global var set --no-secret --readable-by-automated-runs --secret --stdin
+command global var set --authenticator-key --no-secret --readable-by-automated-runs --secret --stdin
 command global var delete
 command sync --apps --bootstrap --dry-run --interactive --non-interactive --prune --skip-hotreload-check --skip-import --tests --workflow=
 command module
