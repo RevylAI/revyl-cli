@@ -17276,16 +17276,19 @@ type PlanInfo struct {
 	CancelsAt             *int                   `json:"cancels_at,omitempty"`
 
 	// ChargeFailed The card on file was declined and has not been replaced since.
-	ChargeFailed        *bool                        `json:"charge_failed,omitempty"`
-	CurrentTerms        *BillingPlanTerms            `json:"current_terms,omitempty"`
-	Discounts           *[]DiscountItem              `json:"discounts,omitempty"`
-	DisplayName         string                       `json:"display_name"`
-	Entitlements        *[]EntitlementItem           `json:"entitlements,omitempty"`
-	FreeCreditLabel     string                       `json:"free_credit_label"`
-	MonthlyBase         float32                      `json:"monthly_base"`
-	OverageAllowed      *bool                        `json:"overage_allowed,omitempty"`
-	PaygEnrolled        *bool                        `json:"payg_enrolled,omitempty"`
-	PaymentMethodStatus *PlanInfoPaymentMethodStatus `json:"payment_method_status,omitempty"`
+	ChargeFailed    *bool              `json:"charge_failed,omitempty"`
+	CurrentTerms    *BillingPlanTerms  `json:"current_terms,omitempty"`
+	Discounts       *[]DiscountItem    `json:"discounts,omitempty"`
+	DisplayName     string             `json:"display_name"`
+	Entitlements    *[]EntitlementItem `json:"entitlements,omitempty"`
+	FreeCreditLabel string             `json:"free_credit_label"`
+
+	// IsPartnerOrganization The organization is a partner's own, so its owners and admins also manage the partner's billing.
+	IsPartnerOrganization *bool                        `json:"is_partner_organization,omitempty"`
+	MonthlyBase           float32                      `json:"monthly_base"`
+	OverageAllowed        *bool                        `json:"overage_allowed,omitempty"`
+	PaygEnrolled          *bool                        `json:"payg_enrolled,omitempty"`
+	PaymentMethodStatus   *PlanInfoPaymentMethodStatus `json:"payment_method_status,omitempty"`
 
 	// PeriodEnd Current subscription billing-period end in Unix milliseconds.
 	PeriodEnd *int `json:"period_end,omitempty"`
