@@ -2326,6 +2326,12 @@
           "title": "Created At",
           "type": "string"
         },
+        "disk_loading": {
+          "default": false,
+          "description": "True while an active computer's saved disk is still downloading to its host. Commands run, but can be slow until it has loaded. Omitted once it has, or when Revyl can't tell.",
+          "title": "Disk Loading",
+          "type": "boolean"
+        },
         "disk_space": {
           "anyOf": [
             {
@@ -2573,6 +2579,12 @@
           "format": "date-time",
           "title": "Created At",
           "type": "string"
+        },
+        "disk_loading": {
+          "default": false,
+          "description": "True while an active computer's saved disk is still downloading to its host. Commands run, but can be slow until it has loaded. Omitted once it has, or when Revyl can't tell.",
+          "title": "Disk Loading",
+          "type": "boolean"
         },
         "disk_space": {
           "anyOf": [

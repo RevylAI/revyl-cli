@@ -14133,6 +14133,9 @@ type ComputerReport struct {
 	ComputerSessionId openapi_types.UUID              `json:"computer_session_id"`
 	CreatedAt         time.Time                       `json:"created_at"`
 
+	// DiskLoading True while an active computer's saved disk is still downloading to its host. Commands run, but can be slow until it has loaded. Omitted once it has, or when Revyl can't tell.
+	DiskLoading *bool `json:"disk_loading,omitempty"`
+
 	// DiskSpace Read-only guest root filesystem capacity reported while the computer is active.
 	DiskSpace            *ComputerDiskSpace                  `json:"disk_space,omitempty"`
 	EvidenceCompleteness *ComputerReportEvidenceCompleteness `json:"evidence_completeness,omitempty"`
@@ -14193,6 +14196,9 @@ type ComputerReportDetail struct {
 	ChildReports      *[]ComputerChildReportReference `json:"child_reports,omitempty"`
 	ComputerSessionId openapi_types.UUID              `json:"computer_session_id"`
 	CreatedAt         time.Time                       `json:"created_at"`
+
+	// DiskLoading True while an active computer's saved disk is still downloading to its host. Commands run, but can be slow until it has loaded. Omitted once it has, or when Revyl can't tell.
+	DiskLoading *bool `json:"disk_loading,omitempty"`
 
 	// DiskSpace Read-only guest root filesystem capacity reported while the computer is active.
 	DiskSpace            *ComputerDiskSpace                        `json:"disk_space,omitempty"`
@@ -14453,6 +14459,9 @@ type ComputerStopReport struct {
 	ChildReports      *[]ComputerChildReportReference `json:"child_reports,omitempty"`
 	ComputerSessionId openapi_types.UUID              `json:"computer_session_id"`
 	CreatedAt         time.Time                       `json:"created_at"`
+
+	// DiskLoading True while an active computer's saved disk is still downloading to its host. Commands run, but can be slow until it has loaded. Omitted once it has, or when Revyl can't tell.
+	DiskLoading *bool `json:"disk_loading,omitempty"`
 
 	// DiskSpace Read-only guest root filesystem capacity reported while the computer is active.
 	DiskSpace            *ComputerDiskSpace                      `json:"disk_space,omitempty"`

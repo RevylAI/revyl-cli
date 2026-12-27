@@ -145,6 +145,15 @@ fail. A missing `disk_space` means free space is unknown, not that there's
 room on the disk. A Mac restored from an older save can still run a guest
 that doesn't report disk space, even on an updated host.
 
+A computer started from a saved disk or snapshot can be `active` while the rest
+of that disk is still downloading to its host. Until it has loaded, `revyl
+computer get` shows a **Disk loading** row and `--json` carries
+`"disk_loading": true`. Commands run, but can be slow for up to about 10
+minutes. Keep the computer running: a stop has to finish the download before it
+can save, and a start on another host loads the disk again. The field is left out
+once the disk has loaded, and when Revyl can't tell, as on a host that isn't
+updated yet.
+
 ### Host SKUs
 
 A SKU names a class of macOS host by chip and memory, such as `m5-pro-48gb`,

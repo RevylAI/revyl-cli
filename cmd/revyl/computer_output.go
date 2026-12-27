@@ -553,6 +553,9 @@ func writeComputerDetail(writer io.Writer, detail *api.ComputerReportDetail, sta
 	if detail.RestartingSince != nil {
 		rows = append(rows, []string{"Restarting", "since " + computerTime(*detail.RestartingSince) + "; commands work again once it is back"})
 	}
+	if detail.DiskLoading != nil && *detail.DiskLoading {
+		rows = append(rows, []string{"Disk loading", "still downloading to this Mac; commands work but can be slow for up to about 10 minutes"})
+	}
 	if detail.Persistent != nil {
 		rows = append(rows, []string{"Persistent", persistentComputerStateText(*detail.Persistent)})
 		if detail.Persistent.SavedDiskExpiresAt != nil {
