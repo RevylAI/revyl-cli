@@ -195,6 +195,8 @@ func (r *CommandRun) completeCommand(err error) {
 		case errors.As(err, &branchErr):
 			// Its wording names customer branches and apps; the sentinel names neither.
 			diagnostic = branchErr.Err.Error()
+		case errors.As(err, &apiErr) && apiErr.Code == "not_available_on_platform":
+			diagnostic = fmt.Sprintf("not available on this session's platform (HTTP %d)", apiErr.StatusCode)
 		case errors.As(err, &apiErr):
 			diagnostic = fmt.Sprintf("API request failed (HTTP %d)", apiErr.StatusCode)
 		default:
