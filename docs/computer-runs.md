@@ -548,6 +548,16 @@ keeps only the first 1 MiB, so send a long build's output to a file and read the
 end of it, for example `-- /bin/zsh -lc 'make test > test.log 2>&1; status=$?; tail -n 200 test.log; exit $status'`,
 or stream it.
 
+One run of a computer takes at most 8,192 commands and file operations. `exec`,
+`files`, `process`, `upload` and `download` all count, and a `download` counts twice.
+For the last 1,000, each command prints how many are left on stderr, and API
+responses carry the number in `X-Revyl-Computer-Operations-Left`. Download the files
+you need then: at the limit, all of these are refused with `operation_limit` (HTTP
+429), and only the screen and app sessions still work. Stopping a persistent computer
+and starting it again keeps its files and starts the count over; `extend` and
+restarting its operating system don't. Any other computer loses its files when it
+stops, so continue on a new one.
+
 When stdout is a terminal and `--json` is not set, `exec` streams: stdout and
 stderr print to their own streams as the command writes them, followed by the
 same `operation_id=... outcome=... evidence=...` line and exit code as a buffered
@@ -1610,6 +1620,9 @@ computer can run code on your machine.
   minutes of losing your access to it. The CLI says which. A Revyl release can
   also drop a connection; connect again, and start long jobs with `nohup` so
   they outlive it.
+- **Limits:** a computer takes up to 16 connections at once. Large copies share
+  Revyl's relay with other connections, so their speed varies; a terminal stays
+  responsive beside them.
 - **Alongside other commands:** a connection holds no `exec`, so `exec`,
   `upload`, `files write` and the live screen keep working.
 

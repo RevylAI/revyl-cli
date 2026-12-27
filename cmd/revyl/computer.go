@@ -839,6 +839,10 @@ a started run can last. Reaching its lifetime end also stops a computer and keep
 its disk. Only delete removes the disk; deleting a computer leaves its
 snapshots, and each keeps the save it names until you delete the snapshot.`
 
+func printComputerOperationsLeftWarning(operationsLeft int) {
+	ui.PrintWarning("This run of the computer can take %d more commands and file operations; after that they are all refused, downloads included. Download the files you need now with revyl computer download. To go on, stop and start the computer if it is persistent, or create a new one.", operationsLeft)
+}
+
 const computerStartRunConflict = "This computer's last run hasn't finished stopping: its Mac may still be finishing the stop, which takes up to a minute, or Revyl may still be recording the disk its Mac saved. When that report is delayed this usually clears within 15 minutes, but a computer with no save off host to fall back on can wait until 15 minutes after the longest that run could have lasted. The disk is kept; try start again shortly, check it with revyl computer get, or remove it with revyl computer delete, which still works."
 
 var computerPersistentRefusals = map[string]string{

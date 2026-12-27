@@ -44,4 +44,5 @@ func warnOnceWhenKeyExpiresSoon(resp *http.Response) {
 func observeResponseHeaders(resp *http.Response) {
 	recordUpcomingMinimumVersion(resp)
 	warnOnceWhenKeyExpiresSoon(resp)
+	warnOnceWhenComputerOperationsRunLow(resp)
 }

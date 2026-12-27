@@ -102,6 +102,7 @@ var rootCmd = &cobra.Command{
 
 		if !quiet && cmd.HasParent() {
 			api.SetKeyExpiryWarner(printAPIKeyExpiryWarning)
+			api.SetComputerOperationsLeftWarner(printComputerOperationsLeftWarning)
 		}
 		finishPendingDeviceApproval(cmd)
 

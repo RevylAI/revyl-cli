@@ -60,6 +60,9 @@ func computerConnectionError(err error) error {
 	case "remote_access_not_enabled":
 		refusal.Message = "SSH and desktop connections to computers aren't enabled for this organization"
 		refusal.Hint = "Contact support@revyl.ai to turn them on."
+	case "connection_limit":
+		refusal.Message = "too many connections to this computer"
+		refusal.Hint = "Up to 16 SSH and desktop connections can be open at once; close one, then connect again."
 	case "connection_unavailable":
 		refusal.Message = "Revyl couldn't open a connection to this computer right now"
 		refusal.Hint = "Try again in a few seconds."

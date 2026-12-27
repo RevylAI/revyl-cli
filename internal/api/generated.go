@@ -3365,6 +3365,7 @@ const (
 	ComputerAPIErrorDetail1ComputerLongLimit             ComputerAPIErrorDetail1 = "computer_long_limit"
 	ComputerAPIErrorDetail1ComputerNotEnabled            ComputerAPIErrorDetail1 = "computer_not_enabled"
 	ComputerAPIErrorDetail1ConnectionEnded               ComputerAPIErrorDetail1 = "connection_ended"
+	ComputerAPIErrorDetail1ConnectionLimit               ComputerAPIErrorDetail1 = "connection_limit"
 	ComputerAPIErrorDetail1ConnectionUnavailable         ComputerAPIErrorDetail1 = "connection_unavailable"
 	ComputerAPIErrorDetail1DisplayUnsupported            ComputerAPIErrorDetail1 = "display_unsupported"
 	ComputerAPIErrorDetail1Forbidden                     ComputerAPIErrorDetail1 = "forbidden"
@@ -3396,6 +3397,8 @@ func (e ComputerAPIErrorDetail1) Valid() bool {
 	case ComputerAPIErrorDetail1ComputerNotEnabled:
 		return true
 	case ComputerAPIErrorDetail1ConnectionEnded:
+		return true
+	case ComputerAPIErrorDetail1ConnectionLimit:
 		return true
 	case ComputerAPIErrorDetail1ConnectionUnavailable:
 		return true
