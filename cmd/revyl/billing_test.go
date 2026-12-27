@@ -142,7 +142,7 @@ func TestBillingAddCardNoOpenPrintsTheLinkAndWhatProDoes(t *testing.T) {
 	if output.UpgradeBenefits == nil || output.UpgradeBenefits.ConcurrentDevicesNow != 2 || output.UpgradeBenefits.ConcurrentDevicesPayg != 10 {
 		t.Fatalf("upgrade benefits = %+v", output.UpgradeBenefits)
 	}
-	if !strings.HasPrefix(output.Message, "Upgrade to Pro to keep running, with 10 devices at once instead of 2 ($5 credit, charged when you add a card): "+output.URL+"\n") || !strings.Contains(output.Message, "Auto-recharge: $25 when credit drops under $5. Steps up as you use more. Set your own amount any time.") || !strings.Contains(output.Message, "No monthly limit unless you set one.") || strings.Contains(output.Message, "$100") {
+	if !strings.HasPrefix(output.Message, "Upgrade to Pro to keep running, with 10 devices at once instead of 2 ($5 credit, charged when you add a card): "+output.URL+"\n") || !strings.Contains(output.Message, "Auto-recharge: $25 when credit first drops under $1, then under $5. Steps up as you use more. Set your own amount any time.") || !strings.Contains(output.Message, "No monthly limit unless you set one.") || strings.Contains(output.Message, "$100") {
 		t.Fatalf("message = %q", output.Message)
 	}
 }

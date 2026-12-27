@@ -30,7 +30,7 @@ capacity. `credits` excludes concurrency grants.
 - **Pro:** you are on Pro once a card is on file. $5 buys about 66 device minutes on iOS or Android.
 - **Device minute at $0.075:** iOS and Android, devices and builds.
 - **Up to 1,200:** AI usage, builds and agent session time draw from the same monthly allowance.
-- **Auto-recharge:** $25 when credit drops under $5. Steps up as you use more. Set your own amount any time, or turn it off.
+- **Auto-recharge:** $25 when credit first drops under $1, then under $5. Steps up as you use more. Set your own amount any time, or turn it off.
 - **Monthly limit:** none unless you set one. Under a limit, auto-recharge still steps up, but only to smaller amounts the limit divides into evenly, and it never charges past the limit.
 - **Cancel Pro:** owners and admins cancel from Billing settings. You move to Free right away, auto-recharge turns off and the credit you bought stays. To refund an unused credit pack, contact billing support.
 - **Revyl computers**, macOS workspaces where agents build and test apps, come with Pro. Add a card to unlock them; your 1,200 free minutes still cover their sessions.
@@ -67,7 +67,7 @@ With Pro         Keep running after free minutes
                  2 → 10 concurrent devices
                  No monthly fee
                  $5 credit, charged when you add a card
-                 Auto-recharge $25 when credit drops under $5
+                 Auto-recharge $25 when credit first drops under $1, then under $5
                  Steps up as you use more. Set your own amount any time.
                  No monthly limit unless you set one
 

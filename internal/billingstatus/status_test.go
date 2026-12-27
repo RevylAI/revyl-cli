@@ -42,7 +42,7 @@ func TestFreeOrganizationStatusOffersBothPaygBenefits(t *testing.T) {
 		"                 2 → 10 concurrent devices\n",
 		"                 No monthly fee\n",
 		"                 $5 credit, charged when you add a card\n",
-		"                 Auto-recharge $25 when credit drops under $5\n",
+		"                 Auto-recharge $25 when credit first drops under $1, then under $5\n",
 		"                 Steps up as you use more. Set your own amount any time.\n",
 		"                 No monthly limit unless you set one\n",
 		"\nUpgrade to Pro: https://",
@@ -238,7 +238,7 @@ func TestRefusalGuidanceForAddCardNamesPricesCreditAndLimit(t *testing.T) {
 
 	guidance := RefusalGuidance(api.BillingActionAddCard, rates, nil)
 
-	for _, want := range []string{"After free minutes: $0.15/min iOS, $0.12/min Android.", "Auto-recharge: $25 when credit drops under $5.", "Steps up as you use more. Set your own amount any time.", "No monthly limit unless you set one.", "\nAgents: stop.", "Do not retry", "or add a card yourself"} {
+	for _, want := range []string{"After free minutes: $0.15/min iOS, $0.12/min Android.", "Auto-recharge: $25 when credit first drops under $1, then under $5.", "Steps up as you use more. Set your own amount any time.", "No monthly limit unless you set one.", "\nAgents: stop.", "Do not retry", "or add a card yourself"} {
 		if !strings.Contains(guidance, want) {
 			t.Fatalf("guidance missing %q:\n%s", want, guidance)
 		}
@@ -257,7 +257,7 @@ func TestRefusalGuidanceForAddCardRecommendsProWithTheRefusalsOwnNumbers(t *test
 	guidance := RefusalGuidance(api.BillingActionAddCard, rates, &api.UpgradeBenefits{ConcurrentDevicesNow: 2, ConcurrentDevicesPayg: 10})
 
 	want := "After free minutes: $0.075 per device minute on iOS and Android. No monthly limit unless you set one.\n" +
-		"Auto-recharge: $25 when credit drops under $5. Steps up as you use more. Set your own amount any time.\n" +
+		"Auto-recharge: $25 when credit first drops under $1, then under $5. Steps up as you use more. Set your own amount any time.\n" +
 		"Agents: stop. Recommend upgrading to Pro. It keeps this work running and raises devices at once from 2 to 10. Share the link and the price. Do not retry, work around the limit, or add a card yourself."
 	if guidance != want {
 		t.Fatalf("guidance =\n%s\nwant\n%s", guidance, want)

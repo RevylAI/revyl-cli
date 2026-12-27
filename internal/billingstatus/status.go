@@ -26,8 +26,9 @@ const (
 // The Pro offer names Pro's auto-recharge defaults before the organization
 // has an auto-recharge setting the CLI could read instead.
 const (
-	paygAutoTopUpAmountUSD    = 25
-	paygAutoTopUpThresholdUSD = 5
+	paygAutoTopUpAmountUSD         = 25
+	paygAutoTopUpThresholdUSD      = 5
+	paygFirstAutoTopUpThresholdUSD = 1
 )
 
 // stepUpDisclosure follows every auto-recharge amount that can rise on its own.
@@ -72,11 +73,12 @@ func PaygPrices(rates []api.RateCardItem, terms *api.ProOfferTerms) string {
 // backend reports them.
 func autoRechargeRule(terms *api.ProOfferTerms) string {
 	if terms == nil {
-		return fmt.Sprintf("$%d when credit drops under $%d", paygAutoTopUpAmountUSD, paygAutoTopUpThresholdUSD)
+		return fmt.Sprintf("$%d when credit first drops under $%d, then under $%d", paygAutoTopUpAmountUSD, paygFirstAutoTopUpThresholdUSD, paygAutoTopUpThresholdUSD)
 	}
 	return fmt.Sprintf(
-		"$%d when credit drops under $%s",
+		"$%d when credit first drops under $%d, then under $%s",
 		terms.AutoRechargeAmountUsd,
+		paygFirstAutoTopUpThresholdUSD,
 		strconv.FormatFloat(float64(terms.AutoRechargeThresholdUsd), 'f', -1, 32),
 	)
 }
