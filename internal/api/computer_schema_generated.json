@@ -3052,6 +3052,63 @@
       "title": "ComputerRunSummary",
       "type": "object"
     },
+    "ComputerSSHConnection": {
+      "properties": {
+        "boot_time": {
+          "description": "When macOS last started, in Unix seconds; a later value after a dropped connection means macOS restarted.",
+          "exclusiveMinimum": 0.0,
+          "title": "Boot Time",
+          "type": "integer"
+        },
+        "connect_token": {
+          "description": "A credential for this connection only.",
+          "title": "Connect Token",
+          "type": "string"
+        },
+        "connect_url": {
+          "title": "Connect Url",
+          "type": "string"
+        },
+        "connection_id": {
+          "pattern": "^[ab]-[0-9a-f]{12}$",
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "host_key": {
+          "description": "The key this connection's SSH server proves; it is made for this connection.",
+          "pattern": "^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$",
+          "title": "Host Key",
+          "type": "string"
+        },
+        "renew_after_seconds": {
+          "exclusiveMinimum": 0.0,
+          "title": "Renew After Seconds",
+          "type": "integer"
+        },
+        "user": {
+          "const": "computer",
+          "default": "computer",
+          "title": "User",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connection_id",
+        "connect_url",
+        "connect_token",
+        "expires_at",
+        "renew_after_seconds",
+        "host_key",
+        "boot_time"
+      ],
+      "title": "ComputerSSHConnection",
+      "type": "object"
+    },
     "ComputerSessionProfile": {
       "description": "The session profile a computer runs on its Mac once it is active.",
       "properties": {

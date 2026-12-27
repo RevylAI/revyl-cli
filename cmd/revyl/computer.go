@@ -795,6 +795,7 @@ grace when no performance was saved. Timeout exits 124; Ctrl-C exits 130.
 	process.AddCommand(list, newComputerOperationCommand("inspect C1 HANDLE", "Inspect one run-owned process handle", "process_inspect"), newComputerOperationCommand("terminate C1 HANDLE", "Terminate one run-owned process handle", "process_terminate"))
 	command.AddCommand(process)
 	command.AddCommand(newComputerTunnelCommand())
+	command.AddCommand(newComputerSSHCommands()...)
 	addComputerScreenCommands(command)
 	addComputerViewCommand(command)
 	addComputerStepCommands(command)

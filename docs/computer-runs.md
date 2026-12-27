@@ -241,8 +241,8 @@ computer is running. `sessions` lists the app sessions hosted inside the compute
 first (`--limit 1..100`, default 25), and after the table why each ended one
 ended when Revyl recorded a reason, such as `Computer stopped`.
 
-There is no active-computer setting, provider/image/TTL selector,
-interactive SSH/TTY or recursive sync in this family. An ordinary computer has
+There is no active-computer setting, provider/image/TTL selector or recursive
+sync in this family; [SSH](#ssh) gives an interactive terminal and `rsync`. An ordinary computer has
 no snapshot; snapshots name the saved disk of a
 [persistent computer](#persistent-computers). Existing `revyl device`
 commands still target native session IDs independently.
@@ -795,7 +795,7 @@ revyl computer delete build-mac --yes
 - **Where a name works:** every `revyl computer` command that takes a
   computer's ID also takes its name, such as `start`, `get`, `stop`, `delete`,
   `rename`, `exec`, `files`, `upload`, `download`, `process`, the screen
-  commands, `extend`, `tunnel` and `snapshot save`, and acts on the computer's
+  commands, `extend`, `tunnel`, `ssh` and `snapshot save`, and acts on the computer's
   current run as the ID does.
   `start`, `delete` and `rename` send the name to the API; the others first
   look the name up with `list --persistent --name`. The hosted MCP's
@@ -1563,6 +1563,55 @@ computer. If something in the computer already listens on that port, pass
 another with `--port`. If the tunnel dies, the loop stops with an error; run
 `revyl dev` again. The tunnel renews about once an hour, which drops open
 connections; when the app then says Fast Refresh is disconnected, reload it.
+
+### SSH
+
+SSH is turned on per organization. Until it is, connecting is refused with
+`remote_access_not_enabled`; ask support@revyl.ai.
+
+`revyl computer ssh` opens a terminal on a running Mac computer, or runs one
+command there with its stdin, stdout, stderr and exit code passed through:
+
+```sh
+revyl computer ssh "$COMPUTER_ID"
+revyl computer ssh build-mac -- sw_vers
+tar cz src | revyl computer ssh build-mac -- 'tar xz -C ~/work'
+```
+
+After `--`, one argument runs as a shell command line, and several are quoted
+and run as one command. `--tty` gives a command a terminal. You sign in as
+`computer`, which has `sudo`, inside the logged-in desktop.
+
+Run `revyl computer ssh-config` once to use other tools. It writes
+`~/.revyl/ssh/config` and adds one `Include` line at the top of `~/.ssh/config`,
+after which every Mac computer is `NAME.revyl` or `ID.revyl` to `ssh`, `scp`,
+`sftp`, `rsync` and `git`:
+
+```sh
+revyl computer ssh-config
+scp app.zip build-mac.revyl:
+rsync -a src/ build-mac.revyl:src/
+ssh -L 3000:localhost:3000 build-mac.revyl
+```
+
+In VS Code or Cursor, install Remote-SSH, run **Remote-SSH: Connect to Host…**
+and enter `build-mac.revyl`. `--print` prints the configuration without writing
+it. Every connection uses your Revyl login, so an app opened from the Dock needs
+`revyl auth login` rather than `REVYL_API_KEY` in a terminal. Connect an editor
+only to a computer whose contents you trust: through Remote-SSH, code on the
+computer can run code on your machine.
+
+- **Who can connect:** the people and keys that can run `exec` on the computer.
+  Viewers can't.
+- **What it opens:** the computer gets no public address and no password. Each
+  connection starts its own SSH server in the computer, which accepts one
+  connection from a key made on your machine, and dials out to Revyl's relay.
+- **When it ends:** when the computer stops or restarts, and within about two
+  minutes of losing your access to it. The CLI says which. A Revyl release can
+  also drop a connection; connect again, and start long jobs with `nohup` so
+  they outlive it.
+- **Alongside other commands:** a connection holds no `exec`, so `exec`,
+  `upload`, `files write` and the live screen keep working.
 
 ### Tunnel to your machine
 

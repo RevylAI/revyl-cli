@@ -76,21 +76,25 @@ func init() {
 	deviceCmd.AddCommand(deviceShellCmd)
 }
 
-// deviceShellCommandLine joins argv into one line for the device's sh: one
+// remoteShellCommandLine joins argv into one line for a remote shell: one
 // argument runs as written, several are each quoted.
-func deviceShellCommandLine(args []string) string {
+func remoteShellCommandLine(args []string) string {
 	if len(args) == 1 {
 		return args[0]
 	}
 	quoted := make([]string, len(args))
 	for i, arg := range args {
-		if arg != "" && strings.Trim(arg, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-") == "" {
-			quoted[i] = arg
-		} else {
-			quoted[i] = "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
-		}
+		quoted[i] = remoteShellWord(arg)
 	}
 	return strings.Join(quoted, " ")
+}
+
+// remoteShellWord quotes arg so a POSIX shell reads it as one word.
+func remoteShellWord(arg string) string {
+	if arg != "" && strings.Trim(arg, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-") == "" {
+		return arg
+	}
+	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
 }
 
 type deviceShellResult struct {
@@ -118,7 +122,7 @@ func runDeviceShell(cmd *cobra.Command, args []string) error {
 	printDeviceShellAgentNotice(cmd, session.SessionID)
 
 	body, err := mgr.WorkerRequestOnSession(cmd.Context(), session, "/device_shell", api.DeviceShellRequest{
-		Command:        deviceShellCommandLine(args),
+		Command:        remoteShellCommandLine(args),
 		TimeoutSeconds: int(math.Ceil(timeout.Seconds())),
 	})
 	if err != nil {

@@ -34,6 +34,7 @@ var computerSchemaEntries = map[string]*computerSchemaEntry{
 	"ComputerRelatedSessionListResponse": {},
 	"ComputerSkuListResponse":            {},
 	"PersistentComputerStatus":           {},
+	"ComputerSSHConnection":              {},
 }
 
 func resolveComputerSchema(name string) (*jsonschema.Resolved, bool, error) {

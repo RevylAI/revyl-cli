@@ -33,6 +33,7 @@ def computer_validation_schema(spec: dict[str, Any]) -> dict[str, Any]:
         "ComputerRelatedSessionListResponse",
         "ComputerSkuListResponse",
         "ComputerATIFTrajectory",
+        "ComputerSSHConnection",
     ]
     definitions: dict[str, Any] = {}
 

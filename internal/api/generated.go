@@ -3364,6 +3364,8 @@ const (
 	ComputerAPIErrorDetail1ComputerLimit                 ComputerAPIErrorDetail1 = "computer_limit"
 	ComputerAPIErrorDetail1ComputerLongLimit             ComputerAPIErrorDetail1 = "computer_long_limit"
 	ComputerAPIErrorDetail1ComputerNotEnabled            ComputerAPIErrorDetail1 = "computer_not_enabled"
+	ComputerAPIErrorDetail1ConnectionEnded               ComputerAPIErrorDetail1 = "connection_ended"
+	ComputerAPIErrorDetail1ConnectionUnavailable         ComputerAPIErrorDetail1 = "connection_unavailable"
 	ComputerAPIErrorDetail1DisplayUnsupported            ComputerAPIErrorDetail1 = "display_unsupported"
 	ComputerAPIErrorDetail1Forbidden                     ComputerAPIErrorDetail1 = "forbidden"
 	ComputerAPIErrorDetail1HostPinForbidden              ComputerAPIErrorDetail1 = "host_pin_forbidden"
@@ -3372,6 +3374,7 @@ const (
 	ComputerAPIErrorDetail1OutcomeUnknown                ComputerAPIErrorDetail1 = "outcome_unknown"
 	ComputerAPIErrorDetail1PersistentComputerLimit       ComputerAPIErrorDetail1 = "persistent_computer_limit"
 	ComputerAPIErrorDetail1PersistentComputersNotEnabled ComputerAPIErrorDetail1 = "persistent_computers_not_enabled"
+	ComputerAPIErrorDetail1RemoteAccessNotEnabled        ComputerAPIErrorDetail1 = "remote_access_not_enabled"
 	ComputerAPIErrorDetail1RepositoryUnavailable         ComputerAPIErrorDetail1 = "repository_unavailable"
 	ComputerAPIErrorDetail1RuntimeUnavailable            ComputerAPIErrorDetail1 = "runtime_unavailable"
 	ComputerAPIErrorDetail1SkuUnsupported                ComputerAPIErrorDetail1 = "sku_unsupported"
@@ -3392,6 +3395,10 @@ func (e ComputerAPIErrorDetail1) Valid() bool {
 		return true
 	case ComputerAPIErrorDetail1ComputerNotEnabled:
 		return true
+	case ComputerAPIErrorDetail1ConnectionEnded:
+		return true
+	case ComputerAPIErrorDetail1ConnectionUnavailable:
+		return true
 	case ComputerAPIErrorDetail1DisplayUnsupported:
 		return true
 	case ComputerAPIErrorDetail1Forbidden:
@@ -3407,6 +3414,8 @@ func (e ComputerAPIErrorDetail1) Valid() bool {
 	case ComputerAPIErrorDetail1PersistentComputerLimit:
 		return true
 	case ComputerAPIErrorDetail1PersistentComputersNotEnabled:
+		return true
+	case ComputerAPIErrorDetail1RemoteAccessNotEnabled:
 		return true
 	case ComputerAPIErrorDetail1RepositoryUnavailable:
 		return true
@@ -13465,6 +13474,12 @@ type ComputerCommandResponse_Execution struct {
 	union json.RawMessage
 }
 
+// ComputerConnectionRenewal defines model for ComputerConnectionRenewal.
+type ComputerConnectionRenewal struct {
+	ExpiresAt         time.Time `json:"expires_at"`
+	RenewAfterSeconds int       `json:"renew_after_seconds"`
+}
+
 // ComputerDiskSample defines model for ComputerDiskSample.
 type ComputerDiskSample struct {
 	ReadKbPerS  float64 `json:"read_kb_per_s"`
@@ -14394,6 +14409,29 @@ type ComputerRunSummaryRelease string
 
 // ComputerRunSummaryState defines model for ComputerRunSummary.State.
 type ComputerRunSummaryState string
+
+// ComputerSSHConnection defines model for ComputerSSHConnection.
+type ComputerSSHConnection struct {
+	// BootTime When macOS last started, in Unix seconds; a later value after a dropped connection means macOS restarted.
+	BootTime int `json:"boot_time"`
+
+	// ConnectToken A credential for this connection only.
+	ConnectToken string    `json:"connect_token"`
+	ConnectUrl   string    `json:"connect_url"`
+	ConnectionId string    `json:"connection_id"`
+	ExpiresAt    time.Time `json:"expires_at"`
+
+	// HostKey The key this connection's SSH server proves; it is made for this connection.
+	HostKey           string  `json:"host_key"`
+	RenewAfterSeconds int     `json:"renew_after_seconds"`
+	User              *string `json:"user,omitempty"`
+}
+
+// ComputerSSHConnectionCreate Open one SSH connection to a running Mac computer.
+type ComputerSSHConnectionCreate struct {
+	// PublicKey The ed25519 public key this one connection admits, in OpenSSH form without a comment.
+	PublicKey string `json:"public_key"`
+}
 
 // ComputerScreenChannelFailure defines model for ComputerScreenChannelFailure.
 type ComputerScreenChannelFailure struct {
@@ -22261,6 +22299,9 @@ type CreateAutomationTriggerJSONRequestBody CreateAutomationTriggerJSONBody
 
 // CreateComputerRunApiV1ComputerRunsPostJSONRequestBody defines body for CreateComputerRunApiV1ComputerRunsPost for application/json ContentType.
 type CreateComputerRunApiV1ComputerRunsPostJSONRequestBody = ComputerRunCreate
+
+// OpenComputerSshConnectionRouteApiV1ComputerRunsComputerSessionIdConnectionsSshPostJSONRequestBody defines body for OpenComputerSshConnectionRouteApiV1ComputerRunsComputerSessionIdConnectionsSshPost for application/json ContentType.
+type OpenComputerSshConnectionRouteApiV1ComputerRunsComputerSessionIdConnectionsSshPostJSONRequestBody = ComputerSSHConnectionCreate
 
 // ExtendComputerRunApiV1ComputerRunsComputerSessionIdExtendPostJSONRequestBody defines body for ExtendComputerRunApiV1ComputerRunsComputerSessionIdExtendPost for application/json ContentType.
 type ExtendComputerRunApiV1ComputerRunsComputerSessionIdExtendPostJSONRequestBody = ComputerRunExtend

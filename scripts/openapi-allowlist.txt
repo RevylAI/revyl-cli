@@ -287,6 +287,9 @@ GET /api/v1/computer-runs/{computer_session_id}/files/uploads/{transfer_id}
 POST /api/v1/computer-runs/{computer_session_id}/files/downloads
 GET /api/v1/computer-runs/{computer_session_id}/files/downloads/{transfer_id}
 DELETE /api/v1/computer-runs/{computer_session_id}/files/downloads/{transfer_id}
+POST /api/v1/computer-runs/{computer_session_id}/connections/ssh
+POST /api/v1/computer-runs/{computer_session_id}/connections/{connection_id}/renew
+DELETE /api/v1/computer-runs/{computer_session_id}/connections/{connection_id}
 
 GET /api/v1/apps/{app_id}/branches
 GET /api/v1/apps/{app_id}/branches/{branch_id}
