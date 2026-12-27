@@ -548,12 +548,18 @@ keeps only the first 1 MiB, so send a long build's output to a file and read the
 end of it, for example `-- /bin/zsh -lc 'make test > test.log 2>&1; status=$?; tail -n 200 test.log; exit $status'`,
 or stream it.
 
-One run of a computer takes at most 8,192 commands and file operations. `exec`,
+One run of a computer takes at most 8,092 commands and file operations. `exec`,
 `files`, `process`, `upload` and `download` all count, and a `download` counts twice.
 For the last 1,000, each command prints how many are left on stderr, and API
 responses carry the number in `X-Revyl-Computer-Operations-Left`. Download the files
-you need then: at the limit, all of these are refused with `operation_limit` (HTTP
-429), and only the screen and app sessions still work. Stopping a persistent computer
+you need then. A `download` takes one file, so pack a folder into one archive first,
+for example `-- /usr/bin/tar -czf out.tar.gz out`. At the limit, commands are refused
+with `operation_limit` (HTTP 429). `files read`, `files stat` and `download` still
+work for up to 100 more file operations, enough for 50 downloads, and then only the
+screen and app sessions do. Listing a Mac window's elements with `ax`, and clicking or
+typing by their refs, are commands too: past the limit, take a screenshot and give a
+point. A computer started from an old saved disk can reach its
+limit sooner and keeps none for downloads. Stopping a persistent computer
 and starting it again keeps its files and starts the count over; `extend` and
 restarting its operating system don't. Any other computer loses its files when it
 stops, so continue on a new one.

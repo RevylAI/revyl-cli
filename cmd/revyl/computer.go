@@ -840,7 +840,12 @@ its disk. Only delete removes the disk; deleting a computer leaves its
 snapshots, and each keeps the save it names until you delete the snapshot.`
 
 func printComputerOperationsLeftWarning(operationsLeft int) {
-	ui.PrintWarning("This run of the computer can take %d more commands and file operations; after that they are all refused, downloads included. Download the files you need now with revyl computer download. To go on, stop and start the computer if it is persistent, or create a new one.", operationsLeft)
+	const nextSteps = "To go on, stop and start the computer if it is persistent, or create a new one."
+	if operationsLeft == 0 {
+		ui.PrintWarning("This run of the computer has no commands left; only a small number of file reads and downloads still work. Download the files you need now with revyl computer download. " + nextSteps)
+		return
+	}
+	ui.PrintWarning("Commands and file operations left in this run of the computer: %d. After that only a small number of file reads and downloads still work. Download the files you need now with revyl computer download, and pack a folder into one archive while commands still run. "+nextSteps, operationsLeft)
 }
 
 const computerStartRunConflict = "This computer's last run hasn't finished stopping: its Mac may still be finishing the stop, which takes up to a minute, or Revyl may still be recording the disk its Mac saved. When that report is delayed this usually clears within 15 minutes, but a computer with no save off host to fall back on can wait until 15 minutes after the longest that run could have lasted. The disk is kept; try start again shortly, check it with revyl computer get, or remove it with revyl computer delete, which still works."
@@ -1634,7 +1639,9 @@ func computerClient(cmd *cobra.Command) (*api.Client, error) {
 
 func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, error)) error {
 	invocation := &computerInvocation{}
+	warnOfOperationsLeft := api.HoldComputerOperationsLeftWarning()
 	value, err := run(invocation)
+	warnOfOperationsLeft()
 	completion := analytics.CommandCompletion{Domain: "computer", Properties: map[string]any{}}
 	performance, isPerformance := value.(*computerPerformanceResult)
 	streamed, isStreamed := value.(*api.ComputerExecStreamResult)
@@ -1678,6 +1685,9 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		if cmd.Name() == "start" && errors.As(err, &refusal) && refusal.Code == "sku_unavailable" {
 			refusal.Message = "no host of this computer's SKU is free right now, so it did not start"
 			refusal.Hint = "Retry later: a persistent computer keeps the SKU it was created with; revyl computer skus lists the SKUs hosts serve now."
+		}
+		if errors.As(err, &refusal) && refusal.Code == "operation_limit" && invocation.ComputerSessionID != "" {
+			refusal.Hint = strings.ReplaceAll(refusal.Hint, "C1", invocation.ComputerSessionID)
 		}
 		invocation.Error = err.Error()
 		if errors.As(err, &refusal) {
