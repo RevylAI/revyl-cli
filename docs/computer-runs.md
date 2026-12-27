@@ -522,7 +522,8 @@ a log it writes. Up to 8 execs run at the same time on one computer; a ninth
 waits until one ends, and on a host that predates concurrent execs each exec
 waits for the one before it. A file write waits until no exec is running, because the
 computer runs a write only while no exec runs; `upload` and `download` run as an exec, so they
-move files beside a running command. The wait counts toward the command's `--timeout`. A command
+move files beside a running command. On a Linux computer with older saved software, a file write
+also waits until typed text or a held key ends. The wait counts toward the command's `--timeout`. A command
 whose timeout passes while it waits never starts: `exec` and `files` exit 124 with "Command never
 started", and the JSON result is `timed_out` with `"termination":"confirmed"` and
 `"queued":true`. A command also ends this way, without waiting for its timeout,
@@ -1024,6 +1025,17 @@ retry a failed `type` blindly; take a screenshot first to see what was typed.
 `screen_input_uncertain` means Revyl sent the action but its answer was lost,
 for example to a timeout or a dropped connection, so it may still be applied. Text with characters outside
 printable ASCII types more slowly, up to about 28 seconds for long text.
+
+On a Linux computer, `alt` is Alt and `cmd` is Super, and `key` refuses
+`ctrl+alt` with F1 to F12 (`screen_key_unsupported`), which would leave the
+desktop for a text console. Success means the desktop received every key, not
+that the app used it, so take a screenshot when it matters.
+
+One run can send 345,600 `type` and `key` actions on a Linux computer, one a
+second for four days, and as many `type` actions with characters outside
+printable ASCII on a Mac. A computer whose saved disk or host predates this
+allowance takes at most 4,096. Past the limit nothing is typed and the action is
+refused with `operation_limit`, while commands and files keep working.
 
 Use `--json` for a stable machine-readable
 result: screenshots return `width`, `height`, `observed_at`, `png` and `cursor`;

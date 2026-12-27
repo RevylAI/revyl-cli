@@ -254,6 +254,7 @@ func spawnDetachedDevLoopWithArgs(cmd *cobra.Command, cwd string, childArgs, chi
 		ui.PrintInfo("Dev loop starting in background (pid %d, log %s)", childPID, logPath)
 	}
 
+	nextInstallNotice := time.Now().Add(devDetachReadyTimeout)
 	deadline := time.Now().Add(devDetachReadyTimeout)
 	for {
 		select {
@@ -271,8 +272,17 @@ func spawnDetachedDevLoopWithArgs(cmd *cobra.Command, cwd string, childArgs, chi
 			return emitDetachFailure(cwd, "detach_failed", message, logPath)
 		default:
 		}
-		if claim, readErr := readManagedRuntimeFile(devActiveLoopPath(cwd, childPID)); readErr == nil && string(claim) == devLoopWaitingForSessionProfile {
-			deadline = time.Now().Add(devDetachReadyTimeout)
+		if phase, readErr := readManagedRuntimeFile(devActiveLoopPath(cwd, childPID)); readErr == nil {
+			switch string(phase) {
+			case devLoopWaitingForSessionProfile:
+				deadline = time.Now().Add(devDetachReadyTimeout)
+			case devLoopInstallingApp:
+				deadline = time.Now().Add(devDetachReadyTimeout)
+				if time.Now().After(nextInstallNotice) {
+					nextInstallNotice = deadline
+					ui.PrintProgressLine(fmt.Sprintf("The app is still installing on the device. Waiting for it to finish (log: %s)", logPath))
+				}
+			}
 		}
 		if time.Now().After(deadline) {
 			message := fmt.Sprintf("timed out after %v waiting for the background dev loop (pid %d)", devDetachReadyTimeout, childPID)

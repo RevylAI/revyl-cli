@@ -1032,54 +1032,24 @@ func runDevStart(cmd *cobra.Command, args []string) (returnErr error) {
 	// is deterministic even if backend start-device flows skip installation.
 	// Use install_mode=fast to avoid the streaming APK install path and seed the
 	// worker dev cache for later delta installs.
-	installBody := map[string]string{
-		"app_url":      strings.TrimSpace(buildDetail.DownloadURL),
-		"build_id":     buildDetail.ID,
-		"install_mode": "fast",
+	installRequest := devicesession.DeviceInstallRequest{
+		AppURL:      strings.TrimSpace(buildDetail.DownloadURL),
+		BuildID:     buildDetail.ID,
+		BundleID:    strings.TrimSpace(buildDetail.PackageName),
+		InstallMode: devicesession.DeviceInstallModeFast,
 	}
-	if bundleID := strings.TrimSpace(buildDetail.PackageName); bundleID != "" {
-		installBody["bundle_id"] = bundleID
-	}
-	ui.PrintInfo("Installing dev build on device...")
-	ui.PrintDebug("install payload: app_url=%s bundle_id=%s", maskPresignedURL(installBody["app_url"]), installBody["bundle_id"])
-	var installRespBody []byte
-	const maxInstallRetries = 3
-	for attempt := 0; attempt <= maxInstallRetries; attempt++ {
-		installStarted := debugDevActionRequest("install", session.Index, installBody)
-		installRespBody, err = deviceMgr.WorkerRequestForSession(ctx, session.Index, "/install", installBody)
-		debugDevActionResult("install", session.Index, installStarted, installRespBody, err)
-		if err == nil {
-			break
+	ui.PrintDebug("install payload: app_url=%s bundle_id=%s", maskPresignedURL(installRequest.AppURL), installRequest.BundleID)
+	installedBundleID, err := installFirstDevBuild(ctx, cwd, deviceMgr, session, installRequest, "Installing dev build on device...")
+	if err != nil {
+		if isUserCanceled(err) {
+			return nil
 		}
-		var workerErr *devicesession.WorkerHTTPError
-		failureClass := analytics.FailureClassForError(err)
-		isDeviceNotReady := errors.As(err, &workerErr) && workerErr.StatusCode == 503 &&
-			failureClass != analytics.FailureClassDeviceNotReady && failureClass != analytics.FailureClassSessionEnded
-		if !isDeviceNotReady || attempt == maxInstallRetries {
-			if isUserCanceled(err) {
-				return nil
-			}
-			return fmt.Errorf("device started but app install failed: %w\nhint: try re-running with --build to force a fresh build+upload", err)
-		}
-		backoff := time.Duration(1<<uint(attempt)) * time.Second // 1s, 2s, 4s
-		ui.PrintDebug("device not ready, retrying install in %s (attempt %d/%d)", backoff, attempt+1, maxInstallRetries)
-		select {
-		case <-time.After(backoff):
-		case <-ctx.Done():
-			if isUserCanceled(ctx.Err()) {
-				return nil
-			}
-			return ctx.Err()
-		}
-	}
-	ui.PrintDebug("install worker response: %s", string(installRespBody))
-	if err := ensureWorkerActionSucceeded(installRespBody, "install"); err != nil {
 		return fmt.Errorf("device started but app install failed: %w\nhint: try re-running with --build to force a fresh build+upload", err)
 	}
 
-	bundleID := strings.TrimSpace(buildDetail.PackageName)
+	bundleID := installRequest.BundleID
 	if bundleID == "" {
-		bundleID = extractInstallBundleID(installRespBody)
+		bundleID = installedBundleID
 	}
 	if bundleID != "" {
 		devSessionProfile.takeFirstLaunch()
@@ -2614,50 +2584,20 @@ func runDevRebuildOnly(cmd *cobra.Command, invocation projectDevInvocation, apiK
 
 	// Install + launch. Use install_mode=fast to seed the worker's dev cache
 	// so that subsequent delta pushes have a cached .app to patch.
-	// Retry with backoff because the worker may still be attaching the device
-	// after the session reaches "running" status.
-	ui.PrintInfo("Installing app on device...")
-	installBody := map[string]string{
-		"app_url":      strings.TrimSpace(buildDetail.DownloadURL),
-		"build_id":     buildDetail.ID,
-		"install_mode": "fast",
-	}
-	if bundleID != "" {
-		installBody["bundle_id"] = bundleID
-	}
-	var installResp []byte
-	const maxInstallRetries = 3
-	for attempt := 0; attempt <= maxInstallRetries; attempt++ {
-		installResp, err = deviceMgr.WorkerRequestForSession(ctx, session.Index, "/install", installBody)
-		if err == nil {
-			break
+	installedBundleID, err := installFirstDevBuild(ctx, cwd, deviceMgr, session, devicesession.DeviceInstallRequest{
+		AppURL:      strings.TrimSpace(buildDetail.DownloadURL),
+		BuildID:     buildDetail.ID,
+		BundleID:    bundleID,
+		InstallMode: devicesession.DeviceInstallModeFast,
+	}, "Installing app on device...")
+	if err != nil {
+		if stopper.IsUserCanceled(err) {
+			return nil
 		}
-		var workerErr *devicesession.WorkerHTTPError
-		failureClass := analytics.FailureClassForError(err)
-		isDeviceNotReady := errors.As(err, &workerErr) && workerErr.StatusCode == 503 &&
-			failureClass != analytics.FailureClassDeviceNotReady && failureClass != analytics.FailureClassSessionEnded
-		if !isDeviceNotReady || attempt == maxInstallRetries {
-			if stopper.IsUserCanceled(err) {
-				return nil
-			}
-			return fmt.Errorf("install failed: %w\nhint: try re-running with --build to force a fresh build+upload", err)
-		}
-		backoff := time.Duration(1<<uint(attempt)) * time.Second // 1s, 2s, 4s
-		ui.PrintDebug("device not ready, retrying install in %s (attempt %d/%d)", backoff, attempt+1, maxInstallRetries)
-		select {
-		case <-time.After(backoff):
-		case <-ctx.Done():
-			if stopper.IsUserCanceled(ctx.Err()) {
-				return nil
-			}
-			return ctx.Err()
-		}
-	}
-	if err := ensureWorkerActionSucceeded(installResp, "install"); err != nil {
 		return fmt.Errorf("install failed: %w\nhint: try re-running with --build to force a fresh build+upload", err)
 	}
 	if bundleID == "" {
-		bundleID = extractInstallBundleID(installResp)
+		bundleID = installedBundleID
 	}
 	if err := tryLaunchInstalledApp(ctx, deviceMgr, session, devicePlatform, bundleID, "", ""); err != nil {
 		return err

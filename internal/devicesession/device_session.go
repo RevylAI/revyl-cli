@@ -3310,6 +3310,18 @@ type installAcceptedResponse struct {
 	Status    string `json:"status"`
 }
 
+// installUnconfirmedError is an install the worker accepted but whose result was never read, so it may still finish.
+type installUnconfirmedError struct{ err error }
+
+func (e *installUnconfirmedError) Error() string { return e.err.Error() }
+func (e *installUnconfirmedError) Unwrap() error { return e.err }
+
+// IsInstallUnconfirmed reports whether the caller stopped waiting for an install that may still finish.
+func IsInstallUnconfirmed(err error) bool {
+	var unconfirmed *installUnconfirmedError
+	return errors.As(err, &unconfirmed)
+}
+
 type installStatusResponse struct {
 	InstallID string                `json:"install_id"`
 	Status    string                `json:"status"`
@@ -3579,12 +3591,13 @@ func (m *DeviceSessionManager) InstallAppForSession(
 	return m.InstallAppForSessionWithProgress(ctx, index, req, nil)
 }
 
-func (m *DeviceSessionManager) InstallAppOnSession(
+// InstallAppUnlessBusy fails at once when another step or install is running, where the other installs wait for it.
+func (m *DeviceSessionManager) InstallAppUnlessBusy(
 	ctx context.Context,
 	session *DeviceSession,
 	req DeviceInstallRequest,
 ) (*WorkerActionResponse, error) {
-	return m.InstallAppOnSessionWithProgress(ctx, session, req, nil)
+	return m.installApp(ctx, session, req, nil, false)
 }
 
 func (m *DeviceSessionManager) InstallAppForSessionWithProgress(
@@ -3605,6 +3618,16 @@ func (m *DeviceSessionManager) InstallAppOnSessionWithProgress(
 	session *DeviceSession,
 	req DeviceInstallRequest,
 	onStatus func(status string),
+) (*WorkerActionResponse, error) {
+	return m.installApp(ctx, session, req, onStatus, true)
+}
+
+func (m *DeviceSessionManager) installApp(
+	ctx context.Context,
+	session *DeviceSession,
+	req DeviceInstallRequest,
+	onStatus func(status string),
+	waitWhileBusy bool,
 ) (*WorkerActionResponse, error) {
 	if session == nil {
 		return nil, fmt.Errorf("no session resolved for app install")
@@ -3645,20 +3668,23 @@ func (m *DeviceSessionManager) InstallAppOnSessionWithProgress(
 		}
 		switch workerErr.StatusCode {
 		case http.StatusConflict:
+			if !waitWhileBusy {
+				return nil, m.explainWorkerSessionState(session, requestErr)
+			}
 			if time.Now().After(deadline) {
-				return nil, fmt.Errorf(
+				return nil, m.explainWorkerSessionState(session, fmt.Errorf(
 					"install could not start within %v: %w",
 					installStartWaitTimeout,
 					requestErr,
-				)
+				))
 			}
 		case http.StatusServiceUnavailable:
 			if workerErr.deviceNotConnected() || workerErr.sessionTerminating() || unavailableRetries >= installStartMaxUnavailableRetries {
-				return nil, requestErr
+				return nil, m.explainWorkerSessionState(session, requestErr)
 			}
 			unavailableRetries++
 		default:
-			return nil, requestErr
+			return nil, m.explainWorkerSessionState(session, requestErr)
 		}
 
 		select {
@@ -3689,17 +3715,17 @@ func (m *DeviceSessionManager) pollInstallUntilDone(
 
 	for {
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf(
+			return nil, &installUnconfirmedError{fmt.Errorf(
 				"install %s did not complete within %v",
 				installID,
 				installExecutionTimeout,
-			)
+			)}
 		}
 
 		respBody, err := m.workerRequestForSession(ctx, session, path, nil)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
-				return nil, ctxErr
+				return nil, &installUnconfirmedError{ctxErr}
 			}
 
 			var workerErr *WorkerHTTPError
@@ -3707,21 +3733,25 @@ func (m *DeviceSessionManager) pollInstallUntilDone(
 				(workerErr.deviceNotConnected() || workerErr.sessionTerminating() ||
 					workerErr.StatusCode < http.StatusInternalServerError &&
 						workerErr.StatusCode != http.StatusTooManyRequests) {
-				return nil, fmt.Errorf(
+				pollErr := fmt.Errorf(
 					"failed to poll install status for %s: %w",
 					installID,
 					err,
 				)
+				if workerErr.StatusCode == http.StatusNotFound {
+					return nil, &installUnconfirmedError{pollErr}
+				}
+				return nil, pollErr
 			}
 
 			consecutiveErrors++
 			if consecutiveErrors > installPollMaxConsecutiveErrors {
-				return nil, fmt.Errorf(
+				return nil, &installUnconfirmedError{fmt.Errorf(
 					"failed to poll install status for %s after %d attempts: %w",
 					installID,
 					consecutiveErrors,
 					err,
-				)
+				)}
 			}
 		} else {
 			consecutiveErrors = 0
@@ -3769,7 +3799,7 @@ func (m *DeviceSessionManager) pollInstallUntilDone(
 
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return nil, &installUnconfirmedError{ctx.Err()}
 		case <-time.After(delay):
 		}
 		if delay < installPollMaxDelay {

@@ -882,8 +882,10 @@ func TestDeviceInstallCommand_FailsWhenWorkerReportsFailure(t *testing.T) {
 			_, _ = w.Write([]byte(`{"org_id":"org-1","email":"fixture@example.test"}`))
 		case r.URL.Path == "/api/v1/execution/device-sessions/active":
 			_, _ = w.Write([]byte(`{"org_id":"org-1","sessions":[{"id":"sess-existing","workflow_run_id":"wf-install-1","platform":"ios","user_email":"fixture@example.test"}]}`))
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/execution/device-proxy/wf-install-1/install":
-			_, _ = w.Write([]byte(`{"success":false,"action":"install","error":"install failed"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/execution/device-proxy/wf-install-1/install_async":
+			_, _ = w.Write([]byte(`{"install_id":"install-1","status":"accepted"}`))
+		case r.URL.Path == "/api/v1/execution/device-proxy/wf-install-1/install_status/install-1":
+			_, _ = w.Write([]byte(`{"install_id":"install-1","status":"failed","result":{"success":false,"action":"install","error":"install failed"}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -968,8 +970,10 @@ func TestDeviceInstallCommand_HumanOutputOmitsArtifactURLUnlessDebug(t *testing.
 					_, _ = w.Write([]byte(`{"org_id":"org-1","email":"fixture@example.test"}`))
 				case r.URL.Path == "/api/v1/execution/device-sessions/active":
 					_, _ = w.Write([]byte(`{"org_id":"org-1","sessions":[{"id":"sess-existing","workflow_run_id":"wf-install-ok","platform":"ios","user_email":"fixture@example.test"}]}`))
-				case r.Method == http.MethodPost && r.URL.Path == "/api/v1/execution/device-proxy/wf-install-ok/install":
-					_, _ = w.Write([]byte(`{"success":true,"action":"install","bundle_id":"com.example.app"}`))
+				case r.Method == http.MethodPost && r.URL.Path == "/api/v1/execution/device-proxy/wf-install-ok/install_async":
+					_, _ = w.Write([]byte(`{"install_id":"install-1","status":"accepted"}`))
+				case r.URL.Path == "/api/v1/execution/device-proxy/wf-install-ok/install_status/install-1":
+					_, _ = w.Write([]byte(`{"install_id":"install-1","status":"completed","result":{"success":true,"action":"install","bundle_id":"com.example.app"}}`))
 				default:
 					http.NotFound(w, r)
 				}

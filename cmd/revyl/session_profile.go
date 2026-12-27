@@ -96,10 +96,13 @@ func currentCheckoutConfigPath() (string, error) {
 	return project.ConfigPath, nil
 }
 
-// devLoopWaitingForSessionProfile is what a detached dev loop writes to its
-// claim while Revyl runs its session profile, so the detach parent starts its
-// readiness wait only after the profile finishes.
-const devLoopWaitingForSessionProfile = "session_profile_running"
+// A detached dev loop writes one of these to its claim while it is in a phase
+// with its own time limit, so the detach parent starts its readiness wait only
+// after that phase finishes.
+const (
+	devLoopWaitingForSessionProfile = "session_profile_running"
+	devLoopInstallingApp            = "app_installing"
+)
 
 // sessionProfileRuntime sends a project's session profile with the device
 // sessions this invocation starts, reports how Revyl's hosted run of it goes,
@@ -178,8 +181,10 @@ func (r *sessionProfileRuntime) prepareStart(ctx context.Context, opts deviceses
 
 func (r *sessionProfileRuntime) observe(ctx context.Context, report api.SessionProfileReport) {
 	waiting := report.Status == api.SessionProfileReportStatusPending || report.Status == api.SessionProfileReportStatusRunning
-	if isDetachedDevChild() {
-		markDetachedDevLoopWaitingForSessionProfile(r.projectRoot, waiting)
+	if waiting {
+		markDetachedDevLoopPhase(r.projectRoot, devLoopWaitingForSessionProfile)
+	} else {
+		markDetachedDevLoopPhase(r.projectRoot, "")
 	}
 	ui.StopSpinner()
 	switch report.Status {
@@ -326,10 +331,9 @@ func refreshSessionProfileDeepLink(cmd *cobra.Command) error {
 	return fail("no_deep_link", fmt.Sprintf("session profile %s ran on Revyl's hosted runner, which applies its outputs, deep link included, only when the session starts", applied.Name), restartAction)
 }
 
-func markDetachedDevLoopWaitingForSessionProfile(repoRoot string, waiting bool) {
-	var content []byte
-	if waiting {
-		content = []byte(devLoopWaitingForSessionProfile)
+func markDetachedDevLoopPhase(repoRoot, phase string) {
+	if !isDetachedDevChild() {
+		return
 	}
-	_ = writeManagedRuntimeFile(devActiveLoopPath(repoRoot, os.Getpid()), content)
+	_ = writeManagedRuntimeFile(devActiveLoopPath(repoRoot, os.Getpid()), []byte(phase))
 }

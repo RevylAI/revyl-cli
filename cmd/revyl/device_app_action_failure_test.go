@@ -43,7 +43,7 @@ func TestDeviceInstallTimeoutJSONNamesSessionAndHintsInstallMayStillRun(t *testi
 	withWorkingDirectory(t, t.TempDir())
 	t.Setenv("REVYL_API_KEY", "fixture-key")
 	t.Setenv(sessionIDEnvVar, "")
-	calls := newMobileWorkerFailureBackend(t, "install", 524, "")
+	calls := newMobileWorkerFailureBackend(t, "install_async", 524, "")
 	cmd := newDeviceInstallTestCommand(context.Background())
 	if err := cmd.ParseFlags([]string{"-s", flowSessionID, "--json", "--app-url", "https://downloads.example/app.ipa", "--bundle-id", "com.example.app"}); err != nil {
 		t.Fatal(err)

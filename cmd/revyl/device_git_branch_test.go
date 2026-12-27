@@ -107,13 +107,15 @@ func TestDeviceCommandsReportContextFallback(t *testing.T) {
 						_ = json.NewEncoder(w).Encode(map[string]any{"version_id": buildID, "branch_id": "base-id", "branch_name": "base", "download_url": "https://artifact.example/app.apk", "branch_source": source, "auto_git_branch_enabled": test.enabled, "git_branch_name": map[bool]any{true: "feature/missing", false: nil}[fallback]})
 					case "/api/v1/apps/builds/" + buildID:
 						_ = json.NewEncoder(w).Encode(map[string]any{"id": buildID, "app_id": appID})
-					case "/api/v1/execution/start_device", "/api/v1/execution/device-proxy/" + workflowID + "/install":
+					case "/api/v1/execution/start_device", "/api/v1/execution/device-proxy/" + workflowID + "/install_async":
 						var body map[string]any
 						_ = json.NewDecoder(r.Body).Decode(&body)
 						if body["build_id"] != buildID {
 							t.Errorf("lost selected build: %#v", body)
 						}
-						_ = json.NewEncoder(w).Encode(map[string]any{"workflow_run_id": workflowID, "session_id": sessionID, "Success": true})
+						_ = json.NewEncoder(w).Encode(map[string]any{"workflow_run_id": workflowID, "session_id": sessionID, "install_id": "install-1", "status": "accepted"})
+					case "/api/v1/execution/device-proxy/" + workflowID + "/install_status/install-1":
+						_, _ = w.Write([]byte(`{"install_id":"install-1","status":"completed","result":{"success":true,"action":"install"}}`))
 					case "/api/v1/execution/streaming/worker-connection/" + workflowID:
 						_ = json.NewEncoder(w).Encode(map[string]any{"status": "ready", "worker_ws_url": "ws://" + r.Host + "/ws/stream?token=test"})
 					case "/api/v1/execution/device-proxy/" + workflowID + "/health":

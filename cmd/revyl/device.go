@@ -2642,26 +2642,19 @@ worker predates uninstall, or when the bundle ID is only known after install,
 		if err != nil {
 			return err
 		}
-		body := map[string]string{"app_url": appURL}
-		if resolved.BuildID != "" {
-			body["build_id"] = resolved.BuildID
-		}
-		if bundleID != "" {
-			body["bundle_id"] = bundleID
-		}
-		var respBody []byte
+		ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		request := devicesession.DeviceInstallRequest{AppURL: appURL, BuildID: resolved.BuildID, BundleID: bundleID}
+		detectedBundleID := ""
 		runInstall := func() (string, error) {
 			var installErr error
-			respBody, installErr = mgr.WorkerRequestOnSession(cmd.Context(), session, "/install", body)
-			if installErr != nil {
-				return "", installErr
-			}
-			return extractInstallBundleID(respBody), ensureWorkerActionSucceeded(respBody, "install")
+			detectedBundleID, installErr = installAppWithSpinner(ctx, mgr, session, request, "Installing app on device...")
+			return detectedBundleID, installErr
 		}
 		clean, _ := cmd.Flags().GetBool("clean")
 		var cleanOutcome *devicesession.CleanInstallOutcome
 		if clean {
-			cleanOutcome, err = mgr.CleanInstallOnSession(cmd.Context(), session, bundleID, runInstall)
+			cleanOutcome, err = mgr.CleanInstallOnSession(ctx, session, bundleID, runInstall)
 		} else {
 			_, err = runInstall()
 		}
@@ -2688,7 +2681,7 @@ worker predates uninstall, or when the bundle ID is only known after install,
 			payload["git_branch_name"] = resolved.GitBranchName
 		}
 		message := "Installed app"
-		if detectedBundleID := extractInstallBundleID(respBody); detectedBundleID != "" {
+		if detectedBundleID != "" {
 			payload["bundle_id"] = detectedBundleID
 			message = "Installed " + detectedBundleID
 		}
@@ -2860,7 +2853,7 @@ func launchedBundleID(ctx context.Context, mgr *devicesession.DeviceSessionManag
 //   - error: The failure, with the hint appended when one applies.
 func reportDeviceAppActionFailure(cmd *cobra.Command, session *devicesession.DeviceSession, action string, err error) error {
 	payload := map[string]string{"status": "failed", "error": err.Error(), "session_id": session.SessionID}
-	if isGatewayTimeoutError(err) {
+	if isGatewayTimeoutError(err) || devicesession.IsInstallUnconfirmed(err) {
 		hint := fmt.Sprintf("the %s may still be running; check 'revyl device info --session-id %s' or 'revyl device report --session-id %s' before retrying", action, session.SessionID, session.SessionID)
 		payload["hint"] = hint
 		err = fmt.Errorf("%w; %s", err, hint)
@@ -2869,6 +2862,30 @@ func reportDeviceAppActionFailure(cmd *cobra.Command, session *devicesession.Dev
 		jsonOrPrint(cmd, payload, "")
 	}
 	return err
+}
+
+// installAppWithSpinner starts an install, unless the device is busy, waits for its result however long it takes, and returns the installed bundle ID.
+func installAppWithSpinner(ctx context.Context, mgr *devicesession.DeviceSessionManager, session *devicesession.DeviceSession, request devicesession.DeviceInstallRequest, message string) (string, error) {
+	ui.StartSpinner(message)
+	defer ui.StopSpinner()
+	result, err := mgr.InstallAppUnlessBusy(ctx, session, request)
+	if err != nil {
+		return "", err
+	}
+	if !result.Success {
+		if result.Error == "" {
+			return "", errors.New("device action install failed")
+		}
+		return "", errors.New(result.Error)
+	}
+	return result.BundleID, nil
+}
+
+// installFirstDevBuild installs a dev loop's first build and keeps the parent of a detached loop waiting until it ends.
+func installFirstDevBuild(ctx context.Context, projectRoot string, mgr *devicesession.DeviceSessionManager, session *devicesession.DeviceSession, request devicesession.DeviceInstallRequest, message string) (string, error) {
+	markDetachedDevLoopPhase(projectRoot, devLoopInstallingApp)
+	defer markDetachedDevLoopPhase(projectRoot, "")
+	return installAppWithSpinner(ctx, mgr, session, request, message)
 }
 
 func isGatewayTimeoutError(err error) bool {
