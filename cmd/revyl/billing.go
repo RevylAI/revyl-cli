@@ -63,7 +63,7 @@ Pro keeps you running after the month's free minutes, on 10 devices at once.
 
   No monthly fee
   $5 credit, charged when you add a card
-  Auto-recharge $10 when credit drops under $2
+  Auto-recharge $25 when credit drops under $5
   Steps up as you use more. Set your own amount any time.
   No monthly limit unless you set one
 

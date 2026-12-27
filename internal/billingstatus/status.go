@@ -26,8 +26,8 @@ const (
 // The Pro offer names Pro's auto-recharge defaults before the organization
 // has an auto-recharge setting the CLI could read instead.
 const (
-	paygAutoTopUpAmountUSD    = 10
-	paygAutoTopUpThresholdUSD = 2
+	paygAutoTopUpAmountUSD    = 25
+	paygAutoTopUpThresholdUSD = 5
 )
 
 // stepUpDisclosure follows every auto-recharge amount that can rise on its own.
