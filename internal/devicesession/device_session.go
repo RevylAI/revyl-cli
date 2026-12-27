@@ -498,8 +498,11 @@ func ValidateComputerSessionStart(opts StartSessionOptions, platform, computerSe
 	if platform != "ios" && (len(opts.LaunchArgSets) > 0 || len(opts.LaunchArguments) > 0) {
 		return fmt.Errorf("only iOS sessions inside a computer accept launch arguments; omit them")
 	}
-	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialLocale) != "" || strings.TrimSpace(opts.InitialFontSize) != "" || strings.TrimSpace(opts.InitialAppearance) != "" || opts.InitialBoldText != nil || opts.InitialReduceMotion != nil || strings.TrimSpace(opts.InitialDisplaySize) != "" || opts.InitialIncreaseContrast != nil || strings.TrimSpace(opts.InitialFoldState) != "" || opts.DiagnosticsMode != "" {
-		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, orientation, locale, font size, appearance, accessibility settings, fold state and diagnostics mode")
+	if (opts.Web != nil && len(opts.Web.SecretEnvVars) > 0) || opts.SkipAppInstall || strings.TrimSpace(opts.InitialLocale) != "" || strings.TrimSpace(opts.InitialFoldState) != "" || opts.DiagnosticsMode != "" {
+		return fmt.Errorf("a session inside a computer launches the app with its default run options; omit secret Web environment, install skip, locale, fold state and diagnostics mode")
+	}
+	if platform != "android" && (strings.TrimSpace(opts.InitialOrientation) != "" || strings.TrimSpace(opts.InitialFontSize) != "" || strings.TrimSpace(opts.InitialAppearance) != "" || opts.InitialBoldText != nil || opts.InitialReduceMotion != nil || strings.TrimSpace(opts.InitialDisplaySize) != "" || opts.InitialIncreaseContrast != nil) {
+		return fmt.Errorf("only Android sessions inside a computer accept orientation, font size, appearance and accessibility settings at start; omit them and set them after the session starts")
 	}
 	if opts.SessionProfile.Runs() {
 		return fmt.Errorf("a session inside a computer starts without a session profile; pick none")

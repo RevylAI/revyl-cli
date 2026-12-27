@@ -78,7 +78,8 @@ it starts a device. Revyl applies both before it
 launches the app, so the app's first screen renders with them, and they last
 for that session only. A physical iPhone starts with its own settings: Revyl
 skips these flags there and the report records none of them. Web sessions
-refuse `--font-size`, and sessions inside a computer refuse both flags. The session report
+refuse `--font-size`. Inside a computer, Android sessions take both flags when the
+host can apply them, and iOS and Web sessions refuse them. The session report
 shows the values a session started with under **Info**, in **Start Settings**,
 and records changes made during the session. `revyl device report --json` lists
 the same values in `launch_start_settings`, each with its `kind`, `key`, `label`,
@@ -106,7 +107,7 @@ screen's own density, so `large` is the first step above the default and
 `largest` the biggest one that screen allows. These flags follow the same rules
 as `--font-size`: the CLI refuses a bad value before it starts a device, they
 last for that session only, a physical iPhone skips them and the report records
-none of them, Web sessions refuse all but `--reduce-motion`, and sessions inside a computer refuse them.
+none of them, Web sessions refuse all but `--reduce-motion`, and inside a computer only Android sessions whose host can apply them take them.
 
 Android offers `large` and `largest` only on a screen big enough for a larger
 step, so a small screen can have neither. Every other setting still applies

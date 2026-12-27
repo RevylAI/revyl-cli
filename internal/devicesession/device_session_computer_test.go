@@ -152,12 +152,8 @@ func TestStartSessionInsideComputerRefusesBeforeAPIWork(t *testing.T) {
 		{"run option", StartSessionOptions{Platform: "ios", AppID: "app-123", InitialLocale: "fr_FR", ComputerSessionID: computerSessionID}},
 		{"font size", StartSessionOptions{Platform: "ios", AppID: "app-123", InitialFontSize: "1.3", ComputerSessionID: computerSessionID}},
 		{"appearance", StartSessionOptions{Platform: "ios", AppID: "app-123", InitialAppearance: "dark", ComputerSessionID: computerSessionID}},
-		{"bold text", StartSessionOptions{Platform: "android", AppID: "app-123", InitialBoldText: boolPointer(true), ComputerSessionID: computerSessionID}},
-		{"reduce motion", StartSessionOptions{Platform: "android", AppID: "app-123", InitialReduceMotion: boolPointer(true), ComputerSessionID: computerSessionID}},
-		{"display size", StartSessionOptions{Platform: "android", AppID: "app-123", InitialDisplaySize: "large", ComputerSessionID: computerSessionID}},
 		{"increase contrast", StartSessionOptions{Platform: "ios", AppID: "app-123", InitialIncreaseContrast: boolPointer(true), ComputerSessionID: computerSessionID}},
 		{"increase contrast off", StartSessionOptions{Platform: "ios", AppID: "app-123", InitialIncreaseContrast: boolPointer(false), ComputerSessionID: computerSessionID}},
-		{"bold text off", StartSessionOptions{Platform: "android", AppID: "app-123", InitialBoldText: boolPointer(false), ComputerSessionID: computerSessionID}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mgr := &DeviceSessionManager{

@@ -412,7 +412,7 @@ func TestDeviceStartRefusesAccessibilitySettingsItCannotApplyBeforeAnyRequest(t 
 }
 
 func TestDeviceStartInsideAComputerRefusesANamedAccessibilityFlagSetOff(t *testing.T) {
-	for _, flag := range []string{"bold-text", "reduce-motion", "increase-contrast"} {
+	for _, flag := range []string{"increase-contrast"} {
 		t.Run(flag, func(t *testing.T) {
 			withWorkingDirectory(t, t.TempDir())
 			var writes []string
@@ -440,14 +440,14 @@ func TestDeviceStartInsideAComputerRefusesANamedAccessibilityFlagSetOff(t *testi
 					f.Changed = false
 				}
 			})
-			if err := cmd.ParseFlags([]string{"--json", "--platform", "android", "--app-id", "app-123", "--computer", "00000000-0000-4000-8000-000000000050", "--" + flag + "=false"}); err != nil {
+			if err := cmd.ParseFlags([]string{"--json", "--platform", "ios", "--app-id", "app-123", "--computer", "00000000-0000-4000-8000-000000000050", "--" + flag + "=false"}); err != nil {
 				t.Fatal(err)
 			}
 
 			var err error
 			captureStdoutAndStderrSeparate(t, func() { err = deviceStartCmd.RunE(cmd, nil) })
 
-			if want := "a session inside a computer launches the app with its default run options"; err == nil || !strings.Contains(err.Error(), want) {
+			if want := "only Android sessions inside a computer accept orientation, font size, appearance and accessibility settings"; err == nil || !strings.Contains(err.Error(), want) {
 				t.Fatalf("error = %v, want %q", err, want)
 			}
 			if len(writes) != 0 {

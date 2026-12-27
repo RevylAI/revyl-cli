@@ -1445,7 +1445,10 @@ start is refused with `409 computer_cannot_host_browser`, and Safari outside a
 computer is refused locally and with `422 web_browser_unsupported`. Select an
 app and one of its builds (`--app`, optionally
 `--build-version-id`; an iOS app alone runs its default simulator build); the computer chooses
-the device, so `--app-url`, run options and test-backed starts are refused.
+the device, so `--app-url`, most run options and test-backed starts are refused.
+An Android app accepts `--orientation`, `--font-size`, `--appearance` and the
+accessibility flags when the computer's host can apply them; otherwise the start
+is refused with `409 computer_start_settings_unsupported` before anything runs.
 An iOS app accepts launch variables (`--launch-var`), argument sets, arguments
 and environment (`--launch-env`) when the computer's host can deliver them;
 otherwise the start is refused with `409 computer_launch_values_unsupported`
