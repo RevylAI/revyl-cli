@@ -4146,6 +4146,27 @@ func (e ComputerLimitOfferAction) Valid() bool {
 	}
 }
 
+// Defines values for ComputerMemorySamplePressure.
+const (
+	ComputerMemorySamplePressureCritical ComputerMemorySamplePressure = "critical"
+	ComputerMemorySamplePressureNormal   ComputerMemorySamplePressure = "normal"
+	ComputerMemorySamplePressureWarning  ComputerMemorySamplePressure = "warning"
+)
+
+// Valid indicates whether the value is a known member of the ComputerMemorySamplePressure enum.
+func (e ComputerMemorySamplePressure) Valid() bool {
+	switch e {
+	case ComputerMemorySamplePressureCritical:
+		return true
+	case ComputerMemorySamplePressureNormal:
+		return true
+	case ComputerMemorySamplePressureWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ComputerOperationDetailErrorCode.
 const (
 	ComputerOperationDetailErrorCodeAccessDenied          ComputerOperationDetailErrorCode = "access_denied"
@@ -13830,10 +13851,19 @@ type ComputerLimitOfferAction string
 
 // ComputerMemorySample defines model for ComputerMemorySample.
 type ComputerMemorySample struct {
-	AvailableKb int     `json:"available_kb"`
+	AvailableKb int `json:"available_kb"`
+
+	// Pressure macOS's memory pressure level; absent when the computer's host doesn't report it.
+	Pressure *ComputerMemorySamplePressure `json:"pressure,omitempty"`
+
+	// SwapUsedKb Swap in use; absent when the computer's host doesn't report it.
+	SwapUsedKb  *int    `json:"swap_used_kb,omitempty"`
 	TotalKb     int     `json:"total_kb"`
 	UsedPercent float64 `json:"used_percent"`
 }
+
+// ComputerMemorySamplePressure macOS's memory pressure level; absent when the computer's host doesn't report it.
+type ComputerMemorySamplePressure string
 
 // ComputerMetricSummary One measure across the samples taken so far.
 type ComputerMetricSummary struct {

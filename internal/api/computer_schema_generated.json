@@ -1291,6 +1291,36 @@
           "title": "Available Kb",
           "type": "integer"
         },
+        "pressure": {
+          "anyOf": [
+            {
+              "enum": [
+                "normal",
+                "warning",
+                "critical"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "macOS's memory pressure level; absent when the computer's host doesn't report it.",
+          "title": "Pressure"
+        },
+        "swap_used_kb": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Swap in use; absent when the computer's host doesn't report it.",
+          "title": "Swap Used Kb"
+        },
         "total_kb": {
           "minimum": 0.0,
           "title": "Total Kb",
