@@ -630,7 +630,8 @@ supports exact rotation also takes `landscape_left`, `landscape_right`, and
 `upside_down`; iOS refuses those before it contacts the device. The app keeps
 its state. On iOS the screen size changes, so take a new screenshot before you
 tap by coordinates. Android points stay those of the upright screen, so on a
-turned Android screen tap by `--target` instead. With `--json`, `set-orientation landscape` prints
+turned Android screen tap by `--target` instead. A swipe's direction is the way
+you see the screen, turned or not. With `--json`, `set-orientation landscape` prints
 `{"orientation": "landscape", "status": "set"}`. Web sessions refuse it.
 
 `revyl device info --json` reports `screen_width` and `screen_height` in iOS

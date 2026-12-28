@@ -2379,6 +2379,8 @@ var deviceSwipeCmd = &cobra.Command{
 		}
 		if target != "" {
 			body["target"] = target
+		} else if session.Platform == "android" {
+			body["direction_as_seen"] = true
 		}
 		respBody, err := mgr.WorkerRequestOnSession(cmd.Context(), session, "/swipe", body)
 		if err != nil {
@@ -4962,7 +4964,7 @@ func init() {
 	deviceSwipeCmd.Flags().String("target", "", "Element description (grounded)")
 	deviceSwipeCmd.Flags().Int("x", 0, deviceXUsage)
 	deviceSwipeCmd.Flags().Int("y", 0, deviceYUsage)
-	deviceSwipeCmd.Flags().String("direction", "", "Direction: up, down, left, right (required)")
+	deviceSwipeCmd.Flags().String("direction", "", "Direction the finger moves as you see the screen, even while it is turned sideways: up, down, left, right (required)")
 	deviceSwipeCmd.Flags().Int("duration", 500, "Swipe duration in ms")
 	deviceSwipeCmd.Flags().Bool("json", false, "Output as JSON")
 	sessionFlag(deviceSwipeCmd)

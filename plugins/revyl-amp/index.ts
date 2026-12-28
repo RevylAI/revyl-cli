@@ -280,7 +280,7 @@ export default async function (amp: PluginAPI) {
 		ctx: { ui: PluginUI; tools: Tools; thread: PluginThread; signal: AbortSignal },
 		input: Record<string, unknown>,
 		action: 'tap' | 'swipe' | 'input',
-		body: (point: { x: number; y: number }) => Record<string, unknown>,
+		body: (point: { x: number; y: number }, platform: string) => Record<string, unknown>,
 	): Promise<PluginToolResultContentBlock[]> {
 		const device = pickDevice(stateFor(ctx.thread.id), input.session_id)
 		if (device.platform === 'web' || device.platform === 'macos') {
@@ -297,6 +297,7 @@ export default async function (amp: PluginAPI) {
 				throw new Error('That session is not running yet. Take a screenshot to wait for it, then try again.')
 			}
 			device.workflowRunId = detail.workflow_run_id
+			if (device.platform === 'unknown' && typeof detail.platform === 'string') device.platform = detail.platform
 			if (typeof detail.screen_width === 'number' && typeof detail.screen_height === 'number') {
 				device.deviceSize = { width: detail.screen_width, height: detail.screen_height }
 			}
@@ -309,7 +310,7 @@ export default async function (amp: PluginAPI) {
 			key,
 			'POST',
 			`/api/v1/execution/device-proxy/${device.workflowRunId}/${action}`,
-			body(point),
+			body(point, device.platform),
 			ctx.signal,
 		)
 		if (result.success === false) throw new Error(String(result.error ?? `${action} failed`))
@@ -491,9 +492,10 @@ export default async function (amp: PluginAPI) {
 			required: ['x', 'y', 'direction'],
 		},
 		execute: (input, ctx) =>
-			deviceInput(ctx, input, 'swipe', (point) => ({
+			deviceInput(ctx, input, 'swipe', (point, platform) => ({
 				...point,
 				direction: input.direction,
+				...(platform === 'android' ? { direction_as_seen: true } : {}),
 				duration_ms: typeof input.duration_ms === 'number' ? input.duration_ms : 500,
 			})),
 	})
