@@ -1,0 +1,21 @@
+{
+  "name": "revyl",
+  "displayName": "Revyl",
+  "description": "Run your app on Revyl cloud iOS and Android devices, browsers and Macs, run its saved tests, and read its Atlas map",
+  "shortDescription": "Cloud devices and AI app testing",
+  "setup": {
+    "notice": "Requires a Revyl account."
+  },
+  "homepage": "https://revyl.com",
+  "repository": "https://github.com/RevylAI/revyl-cli",
+  "logo": "logo.svg",
+  "keywords": ["Development Tools"],
+  "mcpServers": {
+    "revyl": {
+      "url": "https://backend.revyl.ai/api/v1/mcp",
+      "headers": {
+        "X-Revyl-Client": "devin_listing"
+      }
+    }
+  }
+}

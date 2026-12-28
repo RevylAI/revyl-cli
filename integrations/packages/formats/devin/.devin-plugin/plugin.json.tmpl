@@ -1,0 +1,21 @@
+{
+  "name": {{json .Brand.id}},
+  "displayName": {{json .Brand.name}},
+  "description": {{json .Brand.summary}},
+  "shortDescription": {{json .Brand.tagline}},
+  "setup": {
+    "notice": "Requires a Revyl account."
+  },
+  "homepage": {{json .Brand.homepage}},
+  "repository": {{json .Brand.repo}},
+  "logo": {{json .Icon}},
+  "keywords": ["Development Tools"],
+  "mcpServers": {
+    {{json .MCP.Server}}: {
+      "url": {{json .Brand.mcp}},
+      "headers": {
+        "X-Revyl-Client": {{json .MCP.Client}}
+      }
+    }
+  }
+}

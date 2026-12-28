@@ -24,9 +24,15 @@ rules for this folder are in `revyl-cli/AGENTS.md`.
      format: claude # a manifest format in packages/formats/
      host: mcp # the skills.yaml host its skills render for
      icon: assets/icon.svg
-     mcp: {path: .mcp.json, server: revyl-workspace, type: http}
+     mcp: {path: .mcp.json, server: revyl-workspace, type: http, client: example_plugin}
      skills: [revyl-workspace]
    ```
+
+   `client` is the `X-Revyl-Client` header the connection sends, for hosts
+   that send configured headers. Use a value the hosted server's
+   `install_source` allowlist in
+   `cognisim_backend/app/services/mcp/client_identity.py` names, or add one
+   there first; never rename one.
 
    A host whose manifest matches no format needs one template in
    `packages/formats/<format>/`, at the manifest's path in the package.

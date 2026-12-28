@@ -2,7 +2,10 @@
   "mcpServers": {
     "revyl-workspace": {
       "type": "http",
-      "url": "https://backend.revyl.ai/api/v1/mcp"
+      "url": "https://backend.revyl.ai/api/v1/mcp",
+      "headers": {
+        "X-Revyl-Client": "grok_plugin"
+      }
     }
   }
 }

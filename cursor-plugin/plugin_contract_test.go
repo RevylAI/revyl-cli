@@ -605,7 +605,8 @@ func requireRealInstalledPlugin(t *testing.T, destination string) {
 
 // requireHostedWorkspaceServerOnly verifies the plugin's one MCP server is the
 // hosted workspace endpoint: no command, so the plugin never launches a local
-// process for MCP, and no headers, so the artifact carries no credential.
+// process for MCP, and only the X-Revyl-Client attribution header, so the
+// artifact carries no credential.
 func requireHostedWorkspaceServerOnly(t *testing.T, pluginRoot string) {
 	t.Helper()
 	config := readJSON[map[string]map[string]map[string]any](t, filepath.Join(pluginRoot, "mcp.json"))
@@ -614,8 +615,9 @@ func requireHostedWorkspaceServerOnly(t *testing.T, pluginRoot string) {
 		t.Fatalf("mcp.json = %#v, want exactly one server under mcpServers", config)
 	}
 	server := servers["revyl-workspace"]
-	if len(server) != 1 || server["url"] != hostedWorkspaceServerURL {
-		t.Fatalf("mcp.json revyl-workspace server = %#v, want only url %s", server, hostedWorkspaceServerURL)
+	headers, _ := server["headers"].(map[string]any)
+	if len(server) != 2 || server["url"] != hostedWorkspaceServerURL || len(headers) != 1 || headers["X-Revyl-Client"] != "cursor_plugin" {
+		t.Fatalf("mcp.json revyl-workspace server = %#v, want only url %s and X-Revyl-Client cursor_plugin", server, hostedWorkspaceServerURL)
 	}
 	pluginJSON := readText(t, filepath.Join(pluginRoot, ".cursor-plugin", "plugin.json"))
 	if strings.Contains(pluginJSON, `"mcpServers"`) {

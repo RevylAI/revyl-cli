@@ -5,6 +5,8 @@ brand:
   id: revyl
   name: Revyl
   description: Run your app on Revyl cloud iOS and Android devices, web browsers and macOS computers, run its saved tests, and read Revyl Atlas, your team's shared record of how your app behaves, through Revyl's hosted MCP server. Sign in with your Revyl account on first connection; no API key or local install needed.
+  summary: Run your app on Revyl cloud iOS and Android devices, browsers and Macs, run its saved tests, and read its Atlas map
+  tagline: Cloud devices and AI app testing
   keywords: [revyl, revyl atlas, revyl device, mobile, ios, android, web, macos, cloud devices, app testing]
   prompts:
     - List my Revyl apps and open the Atlas map of the one I'm working on
@@ -23,8 +25,9 @@ brand:
 
 # Every field but name and to is optional. format writes the manifest in
 # packages/formats/<format>/ and the README; host is the skills.yaml host the
-# package's skills render for; mcp writes its hosted-server connection file;
-# icon is where the brand icon with that extension goes; install is README
+# package's skills render for; mcp writes its hosted-server connection file,
+# unless the format's manifest is that file, with client as its X-Revyl-Client
+# header wherever the host sends configured headers; icon is where the brand icon with that extension goes; install is README
 # Markdown, rendered like a template.
 packages:
   - name: Claude
@@ -32,7 +35,7 @@ packages:
     format: claude
     host: claude
     icon: .claude-plugin/icon.png
-    mcp: {path: .mcp.json, server: revyl-workspace, type: http}
+    mcp: {path: .mcp.json, server: revyl-workspace, type: http, client: claude_plugin}
     skills: [revyl-workspace]
 
   - name: Grok Build
@@ -40,7 +43,7 @@ packages:
     format: grok
     host: grok
     icon: assets/icon.svg
-    mcp: {path: .mcp.json, server: revyl-workspace, type: http}
+    mcp: {path: .mcp.json, server: revyl-workspace, type: http, client: grok_plugin}
     skills: [revyl-workspace]
 
   - name: Antigravity
@@ -73,4 +76,16 @@ packages:
   - name: Cursor
     to: cursor-plugin
     icon: assets/icon.svg
-    mcp: {path: mcp.json, server: revyl-workspace}
+    mcp: {path: mcp.json, server: revyl-workspace, client: cursor_plugin}
+
+  - name: Devin
+    to: plugins/revyl-devin
+    format: devin
+    host: mcp
+    icon: logo.svg
+    mcp: {path: .devin-plugin/plugin.json, server: revyl, client: devin_listing}
+    skills: [revyl-workspace]
+    install: |-
+      In Devin, open **Customize > Plugins**, choose **Add plugin > From
+      repository**, and enter `{{.Brand.repo}}` with the subdirectory
+      `{{.To}}`.

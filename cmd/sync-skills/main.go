@@ -385,7 +385,7 @@ func renderPackage(cli *os.Root, shared map[string]any, p pkg, hosts map[string]
 		}
 		templates["README.md"] = path.Join(packagesDir, "README.md.tmpl")
 	}
-	if p.MCP.Path != "" {
+	if _, inManifest := templates[p.MCP.Path]; p.MCP.Path != "" && !inManifest {
 		templates[p.MCP.Path] = path.Join(packagesDir, "mcp.json.tmpl")
 	}
 	for _, name := range sortedKeys(templates) {

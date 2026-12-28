@@ -1,7 +1,10 @@
 {
   "mcpServers": {
     "revyl-workspace": {
-      "url": "https://backend.revyl.ai/api/v1/mcp"
+      "url": "https://backend.revyl.ai/api/v1/mcp",
+      "headers": {
+        "X-Revyl-Client": "cursor_plugin"
+      }
     }
   }
 }
