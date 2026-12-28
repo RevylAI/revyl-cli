@@ -79,8 +79,10 @@ func runProjectConfiguredBuild(cmd *cobra.Command) (returnErr error) {
 	}
 
 	remoteExecution := buildCommandRemote && !buildCommandLocal
-	if !cmd.Flags().Changed("remote") && !cmd.Flags().Changed("local") && strings.TrimSpace(os.Getenv("REVYL_COMPUTER_ID")) != "" {
+	computerDefault := !cmd.Flags().Changed("remote") && !cmd.Flags().Changed("local") && strings.TrimSpace(os.Getenv("REVYL_COMPUTER_ID")) != ""
+	if computerDefault {
 		remoteExecution = false
+		ui.PrintInfo("Building on this computer because REVYL_COMPUTER_ID is set; --remote builds in the cloud.")
 	}
 	mode := "local"
 	if remoteExecution {
@@ -127,6 +129,9 @@ func runProjectConfiguredBuild(cmd *cobra.Command) (returnErr error) {
 
 	progress.markFailureStage("validation")
 	if err := validateBuildFlags(cmd, remoteExecution); err != nil {
+		if computerDefault {
+			return fmt.Errorf("%w; REVYL_COMPUTER_ID makes this a local build, so pass --remote to build in the cloud", err)
+		}
 		return err
 	}
 	pin, err := resolveBuildPin(cmd)

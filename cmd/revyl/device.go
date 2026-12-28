@@ -214,10 +214,20 @@ func resolveComputerFlagName(cmd *cobra.Command) error {
 // including the implicit REVYL_COMPUTER_ID default, launches with the app's
 // defaults, so neither runs.
 func sessionConfigForComputer(ctx context.Context, cmd *cobra.Command, client *api.Client, computerSessionID, platform string, session config.AuthoredSession) (config.AuthoredSession, error) {
-	if computerSessionID == "" || (session.AuthBypass == nil && session.BeforeScript == nil) {
+	if computerSessionID == "" {
 		return session, nil
 	}
-	if cmd.Flags().Changed("computer") && (platform == "ios" || platform == "android") {
+	explicit := cmd.Flags().Changed("computer")
+	if session.AuthBypass == nil && session.BeforeScript == nil {
+		if !explicit {
+			ui.PrintInfo("Starting on computer %s because REVYL_COMPUTER_ID is set; --computer=none starts a separate device.", computerSessionID)
+		}
+		return session, nil
+	}
+	if !explicit {
+		ui.PrintWarning("Starting on computer %s because REVYL_COMPUTER_ID is set, so the project's session.before_script and session.auth_bypass don't run; --computer=none starts a separate device that runs them", computerSessionID)
+	}
+	if explicit && (platform == "ios" || platform == "android") {
 		id, err := uuid.Parse(computerSessionID)
 		if err != nil {
 			return session, fmt.Errorf("--computer must be a computer ID or none")

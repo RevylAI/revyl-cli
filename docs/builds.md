@@ -27,7 +27,9 @@ failures never fall back to local execution.
 Inside a running computer, `REVYL_COMPUTER_ID` changes the default to a local
 build and upload so the checkout's toolchain runs on that computer. Pass
 `--remote` to keep the cloud build, or unset `REVYL_COMPUTER_ID` to restore the
-ordinary cloud default.
+ordinary cloud default. A Linux computer can't run tools published only for
+Intel Linux, such as most Android NDK versions, so apps that need them, React
+Native apps included, fail there with an error that names `--remote`.
 
 Cloud builds upload tracked files with your edits and nonignored untracked
 files. Never track secrets: `.gitignore` does not exclude already-tracked

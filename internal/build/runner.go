@@ -490,6 +490,15 @@ func parseBuildToolError(stderr, command string) *BuildToolError {
 	lower := strings.ToLower(stderr)
 	cmdLower := strings.ToLower(command)
 
+	for _, line := range strings.Split(stderr, "\n") {
+		if program, _, refused := strings.Cut(strings.TrimSpace(line), ": built for x86-64 Linux"); refused {
+			return &BuildToolError{
+				Message:  program + " is built for x86-64 Linux and can't run on this computer; use 'revyl build --remote' to build in the cloud",
+				Guidance: "Run the same build in Revyl's cloud, where this program runs:\n  revyl build --remote",
+			}
+		}
+	}
+
 	if strings.Contains(lower, "bazel: command not found") ||
 		strings.Contains(lower, "command not found: bazel") ||
 		strings.Contains(lower, "bazelisk: command not found") ||

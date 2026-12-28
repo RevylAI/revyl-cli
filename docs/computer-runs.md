@@ -694,7 +694,10 @@ the computer itself is fine; `list` and the Sessions page leave such a run out
 and show only the run that replaced it. A run that went active and then failed reads
 `host_unavailable` when its Mac stopped answering, `guest_restarted` when the
 computer was shut down from inside, or restarted and didn't come back (see
-[Restart macOS inside a computer](#restart-macos-inside-a-computer)), `command_unanswered` when a
+[Restart macOS inside a computer](#restart-macos-inside-a-computer)),
+`guest_profile_escape` when Revyl ended it because a program in a Linux
+computer ran outside the limits every program there runs under, so that run's
+changes were not saved (contact support), `command_unanswered` when a
 command was sent to it and it never answered, `vm_exited` when the
 computer's virtual machine stopped on its own, `lazy_source_unavailable`
 when its Mac was still loading the saved disk and couldn't reach storage for
@@ -1430,6 +1433,10 @@ so `computer list` is refused with that key and `computer current` is how it
 finds its computer. A server from before `computer current` refuses it with a
 hint that names the computer and its page.
 
+Commands run with `computer exec` have `REVYL_COMPUTER_ID` set to their
+computer's ID; `--env REVYL_COMPUTER_ID=` clears it. SSH sessions, terminals on
+the desktop, and computers saved before this default don't have it.
+
 Inside a running computer, `REVYL_COMPUTER_ID` makes `revyl build` run the
 configured recipe locally and makes `device start` target that computer. The
 device viewer stays closed by default inside a computer; pass `--open` when the
@@ -1438,7 +1445,9 @@ build on the checkout's detected Git branch when
 that branch follows Latest; concurrent uploads to the same branch can still
 race, so use `--build-version-id` when exact build identity matters. Unset the
 variable to disable both defaults. Explicit `--remote`, `--app-id`,
-`--build-version-id`, and `--computer=none` override the defaults.
+`--build-version-id`, and `--computer=none` override the defaults. When only the
+variable chose the computer, both commands say so and name the flag to use
+instead.
 
 A bare mobile start infers the platform and app when the project has one
 eligible build recipe. Managed Web bundles keep running as standalone Web
