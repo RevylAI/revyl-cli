@@ -5982,7 +5982,6 @@ func (e GooglePlayDeployInputsReleaseStatus) Valid() bool {
 // Defines values for GrounderType.
 const (
 	GrounderTypeAuto            GrounderType = "auto"
-	GrounderTypeModalCustom     GrounderType = "modal-custom"
 	GrounderTypeMoondream       GrounderType = "moondream"
 	GrounderTypeMoondream3      GrounderType = "moondream3"
 	GrounderTypeMoondreamCustom GrounderType = "moondream_custom"
@@ -5993,8 +5992,6 @@ const (
 func (e GrounderType) Valid() bool {
 	switch e {
 	case GrounderTypeAuto:
-		return true
-	case GrounderTypeModalCustom:
 		return true
 	case GrounderTypeMoondream:
 		return true
@@ -15426,7 +15423,7 @@ type ExecutionModeConfig struct {
 
 	// GrounderType Grounder configuration that determines the grounding model.
 	//
-	// - MOONDREAM/MOONDREAM3/MOONDREAM_CUSTOM/MODAL_CUSTOM: Two-step grounding
+	// - MOONDREAM/MOONDREAM3/MOONDREAM_CUSTOM: Two-step grounding
 	// - AUTO: Use GROUNDER_TYPE env var to determine grounder
 	// - NULL: Skip grounding (for testing/debugging)
 	GrounderType *GrounderType `json:"grounder_type,omitempty"`
@@ -16162,7 +16159,7 @@ type GroundResponse struct {
 
 // GrounderType Grounder configuration that determines the grounding model.
 //
-// - MOONDREAM/MOONDREAM3/MOONDREAM_CUSTOM/MODAL_CUSTOM: Two-step grounding
+// - MOONDREAM/MOONDREAM3/MOONDREAM_CUSTOM: Two-step grounding
 // - AUTO: Use GROUNDER_TYPE env var to determine grounder
 // - NULL: Skip grounding (for testing/debugging)
 type GrounderType string
