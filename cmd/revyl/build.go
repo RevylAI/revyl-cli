@@ -822,7 +822,11 @@ func runURLUpload(cmd *cobra.Command, apiKey string, pin bool) error {
 // resolveDirectUploadApp preserves explicit --app/configless uploads while
 // using canonical project/profile resolution for the optional local fallback.
 func resolveDirectUploadApp(cmd *cobra.Command, client *api.Client, cwd, platform string, interactive bool) (string, error) {
-	appID := strings.TrimSpace(uploadAppFlag)
+	return resolveUploadApp(cmd, client, cwd, platform, uploadAppFlag, "--app", interactive)
+}
+
+func resolveUploadApp(cmd *cobra.Command, client *api.Client, cwd, platform, appRef, appFlag string, interactive bool) (string, error) {
+	appID := strings.TrimSpace(appRef)
 	if appID != "" {
 		if looksLikeUUID(appID) {
 			return appID, nil
@@ -845,14 +849,15 @@ func resolveDirectUploadApp(cmd *cobra.Command, client *api.Client, cwd, platfor
 	if !interactive {
 		if binding != nil {
 			return "", analytics.WithFailureClass(fmt.Errorf(
-				"no app is configured for %s/%s; pass '--app <name-or-id>' or add 'build.profiles.%s.%s.app_id' to .revyl/config.yaml and run 'revyl config validate'",
+				"no app is configured for %s/%s; pass '%s <name-or-id>' or add 'build.profiles.%s.%s.app_id' to .revyl/config.yaml and run 'revyl config validate'",
 				binding.Profile,
 				platform,
+				appFlag,
 				binding.Profile,
 				platform,
 			), analytics.FailureClassConfig)
 		}
-		return "", analytics.WithFailureClass(fmt.Errorf("no app is configured for %s upload; pass '--app <name-or-id>' or retry in an interactive terminal to select or create an app", platform), analytics.FailureClassConfig)
+		return "", analytics.WithFailureClass(fmt.Errorf("no app is configured for %s upload; pass '%s <name-or-id>' or retry in an interactive terminal to select or create an app", platform, appFlag), analytics.FailureClassConfig)
 	}
 	return selectOrCreateUploadApp(cmd, client, binding, platform)
 }

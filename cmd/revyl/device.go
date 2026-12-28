@@ -1083,6 +1083,10 @@ var deviceStartCmd = &cobra.Command{
 	Long: `Start a device session. Select an app with --app-id or an exact build
 with --build-version-id; otherwise use the project's configured app.
 
+--file uploads a build file from this machine first, such as an APK you just
+built, and starts the device with that build. It goes to --app, else to the
+project's app, and sets the platform.
+
 Inside a computer, REVYL_COMPUTER_ID supplies --computer. Use --computer=none
 for a standalone device, or unset REVYL_COMPUTER_ID to disable computer defaults.
 A session inside a computer adds no compute charge or device slot and ends
@@ -1106,6 +1110,7 @@ percent); Safari refuses them. --zoom is browser zoom: the page lays out at the
 viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 --viewport 320 starts at the WCAG reflow width with the default height.`,
 	Example: `  revyl device start --platform ios
+  revyl device start --file app/build/outputs/apk/debug/app-debug.apk --app "My App"
   revyl device start --platform android --branch staging
   revyl device start --platform ios --all-branches
   revyl device start --platform android --app-url https://example.com/app.apk
@@ -1167,7 +1172,16 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 				}
 			}
 		}
-		if !cmd.Flags().Changed("platform") {
+		localBuild, localBuildPlatform, err := deviceLocalBuild(cmd)
+		if err != nil {
+			return err
+		}
+		if localBuild != "" && cmd.Flags().Changed("platform") && !strings.EqualFold(strings.TrimSpace(platform), localBuildPlatform) {
+			return usageErrorf("--file %s is an %s build, so it can't start with --platform %s", localBuild, localBuildPlatform, platform)
+		}
+		if localBuild != "" {
+			platform = localBuildPlatform
+		} else if !cmd.Flags().Changed("platform") {
 			inferred, err := inferDeviceStartPlatform(cmd)
 			if err != nil {
 				return err
@@ -1286,7 +1300,20 @@ viewport divided by the zoom and must stay at least 320 CSS pixels wide.
 		}
 
 		buildVersionClient := startdevice.NewBuildVersionDetailMemo(mgr.APIClient())
-		if appID != "" && buildVersionID != "" {
+		if localBuild != "" {
+			if preset, _ := cmd.Flags().GetString("device-name"); preset != "" {
+				presetPlatform, _, _, err := loadCommandDeviceTargetCatalog(cmd.Context(), cmd).ResolvePreset(preset)
+				if err != nil {
+					return err
+				}
+				if !strings.EqualFold(presetPlatform, localBuildPlatform) {
+					return usageErrorf("--file %s is an %s build, but --device-name %s is an %s device", localBuild, localBuildPlatform, preset, presetPlatform)
+				}
+			}
+			if buildVersionID, err = uploadDeviceLocalBuild(cmd.Context(), cmd, mgr.APIClient(), localBuild, localBuildPlatform, appID, "--app"); err != nil {
+				return err
+			}
+		} else if appID != "" && buildVersionID != "" {
 			if err := confirmBuildVersionApp(cmd.Context(), buildVersionClient, appID, buildVersionID); err != nil {
 				return err
 			}
@@ -2583,9 +2610,12 @@ var deviceShakeCmd = &cobra.Command{
 
 var deviceInstallCmd = &cobra.Command{
 	Use:   "install",
-	Short: "Install an app from a URL, build version ID, or app ID",
-	Long: `Install an app in an existing session using --app-id, --build-version-id,
-or --app-url.
+	Short: "Install an app from a build file, URL, build version ID, or app ID",
+	Long: `Install an app in an existing session using --file, --app-id,
+--build-version-id, or --app-url.
+
+--file uploads a build file from this machine first, such as an APK you just
+built, and installs that build. It goes to --app-id, else to the project's app.
 
 An install over an installed copy keeps the app's data. --clean uninstalls the
 app first (--bundle-id, or the package the build reports), so it starts with
@@ -2595,6 +2625,9 @@ worker predates uninstall, or when the bundle ID is only known after install,
 "clear_data".
 
 ` + runtimeBuildSelectionHelp,
+	Example: `  revyl device install --file app/build/outputs/apk/debug/app-debug.apk
+  revyl device install --app-id <app-id>
+  revyl device install --app-url https://example.com/app.apk`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		appID, _ := cmd.Flags().GetString("app-id")
 		appURL, _ := cmd.Flags().GetString("app-url")
@@ -2613,13 +2646,30 @@ worker predates uninstall, or when the bundle ID is only known after install,
 		}
 		bundleID = normalizeOptionalDeviceFlagValue(bundleID)
 
-		if appID == "" && buildVersionID == "" && appURL == "" {
+		localBuild, localBuildPlatform, err := deviceLocalBuild(cmd)
+		if err != nil {
+			return err
+		}
+		if localBuild == "" && appID == "" && buildVersionID == "" && appURL == "" {
 			return fmt.Errorf("--app-url, --build-version-id, or --app-id is required")
 		}
 
 		mgr, err := getDeviceSessionMgr(cmd)
 		if err != nil {
 			return err
+		}
+		if localBuild != "" {
+			session, err := resolveSessionTarget(cmd, mgr)
+			if err != nil {
+				return err
+			}
+			if !strings.EqualFold(session.Platform, localBuildPlatform) {
+				return usageErrorf("--file %s is an %s build, but session %s runs %s", localBuild, localBuildPlatform, session.SessionID, session.Platform)
+			}
+			if buildVersionID, err = uploadDeviceLocalBuild(cmd.Context(), cmd, mgr.APIClient(), localBuild, localBuildPlatform, appID, "--app-id"); err != nil {
+				return err
+			}
+			appID = ""
 		}
 
 		gitBranchName := ""
@@ -4832,6 +4882,7 @@ func init() {
 	deviceStartCmd.Flags().String("build-selection", "", "inherit (Automatic), latest (ignore the branch pin), or pinned with --build-version-id")
 	deviceStartCmd.Flags().Bool(allBranchesFlagName, false, allBranchesFlagUsage)
 	deviceStartCmd.Flags().String("build-version-id", "", "Build version ID to install")
+	deviceStartCmd.Flags().String("file", "", "Build file on this machine to upload and start with (.apk, simulator .app or .app.zip)")
 	deviceStartCmd.Flags().String("app-url", "", "Direct app artifact URL (.apk/.ipa/.zip)")
 	deviceStartCmd.Flags().String("app-link", "", "Deep link to launch after app start (replaces the session profile's deep link)")
 	deviceStartCmd.Flags().String("session-profile", "", sessionProfileFlagUsage)
@@ -4964,6 +5015,7 @@ func init() {
 	deviceInstallCmd.Flags().String("build-selection", "", "inherit (Automatic), latest (ignore the branch pin), or pinned with --build-version-id")
 	deviceInstallCmd.Flags().Bool(allBranchesFlagName, false, allBranchesFlagUsage)
 	deviceInstallCmd.Flags().String("build-version-id", "", "Build version ID from a previous upload; download URL is resolved automatically")
+	deviceInstallCmd.Flags().String("file", "", "Build file on this machine to upload and install (.apk, simulator .app or .app.zip)")
 	deviceInstallCmd.Flags().String("app-url", "", "URL to download app from (.apk or .ipa)")
 	deviceInstallCmd.Flags().String("bundle-id", "", "Bundle ID (optional, auto-detected)")
 	deviceInstallCmd.Flags().Bool("clean", false, "Uninstall the app first so it starts with fresh data")

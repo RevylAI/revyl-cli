@@ -1495,6 +1495,8 @@ the device, so `--app-url`, most run options and test-backed starts are refused.
 An Android app accepts `--orientation`, `--font-size`, `--appearance` and the
 accessibility flags when the computer's host can apply them; otherwise the start
 is refused with `409 computer_start_settings_unsupported` before anything runs.
+To run a build that is only a file on your machine or on the computer, pass
+`--file` (see [Run an app you built on the computer](#run-an-app-you-built-on-the-computer)).
 An iOS app accepts launch variables (`--launch-var`), argument sets, arguments
 and environment (`--launch-env`) when the computer's host can deliver them;
 otherwise the start is refused with `409 computer_launch_values_unsupported`
@@ -1552,6 +1554,42 @@ the session with that build:
 revyl build upload --file path/to/MyApp.app --platform ios --app "$APP" --json
 revyl device start --platform ios --app "$APP" --build-version-id "$BUILD_ID" --json
 ```
+
+### Run an app you built on the computer
+
+`--file` uploads the build and uses it, in one command. Run it on the computer,
+where `revyl` is installed and `REVYL_COMPUTER_ID` places the phone inside, after
+signing in with `REVYL_API_KEY` or `revyl auth login`:
+
+```sh
+revyl app create --name "My App" --platform android   # once per app
+revyl device start --file app/build/outputs/apk/debug/app-debug.apk --app "My App"
+```
+
+After a rebuild, put the new build on the same running phone:
+
+```sh
+revyl device install --file app/build/outputs/apk/debug/app-debug.apk --app-id "My App"
+```
+
+Without `--app` or `--app-id`, the build goes to the app your project's
+`.revyl/config.yaml` names.
+
+`--file` takes an `.apk`, a simulator `.app` or an `.app.zip`, and works the same
+for a standalone device. The build stays in the app's build list like any other
+upload.
+
+A Linux computer builds Android apps written in Kotlin or Java. Apps that need
+Google's Android NDK or CMake don't build there, or not fully, because Google
+makes those tools for x86_64 Linux only and the computer is arm64:
+
+- React Native Android builds and other native C or C++ code stop when they
+  start CMake.
+- `flutter build apk --debug` works, but the APK keeps its debug symbols, so a
+  new app's is about 1.4 GB. `flutter build apk --release` fails, because
+  Flutter has no Android release compiler for arm64 Linux.
+
+Build those on a Mac or an x86_64 machine, and pass the result to `--file`.
 
 ### Hot reload inside a computer
 
