@@ -1059,9 +1059,15 @@ On a Linux computer, `alt` is Alt and `cmd` is Super, and `key` refuses
 desktop for a text console. Success means the desktop received every key, not
 that the app used it, so take a screenshot when it matters.
 
+On a Mac computer, Home, End, Page Up and Page Down do what they do on a Mac
+keyboard: in most apps they scroll and leave the cursor where it is, and `shift`
+selects. A Mac computer saved from an older image can't press them and answers
+`screen_key_unsupported`; use `scroll`, or `cmd` with an arrow key.
+
 One run can send 345,600 `type` and `key` actions on a Linux computer, one a
-second for four days, and as many `type` actions with characters outside
-printable ASCII on a Mac. A computer whose saved disk or host predates this
+second for four days. On a Mac the same allowance covers `type` actions with
+characters outside printable ASCII, and Home, End, Page Up and Page Down from
+`key` or the live view. A computer whose saved disk or host predates this
 allowance takes at most 4,096. Past the limit nothing is typed and the action is
 refused with `operation_limit`, while commands and files keep working.
 

@@ -304,6 +304,10 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 				if refusal.Code == "screen_input_uncertain" {
 					refusal.Message += "; take a screenshot before acting again"
 				}
+				if refusal.Code == "screen_key_unsupported" {
+					refusal.Message = "this computer can't press those keys, so nothing was pressed"
+					refusal.Hint = "Name keys like cmd+s, Return or Escape. A Mac computer saved from an older image can't press Home, End, Page Up or Page Down: scroll, or use cmd with an arrow key. A Linux computer refuses ctrl+alt with F1 to F12."
+				}
 				if refusal.Code == "screen_target_not_found" || refusal.Code == "screen_target_unavailable" {
 					refusal.Message += "; nothing was clicked"
 				}
