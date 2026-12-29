@@ -1810,14 +1810,14 @@
         }
       },
       "required": [
-        "computer_session_id",
         "state",
         "as_of",
         "source",
         "capture_running",
         "next_cursor",
         "latest",
-        "summary"
+        "summary",
+        "computer_session_id"
       ],
       "title": "ComputerPerformanceReport",
       "type": "object"
