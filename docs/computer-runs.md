@@ -1745,7 +1745,13 @@ first 1,048,576 bytes (1 MiB) of combined stdout/stderr, and streamed exec up to
 completion and reports its real exit code, and later output is dropped. A
 buffered exec result that dropped output carries `"output_truncated": true`
 and, when the computer counted it, `stdout_byte_count` and
-`stderr_byte_count`: the bytes the command wrote to each stream. A computer
+`stderr_byte_count`: the bytes the command wrote to each stream. When a Linux
+computer runs out of memory during an exec, its kernel ends programs to free
+some, and the result carries `out_of_memory_kill_count`: how many of yours it
+ended while the command ran, whether or not the command started them. The phone
+of an open Android session counts as one. The CLI says so on
+stderr too. The command's own exit code is unchanged, so check for a missing
+result even after exit code 0. A computer that can't count leaves it out. A computer
 that can't count flags any result whose kept output is exactly 1 MiB, so output
 of exactly that size reads as truncated there. Reads accept
 `--max-bytes 1..1048576` and return at most that many bytes from the start of

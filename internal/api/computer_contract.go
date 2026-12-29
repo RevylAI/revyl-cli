@@ -592,19 +592,20 @@ func decodeComputerOperation(body []byte, id, operationID uuid.UUID) (*ComputerC
 }
 
 type ComputerExecution struct {
-	Outcome         string
-	Kind            string
-	ErrorCode       string
-	ExitCode        *int
-	Stdout          []byte
-	Stderr          []byte
-	Data            []byte
-	Queued          bool
-	Terminated      bool
-	OutputTruncated bool
-	StdoutByteCount *int
-	StderrByteCount *int
-	SizeBytes       *int
+	Outcome              string
+	Kind                 string
+	ErrorCode            string
+	ExitCode             *int
+	Stdout               []byte
+	Stderr               []byte
+	Data                 []byte
+	Queued               bool
+	Terminated           bool
+	OutputTruncated      bool
+	StdoutByteCount      *int
+	StderrByteCount      *int
+	OutOfMemoryKillCount *int
+	SizeBytes            *int
 }
 
 func InspectComputerExecution(response ComputerCommandResponse) (ComputerExecution, error) {
@@ -697,6 +698,7 @@ func inspectComputerResult(body []byte, id uuid.UUID, defaultKind ...string) (Co
 		info.Stdout, info.Stderr, info.ExitCode = stdout, stderr, &result.ExitCode
 		info.OutputTruncated = result.OutputTruncated != nil && *result.OutputTruncated
 		info.StdoutByteCount, info.StderrByteCount = result.StdoutByteCount, result.StderrByteCount
+		info.OutOfMemoryKillCount = result.OutOfMemoryKillCount
 	case "file_read":
 		var result ComputerFileReadResult
 		if decodeComputerJSON(body, &result, "kind", "data") != nil {

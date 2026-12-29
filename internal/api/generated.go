@@ -13568,6 +13568,9 @@ type ComputerExecResult struct {
 	ExitCode int    `json:"exit_code"`
 	Kind     string `json:"kind,omitempty"`
 
+	// OutOfMemoryKillCount Programs of the customer's that the computer's kernel ended because memory ran out while the command ran, whether or not the command started them. The phone of an open Android session counts as one. Omitted when none or unknown. Can be too low when many ended at once.
+	OutOfMemoryKillCount *int `json:"out_of_memory_kill_count,omitempty"`
+
 	// OutputTruncated Output past the first 1,048,576 bytes of stdout and stderr combined was dropped.
 	OutputTruncated *bool `json:"output_truncated,omitempty"`
 

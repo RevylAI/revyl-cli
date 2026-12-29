@@ -708,6 +708,20 @@
           "title": "Kind",
           "type": "string"
         },
+        "out_of_memory_kill_count": {
+          "anyOf": [
+            {
+              "maximum": 2147483647.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Programs of the customer's that the computer's kernel ended because memory ran out while the command ran, whether or not the command started them. The phone of an open Android session counts as one. Omitted when none or unknown. Can be too low when many ended at once.",
+          "title": "Out Of Memory Kill Count"
+        },
         "output_truncated": {
           "default": false,
           "description": "Output past the first 1,048,576 bytes of stdout and stderr combined was dropped.",

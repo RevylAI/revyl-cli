@@ -1881,6 +1881,9 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		} else if err := writeComputerJSON(cmd.OutOrStdout(), result, api.ComputerMaxResponseJSON); err != nil {
 			return err
 		}
+		if kills := info.OutOfMemoryKillCount; kills != nil && !jsonOutput {
+			fmt.Fprintf(cmd.ErrOrStderr(), "revyl: memory ran out while this command ran, so the computer's kernel ended %d of your programs (an Android phone in use counts as one); run fewer jobs at once, then try again\n", *kills)
+		}
 	case *api.ComputerReportDetail:
 		status := api.InspectComputerReport(api.ComputerReport{
 			State:               (*api.ComputerReportState)(result.State),
