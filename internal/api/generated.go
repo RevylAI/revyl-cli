@@ -21885,7 +21885,7 @@ type GetReportContextBySessionApiV1ReportsV3ReportsBySessionSessionIdContextGetP
 
 // GetDeviceLogsDownloadUrlApiV1ReportsV3ReportsReportIdDeviceLogsGetParams defines parameters for GetDeviceLogsDownloadUrlApiV1ReportsV3ReportsReportIdDeviceLogsGet.
 type GetDeviceLogsDownloadUrlApiV1ReportsV3ReportsReportIdDeviceLogsGetParams struct {
-	// Token Public share token for unauthenticated access
+	// Token Not supported; share links do not serve device logs
 	Token *string `form:"token,omitempty" json:"token,omitempty"`
 }
 
