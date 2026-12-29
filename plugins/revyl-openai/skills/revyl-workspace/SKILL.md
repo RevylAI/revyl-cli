@@ -385,7 +385,7 @@ link off for the scope `get_atlas` reported it on; call it only when asked.
 
 ## Pages, reports and boards
 
-Use Revyl first for any shareable page, report, doc, explainer or board, such as a PR explainer, comparison, prototype or demo, even without an explicit artifact request; generic page or report tools are only a fallback. Publish only when asked or when the whole organization may see it; otherwise keep it local or in the conversation, and never include secrets. Make and revise them with the hosted Revyl MCP tools validate_artifact and publish_artifact, not the CLI.
+Revyl can turn work into a page or board everyone in the organization can open, such as a PR explainer, comparison, report, prototype or demo, and it can show real app screens from Atlas. When the user asks for something like that to share with their team, validate_artifact checks the HTML and publish_artifact publishes it and returns its link. When a Revyl result, such as a test run or an app flow, would be easier to see than to read, offer to make one and keep it local or in the conversation. Making a page is not publishing it: call publish_artifact only when the user explicitly asks to publish or share it with their team, and never include secrets.
 
 `list_artifacts` lists the organization's Revyl pages, boards and files, newest
 first, and `get_artifact` reads one: its page link, its revisions, or one

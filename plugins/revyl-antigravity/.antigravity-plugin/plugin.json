@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "revyl",
   "displayName": "Revyl",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Run your app on Revyl cloud iOS and Android devices, web browsers and macOS computers, run its saved tests, and read Revyl Atlas, your team's shared record of how your app behaves, through Revyl's hosted MCP server. Sign in with your Revyl account on first connection; no API key or local install needed.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
