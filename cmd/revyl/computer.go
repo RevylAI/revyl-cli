@@ -1403,14 +1403,19 @@ func streamComputerExec(cmd *cobra.Command, client *api.Client, request api.Comp
 }
 
 var computerUnknownOutcomes = map[string]string{
-	"stopped":    "the computer was stopped or deleted, or reached the end of its lifetime, while the command ran, so it may have run only in part",
-	"owner_lost": "Revyl lost the worker running this computer while the command ran, so it may have run only in part",
-	"lost_ack":   "the computer stopped answering before it confirmed the command's result, so it may have run only in part",
+	"stopped":        "the computer was stopped or deleted, or reached the end of its lifetime, while the command ran, so it may have run only in part",
+	"owner_lost":     "Revyl lost the worker running this computer while the command ran, so it may have run only in part",
+	"lost_ack":       "the computer stopped answering before it confirmed the command's result, so it may have run only in part",
+	"executor_error": "the computer couldn't run the command, or lost track of it, for example with no processes or memory left, so it may have run only in part; if this keeps happening, copy out the files you need with revyl computer download, then stop the computer with revyl computer stop and start it again, or create a new one",
 }
 
 // computerRestartedOutcome explains a lost answer whose process certainly
 // ended: only a restart of the computer's operating system proves that.
 const computerRestartedOutcome = "the computer restarted while the command ran, which ended it, so it may have run only in part"
+
+// computerRefusedOutcome explains an executor error with nothing left running:
+// the computer only answers that when it refuses a command before running it.
+const computerRefusedOutcome = "the computer refused the command before running it, because it was busy with other commands or had reached its limit of commands, so nothing ran and it's safe to try again; if this keeps happening, copy out the files you need with revyl computer download, then stop the computer with revyl computer stop and start it again, or create a new one"
 
 const computerExecStreamFallbackNotice = "revyl: this computer can't stream exec output yet, so its output prints when the command ends; it also runs one exec at a time, so this one first waits for any exec already running there, such as a revyl computer tunnel"
 
@@ -1831,6 +1836,8 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 			if reason, ok := computerUnknownOutcomes[info.ErrorCode]; ok {
 				if info.ErrorCode == "lost_ack" && info.Terminated {
 					reason = computerRestartedOutcome
+				} else if info.ErrorCode == "executor_error" && info.Terminated {
+					reason = computerRefusedOutcome
 				}
 				exitMessage += ": " + reason
 			}
