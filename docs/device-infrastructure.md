@@ -890,6 +890,8 @@ revyl device shell --session-id <id> --json -- settings get global animator_dura
   it. `--json` prints both streams, `exit_code` and `timed_out`.
 - Each stream keeps its first 1 MiB. Each call is a new shell with no input;
   interactive programs aren't supported.
+- A session runs up to four commands at once. Another is refused without
+  running; run it again when one finishes.
 - To look at or interact with the screen, use `revyl device screenshot`, `tap`,
   `type` and `swipe`, not `input`, `monkey`, `uiautomator` or `screencap`.
 
