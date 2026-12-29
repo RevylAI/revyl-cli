@@ -4352,8 +4352,9 @@ shows the newest 100 requests, oldest first.`,
 }
 
 const (
-	mobileLogPageSize = 200
-	maxNoFollowPages  = 500
+	mobileLogPageSize       = 2000
+	mobileLogWindowPageSize = 500
+	maxNoFollowPages        = 500
 )
 
 func printDeviceLogPage(resp *devicesession.DeviceLogsPollResponse, jsonOutput bool) {
@@ -4508,6 +4509,8 @@ On iOS and Android, add --since to return only timestamped lines from a recent w
 		limit := mobileLogPageSize
 		if session.Platform == "web" {
 			limit = 100
+		} else if sinceUnixMs != nil {
+			limit = mobileLogWindowPageSize
 		}
 		if !jsonOutput {
 			ui.PrintInfo("Polling session %s (%s)...", sessionDisplayLabel(session), session.Platform)
