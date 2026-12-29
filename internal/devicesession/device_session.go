@@ -3521,6 +3521,20 @@ func (e *WorkerHTTPError) proxyFailureClass() analytics.FailureClass {
 	return analytics.FailureClassServer
 }
 
+// screenRefusalDetail returns the worker's own text for a 409 about the state of
+// the screen. Every other 409, such as the backend's "conflict", is a busy session.
+func (e *WorkerHTTPError) screenRefusalDetail() string {
+	if e.StatusCode != http.StatusConflict {
+		return ""
+	}
+	switch code, detail := proxyFailureSummary([]byte(e.Body)); code {
+	case "ui_not_idle", "no_focused_input", "focused_input_unavailable":
+		return detail
+	default:
+		return ""
+	}
+}
+
 // workerEnded reports a proxy failure that ended the session with its worker.
 func (e *WorkerHTTPError) workerEnded() bool {
 	return e.proxyCode == "worker_gone" || e.proxyCode == "worker_unresponsive"
@@ -4511,6 +4525,8 @@ func (m *DeviceSessionManager) explainWorkerSessionState(session *DeviceSession,
 			return fmt.Errorf("%w. %s", err, reason)
 		}
 		return fmt.Errorf("%w. The device session did not accept this action and may have ended. %s", err, m.nextStep(nextStepListSessions))
+	case workerErr.screenRefusalDetail() != "":
+		return analytics.WithFailureClass(fmt.Errorf("%w. %s", err, workerErr.screenRefusalDetail()), analytics.FailureClassDevice)
 	case workerErr.StatusCode == http.StatusConflict:
 		return analytics.WithFailureClass(fmt.Errorf("%w. The device session is busy with another step or app install. %s", err, m.nextStep(nextStepRetryWhenIdle)), analytics.FailureClassSessionBusy)
 	case workerErr.sessionTerminating():
