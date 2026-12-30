@@ -18,6 +18,7 @@ import (
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
+	"github.com/revyl/cli/internal/orgchoice"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -29,8 +30,8 @@ func newFeatureFlagCommand() *cobra.Command {
 		Short: "See and manage Revyl Experiments for your organization",
 		Long: `See the same Revyl previews as Settings > Experiments, not your app's launch variables.
 Only Owners and Admins can make changes. Each change affects the whole organization.
-If you belong to several organizations, your personal API key acts in the first
-organization returned for your account. Check the organization shown by list.`,
+If you belong to several organizations, choose one with 'revyl org switch' or
+--org. list and show name the organization they act in.`,
 		Example: `  revyl feature-flag list
   revyl feature-flag show atlas_compare_and_pr_review
   revyl feature-flag enable atlas_compare_and_pr_review --yes --json
@@ -138,6 +139,9 @@ func runFeatureFlagCommand(cmd *cobra.Command, args []string) error {
 			Error:    "Could not verify the current CLI sign-in",
 			NextStep: "Check 'revyl auth status', then try again.",
 		}.report(cmd, analytics.FailureClassAuth)
+	}
+	if _, isChosen := orgchoice.Chosen(); isChosen {
+		return changeFeatureFlag(cmd, client, detail, yes, note)
 	}
 	if saved := credentials.OrgID; saved != "" && !strings.EqualFold(saved, detail.OrganizationId.String()) {
 		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: your CLI login recorded organization %s. This command acts in %s.\n",

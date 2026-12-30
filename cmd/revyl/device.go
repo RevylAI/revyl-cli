@@ -35,6 +35,7 @@ import (
 	"github.com/revyl/cli/internal/devicetargets"
 	"github.com/revyl/cli/internal/diagnosticsmode"
 	"github.com/revyl/cli/internal/launcharguments"
+	"github.com/revyl/cli/internal/orgchoice"
 	"github.com/revyl/cli/internal/runinspect"
 	statusutil "github.com/revyl/cli/internal/status"
 	"github.com/revyl/cli/internal/ui"
@@ -71,7 +72,13 @@ func getDeviceSessionMgr(cmd *cobra.Command) (*devicesession.DeviceSessionManage
 		}
 	}
 
-	syncDeviceSessions(cmd.Context(), sessionMgr)
+	if syncErr := sessionMgr.SyncSessions(cmd.Context()); syncErr != nil {
+		var unconfirmed *orgchoice.MismatchError
+		if api.IsOrganizationRefusal(syncErr) || errors.As(syncErr, &unconfirmed) {
+			return nil, syncErr
+		}
+		ui.PrintDebug("session sync: %v", syncErr)
+	}
 	return sessionMgr, nil
 }
 
@@ -104,17 +111,17 @@ func syncDeviceSessions(ctx context.Context, sessionMgr *devicesession.DeviceSes
 }
 
 func newDeviceAPIClient(cmd *cobra.Command) (*api.Client, error) {
-	apiKey := auth.EnvironmentAPIKeyValue()
-	if apiKey == "" {
-		creds, err := auth.NewManager().GetCredentials()
-		if err != nil || creds == nil || creds.APIKey == "" {
-			return nil, fmt.Errorf("%w: set REVYL_API_KEY or run '%s'", agentstart.ErrNotAuthenticated, agentLoginCommand())
-		}
-		apiKey = creds.APIKey
+	creds, err := auth.NewManager().GetCredentials()
+	var noLogin *auth.NoLoginForOrganizationError
+	if errors.As(err, &noLogin) {
+		return nil, noLogin
+	}
+	if err != nil || creds == nil || creds.APIKey == "" {
+		return nil, fmt.Errorf("%w: set REVYL_API_KEY or run '%s'", agentstart.ErrNotAuthenticated, agentLoginCommand())
 	}
 	devMode, _ := cmd.Flags().GetBool("dev")
 	api.SetDefaultVersion(version)
-	return api.NewClientWithDevMode(apiKey, devMode), nil
+	return api.NewClientWithDevMode(creds.APIKey, devMode), nil
 }
 
 // inferDeviceStartPlatform infers the platform of a start that names an app,
@@ -1731,6 +1738,7 @@ API key can own the rest, so stop one of those only by --session-id.`,
 			} else if len(result.Results) == 0 && !mgr.InventoryConfirmed() {
 				message = "Could not read your device sessions from Revyl, so nothing was stopped; retry 'revyl device stop --all', or stop a session by ID with 'revyl device stop -s <session-id>'."
 				status = deviceStopStatusFailed
+				output["stopped_all"] = false
 			} else if !result.SessionSettled || !result.DeviceReleased {
 				message = "Every stop was accepted. Their devices are still being released, " + stillReleasing
 				status = deviceStopStatusStopping
@@ -3961,6 +3969,9 @@ var deviceListCmd = &cobra.Command{
 		}
 
 		entries := deviceListEntries(mgr, mgr.ListSessions(), mgr.UnreachableSessions())
+		if len(entries) == 0 && !mgr.InventoryConfirmed() {
+			return errors.New("could not read your device sessions from Revyl, so some may still be running; check 'revyl auth status', then run this again")
+		}
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 
 		if jsonOutput {

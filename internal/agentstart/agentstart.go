@@ -18,7 +18,7 @@ const (
 	Offering = "Revyl gives coding agents cloud iOS simulators, Android emulators, web browsers and Macs, from this CLI or Revyl's hosted MCP server."
 	// BuiltInFreePlan states the Free plan when its live terms can't be read.
 	// `revyl billing plans --json` reads the live terms from the billing catalog.
-	BuiltInFreePlan = "Up to 1,200 free device minutes a month on iOS simulators, Android emulators and web browsers. No card. Revyl Macs need Pro, which needs a card."
+	BuiltInFreePlan = "Up to 1,200 free device minutes a month on iOS simulators, Android emulators and web browsers, on the first organization you create. No card. Revyl Macs need Pro, which needs a card."
 	// PlansCommand prints every plan's live terms without signing in.
 	PlansCommand = "revyl billing plans --json"
 	// PersonApproves is the step an agent cannot take for its user, and what

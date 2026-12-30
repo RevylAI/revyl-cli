@@ -455,6 +455,9 @@ command computer process list --max-items= --request-id= --timeout=
 command computer process inspect --request-id= --timeout=
 command computer process terminate --request-id= --timeout=
 command computer tunnel --json --selector=
+command computer ssh --tty
+command computer ssh-config --print
+command computer ssh-proxy --state=
 command computer screenshot --out= --zoom=
 command computer click --action= --button= --count= --mods= --out= --target= --x= --y=
 command computer move --out= --x= --y=

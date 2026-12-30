@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/revyl/cli/internal/api"
@@ -58,47 +59,33 @@ func (m *Manager) StoreInteractiveLogin(
 		return nil, err
 	}
 
+	account := *result
+	if userInfo.Email != "" {
+		account.Email = userInfo.Email
+	}
+	if userInfo.OrgID != "" {
+		account.OrgID = userInfo.OrgID
+	}
+	if userInfo.UserID != "" {
+		account.UserID = userInfo.UserID
+	}
+	account.OrgName = userInfo.OrgName
+	account.OrganizationPinned = userInfo.OrganizationPinned != nil && *userInfo.OrganizationPinned
+
 	// Save credentials — persistent API key or short-lived access token
 	isPersistentKey := result.AuthMethod == "api_key" && result.APIKeyID != ""
 
 	if isPersistentKey {
 		// Backend generated a long-lived API key — store it without expiry
-		if err := m.SaveBrowserAPIKeyCredentials(result, result.APIKeyID); err != nil {
+		if err := m.SaveBrowserAPIKeyCredentials(&account, result.APIKeyID); err != nil {
 			ui.PrintError("Failed to save credentials: %v", err)
 			return nil, err
 		}
 	} else {
 		// Fallback: short-lived access token (original behaviour)
-		if err := m.SaveBrowserCredentials(result, DefaultTokenExpiration); err != nil {
+		if err := m.SaveBrowserCredentials(&account, DefaultTokenExpiration); err != nil {
 			ui.PrintError("Failed to save credentials: %v", err)
 			return nil, err
-		}
-	}
-
-	// Update with validated user info (may have more details than callback)
-	// Use GetFileCredentials to bypass env var and get the just-saved credentials
-	creds, err := m.GetFileCredentials()
-	if err != nil {
-		// Log warning but don't fail - credentials are saved, just not enriched
-		ui.PrintWarning("Could not enrich credentials with user info: %v", err)
-	} else if creds != nil {
-		updated := false
-		if userInfo.Email != "" && creds.Email != userInfo.Email {
-			creds.Email = userInfo.Email
-			updated = true
-		}
-		if userInfo.OrgID != "" && creds.OrgID != userInfo.OrgID {
-			creds.OrgID = userInfo.OrgID
-			updated = true
-		}
-		if userInfo.UserID != "" && creds.UserID != userInfo.UserID {
-			creds.UserID = userInfo.UserID
-			updated = true
-		}
-		if updated {
-			if err := m.SaveCredentials(creds); err != nil {
-				ui.PrintWarning("Could not save enriched credentials: %v", err)
-			}
 		}
 	}
 
@@ -115,37 +102,33 @@ func (m *Manager) StoreInteractiveLogin(
 	return userInfo, nil
 }
 
-// LogOut clears the stored login, asks the backend to revoke the key an
-// interactive login minted, and reports the result on stderr.
-func (m *Manager) LogOut(devMode bool) error {
-	creds, _ := m.GetFileCredentials()
+// LogOut removes every stored login, asks the backend that issued each to
+// revoke the key an interactive login minted, and reports the result on stderr.
+func (m *Manager) LogOut() error {
+	file, _ := m.readCredentialsFile()
 
 	if err := m.ClearAuthenticationState(); err != nil {
 		ui.PrintError("Failed to clear authentication state: %v", err)
 		return err
 	}
 
-	if creds != nil && IsInteractiveLoginAuthMethod(creds.AuthMethod) && creds.APIKeyID != "" && creds.APIKey != "" {
-		client := api.NewClientWithDevMode(creds.APIKey, devMode)
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
+	var logins []Credentials
+	if file != nil {
+		logins = append([]Credentials{file.Credentials}, file.OtherLogins...)
+	}
+	for _, login := range logins {
+		revokeLogin(login)
+	}
 
-		err := client.RevokeCLIAPIKey(ctx, creds.APIKeyID)
-		if err != nil {
-			var apiErr *api.APIError
-			switch {
-			case errors.As(err, &apiErr) && (apiErr.StatusCode == 401 || apiErr.StatusCode == 404):
-				// Already revoked or no longer valid. Continue clearing local credentials.
-			default:
-				ui.PrintWarning("Could not revoke browser auth key remotely: %v", err)
-			}
+	if len(logins) > 1 {
+		descriptions := make([]string, len(logins))
+		for index, login := range logins {
+			descriptions[index] = describeLogin(login)
 		}
+		ui.PrintSuccess("Cleared %d stored logins: %s", len(logins), strings.Join(descriptions, ", "))
+	} else {
+		ui.PrintSuccess("Cleared stored credentials")
 	}
-
-	ui.PrintSuccess("Cleared stored credentials")
-	if apiKey := EnvironmentAPIKeyValue(); apiKey != "" && !IsUnresolvedAPIKeyEnvironmentValue(apiKey) {
-		ui.PrintWarning("REVYL_API_KEY env var is still set — it will continue to authenticate.")
-		ui.PrintInfo("To fully log out: unset REVYL_API_KEY")
-	}
+	warnEnvironmentKeyRemains()
 	return nil
 }

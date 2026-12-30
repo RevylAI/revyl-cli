@@ -48,9 +48,6 @@ func TestCreateTestCmd_UsesSelectedAppAndCreatesEmptyShell(t *testing.T) {
 				t.Fatalf("decode create request: %v", err)
 			}
 
-			if got := req["org_id"]; got != "org-config" {
-				t.Fatalf("org_id = %v, want org-config", got)
-			}
 			if got := req["app_id"]; got != "app-ios" {
 				t.Fatalf("app_id = %v, want app-ios", got)
 			}
@@ -84,56 +81,6 @@ func TestCreateTestCmd_UsesSelectedAppAndCreatesEmptyShell(t *testing.T) {
 	}
 	if !sawCreate {
 		t.Fatal("expected create request to be sent")
-	}
-}
-
-func TestCreateModel_UpdateResolverFailureReturnsToConfirm(t *testing.T) {
-	testutil.SetHomeDir(t, t.TempDir())
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v1/apps/app-ios":
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"id":"app-ios","name":"Shell App","platform":"ios","versions_count":1,"latest_version":"1.0.0"}`))
-		case "/api/v1/entity/users/get_user_uuid":
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"user_id":"user-1","org_id":"","email":"test@example.com","concurrency_limit":1}`))
-		case "/api/v1/tests/create":
-			t.Fatalf("unexpected create call when org resolution fails")
-		default:
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-	}))
-	defer srv.Close()
-
-	client := api.NewClientWithBaseURL("test-key", srv.URL)
-	msgAny := createTestCmd(client, "dfa", "ios", "app-ios")()
-	msg, ok := msgAny.(TestCreatedMsg)
-	if !ok {
-		t.Fatalf("expected TestCreatedMsg, got %T", msgAny)
-	}
-	if msg.Err == nil {
-		t.Fatal("expected createTestCmd to return an error")
-	}
-
-	m := newCreateModel("token", false, client, nil, 80, 24)
-	m.step = stepCreating
-	m.creating = true
-
-	nextModel, cmd := m.Update(msg)
-	if cmd != nil {
-		t.Fatalf("expected nil cmd on create failure, got %v", cmd)
-	}
-
-	next := nextModel.(createModel)
-	if next.step != stepConfirm {
-		t.Fatalf("step = %v, want %v", next.step, stepConfirm)
-	}
-	if next.err == nil || !strings.Contains(next.err.Error(), "could not resolve organization ID") {
-		t.Fatalf("expected org resolution error, got %v", next.err)
-	}
-	if next.creating {
-		t.Fatal("expected creating=false after failure")
 	}
 }
 

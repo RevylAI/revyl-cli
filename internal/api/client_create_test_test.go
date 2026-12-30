@@ -37,7 +37,6 @@ func TestCreateTest_NormalizesPlatform(t *testing.T) {
 		Platform: "ios",
 		Tasks:    []interface{}{},
 		AppID:    "app-1",
-		OrgID:    "org-1",
 	})
 	if err != nil {
 		t.Fatalf("CreateTest() error = %v, want nil", err)

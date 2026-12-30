@@ -12,7 +12,6 @@ import (
 
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
-	"github.com/revyl/cli/internal/orgguard"
 )
 
 type CreateTestParams struct {
@@ -24,7 +23,6 @@ type CreateTestParams struct {
 	BranchName       string
 	BuildSelection   string
 	PinnedBuildID    string
-	OrgID            string
 	ModuleNamesOrIDs []string
 	Tags             []string
 	Project          *config.ProjectContext
@@ -138,15 +136,6 @@ func buildCreateTestRequest(ctx context.Context, client *api.Client, params Crea
 		}
 	}
 
-	orgID := strings.TrimSpace(params.OrgID)
-	if orgID == "" {
-		resolvedOrgID, err := orgguard.ResolveCreateOrgID(ctx, client, nil)
-		if err != nil {
-			return nil, err
-		}
-		orgID = resolvedOrgID
-	}
-
 	if len(tasks) == 0 {
 		tasks = []interface{}{}
 	}
@@ -169,7 +158,6 @@ func buildCreateTestRequest(ctx context.Context, client *api.Client, params Crea
 		Platform:            platform,
 		Tasks:               tasks,
 		AppID:               appInfo.ID,
-		OrgID:               orgID,
 		SessionProfile:      params.SessionProfile,
 	}, nil
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/orgchoice"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -824,8 +825,19 @@ func actionableRemoteBuildAppReferenceError(err error, invocation projectBuildIn
 	if !missingApp && !wrongPlatform {
 		return err
 	}
+	if missingApp {
+		apiError.Hint = api.OtherOrganizationHint()
+		correction := "If it's in none of them, run"
+		if _, isLimited := orgchoice.EnvironmentKeyLimit(); isLimited {
+			correction = "To correct it, run"
+		}
+		return fmt.Errorf(
+			"configured app reference 'build.profiles.%s.%s.app_id' was not found: %w\n%s 'revyl app list --platform %s', replace the app_id, run 'revyl config validate', then retry",
+			invocation.Profile, invocation.Platform, err, correction, invocation.Platform,
+		)
+	}
 	return fmt.Errorf(
-		"configured app reference 'build.profiles.%s.%s.app_id' is unavailable or has the wrong platform: %w; run 'revyl app list --platform %s', replace the app_id, run 'revyl config validate', then retry",
+		"configured app reference 'build.profiles.%s.%s.app_id' has the wrong platform: %w; run 'revyl app list --platform %s', replace the app_id, run 'revyl config validate', then retry",
 		invocation.Profile,
 		invocation.Platform,
 		err,

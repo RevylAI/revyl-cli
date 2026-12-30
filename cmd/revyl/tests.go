@@ -258,7 +258,11 @@ func runTestsList(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(statuses) == 0 {
-		ui.PrintInfo("No tests found")
+		if organization := organizationToName(""); organization != "" {
+			ui.PrintInfo("No tests found in %s", organization)
+		} else {
+			ui.PrintInfo("No tests found")
+		}
 		ui.PrintInfo("Add test aliases to .revyl/config.yaml or run 'revyl test create <name>' to create tests")
 		return nil
 	}
@@ -835,7 +839,7 @@ func runTestsRemote(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(tests) == 0 {
-		ui.PrintInfo("No tests found in your organization")
+		ui.PrintInfo("No tests found in %s", organizationToName("your organization"))
 		ui.PrintInfo("Create tests at %s", config.GetAppURL(devMode))
 		return nil
 	}
