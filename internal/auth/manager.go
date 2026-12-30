@@ -16,7 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/repoprocess"
 )
 
@@ -92,12 +91,6 @@ type Credentials struct {
 
 	OrgID string `json:"org_id,omitempty"`
 
-	OrgName string `json:"org_name,omitempty"`
-
-	// OrganizationPinned means the key works only in OrgID. It is false for
-	// logins saved before it was recorded.
-	OrganizationPinned bool `json:"organization_pinned,omitempty"`
-
 	UserID string `json:"user_id,omitempty"`
 
 	// AuthMethod indicates how the user authenticated; one of the
@@ -144,12 +137,6 @@ const (
 	CredentialSourceStoredLogin  CredentialSource = "stored_login"
 	CredentialSourceCloudRuntime CredentialSource = "cloud_runtime_file"
 )
-
-// IsEnvironmentKey reports an API key taken from REVYL_API_KEY, now or when
-// `revyl auth persist-cloud-env` saved it, rather than a stored login.
-func (s CredentialSource) IsEnvironmentKey() bool {
-	return s == CredentialSourceEnvironment || s == CredentialSourceCloudRuntime
-}
 
 type APIKeyEnvironmentState string
 
@@ -351,10 +338,11 @@ func (m *Manager) selectCredentials() (CredentialResolution, error) {
 	}
 
 	if envKey != "" {
-		if active, err := m.GetFileCredentials(); err == nil && active != nil && active.LocalAuthOverride && active.HasValidAuth() {
+		fileCreds, err := m.GetFileCredentials()
+		if err == nil && fileCreds != nil && fileCreds.LocalAuthOverride && fileCreds.HasValidAuth() {
+			resolution.Credentials = fileCreds
 			resolution.Source = CredentialSourceStoredLogin
-			resolution.Credentials, err = m.chosenFileCredentials()
-			return resolution, err
+			return resolution, nil
 		}
 		resolution.Credentials = &Credentials{APIKey: envKey, AuthMethod: "env"}
 		resolution.Source = CredentialSourceEnvironment
@@ -373,7 +361,7 @@ func (m *Manager) selectCredentials() (CredentialResolution, error) {
 		return resolution, nil
 	}
 
-	fileCredentials, err := m.chosenFileCredentials()
+	fileCredentials, err := m.GetFileCredentials()
 	if err != nil {
 		return resolution, err
 	}
@@ -384,20 +372,9 @@ func (m *Manager) selectCredentials() (CredentialResolution, error) {
 	return resolution, nil
 }
 
-// GetFileCredentials bypasses environment, Cloud and organization selection. It
-// returns the active stored login, or nil if there is none.
+// GetFileCredentials bypasses environment and Cloud selection and returns nil
+// if the file is absent.
 func (m *Manager) GetFileCredentials() (*Credentials, error) {
-	file, err := m.readCredentialsFile()
-	if err != nil || file == nil {
-		return nil, err
-	}
-	if file.SwitchedOrganization != nil && len(file.logins()) == 0 {
-		return nil, nil
-	}
-	return &file.Credentials, nil
-}
-
-func (m *Manager) readCredentialsFile() (*credentialsFile, error) {
 	data, err := os.ReadFile(m.credentialsPath())
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -406,11 +383,12 @@ func (m *Manager) readCredentialsFile() (*credentialsFile, error) {
 		return nil, fmt.Errorf("failed to read credentials: %w", err)
 	}
 
-	var file credentialsFile
-	if err := json.Unmarshal(data, &file); err != nil {
+	var creds Credentials
+	if err := json.Unmarshal(data, &creds); err != nil {
 		return nil, fmt.Errorf("failed to parse credentials: %w", err)
 	}
-	return &file, nil
+
+	return &creds, nil
 }
 
 // getCloudRuntimeContext retrieves the isolated headless Cloud bootstrap state.
@@ -489,18 +467,8 @@ func (c *Credentials) HasValidAuth() bool {
 	return c.APIKey != ""
 }
 
-// SaveCredentials replaces the active stored login in place.
 func (m *Manager) SaveCredentials(creds *Credentials) error {
-	file, err := m.readCredentialsFile()
-	if err != nil || file == nil {
-		file = &credentialsFile{}
-	}
-	file.Credentials = *creds
-	return m.writeCredentialsFile(file)
-}
-
-func (m *Manager) writeCredentialsFile(file *credentialsFile) error {
-	data, err := json.MarshalIndent(file, "", "  ")
+	data, err := json.MarshalIndent(creds, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal credentials: %w", err)
 	}
@@ -510,8 +478,7 @@ func (m *Manager) writeCredentialsFile(file *credentialsFile) error {
 	return nil
 }
 
-// saveUserCredentialsAndClearCloudContext activates an explicit user login. It
-// keeps the same person's stored logins for other organizations.
+// saveUserCredentialsAndClearCloudContext activates an explicit user login.
 //
 // Parameters:
 //   - creds: Browser or API-key credentials selected by the user.
@@ -519,17 +486,7 @@ func (m *Manager) writeCredentialsFile(file *credentialsFile) error {
 // Returns:
 //   - error: A credential write error or a Cloud-context cleanup error.
 func (m *Manager) saveUserCredentialsAndClearCloudContext(creds *Credentials) error {
-	file := &credentialsFile{Credentials: *creds}
-	if stored, err := m.readCredentialsFile(); err == nil && stored != nil {
-		for index, login := range append([]Credentials{stored.Credentials}, stored.OtherLogins...) {
-			isAnotherAccount := index == 0 && login.UserID != creds.UserID
-			if login.HasValidAuth() && !isAnotherAccount && !creds.replaces(login) {
-				login.LocalAuthOverride = false
-				file.OtherLogins = append(file.OtherLogins, login)
-			}
-		}
-	}
-	if err := m.writeCredentialsFile(file); err != nil {
+	if err := m.SaveCredentials(creds); err != nil {
 		return err
 	}
 	if err := m.ClearCloudRuntimeContext(); err != nil {
@@ -720,7 +677,6 @@ func (m *Manager) SaveBrowserCredentials(result *BrowserAuthResult, expiresIn ti
 		ExpiresAt:   &expiresAt,
 		Email:       result.Email,
 		OrgID:       result.OrgID,
-		OrgName:     result.OrgName,
 		UserID:      result.UserID,
 		AuthMethod:  "browser",
 	}
@@ -774,18 +730,15 @@ func extractJWTExpiry(token string) (time.Time, error) {
 	return time.Unix(int64(claims.Exp), 0), nil
 }
 
-// SaveAPIKeyCredentials stores a key a person entered as the active login, with
-// the account and organization the backend reported for it.
-func (m *Manager) SaveAPIKeyCredentials(apiKey string, account *api.ValidateAPIKeyResponse) error {
-	return m.saveUserCredentialsAndClearCloudContext(&Credentials{
-		APIKey:             apiKey,
-		Email:              account.Email,
-		OrgID:              account.OrgID,
-		OrgName:            account.OrgName,
-		OrganizationPinned: account.OrganizationPinned != nil && *account.OrganizationPinned,
-		UserID:             account.UserID,
-		AuthMethod:         "api_key",
-	})
+func (m *Manager) SaveAPIKeyCredentials(apiKey, email, orgID, userID string) error {
+	creds := &Credentials{
+		APIKey:     apiKey,
+		Email:      email,
+		OrgID:      orgID,
+		UserID:     userID,
+		AuthMethod: "api_key",
+	}
+	return m.saveUserCredentialsAndClearCloudContext(creds)
 }
 
 // SaveCloudRuntimeContext stores Cloud context and an optional injected API key separately.
@@ -819,12 +772,9 @@ func (m *Manager) SaveBrowserAPIKeyCredentials(result *BrowserAuthResult, apiKey
 		APIKey:     result.Token,
 		Email:      result.Email,
 		OrgID:      result.OrgID,
-		OrgName:    result.OrgName,
 		UserID:     result.UserID,
 		AuthMethod: AuthMethodBrowserAPIKey,
 		APIKeyID:   apiKeyID,
-
-		OrganizationPinned: result.OrganizationPinned,
 	}
 	return m.saveUserCredentialsAndClearCloudContext(creds)
 }

@@ -5,12 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -73,28 +71,6 @@ func printAuthLoginOutput(output authLoginOutput) error {
 	return nil
 }
 
-// deviceApprovalURL is the link a person opens, with the organization to
-// approve preselected: by ID when it is known, otherwise by name.
-func deviceApprovalURL(authorization *auth.DeviceAuthorization, organization *organizationLogin) string {
-	approvalURL := auth.WithSignupAttribution(
-		authorization.VerificationUriComplete,
-		auth.SignupFlowDeviceApproval,
-		auth.SignupAttribution{Command: auth.SignupCommandAuthLogin, Version: version},
-	)
-	parsed, err := url.Parse(approvalURL)
-	if err != nil || organization == nil {
-		return approvalURL
-	}
-	query := parsed.Query()
-	if organization.id != "" {
-		query.Set("organization_id", organization.id)
-	} else {
-		query.Set("organization", organization.reference)
-	}
-	parsed.RawQuery = query.Encode()
-	return parsed.String()
-}
-
 func pendingLoginOutput(pending *auth.PendingDeviceAuthorization, now time.Time) authLoginOutput {
 	return authLoginOutput{
 		Status:           authLoginStatusPending,
@@ -103,16 +79,8 @@ func pendingLoginOutput(pending *auth.PendingDeviceAuthorization, now time.Time)
 		ExpiresAt:        pending.ExpiresAt.UTC().Format(time.RFC3339),
 		ExpiresInSeconds: int(pending.RemainingAt(now).Seconds()),
 		ResumeCommand:    authResumeCommand,
-		Instructions:     pendingLoginInstructions(pending),
+		Instructions:     authLoginPendingInstructions,
 	}
-}
-
-func pendingLoginInstructions(pending *auth.PendingDeviceAuthorization) string {
-	if pending.Organization == "" {
-		return authLoginPendingInstructions
-	}
-	return "A person must open approval_url, sign in, check that the page shows user_code, choose the organization " + strconv.Quote(pending.Organization) + ", and approve. " +
-		"Give them the link, code and organization, then run resume_command."
 }
 
 // recordLoginMode attaches which login shape ran, and later its outcome, to
@@ -185,7 +153,7 @@ func currentBackendOrigin(devMode bool) (string, error) {
 // stores it for a later invocation, prints the approval link, and exits.
 // While an earlier request is still open for this backend it is printed
 // again instead, so an agent that runs this twice hands its person one link.
-func startDeviceApprovalWithoutWaiting(cmd *cobra.Command, mgr *auth.Manager, devMode bool, organization *organizationLogin) error {
+func startDeviceApprovalWithoutWaiting(cmd *cobra.Command, mgr *auth.Manager, devMode bool) error {
 	recordLoginMode(cmd, loginModeNoWait)
 	jsonOutput, _ := cmd.Root().PersistentFlags().GetBool("json")
 	now := time.Now()
@@ -200,12 +168,8 @@ func startDeviceApprovalWithoutWaiting(cmd *cobra.Command, mgr *auth.Manager, de
 	if err != nil {
 		return err
 	}
-	reference := ""
-	if organization != nil {
-		reference = organization.reference
-	}
-	if pending == nil || pending.BackendOrigin != origin || pending.Organization != reference || pending.RemainingAt(now) < minimumReusablePendingWindow {
-		pending, err = createPendingDeviceAuthorization(cmd.Context(), mgr, backendURL, origin, now, organization)
+	if pending == nil || pending.BackendOrigin != origin || pending.RemainingAt(now) < minimumReusablePendingWindow {
+		pending, err = createPendingDeviceAuthorization(cmd.Context(), mgr, backendURL, origin, now)
 		if err != nil {
 			ui.PrintError("Could not start authorization: %v", err)
 			ui.PrintInfo("For an unattended machine, set REVYL_API_KEY in the environment")
@@ -222,12 +186,9 @@ func startDeviceApprovalWithoutWaiting(cmd *cobra.Command, mgr *auth.Manager, de
 	ui.PrintInfo("  %s", pending.ApprovalURL)
 	ui.PrintInfo("  Code: %s", pending.UserCode)
 	ui.PrintInfo("  Expires in: %s", formatDuration(pending.RemainingAt(now)))
-	printOrganizationToApprove(organization)
 	ui.Println()
 	ui.PrintInfo("Then run: %s", authResumeCommand)
-	if !isSignedIn() {
-		ui.PrintDim("Any other revyl command also finishes the sign-in once it is approved.")
-	}
+	ui.PrintDim("Any other revyl command also finishes the sign-in once it is approved.")
 	return nil
 }
 
@@ -236,7 +197,6 @@ func createPendingDeviceAuthorization(
 	mgr *auth.Manager,
 	backendURL, origin string,
 	now time.Time,
-	organization *organizationLogin,
 ) (*auth.PendingDeviceAuthorization, error) {
 	clientInstanceID, err := mgr.GetOrCreateClientInstanceID()
 	if err != nil {
@@ -247,16 +207,17 @@ func createPendingDeviceAuthorization(
 		return nil, err
 	}
 	pending := &auth.PendingDeviceAuthorization{
-		DeviceCode:    authorization.DeviceCode,
-		UserCode:      authorization.UserCode,
-		ApprovalURL:   deviceApprovalURL(authorization, organization),
+		DeviceCode: authorization.DeviceCode,
+		UserCode:   authorization.UserCode,
+		ApprovalURL: auth.WithSignupAttribution(
+			authorization.VerificationUriComplete,
+			auth.SignupFlowDeviceApproval,
+			auth.SignupAttribution{Command: auth.SignupCommandAuthLogin, Version: version},
+		),
 		BackendOrigin: origin,
 		Interval:      authorization.Interval,
 		CreatedAt:     now,
 		ExpiresAt:     auth.PollDeadline(authorization, now),
-	}
-	if organization != nil {
-		pending.Organization = organization.reference
 	}
 	if err := mgr.SavePendingDeviceAuthorization(pending); err != nil {
 		return nil, err
@@ -266,7 +227,7 @@ func createPendingDeviceAuthorization(
 
 // resumeDeviceApproval finishes a sign-in started with --no-wait: it waits for
 // the decision when wait is true, and otherwise checks once.
-func resumeDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode, wait bool, organization *organizationLogin) error {
+func resumeDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode, wait bool) error {
 	mode := loginModeResume
 	if !wait {
 		mode = loginModeResumeCheck
@@ -321,30 +282,19 @@ func resumeDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode, wait b
 	if err := mgr.ClearPendingDeviceAuthorization(); err != nil {
 		ui.PrintWarning("%v", err)
 	}
-	chosen, err := organization.finish(cmd, mgr)
-	if err != nil {
-		return err
-	}
 	recordLoginOutcome(cmd, "approved", map[string]interface{}{
 		"approval_wait_seconds": int(time.Since(pending.CreatedAt).Seconds()),
 	})
 	if jsonOutput {
-		output := authLoginOutput{Status: authLoginStatusAuthenticated, Email: userInfo.Email, OrgID: userInfo.OrgID}
-		if chosen != nil {
-			output.OrgID = chosen.ID
-		}
-		return printAuthLoginOutput(output)
+		return printAuthLoginOutput(authLoginOutput{Status: authLoginStatusAuthenticated, Email: userInfo.Email, OrgID: userInfo.OrgID})
 	}
 	if userInfo.Email != "" {
 		ui.PrintSuccess("Successfully authenticated as %s", userInfo.Email)
 	} else {
 		ui.PrintSuccess("Successfully authenticated!")
 	}
-	if chosen != nil || userInfo.OrganizationPinned != nil && *userInfo.OrganizationPinned {
-		printLoginOrganization(mgr, userInfo, chosen)
-	}
-	printEnvironmentKeyOverridden()
 	ui.PrintInfo("Credentials saved to %s", mgr.CredentialsDisplayPath())
+	warnIfOrgMismatchAfterLogin(cmd)
 	printAuthNextSteps(cmd)
 	return nil
 }
@@ -407,27 +357,10 @@ func finishPendingDeviceApproval(cmd *cobra.Command) {
 		return
 	}
 
-	var organization *organizationLogin
-	if pending.Organization != "" {
-		if organization, err = newOrganizationLogin(mgr, pending.Organization); err != nil {
-			return
-		}
-	}
 	userInfo, err := mgr.StoreInteractiveLogin(devMode, result)
 	if err != nil {
 		return
 	}
 	_ = mgr.ClearPendingDeviceAuthorization()
-	chosen, err := organization.finish(cmd, mgr)
-	var notApproved *auth.OrganizationNotApprovedError
-	if errors.As(err, &notApproved) && !notApproved.IsPreviousKept {
-		ui.PrintWarning("Signed in as %s, but not to %q, the organization the sign-in asked for", userInfo.Email, notApproved.Requested)
-		return
-	}
 	ui.PrintSuccess("Signed in as %s after browser approval", userInfo.Email)
-	if err != nil {
-		ui.PrintWarning("%v", err)
-		return
-	}
-	printLoginOrganization(mgr, userInfo, chosen)
 }

@@ -276,6 +276,7 @@ func (m *MockServer) handleCreateTest(w http.ResponseWriter, r *http.Request) {
 		Platform string      `json:"platform"`
 		Tasks    interface{} `json:"tasks"`
 		AppID    string      `json:"app_id"`
+		OrgID    string      `json:"org_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"detail": "invalid request body"})

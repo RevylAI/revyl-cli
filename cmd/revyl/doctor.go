@@ -22,7 +22,6 @@ import (
 	"github.com/revyl/cli/internal/backendheaders"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
-	"github.com/revyl/cli/internal/orgchoice"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -154,11 +153,6 @@ func runDoctor(cmd *cobra.Command, args []string) error {
 		result.Issues++
 		guidance := notSignedInGuidance(cmd.Context(), devMode, true)
 		result.NotSignedIn = &guidance
-	}
-
-	if isNoOrganizationChosen(cmd.Context(), devMode) {
-		result.Checks = append(result.Checks, DoctorCheck{Name: "Organization", Status: "warning", Message: "none chosen", Details: chooseOrganizationAdvice()})
-		result.Issues++
 	}
 
 	// Check 3: API Connectivity
@@ -318,39 +312,11 @@ func checkAuthentication() DoctorCheck {
 		check.Message = "Authenticated"
 	}
 
-	if organization, isChosen := orgchoice.Chosen(); isChosen {
-		check.Details = fmt.Sprintf("Organization: %s", organization)
-	} else if creds.OrgID != "" {
+	if creds.OrgID != "" {
 		check.Details = fmt.Sprintf("Organization: %s", creds.OrgID)
 	}
 
 	return check
-}
-
-// isNoOrganizationChosen reports whether the credential in use works in several
-// organizations and nothing says which, so most commands would be refused.
-func isNoOrganizationChosen(ctx context.Context, devMode bool) bool {
-	manager := auth.NewManager()
-	creds, err := manager.GetCredentials()
-	if _, isChosen := orgchoice.Chosen(); isChosen || err != nil || creds == nil || !creds.HasValidAuth() || creds.OrganizationPinned {
-		return false
-	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	token, _ := manager.GetActiveToken()
-	identity, err := api.NewClientWithDevMode(token, devMode).ValidateAPIKey(ctx)
-	return err == nil && actsInNoOrganization(identity)
-}
-
-func actsInNoOrganization(identity *api.ValidateAPIKeyResponse) bool {
-	return identity.OrgID == "" && identity.OrganizationPinned != nil
-}
-
-func chooseOrganizationAdvice() string {
-	if orgchoice.IsEnvironmentKey() {
-		return "Set REVYL_ORG_ID or add --org. See yours with: revyl org list"
-	}
-	return "Run 'revyl org switch <name>' or add --org. See yours with: revyl org list"
 }
 
 // checkAPIConnectivity tests connectivity to the Revyl API.
@@ -714,16 +680,13 @@ func runPing(cmd *cobra.Command, args []string) error {
 		apiToken, _ := mgr.GetActiveToken()
 		client := api.NewClientWithDevMode(apiToken, devMode)
 		apiStart := time.Now()
-		identity, err := client.ValidateAPIKey(cmd.Context())
+		_, err := client.ValidateAPIKey(cmd.Context())
 		apiLatency := time.Since(apiStart)
 
 		if err != nil {
 			ui.PrintWarning("API key validation failed: %v", err)
 		} else {
 			ui.PrintSuccess("API key valid (%dms)", apiLatency.Milliseconds())
-			if actsInNoOrganization(identity) {
-				ui.PrintWarning("Organization: none chosen. %s", chooseOrganizationAdvice())
-			}
 		}
 	}
 

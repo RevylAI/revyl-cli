@@ -14,7 +14,6 @@ import (
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/backendheaders"
 	"github.com/revyl/cli/internal/config"
-	"github.com/revyl/cli/internal/orgchoice"
 )
 
 const (
@@ -89,11 +88,7 @@ func RunTelemetryHelper(r io.Reader) {
 	ctx, cancel := context.WithTimeout(context.Background(), telemetrySendTimeout)
 	defer cancel()
 
-	manager := auth.NewManager()
-	if manager.ChooseDefaultOrganization() != nil {
-		return
-	}
-	token, err := manager.GetActiveToken()
+	token, err := auth.NewManager().GetActiveToken()
 	if err == nil && strings.TrimSpace(token) != "" {
 		_ = postTelemetryPayload(ctx, body, token, helperBackendURL())
 		return
@@ -159,8 +154,7 @@ func postTelemetryPayload(ctx context.Context, body []byte, token, backendURL st
 	req.Header.Set("X-Revyl-Client", "cli")
 	backendheaders.SetCloudAgentConversationContext(req)
 
-	client := &http.Client{Transport: orgchoice.Transport(nil, backendURL)}
-	resp, err := client.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
 	}

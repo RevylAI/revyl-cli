@@ -153,6 +153,75 @@ func TestGetTestStatus_FallbackToLocalRemoteID(t *testing.T) {
 	}
 }
 
+func TestSyncToRemote_CreateUsesResolvedOrgID(t *testing.T) {
+	testsDir := t.TempDir()
+
+	client, cleanup := newResolverTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/tests/create":
+			var req map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatalf("decode create request: %v", err)
+			}
+			if got := req["org_id"]; got != "org-live" {
+				t.Fatalf("org_id = %v, want org-live", got)
+			}
+			if got := req["app_id"]; got != "app-ios" {
+				t.Fatalf("app_id = %v, want app-ios", got)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"remote-id","version":2}`))
+		case "/api/v1/apps/":
+			if got := r.URL.Query().Get("platform"); !strings.EqualFold(got, "ios") {
+				t.Fatalf("platform query = %q, want ios", got)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"items":[{"id":"app-ios","name":"Login App","platform":"ios","versions_count":1,"latest_version":"1"}],"total":1,"page":1,"page_size":100,"total_pages":1,"has_next":false,"has_previous":false}`))
+		case "/api/v1/variables/custom/delete_all":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"message":"deleted all"}`))
+		case "/api/v1/tests/scripts", "/api/v1/modules/list":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"scripts":[],"result":[]}`))
+		case "/api/v1/entity/users/get_user_uuid":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"user_id":"user-1","org_id":"org-live","email":"test@example.com","concurrency_limit":1}`))
+		default:
+			t.Fatalf("unexpected path: %s", r.URL.Path)
+		}
+	})
+	defer cleanup()
+
+	local := &config.LocalTest{
+		Meta: config.TestMeta{},
+		Test: config.TestDefinition{
+			Metadata: config.TestMetadata{Name: "Login", Platform: "ios"},
+			Build:    config.TestBuildConfig{Name: "Login App"},
+			Blocks: []config.TestBlock{
+				{Type: "instructions", StepDescription: "Tap login"},
+			},
+		},
+	}
+
+	resolver := NewResolver(client, nil, map[string]*config.LocalTest{
+		"login-flow": local,
+	})
+
+	results, err := resolver.SyncToRemote(context.Background(), "login-flow", testsDir, false)
+	if err != nil {
+		t.Fatalf("SyncToRemote() error = %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("len(results) = %d, want 1", len(results))
+	}
+	if results[0].Error != nil {
+		t.Fatalf("results[0].Error = %v, want nil", results[0].Error)
+	}
+	if local.Meta.RemoteID != "remote-id" {
+		t.Fatalf("local.Meta.RemoteID = %q, want remote-id", local.Meta.RemoteID)
+	}
+}
+
 func TestImportRemoteTest_ReusesExistingAliasForSameRemoteID(t *testing.T) {
 	testsDir := t.TempDir()
 

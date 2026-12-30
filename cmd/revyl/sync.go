@@ -44,7 +44,8 @@ EXAMPLES:
   revyl sync --non-interactive
   revyl sync --dry-run --json
   revyl sync --skip-import --prune`,
-	Args: cobra.NoArgs,
+	Args:    cobra.NoArgs,
+	PreRunE: enforceOrgBindingMatch,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runSync(cmd, args)
 	},
@@ -206,6 +207,9 @@ func runSync(cmd *cobra.Command, _ []string) error {
 			return projectErr
 		}
 		return runBootstrapSync(project.TestsDir, jsonOutput)
+	}
+	if mismatch := detectOrgMismatchForCurrentProject(cmd); mismatch != nil {
+		return mismatch
 	}
 
 	project, err := resolveSyncProjectFiles(cwd)

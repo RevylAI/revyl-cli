@@ -117,45 +117,6 @@ func (e AgentApiErrorBillingAction) Valid() bool {
 	}
 }
 
-// Defines values for AgentApiErrorBillingReason.
-const (
-	AgentApiErrorBillingReasonBalanceEmpty  AgentApiErrorBillingReason = "balance_empty"
-	AgentApiErrorBillingReasonCardMissing   AgentApiErrorBillingReason = "card_missing"
-	AgentApiErrorBillingReasonChargeFailed  AgentApiErrorBillingReason = "charge_failed"
-	AgentApiErrorBillingReasonConcurrency   AgentApiErrorBillingReason = "concurrency"
-	AgentApiErrorBillingReasonFreeExhausted AgentApiErrorBillingReason = "free_exhausted"
-	AgentApiErrorBillingReasonMacComputers  AgentApiErrorBillingReason = "mac_computers"
-	AgentApiErrorBillingReasonNoFreeMinutes AgentApiErrorBillingReason = "no_free_minutes"
-	AgentApiErrorBillingReasonOther         AgentApiErrorBillingReason = "other"
-	AgentApiErrorBillingReasonSpendCap      AgentApiErrorBillingReason = "spend_cap"
-)
-
-// Valid indicates whether the value is a known member of the AgentApiErrorBillingReason enum.
-func (e AgentApiErrorBillingReason) Valid() bool {
-	switch e {
-	case AgentApiErrorBillingReasonBalanceEmpty:
-		return true
-	case AgentApiErrorBillingReasonCardMissing:
-		return true
-	case AgentApiErrorBillingReasonChargeFailed:
-		return true
-	case AgentApiErrorBillingReasonConcurrency:
-		return true
-	case AgentApiErrorBillingReasonFreeExhausted:
-		return true
-	case AgentApiErrorBillingReasonMacComputers:
-		return true
-	case AgentApiErrorBillingReasonNoFreeMinutes:
-		return true
-	case AgentApiErrorBillingReasonOther:
-		return true
-	case AgentApiErrorBillingReasonSpendCap:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AgentApiErrorCode.
 const (
 	AgentApiErrorCodeAgentConversationBusy                                       AgentApiErrorCode = "agent_conversation_busy"
@@ -6416,6 +6377,7 @@ func (e LaunchRuntimeProbe) Valid() bool {
 
 // Defines values for OrgResolutionSource.
 const (
+	OrgResolutionSourceFallbackFirstListed   OrgResolutionSource = "fallback_first_listed"
 	OrgResolutionSourceFallbackResourceOwner OrgResolutionSource = "fallback_resource_owner"
 	OrgResolutionSourceHeader                OrgResolutionSource = "header"
 	OrgResolutionSourceNone                  OrgResolutionSource = "none"
@@ -6428,6 +6390,8 @@ const (
 // Valid indicates whether the value is a known member of the OrgResolutionSource enum.
 func (e OrgResolutionSource) Valid() bool {
 	switch e {
+	case OrgResolutionSourceFallbackFirstListed:
+		return true
 	case OrgResolutionSourceFallbackResourceOwner:
 		return true
 	case OrgResolutionSourceHeader:
@@ -6753,45 +6717,6 @@ func (e ProductApiErrorResponseBillingAction) Valid() bool {
 	case ProductApiErrorResponseBillingActionTopUp:
 		return true
 	case ProductApiErrorResponseBillingActionUpdateCard:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProductApiErrorResponseBillingReason.
-const (
-	ProductApiErrorResponseBillingReasonBalanceEmpty  ProductApiErrorResponseBillingReason = "balance_empty"
-	ProductApiErrorResponseBillingReasonCardMissing   ProductApiErrorResponseBillingReason = "card_missing"
-	ProductApiErrorResponseBillingReasonChargeFailed  ProductApiErrorResponseBillingReason = "charge_failed"
-	ProductApiErrorResponseBillingReasonConcurrency   ProductApiErrorResponseBillingReason = "concurrency"
-	ProductApiErrorResponseBillingReasonFreeExhausted ProductApiErrorResponseBillingReason = "free_exhausted"
-	ProductApiErrorResponseBillingReasonMacComputers  ProductApiErrorResponseBillingReason = "mac_computers"
-	ProductApiErrorResponseBillingReasonNoFreeMinutes ProductApiErrorResponseBillingReason = "no_free_minutes"
-	ProductApiErrorResponseBillingReasonOther         ProductApiErrorResponseBillingReason = "other"
-	ProductApiErrorResponseBillingReasonSpendCap      ProductApiErrorResponseBillingReason = "spend_cap"
-)
-
-// Valid indicates whether the value is a known member of the ProductApiErrorResponseBillingReason enum.
-func (e ProductApiErrorResponseBillingReason) Valid() bool {
-	switch e {
-	case ProductApiErrorResponseBillingReasonBalanceEmpty:
-		return true
-	case ProductApiErrorResponseBillingReasonCardMissing:
-		return true
-	case ProductApiErrorResponseBillingReasonChargeFailed:
-		return true
-	case ProductApiErrorResponseBillingReasonConcurrency:
-		return true
-	case ProductApiErrorResponseBillingReasonFreeExhausted:
-		return true
-	case ProductApiErrorResponseBillingReasonMacComputers:
-		return true
-	case ProductApiErrorResponseBillingReasonNoFreeMinutes:
-		return true
-	case ProductApiErrorResponseBillingReasonOther:
-		return true
-	case ProductApiErrorResponseBillingReasonSpendCap:
 		return true
 	default:
 		return false
@@ -9274,22 +9199,15 @@ type ActiveDeviceSessionsResponseConcurrencyMode string
 // AgentApiError A refusal's code and sentence; a billing refusal adds the device gate's Billing settings link and action.
 type AgentApiError struct {
 	BillingAction *AgentApiErrorBillingAction `json:"billing_action,omitempty"`
-	BillingReason *AgentApiErrorBillingReason `json:"billing_reason,omitempty"`
 	BillingUrl    *string                     `json:"billing_url,omitempty"`
 	Code          AgentApiErrorCode           `json:"code"`
 	Detail        *JsonValue                  `json:"detail,omitempty"`
 	Error         string                      `json:"error"`
 	Errors        *[]AgentInputError          `json:"errors,omitempty"`
-
-	// FreeMinutesOrganization The organization the caller created whose free minutes they can use instead.
-	FreeMinutesOrganization *FreeMinutesOrganization `json:"free_minutes_organization,omitempty"`
 }
 
 // AgentApiErrorBillingAction defines model for AgentApiError.BillingAction.
 type AgentApiErrorBillingAction string
-
-// AgentApiErrorBillingReason defines model for AgentApiError.BillingReason.
-type AgentApiErrorBillingReason string
 
 // AgentApiErrorCode defines model for AgentApiError.Code.
 type AgentApiErrorCode string
@@ -15922,12 +15840,6 @@ type FileArtifactDocument struct {
 // FileArtifactDocumentRenderTier defines model for FileArtifactDocument.RenderTier.
 type FileArtifactDocumentRenderTier string
 
-// FreeMinutesOrganization The organization the caller created whose free minutes they can use instead.
-type FreeMinutesOrganization struct {
-	Id   openapi_types.UUID `json:"id"`
-	Name string             `json:"name"`
-}
-
 // GenerateWorkflowShareableLinkRequest defines model for GenerateWorkflowShareableLinkRequest.
 type GenerateWorkflowShareableLinkRequest struct {
 	ExpirationHours   *int    `json:"expiration_hours,omitempty"`
@@ -17303,35 +17215,6 @@ type OrganizationRepositoriesResponse struct {
 	Repositories             []OrgRepository `json:"repositories"`
 }
 
-// OwnOrganization One organization the signed-in person belongs to.
-type OwnOrganization struct {
-	// Acting Whether this request acts in the organization, chosen or by default.
-	Acting bool               `json:"acting"`
-	Id     openapi_types.UUID `json:"id"`
-
-	// MemberCount How many people are in it, given only when the person belongs to another organization with the same name.
-	MemberCount *int `json:"member_count,omitempty"`
-
-	// Name The organization's display name.
-	Name string `json:"name"`
-
-	// Role The person's role in the organization.
-	Role *string `json:"role"`
-}
-
-// OwnOrganizationsResponse The organizations a person's credential may act in.
-type OwnOrganizationsResponse struct {
-	// LastOpenedOrganizationId The organization this person last opened in the web app, while they still belong to it.
-	LastOpenedOrganizationId *openapi_types.UUID `json:"last_opened_organization_id,omitempty"`
-
-	// NewOrganizationGetsFreeMinutes Whether an organization this person creates now would get free minutes; false once theirs are on one they created earlier.
-	NewOrganizationGetsFreeMinutes bool `json:"new_organization_gets_free_minutes"`
-
-	// OrganizationPinned The presented key acts only in the one organization it was created for, so only that one is listed.
-	OrganizationPinned bool              `json:"organization_pinned"`
-	Organizations      []OwnOrganization `json:"organizations"`
-}
-
 // PaginatedAppsResponse Paginated response for apps.
 type PaginatedAppsResponse struct {
 	// HasNext Whether there is a next page
@@ -17480,12 +17363,6 @@ type PlanInfo struct {
 	Entitlements    *[]EntitlementItem `json:"entitlements,omitempty"`
 	FreeCreditLabel string             `json:"free_credit_label"`
 
-	// FreeMinutesOrganization The organization the caller created whose free minutes they can use instead.
-	FreeMinutesOrganization *FreeMinutesOrganization `json:"free_minutes_organization,omitempty"`
-
-	// FreeMinutesWithheld The organization never gets free minutes, because its creator's are on another organization they created.
-	FreeMinutesWithheld *bool `json:"free_minutes_withheld,omitempty"`
-
 	// IsPartnerOrganization The organization is a partner's own, so its owners and admins also manage the partner's billing.
 	IsPartnerOrganization *bool                        `json:"is_partner_organization,omitempty"`
 	MonthlyBase           float32                      `json:"monthly_base"`
@@ -17622,7 +17499,6 @@ type ProOfferTerms struct {
 // ProductApiErrorResponse defines model for ProductApiErrorResponse.
 type ProductApiErrorResponse struct {
 	BillingAction             *ProductApiErrorResponseBillingAction `json:"billing_action,omitempty"`
-	BillingReason             *ProductApiErrorResponseBillingReason `json:"billing_reason,omitempty"`
 	BillingUrl                *string                               `json:"billing_url,omitempty"`
 	Code                      ProductApiErrorResponseCode           `json:"code"`
 	Detail                    string                                `json:"detail"`
@@ -17632,18 +17508,12 @@ type ProductApiErrorResponse struct {
 	FeatureFlagKey            *string                               `json:"feature_flag_key,omitempty"`
 	FeatureRefusalReason      *string                               `json:"feature_refusal_reason,omitempty"`
 
-	// FreeMinutesOrganization The organization the caller created whose free minutes they can use instead.
-	FreeMinutesOrganization *FreeMinutesOrganization `json:"free_minutes_organization,omitempty"`
-
 	// UpgradeBenefits What Pro adds for a free organization, from its plan terms.
 	UpgradeBenefits *UpgradeBenefits `json:"upgrade_benefits,omitempty"`
 }
 
 // ProductApiErrorResponseBillingAction defines model for ProductApiErrorResponse.BillingAction.
 type ProductApiErrorResponseBillingAction string
-
-// ProductApiErrorResponseBillingReason defines model for ProductApiErrorResponse.BillingReason.
-type ProductApiErrorResponseBillingReason string
 
 // ProductApiErrorResponseCode defines model for ProductApiErrorResponse.Code.
 type ProductApiErrorResponseCode string

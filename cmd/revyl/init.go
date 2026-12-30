@@ -30,7 +30,6 @@ import (
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/hotreload"
 	_ "github.com/revyl/cli/internal/hotreload/providers" // Register providers
-	"github.com/revyl/cli/internal/orgchoice"
 	syncpkg "github.com/revyl/cli/internal/sync"
 	"github.com/revyl/cli/internal/ui"
 	"github.com/revyl/cli/internal/util"
@@ -67,7 +66,6 @@ var (
 	initNonInteractive       bool
 	initXcodeSchemeOverrides []string
 	initAuthenticationWizard = wizardAuth
-	initOrganization         *organizationLogin
 	initHasLocalCredentials  = hasLocalRevylCredentials
 	continueInitWithGithub   = runGithubSetupAfterInit
 	selectInitAgentTool      = ui.Select
@@ -493,18 +491,6 @@ func runInit(cmd *cobra.Command, args []string) error {
 	// ── Authentication ───────────────────────────────────────────────────
 	ui.PrintSectionHeader("Authentication")
 
-	organizationReference, err := loginOrganizationReference(cmd)
-	if err != nil {
-		return err
-	}
-	initOrganization = nil
-	if organizationReference != "" {
-		initOrganization, err = newOrganizationLogin(auth.NewManager(), organizationReference)
-		if err != nil {
-			return err
-		}
-	}
-
 	ctx := cmd.Context()
 	client, userInfo, authOK := initAuthenticationWizard(ctx, devMode, cfg.Project.OrgID)
 
@@ -516,19 +502,6 @@ func runInit(cmd *cobra.Command, args []string) error {
 		printHotReloadInfo(cwd, cfg)
 		printInitNextSteps(cfg, true)
 		return nil
-	}
-
-	// A new sign-in forgets the chosen organization, so confirm the approval was
-	// for it before anything is written; saved credentials still name it.
-	if _, isStillChosen := orgchoice.Chosen(); initOrganization != nil && !isStillChosen {
-		approved, err := initOrganization.finish(cmd, auth.NewManager())
-		if err != nil {
-			return err
-		}
-		orgchoice.Choose(*approved)
-		if userInfo != nil {
-			userInfo.OrgID, userInfo.OrgName = approved.ID, approved.Name
-		}
 	}
 
 	// Bind the project to the authenticated organization when available.
@@ -1394,7 +1367,6 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 		}
 	}
 
-	printOrganizationToApprove(initOrganization)
 	ui.StartSpinner("Waiting for browser authentication...")
 
 	clientInstanceID, err := mgr.GetOrCreateClientInstanceID()
@@ -1412,7 +1384,6 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 		Timeout:          5 * time.Minute,
 		ClientInstanceID: clientInstanceID,
 		DeviceLabel:      auth.CurrentDeviceLabel(),
-		OrganizationID:   initOrganization.organizationID(),
 		Attribution:      auth.SignupAttribution{Command: auth.SignupCommandInit, Version: version},
 	})
 
@@ -1434,8 +1405,6 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 		}
 		return nil, nil, false
 	}
-
-	orgchoice.Forget()
 
 	// Save credentials.
 	isPersistentKey := result.AuthMethod == "api_key" && result.APIKeyID != ""
@@ -1471,9 +1440,6 @@ func wizardAuth(ctx context.Context, devMode bool, configOrgID string) (*api.Cli
 				UserID:     userInfo.UserID,
 				APIKeyID:   result.APIKeyID,
 				AuthMethod: result.AuthMethod,
-
-				OrgName:            userInfo.OrgName,
-				OrganizationPinned: userInfo.OrganizationPinned != nil && *userInfo.OrganizationPinned,
 			},
 			result.APIKeyID,
 		)
@@ -2092,7 +2058,7 @@ func isAppAlreadyExistsError(err error) bool {
 	var apiErr *api.APIError
 	if errors.As(err, &apiErr) {
 		errText := strings.ToLower(apiErr.Error())
-		if apiErr.IsConflict() {
+		if apiErr.StatusCode == 409 {
 			return true
 		}
 		if apiErr.StatusCode == 500 && strings.Contains(errText, "already exists") {
@@ -3456,7 +3422,7 @@ func sequentialBuildAndUpload(
 					ui.PrintDim("  REVYL_API_KEY env var is set — it may point to the wrong org or be revoked.")
 					ui.PrintDim("  Try: unset REVYL_API_KEY && revyl auth login")
 				} else if apiErr.StatusCode == 404 && strings.Contains(apiErr.Detail, "App not found") {
-					ui.PrintDim("  If it's in none of them, run 'revyl init --force' to rebind.")
+					ui.PrintDim("  The app_id may belong to a different org. Run 'revyl init --force' to rebind.")
 				}
 			}
 			outcome.RecordFailure(platform)
@@ -3771,7 +3737,8 @@ func printWizardBuildResults(results []wizardBuildResult) []string {
 						ui.PrintDim("  Try: unset REVYL_API_KEY && revyl auth login")
 					}
 				} else if apiErr.StatusCode == 404 && strings.Contains(apiErr.Detail, "App not found") {
-					ui.PrintDim("  If it's in none of them, run 'revyl init --force' to rebind apps to this organization.")
+					ui.PrintDim("  The app_id may belong to a different org than the one you're authenticated to.")
+					ui.PrintDim("  Run 'revyl init --force' to rebind apps to the current org.")
 				}
 			}
 
@@ -3919,7 +3886,13 @@ func wizardCreateTest(
 		platform = platforms[idx]
 	}
 
+	// Determine AppID and OrgID for the request.
 	appID := resolveAppIDForRuntimePlatform(cfg, platform)
+
+	orgID := ""
+	if userInfo != nil {
+		orgID = userInfo.OrgID
+	}
 
 	// Create the test (with retry loop for conflict resolution).
 	for {
@@ -3929,6 +3902,7 @@ func wizardCreateTest(
 			Platform: platform,
 			Tasks:    []interface{}{}, // empty tasks — user will add later
 			AppID:    appID,
+			OrgID:    orgID,
 		})
 		ui.StopSpinner()
 
@@ -3938,7 +3912,7 @@ func wizardCreateTest(
 			isConflict := false
 			var apiErr *api.APIError
 			if errors.As(err, &apiErr) {
-				isConflict = apiErr.IsConflict() ||
+				isConflict = apiErr.StatusCode == 409 ||
 					(apiErr.StatusCode == 500 && strings.Contains(apiErr.Error(), "already exists"))
 			}
 			if !isConflict {

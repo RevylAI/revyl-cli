@@ -13,7 +13,6 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/billingstatus"
-	"github.com/revyl/cli/internal/orgchoice"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -95,9 +94,6 @@ func runBillingStatus(cmd *cobra.Command, _ []string) error {
 	}
 	if jsonOutput {
 		return writeIndentedJSON(cmd.OutOrStdout(), status)
-	}
-	if organization := organizationToName(""); organization != "" {
-		ui.PrintInfo("Organization: %s", organization)
 	}
 	billingstatus.Write(cmd.OutOrStdout(), status)
 	return nil
@@ -202,11 +198,7 @@ func composeBillingAddCard(ctx context.Context, devMode bool) billingAddCardOutp
 	if benefits := output.UpgradeBenefits; benefits != nil {
 		devicesNow, devicesPayg = &benefits.ConcurrentDevicesNow, &benefits.ConcurrentDevicesPayg
 	}
-	offer, prices := billingstatus.AddCardLine, billingstatus.PaygPrices
-	if plan.FreeMinutesWithheld != nil && *plan.FreeMinutesWithheld {
-		offer, prices = billingstatus.AddCardLineWithoutFreeMinutes, billingstatus.PricesWithoutFreeMinutes
-	}
-	output.Message = offer(devicesNow, devicesPayg, plan.ProOfferTerms, output.URL) + "\n" + prices(readDeviceRates(ctx), plan.ProOfferTerms)
+	output.Message = billingstatus.AddCardLine(devicesNow, devicesPayg, plan.ProOfferTerms, output.URL) + "\n" + billingstatus.PaygPrices(readDeviceRates(ctx), plan.ProOfferTerms)
 	return output
 }
 
@@ -260,20 +252,14 @@ func printQueueNotice(notice *billingstatus.QueueNotice) {
 
 // addBillingFields adds a refused start's billing link, step and upgrade
 // benefits, and an accepted start's usage notice, to a command's JSON output.
-func addBillingFields(output map[string]interface{}, refusal *api.BillingRefusal, notice *api.UsageNotice) {
-	if refusal.BillingURL != "" {
-		output["billing_url"] = refusal.BillingURL
-		output["billing_action"] = refusal.BillingAction
-		output["next_step"] = billingRefusalGuidance(context.Background(), refusal)
+func addBillingFields(output map[string]interface{}, billingURL string, action api.BillingAction, benefits *api.UpgradeBenefits, notice *api.UsageNotice) {
+	if billingURL != "" {
+		output["billing_url"] = billingURL
+		output["billing_action"] = action
+		output["next_step"] = billingRefusalGuidance(context.Background(), action, benefits)
 	}
-	if refusal.BillingReason != "" {
-		output["billing_reason"] = refusal.BillingReason
-	}
-	if refusal.FreeMinutesOrganization != nil {
-		output["free_minutes_organization"] = refusal.FreeMinutesOrganization
-	}
-	if refusal.UpgradeBenefits != nil {
-		output["upgrade_benefits"] = refusal.UpgradeBenefits
+	if benefits != nil {
+		output["upgrade_benefits"] = benefits
 	}
 	if notice != nil {
 		output["billing_notice"] = notice
@@ -302,58 +288,18 @@ func printBillingRefusalGuidance(w io.Writer, cmd *cobra.Command, err error) {
 func refusalGuidance(ctx context.Context, err error, refusal *api.BillingRefusal) string {
 	var agentRunRefusal *api.AgentRunsAPIError
 	if errors.As(err, &agentRunRefusal) {
-		if refusal.BillingReason == api.BillingReasonNoFreeMinutes {
-			return billingRefusalGuidance(ctx, refusal)
-		}
 		return billingstatus.AgentRunRefusalGuidance(refusal.BillingAction, refusal.UpgradeBenefits)
 	}
-	return billingRefusalGuidance(ctx, refusal)
+	return billingRefusalGuidance(ctx, refusal.BillingAction, refusal.UpgradeBenefits)
 }
 
 // billingRefusalGuidance prices the Pro offer at the plan's device rates.
-func billingRefusalGuidance(ctx context.Context, refusal *api.BillingRefusal) string {
+func billingRefusalGuidance(ctx context.Context, action api.BillingAction, benefits *api.UpgradeBenefits) string {
 	var rates []api.RateCardItem
-	if refusal.BillingAction == api.BillingActionAddCard {
+	if action == api.BillingActionAddCard {
 		rates = readDeviceRates(ctx)
 	}
-	if refusal.BillingReason != api.BillingReasonNoFreeMinutes {
-		return billingstatus.RefusalGuidance(refusal.BillingAction, rates, refusal.UpgradeBenefits)
-	}
-	command, name := "", ""
-	if organization := refusal.FreeMinutesOrganization; organization != nil {
-		name = organization.Name
-		command = freeMinutesCommand(ctx, orgchoice.Organization{ID: organization.Id.String(), Name: name})
-	}
-	return billingstatus.NoFreeMinutesGuidance(refusal.BillingAction, rates, name, command)
-}
-
-// freeMinutesCommand is how this CLI uses organization instead: switching to
-// it, signing in when no saved login works there, or for an API key from the
-// environment naming it. Empty when that key doesn't work there.
-func freeMinutesCommand(ctx context.Context, organization orgchoice.Organization) string {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	list, err := auth.NewManager().ListOrganizations(ctx, false)
-	if err != nil {
-		if orgchoice.IsEnvironmentKey() {
-			return "run the command with --org " + organization.ID
-		}
-		return "revyl org switch " + organization.ID
-	}
-	found, _ := list.Find(organization.ID)
-	if list.IsEnvironmentKey {
-		if found == nil {
-			return ""
-		}
-		return "run the command with --org " + organization.Reference(list.All())
-	}
-	if found == nil {
-		return "revyl auth login --org " + organization.ID
-	}
-	return "revyl org switch " + organization.Reference(list.All())
+	return billingstatus.RefusalGuidance(action, rates, benefits)
 }
 
 // readDeviceRates reads the plan's device rates when the CLI is signed in;
@@ -385,8 +331,7 @@ type billingErrorJSON struct {
 	BillingURL      string               `json:"billing_url"`
 	BillingAction   api.BillingAction    `json:"billing_action,omitempty"`
 	UpgradeBenefits *api.UpgradeBenefits `json:"upgrade_benefits,omitempty"`
-	api.NoFreeMinutes
-	NextStep string `json:"next_step"`
+	NextStep        string               `json:"next_step"`
 }
 
 // writeBillingErrorJSON writes the billing refusal in err to stdout when the
@@ -407,7 +352,6 @@ func writeBillingErrorJSON(w io.Writer, cmd *cobra.Command, err error) {
 		BillingURL:      refusal.BillingURL,
 		BillingAction:   refusal.BillingAction,
 		UpgradeBenefits: refusal.UpgradeBenefits,
-		NoFreeMinutes:   refusal.NoFreeMinutes,
 		NextStep:        refusalGuidance(cmd.Context(), err, refusal),
 	}
 	var apiErr *api.APIError

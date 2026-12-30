@@ -135,8 +135,7 @@ type RunTestResult struct {
 	BillingURL           string               `json:"billing_url,omitempty"`
 	BillingAction        api.BillingAction    `json:"billing_action,omitempty"`
 	UpgradeBenefits      *api.UpgradeBenefits `json:"upgrade_benefits,omitempty"`
-	api.NoFreeMinutes
-	UsageNotice *api.UsageNotice `json:"billing_notice,omitempty"`
+	UsageNotice          *api.UsageNotice     `json:"billing_notice,omitempty"`
 	// QueueNotice carries the server's queue notice from dispatch, when present.
 	QueueNotice  *billingstatus.QueueNotice `json:"queue_notice,omitempty"`
 	BuildID      string                     `json:"build_id,omitempty"`
@@ -247,7 +246,7 @@ func RunTest(ctx context.Context, apiKey string, _ *config.ProjectConfig, params
 			refusal = &api.BillingRefusal{}
 		}
 		return &RunTestResult{
-			BillingURL: refusal.BillingURL, BillingAction: refusal.BillingAction, UpgradeBenefits: refusal.UpgradeBenefits, NoFreeMinutes: refusal.NoFreeMinutes,
+			BillingURL: refusal.BillingURL, BillingAction: refusal.BillingAction, UpgradeBenefits: refusal.UpgradeBenefits,
 			Success:      false,
 			TestID:       testID,
 			ErrorMessage: sessionprofile.RefusalMessage(err),
@@ -487,9 +486,8 @@ type RunWorkflowResult struct {
 	BillingURL      string               `json:"billing_url,omitempty"`
 	BillingAction   api.BillingAction    `json:"billing_action,omitempty"`
 	UpgradeBenefits *api.UpgradeBenefits `json:"upgrade_benefits,omitempty"`
-	api.NoFreeMinutes
-	UsageNotice *api.UsageNotice     `json:"billing_notice,omitempty"`
-	Tests       []WorkflowTestResult `json:"tests,omitempty"`
+	UsageNotice     *api.UsageNotice     `json:"billing_notice,omitempty"`
+	Tests           []WorkflowTestResult `json:"tests,omitempty"`
 
 	TestCountByDefinitionSource         map[api.TestDefinitionSource]int         `json:"test_count_by_definition_source,omitempty"`
 	TestCountByDefinitionFallbackReason map[api.TestDefinitionFallbackReason]int `json:"test_count_by_definition_fallback_reason,omitempty"`
@@ -620,7 +618,7 @@ func RunWorkflow(ctx context.Context, apiKey string, _ *config.ProjectConfig, pa
 			refusal = &api.BillingRefusal{}
 		}
 		return &RunWorkflowResult{
-			BillingURL: refusal.BillingURL, BillingAction: refusal.BillingAction, UpgradeBenefits: refusal.UpgradeBenefits, NoFreeMinutes: refusal.NoFreeMinutes,
+			BillingURL: refusal.BillingURL, BillingAction: refusal.BillingAction, UpgradeBenefits: refusal.UpgradeBenefits,
 			Success:      false,
 			WorkflowID:   workflowID,
 			ErrorMessage: sessionprofile.RefusalMessage(err),

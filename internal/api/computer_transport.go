@@ -7,17 +7,11 @@ import (
 	"maps"
 	"net/http"
 	"time"
-
-	"github.com/revyl/cli/internal/orgchoice"
 )
 
 var ErrComputerOutcomeUnconfirmed = errors.New("computer request outcome is unconfirmed; inspect the original run or operation before submitting again")
 
 func safeComputerTransportError(err error) error {
-	var mismatch *orgchoice.MismatchError
-	if errors.As(err, &mismatch) {
-		return mismatch
-	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return fmt.Errorf("%w: %w", ErrComputerOutcomeUnconfirmed, context.DeadlineExceeded)
 	}

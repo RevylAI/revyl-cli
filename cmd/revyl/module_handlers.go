@@ -450,7 +450,7 @@ func runModuleUpdate(cmd *cobra.Command, args []string) error {
 	ui.StopSpinner()
 
 	if err != nil {
-		if apiErr, ok := err.(*api.APIError); ok && apiErr.IsConflict() {
+		if apiErr, ok := err.(*api.APIError); ok && apiErr.StatusCode == 409 {
 			ui.PrintError("Module was modified by another user since you last fetched it")
 			ui.PrintDim("  %s", apiErr.Detail)
 			ui.Println()
@@ -510,7 +510,7 @@ func runModuleDelete(cmd *cobra.Command, args []string) error {
 
 	if err != nil {
 		// Check for 409 conflict (module in use)
-		if apiErr, ok := err.(*api.APIError); ok && apiErr.IsConflict() {
+		if apiErr, ok := err.(*api.APIError); ok && apiErr.StatusCode == 409 {
 			ui.PrintError("Cannot delete module \"%s\": it is in use by tests", moduleName)
 			ui.PrintDim("  %s", apiErr.Detail)
 			ui.Println()

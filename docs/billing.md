@@ -28,7 +28,6 @@ capacity. `credits` excludes concurrency grants.
 **Enterprise:** let's talk. Email [support@revyl.ai](mailto:support@revyl.ai).
 
 - **Pro:** you are on Pro once a card is on file. $5 buys about 66 device minutes on iOS or Android.
-- **One allowance per person:** the free minutes are on the first organization you create. Joining a teammate's organization doesn't use them up. Another organization you create has none, so it needs a card before it can run anything.
 - **Device minute at $0.075:** iOS and Android, devices and builds.
 - **Up to 1,200:** AI usage, builds and agent session time draw from the same monthly allowance.
 - **Auto-recharge:** $25 when credit first drops under $1, then under $5. Steps up as you use more. Set your own amount any time, or turn it off.
@@ -116,11 +115,6 @@ send is `null`.
   (`add_card` to upgrade to Pro, `top_up`, `update_card`, `raise_limit`,
   `request_access`, or `contact_sales`), `next_step`, and `upgrade_benefits`
   when Revyl sends it.
-- **No free minutes in this organization:** your free minutes come with one of
-  your organizations. The error says so, and `--json` output has
-  `billing_reason` `no_free_minutes`. A key that works in all your organizations
-  also gets that one's name in `free_minutes_organization` (`id`, `name`) and
-  the command that moves you there.
 - **Every device busy:** the start waits for a free device instead of failing.
   `revyl test run`, `revyl device start`, and `revyl dev` print the queue
   notice on stderr when the wait begins. `revyl test run --json` and

@@ -13,7 +13,7 @@ import (
 	"github.com/revyl/cli/internal/testutil"
 )
 
-func TestCreateTest_ResolvesBuildModulesAndCreatesRunnablePayload(t *testing.T) {
+func TestCreateTest_ResolvesOrgIDBuildModulesAndCreatesRunnablePayload(t *testing.T) {
 	testutil.SetHomeDir(t, t.TempDir())
 	t.Setenv("REVYL_APP_URL", "https://app.example")
 
@@ -77,6 +77,9 @@ test:
 		t.Fatalf("TestURL = %q, want https://app.example/tests/execute?testUid=test-1", result.TestURL)
 	}
 
+	if got := createReq["org_id"]; got != "org-live" {
+		t.Fatalf("org_id = %v, want org-live", got)
+	}
 	if got := createReq["app_id"]; got != "app-yaml" {
 		t.Fatalf("app_id = %v, want app-yaml", got)
 	}
@@ -264,6 +267,7 @@ func TestCreateTest_ResolvesGlobalVariableInYAMLBuildName(t *testing.T) {
 	req, err := buildCreateTestRequest(context.Background(), client, CreateTestParams{
 		Name:     "dfa",
 		Platform: "android",
+		OrgID:    "org-1",
 		YAMLContent: `
 test:
   metadata:
@@ -312,6 +316,7 @@ func TestCreateTest_RejectsSecretGlobalVariableInYAMLBuildName(t *testing.T) {
 	_, err := buildCreateTestRequest(context.Background(), client, CreateTestParams{
 		Name:     "dfa",
 		Platform: "android",
+		OrgID:    "org-1",
 		YAMLContent: `
 test:
   metadata:
@@ -348,6 +353,7 @@ func TestCreateTest_RejectsMissingGlobalVariableInYAMLBuildName(t *testing.T) {
 	_, err := buildCreateTestRequest(context.Background(), client, CreateTestParams{
 		Name:     "dfa",
 		Platform: "android",
+		OrgID:    "org-1",
 		YAMLContent: `
 test:
   metadata:
@@ -402,6 +408,7 @@ func TestCreateTest_UsesConfiguredDefaultAppWhenYAMLDoesNotSpecifyBuild(t *testi
 	req, err := buildCreateTestRequest(context.Background(), client, CreateTestParams{
 		Name:     "dfa",
 		Platform: "ios",
+		OrgID:    "org-live",
 		YAMLContent: `
 test:
   metadata:

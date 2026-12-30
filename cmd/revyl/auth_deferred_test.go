@@ -58,7 +58,7 @@ func TestNoWaitLoginHandsOutOneResumableRequestWithoutTheDeviceCode(t *testing.T
 		}
 		originalStdout := os.Stdout
 		os.Stdout = writer
-		runErr := startDeviceApprovalWithoutWaiting(authLoginCmd, auth.NewManager(), false, nil)
+		runErr := startDeviceApprovalWithoutWaiting(authLoginCmd, auth.NewManager(), false)
 		_ = writer.Close()
 		os.Stdout = originalStdout
 		output, _ := io.ReadAll(reader)

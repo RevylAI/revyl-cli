@@ -44,16 +44,11 @@ const noMonthlyLimit = "No monthly limit unless you set one"
 // unblocks, more devices at once when the plan reports both counts, and the
 // credit charged when the card is added.
 func AddCardLine(devicesNow, devicesPayg *int, terms *api.ProOfferTerms, addCardURL string) string {
-	return fmt.Sprintf("%s: %s", addCardOffer("Upgrade to Pro to keep running", devicesNow, devicesPayg, terms), addCardURL)
+	return fmt.Sprintf("%s: %s", addCardOffer(devicesNow, devicesPayg, terms), addCardURL)
 }
 
-// AddCardLineWithoutFreeMinutes is AddCardLine for an organization that never
-// gets free minutes, where nothing runs before Pro.
-func AddCardLineWithoutFreeMinutes(devicesNow, devicesPayg *int, terms *api.ProOfferTerms, addCardURL string) string {
-	return fmt.Sprintf("%s: %s", addCardOffer("Upgrade to Pro to run sessions in this organization", devicesNow, devicesPayg, terms), addCardURL)
-}
-
-func addCardOffer(offer string, devicesNow, devicesPayg *int, terms *api.ProOfferTerms) string {
+func addCardOffer(devicesNow, devicesPayg *int, terms *api.ProOfferTerms) string {
+	offer := "Upgrade to Pro to keep running"
 	if devicesNow != nil && devicesPayg != nil && *devicesPayg > *devicesNow {
 		offer += fmt.Sprintf(", with %d devices at once instead of %d", *devicesPayg, *devicesNow)
 	}
@@ -64,22 +59,12 @@ func addCardOffer(offer string, devicesNow, devicesPayg *int, terms *api.ProOffe
 // minutes and that nothing limits the month, then the auto-recharge rule with
 // its step-up disclosure.
 func PaygPrices(rates []api.RateCardItem, terms *api.ProOfferTerms) string {
-	return "After free minutes: " + proPrices(rates, terms)
-}
-
-// PricesWithoutFreeMinutes is PaygPrices for an organization that never gets
-// free minutes.
-func PricesWithoutFreeMinutes(rates []api.RateCardItem, terms *api.ProOfferTerms) string {
-	return "Pro prices here: " + proPrices(rates, terms)
-}
-
-func proPrices(rates []api.RateCardItem, terms *api.ProOfferTerms) string {
 	prices := virtualDeviceRates(rates)
 	if prices == "" {
 		prices = "billed per device minute"
 	}
 	return fmt.Sprintf(
-		"%s. %s.\nAuto-recharge: %s. %s",
+		"After free minutes: %s. %s.\nAuto-recharge: %s. %s",
 		prices, noMonthlyLimit, autoRechargeRule(terms), stepUpDisclosure,
 	)
 }
@@ -143,29 +128,6 @@ func RefusalAgentLine(action api.BillingAction, benefits *api.UpgradeBenefits) s
 		return "Agents: stop. Tell the person to send the link to an owner or admin." + doNotRetry
 	default:
 		return "Agents: stop. Show the person this message." + doNotRetry
-	}
-}
-
-// NoFreeMinutesGuidance follows a refusal of an organization that has no free
-// minutes: the step that uses the person's free minutes elsewhere, when
-// there is one, what Pro costs, then the line an agent follows. Nothing ran yet, so upgrading
-// keeps nothing running.
-func NoFreeMinutesGuidance(action api.BillingAction, rates []api.RateCardItem, freeMinutesOrganizationName, freeMinutesCommand string) string {
-	const limits = " Do not retry, switch organizations, work around the limit, or add a card yourself."
-	lines := ""
-	if freeMinutesCommand != "" {
-		lines = "Or use your free minutes on " + freeMinutesOrganizationName + ": " + freeMinutesCommand + "\n"
-	}
-	if action == api.BillingActionAddCard {
-		lines += PricesWithoutFreeMinutes(rates, nil) + "\n"
-	}
-	switch {
-	case action != api.BillingActionAddCard:
-		return lines + RefusalAgentLine(action, nil)
-	case freeMinutesCommand != "":
-		return lines + "Agents: stop. Nothing was started. Ask the person which they want: Pro for this organization, or their free minutes as shown above. Share the link and the price." + limits
-	default:
-		return lines + "Agents: stop. Nothing was started. Recommend upgrading to Pro, which this organization needs to run. Share the link and the price." + limits
 	}
 }
 
@@ -317,17 +279,12 @@ type Status struct {
 	Credits           []CreditBalance `json:"credits"`
 	// FreeMinutes is null off Free and Pro, or when the free credits or both
 	// platforms' credit rates are unknown.
-	FreeMinutes *FreeMinutes `json:"free_minutes"`
-	// FreeMinutesWithheld is true for an organization that never gets free
-	// minutes, because its creator's are on another one they created;
-	// FreeMinutesOrganization is that one when the caller created both.
-	FreeMinutesWithheld     bool                         `json:"free_minutes_withheld,omitempty"`
-	FreeMinutesOrganization *api.FreeMinutesOrganization `json:"free_minutes_organization,omitempty"`
-	Rates                   []Rate                       `json:"rates"`
-	SessionsThisPeriod      *int                         `json:"sessions_this_period"`
-	MinutesThisPeriod       *float64                     `json:"minutes_this_period"`
-	CostThisPeriodUSD       *float64                     `json:"cost_this_period_usd"`
-	SpendingLimitUSD        *float64                     `json:"spending_limit_usd"`
+	FreeMinutes        *FreeMinutes `json:"free_minutes"`
+	Rates              []Rate       `json:"rates"`
+	SessionsThisPeriod *int         `json:"sessions_this_period"`
+	MinutesThisPeriod  *float64     `json:"minutes_this_period"`
+	CostThisPeriodUSD  *float64     `json:"cost_this_period_usd"`
+	SpendingLimitUSD   *float64     `json:"spending_limit_usd"`
 	// SpendingLimitSet is false when the organization can set a limit and has
 	// none, and null when the backend did not say.
 	SpendingLimitSet   *bool    `json:"spending_limit_set"`
@@ -487,10 +444,7 @@ func Compose(reads Reads, devMode bool) (Status, error) {
 			status.Rates = append(status.Rates, item)
 		}
 	}
-	status.FreeMinutesWithheld = plan.FreeMinutesWithheld != nil && *plan.FreeMinutesWithheld
-	if status.FreeMinutesWithheld {
-		status.FreeMinutesOrganization = plan.FreeMinutesOrganization
-	} else if plan.Plan == api.PlanInfoPlanFree {
+	if plan.Plan == api.PlanInfoPlanFree {
 		status.FreeMinutes = freeMinutes(compute, creditsPerSecond)
 	}
 
@@ -519,11 +473,7 @@ func Write(w io.Writer, status Status) {
 	row := func(label, value string) { fmt.Fprintf(w, "%-16s %s\n", label, value) }
 	onFreeOrPro := status.Plan == string(api.PlanInfoPlanFree)
 
-	planName := status.PlanName
-	if status.FreeMinutesWithheld && onFreeOrPro && !status.PaygEnrolled {
-		planName = "none"
-	}
-	row("Plan", planName)
+	row("Plan", status.PlanName)
 	switch {
 	case status.ChargeFailed:
 		row("Card", "last charge failed")
@@ -535,13 +485,7 @@ func Write(w io.Writer, status Status) {
 		row("Card", status.PaymentMethodStatus)
 	}
 	periodEnd := shortDate(status.PeriodEnd)
-	if status.FreeMinutesWithheld {
-		value := "none in this organization"
-		if organization := status.FreeMinutesOrganization; organization != nil {
-			value += "; yours are on " + organization.Name
-		}
-		row("Free minutes", value)
-	} else if free := status.FreeMinutes; free != nil {
+	if free := status.FreeMinutes; free != nil {
 		value := freeMinutesLeft(*free)
 		if periodEnd != "" {
 			value += ", resets " + periodEnd
@@ -551,7 +495,7 @@ func Write(w io.Writer, status Status) {
 		row("Period", periodStart+" to "+periodEnd)
 	}
 	for _, credit := range status.Credits {
-		if credit.FeatureID == computeCreditsFeatureID && (status.FreeMinutes != nil || status.FreeMinutesWithheld) {
+		if credit.FeatureID == computeCreditsFeatureID && status.FreeMinutes != nil {
 			continue
 		}
 		if credit.Remaining == nil {
@@ -616,11 +560,7 @@ func Write(w io.Writer, status Status) {
 		return
 	}
 	fmt.Fprintln(w)
-	if status.FreeMinutesWithheld {
-		row("With Pro", "Run sessions in this organization")
-	} else {
-		row("With Pro", "Keep running after free minutes")
-	}
+	row("With Pro", "Keep running after free minutes")
 	if payg := status.ConcurrentDevicesPayg; payg != nil && status.ConcurrentDevices != nil && *payg > *status.ConcurrentDevices {
 		row("", fmt.Sprintf("%d → %d concurrent devices", *status.ConcurrentDevices, *payg))
 	}
@@ -644,7 +584,7 @@ func writeRates(row func(label, value string), status Status) {
 	label := "Rates"
 	for i, rate := range status.Rates {
 		value := fmt.Sprintf("%-*s  %s/min", width, names[i], usdRate(rate.USDPerMinute))
-		if status.FreeMinutes == nil && !status.FreeMinutesWithheld && rate.IncludedMinutesLeft != nil {
+		if status.FreeMinutes == nil && rate.IncludedMinutesLeft != nil {
 			value += fmt.Sprintf(", %.0f included min left", *rate.IncludedMinutesLeft)
 		}
 		row(label, value)

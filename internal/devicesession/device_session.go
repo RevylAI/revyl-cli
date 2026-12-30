@@ -171,10 +171,6 @@ type DeviceSession struct {
 	// cached before the CLI recorded it.
 	BackendOrigin string `json:"backend_origin,omitempty"`
 
-	// OrgID is the organization the session was started in; empty for sessions
-	// cached before it was recorded.
-	OrgID string `json:"org_id,omitempty"`
-
 	BackendStatus string `json:"-"`
 
 	UsageNotice *api.UsageNotice `json:"-"`
@@ -242,7 +238,7 @@ type DeviceSessionManager struct {
 
 	unreachableSessions []DeviceSession
 
-	sessionsElsewhere []*DeviceSession
+	otherBackendSessions []*DeviceSession
 
 	errorSurface ErrorSurface
 
@@ -332,49 +328,17 @@ func (m *DeviceSessionManager) runsOnOtherBackend(session *DeviceSession) bool {
 	return session.BackendOrigin != "" && current != "" && session.BackendOrigin != current
 }
 
-func (m *DeviceSessionManager) runsInOtherOrganization(session *DeviceSession) bool {
-	return session.OrgID != "" && m.orgID != "" && !strings.EqualFold(session.OrgID, m.orgID)
-}
-
-// tagOrganization records orgID on the sessions cached before each named its
-// own, when the whole cache belonged to one organization.
-func tagOrganization(sessions []*DeviceSession, orgID string) {
-	for _, session := range sessions {
-		if session != nil && session.OrgID == "" {
-			session.OrgID = orgID
-		}
-	}
-}
-
-// sortSessionsByOrganizationLocked sorts the cached sessions again once the
-// organization in use is known, which the cache can't tell after a switch.
-func (m *DeviceSessionManager) sortSessionsByOrganizationLocked() {
-	cached := m.sessionsElsewhere
-	for _, session := range m.sessions {
-		cached = append(cached, session)
-	}
-	kept := m.keepSessionsHere(cached)
-	for _, elsewhere := range m.sessionsElsewhere {
-		if m.sessions[elsewhere.Index] == elsewhere {
-			m.discardSessionLocked(elsewhere.Index)
-		}
-	}
-	for _, session := range kept {
-		m.sessions[session.Index] = session
-	}
-}
-
-// keepSessionsHere returns the sessions this manager may show, target,
+// keepThisBackendSessions returns the sessions this manager may show, target,
 // prune or stop, and remembers the rest so lookups can say where they run.
-func (m *DeviceSessionManager) keepSessionsHere(sessions []*DeviceSession) []*DeviceSession {
+func (m *DeviceSessionManager) keepThisBackendSessions(sessions []*DeviceSession) []*DeviceSession {
 	kept := make([]*DeviceSession, 0, len(sessions))
-	m.sessionsElsewhere = nil
+	m.otherBackendSessions = nil
 	for _, session := range sessions {
 		if session == nil {
 			continue
 		}
-		if m.runsOnOtherBackend(session) || m.runsInOtherOrganization(session) {
-			m.sessionsElsewhere = append(m.sessionsElsewhere, session)
+		if m.runsOnOtherBackend(session) {
+			m.otherBackendSessions = append(m.otherBackendSessions, session)
 			continue
 		}
 		kept = append(kept, session)
@@ -382,8 +346,8 @@ func (m *DeviceSessionManager) keepSessionsHere(sessions []*DeviceSession) []*De
 	return kept
 }
 
-func (m *DeviceSessionManager) sessionElsewhereAtIndexLocked(index int) *DeviceSession {
-	for _, session := range m.sessionsElsewhere {
+func (m *DeviceSessionManager) otherBackendSessionAtIndexLocked(index int) *DeviceSession {
+	for _, session := range m.otherBackendSessions {
 		if session.Index == index {
 			return session
 		}
@@ -887,7 +851,7 @@ func (m *DeviceSessionManager) StartSession(
 			if action == "" {
 				action = api.BillingActionAddCard
 			}
-			return -1, nil, fmt.Errorf("failed to start device: %w", &api.BillingRefusal{Message: errMsg, BillingURL: resp.BillingURL, BillingAction: action, UpgradeBenefits: resp.UpgradeBenefits, NoFreeMinutes: resp.NoFreeMinutes})
+			return -1, nil, fmt.Errorf("failed to start device: %w", &api.BillingRefusal{Message: errMsg, BillingURL: resp.BillingURL, BillingAction: action, UpgradeBenefits: resp.UpgradeBenefits})
 		}
 		return -1, nil, fmt.Errorf("failed to start device: %s", errMsg)
 	}
@@ -1778,13 +1742,7 @@ func (m *DeviceSessionManager) resolveSessionLocked(index int) (*DeviceSession, 
 	if index >= 0 {
 		s, ok := m.sessions[index]
 		if !ok {
-			if other := m.sessionElsewhereAtIndexLocked(index); other != nil && !m.runsOnOtherBackend(other) {
-				return nil, &SessionLookupError{
-					Reason:  SessionLookupInOtherOrganization,
-					Index:   index,
-					message: fmt.Sprintf("session %d (%s %s) runs in another organization, %s; switch to it with 'revyl org switch %s'", index, other.Platform, shortPrefix(other.SessionID, 8), other.OrgID, other.OrgID),
-				}
-			} else if other != nil {
+			if other := m.otherBackendSessionAtIndexLocked(index); other != nil {
 				return nil, &SessionLookupError{
 					Reason:  SessionLookupOnOtherBackend,
 					Index:   index,
@@ -1833,7 +1791,6 @@ const (
 	SessionLookupIndexNotFound
 	SessionLookupNoneStartedHere
 	SessionLookupOnOtherBackend
-	SessionLookupInOtherOrganization
 )
 
 // SessionLookupError reports a ResolveSession failure. Its message keeps the
@@ -2385,9 +2342,6 @@ func mergePersistedSession(existing, local *DeviceSession) {
 	if local.BackendOrigin == "" {
 		local.BackendOrigin = existing.BackendOrigin
 	}
-	if local.OrgID == "" {
-		local.OrgID = existing.OrgID
-	}
 }
 
 func persistedSessionIndex(sessions []*DeviceSession, identity sessionCacheIdentity) (int, bool) {
@@ -2453,7 +2407,7 @@ func (m *DeviceSessionManager) applyPersistedSessions(
 
 	reusedTimers := make(map[int]bool)
 	timersToReset := make([]int, 0)
-	for _, persisted := range m.keepSessionsHere(sessions) {
+	for _, persisted := range m.keepThisBackendSessions(sessions) {
 		m.sessions[persisted.Index] = persisted
 		identity := sessionCacheIdentityFor(persisted)
 		for previousIndex, previous := range previousSessions {
@@ -2543,8 +2497,6 @@ func (m *DeviceSessionManager) persistSessionsWithMutation(mutation sessionCache
 			added.BackendOrigin = m.backendOrigin()
 		}
 	}
-	tagOrganization(mutation.addedSessions, m.orgID)
-	tagOrganization(existing.Sessions, existing.OrgID)
 	sessions := make([]*DeviceSession, 0, len(existing.Sessions)+len(m.sessions))
 	for _, session := range existing.Sessions {
 		if session == nil || sessionCacheContainsIdentity(mutation.removedSessions, session) {
@@ -2727,8 +2679,7 @@ func (m *DeviceSessionManager) loadLocalCache() {
 			if state.UserEmail != "" {
 				m.userEmail = state.UserEmail
 			}
-			tagOrganization(state.Sessions, state.OrgID)
-			for _, s := range m.keepSessionsHere(state.Sessions) {
+			for _, s := range m.keepThisBackendSessions(state.Sessions) {
 				m.sessions[s.Index] = s
 			}
 			m.endedSessions = mergeEndedSessions(nil, state.Ended, time.Now())
@@ -5107,7 +5058,6 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 	if err := m.ensureOrgInfoLocked(ctx); err != nil {
 		return err
 	}
-	m.sortSessionsByOrganizationLocked()
 
 	var active activeSessionsResult
 	if prefetchedActive != nil {
@@ -5163,10 +5113,9 @@ func (m *DeviceSessionManager) SyncSessions(ctx context.Context) (syncErr error)
 		}
 	}
 
-	for _, other := range m.sessionsElsewhere {
+	for _, other := range m.otherBackendSessions {
 		if allBackendIDs[other.SessionID] || backendIDsByWorkflow[other.WorkflowRunID] != "" {
 			other.BackendOrigin = m.backendOrigin()
-			other.OrgID = m.orgID
 			m.sessions[other.Index] = other
 		}
 	}
