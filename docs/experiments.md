@@ -15,10 +15,10 @@ each person's role.
 [Sign in to the CLI](https://docs.revyl.com/authentication) with your own
 account, or in CI set `REVYL_API_KEY` to a
 [personal API key](https://docs.revyl.com/authentication#getting-an-api-key).
-The CLI acts in the first organization Revyl returns for your account, which
-`list` and `show` name, and can't switch organizations; change another
-organization in its **Settings → Experiments**. If the organization differs
-from the one saved at sign-in, change commands warn on stderr and continue.
+`list` and `show` name the organization they act in. If you belong to several,
+choose one with `revyl org switch` or `--org`, as
+[Work in Several Organizations](https://docs.revyl.com/authentication#work-in-several-organizations)
+describes.
 
 ## Commands
 

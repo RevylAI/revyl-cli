@@ -1894,7 +1894,7 @@ func listOrgApps(cmd *cobra.Command, client *api.Client) error {
 	}
 
 	if len(apps) == 0 {
-		ui.PrintInfo("No apps found in your organization")
+		ui.PrintInfo("No apps found in %s", organizationToName("your organization"))
 		ui.PrintInfo("Create apps at https://app.revyl.ai")
 		return nil
 	}

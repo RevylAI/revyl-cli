@@ -217,7 +217,7 @@ func TestCreateTestAllowsEmptySavedBranchAndEmptyDefault(t *testing.T) {
 	defer server.Close()
 	for _, appID := range []string{"", selectorTestAppID} {
 		req, err := buildCreateTestRequest(context.Background(), api.NewClientWithBaseURL("key", server.URL), CreateTestParams{
-			Name: "Test", Platform: "ios", OrgID: "org", AppID: appID, BranchName: "empty/branch", AllowEmpty: true,
+			Name: "Test", Platform: "ios", AppID: appID, BranchName: "empty/branch", AllowEmpty: true,
 			YAMLContent: "test:\n  build:\n    name: App\n",
 		})
 		if err != nil || req.AppID != selectorTestAppID || req.BranchID == nil || *req.BranchID != selectorTestBranchID || req.BuildSelection != api.BuildSelectionModeInherit {
@@ -241,7 +241,7 @@ func TestCreateTestPreservesCanonicalAndLegacyYAMLSelectors(t *testing.T) {
 		{"    pinned_version: 1.0.0", "", "1.0.0"},
 		{"    branch_id: " + selectorTestBranchID + "\n    build_selection: pinned\n    pinned_build_id: " + selectorTestBuildID + "\n    pinned_version: 1.0.0", "pinned", "1.0.0"},
 	} {
-		req, err := buildCreateTestRequest(context.Background(), api.NewClientWithBaseURL("key", server.URL), CreateTestParams{Name: "Test", Platform: "ios", OrgID: "org", AppID: selectorTestAppID, AllowEmpty: true, YAMLContent: "test:\n  build:\n" + tc.yaml + "\n"})
+		req, err := buildCreateTestRequest(context.Background(), api.NewClientWithBaseURL("key", server.URL), CreateTestParams{Name: "Test", Platform: "ios", AppID: selectorTestAppID, AllowEmpty: true, YAMLContent: "test:\n  build:\n" + tc.yaml + "\n"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,7 +290,7 @@ func TestCreateTestMixedYAMLDelegatesPinConsistencyToServer(t *testing.T) {
 			}))
 			defer server.Close()
 			result, err := CreateTestWithClient(context.Background(), api.NewClientWithBaseURL("key", server.URL), CreateTestParams{
-				Name: "Exported", Platform: "ios", OrgID: "org", AppID: selectorTestAppID, AllowEmpty: true,
+				Name: "Exported", Platform: "ios", AppID: selectorTestAppID, AllowEmpty: true,
 				YAMLContent: "test:\n  build:\n    name: App\n    branch_id: " + selectorTestBranchID + "\n    build_selection: pinned\n    pinned_build_id: " + selectorTestBuildID + "\n    pinned_version: 1.0.0\n",
 			})
 			if !created {

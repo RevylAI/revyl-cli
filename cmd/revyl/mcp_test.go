@@ -3,16 +3,20 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/spf13/pflag"
 
 	"github.com/revyl/cli/internal/analytics"
+	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
 )
 
@@ -62,13 +66,13 @@ func TestResolveMCPProxyCredentialPicksASourceAndTheStartupLineNamesItWithoutThe
 		wantLine      string
 	}{
 		{name: "environment key over stored login", envKey: "revyl_sk_env", store: func(m *auth.Manager) error {
-			return m.SaveAPIKeyCredentials("revyl_sk_stored", "", "", "")
+			return m.SaveAPIKeyCredentials("revyl_sk_stored", &api.ValidateAPIKeyResponse{})
 		}, wantToken: "revyl_sk_env", wantLine: "with REVYL_API_KEY from the environment"},
 		{name: "stored API key", store: func(m *auth.Manager) error {
-			return m.SaveAPIKeyCredentials("revyl_sk_stored", "", "", "")
+			return m.SaveAPIKeyCredentials("revyl_sk_stored", &api.ValidateAPIKeyResponse{})
 		}, wantToken: "revyl_sk_stored", wantOrigin: "https://backend.revyl.ai", wantLine: "with the credential stored by `revyl auth login`"},
 		{name: "stored API key bound to the backend that issued it", store: func(m *auth.Manager) error {
-			if err := m.SaveAPIKeyCredentials("revyl_sk_stored", "", "", ""); err != nil {
+			if err := m.SaveAPIKeyCredentials("revyl_sk_stored", &api.ValidateAPIKeyResponse{}); err != nil {
 				return err
 			}
 			return m.SetCredentialOrigin("https://staging.example.test")
@@ -80,7 +84,7 @@ func TestResolveMCPProxyCredentialPicksASourceAndTheStartupLineNamesItWithoutThe
 			return m.SaveCloudRuntimeContext("revyl_sk_cloud", true)
 		}, wantToken: "revyl_sk_cloud", wantOrigin: "https://backend.revyl.ai", wantLine: "with the API key `revyl auth persist-cloud-env` saved"},
 		{name: "unexpanded environment key falls through to the stored login", envKey: "${env:REVYL_API_KEY}", store: func(m *auth.Manager) error {
-			return m.SaveAPIKeyCredentials("revyl_sk_stored", "", "", "")
+			return m.SaveAPIKeyCredentials("revyl_sk_stored", &api.ValidateAPIKeyResponse{})
 		}, wantToken: "revyl_sk_stored", wantOrigin: "https://backend.revyl.ai", wantLine: "with the credential stored by `revyl auth login` (REVYL_API_KEY held unexpanded interpolation syntax and was ignored)"},
 		{name: "nothing stored", wantLine: "with no credential; run `revyl auth login`, or set REVYL_API_KEY"},
 	}
@@ -250,5 +254,45 @@ func TestMCPServeWithholdsTelemetryFromABackendItWouldNotSendTheCredentialTo(t *
 		if withheld := analytics.TelemetryWithheld(mcpServeCmd.Context()); withheld != tc.wantWithheld {
 			t.Fatalf("telemetry withheld for %s = %v, want %v", tc.backendURL, withheld, tc.wantWithheld)
 		}
+	}
+}
+
+func TestMCPServeSendsNoCredentialToARefusedBackendToResolveAnOrganizationName(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("REVYL_BACKEND_URL", server.URL)
+	t.Setenv("REVYL_ORG_ID", "")
+	t.Setenv("REVYL_API_KEY", "")
+	t.Setenv(auth.AuthDirectoryEnvironmentVariableName, t.TempDir())
+	manager := auth.NewManager()
+	if err := manager.SaveAPIKeyCredentials("revyl_sk_stored", &api.ValidateAPIKeyResponse{UserID: "u", OrgID: "o"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.SetCredentialOrigin("https://issuer.example.test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := mcpServeCmd.ParseFlags([]string{"--org", "Acme"}); err != nil {
+		t.Fatal(err)
+	}
+	original := mcpServeCmd.Context()
+	mcpServeCmd.SetContext(context.Background())
+	t.Cleanup(func() {
+		mcpServeCmd.SetContext(original)
+		flag := mcpServeCmd.Flags().Lookup("org")
+		_ = flag.Value.Set(flag.DefValue)
+		flag.Changed = false
+	})
+	for _, environmentKey := range []string{"", "revyl_sk_canary"} {
+		t.Setenv("REVYL_API_KEY", environmentKey)
+		if err := chooseOrganization(mcpServeCmd); err == nil {
+			t.Errorf("REVYL_API_KEY=%q: the organization name was resolved against a refused backend", environmentKey)
+		}
+	}
+	if sent := requests.Load(); sent != 0 {
+		t.Fatalf("the refused backend received %d requests, want none", sent)
 	}
 }

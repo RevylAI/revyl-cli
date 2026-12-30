@@ -33,6 +33,11 @@ type BrowserAuthResult struct {
 
 	OrgID string
 
+	OrgName string
+
+	// OrganizationPinned means Token works only in OrgID.
+	OrganizationPinned bool
+
 	UserID string
 
 	// APIKeyID is the PropelAuth-assigned key ID when a persistent key was created (optional).
@@ -57,6 +62,9 @@ type BrowserAuthConfig struct {
 
 	// DeviceLabel is a human-readable device label attached to the CLI key.
 	DeviceLabel string
+
+	// OrganizationID preselects an organization on the approval page when set.
+	OrganizationID string
 
 	// Attribution names the command and version that opened the sign-in.
 	Attribution SignupAttribution
@@ -184,6 +192,9 @@ func (b *BrowserAuth) GetAuthURL(port int, state string) string {
 	}
 	if b.config.DeviceLabel != "" {
 		query.Set("device_label", b.config.DeviceLabel)
+	}
+	if b.config.OrganizationID != "" {
+		query.Set("organization_id", b.config.OrganizationID)
 	}
 	addSignupAttribution(query, SignupFlowBrowserLogin, b.config.Attribution)
 	authURL.RawQuery = query.Encode()

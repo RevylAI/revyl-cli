@@ -36,11 +36,23 @@ type UsageNotice struct {
 	UpgradeBenefits         *UpgradeBenefits `json:"upgrade_benefits,omitempty"`
 }
 
+// BillingReasonNoFreeMinutes refuses a person's second organization: free
+// minutes come with only one of a person's organizations.
+const BillingReasonNoFreeMinutes = "no_free_minutes"
+
+// NoFreeMinutes is why a billing refusal gave no free minutes, and the
+// caller's own organization that has them, when there is one.
+type NoFreeMinutes struct {
+	BillingReason           string                   `json:"billing_reason,omitempty"`
+	FreeMinutesOrganization *FreeMinutesOrganization `json:"free_minutes_organization,omitempty"`
+}
+
 type BillingRefusal struct {
 	Message         string
 	BillingURL      string
 	BillingAction   BillingAction
 	UpgradeBenefits *UpgradeBenefits
+	NoFreeMinutes
 	// Reported marks that the command took ownership of reporting the refusal as JSON.
 	Reported bool
 }
@@ -54,7 +66,7 @@ func AsBillingRefusal(err error) (*BillingRefusal, bool) {
 	}
 	var apiErr *APIError
 	if errors.As(err, &apiErr) && apiErr.BillingURL != "" {
-		return &BillingRefusal{Message: apiErr.Error(), BillingURL: apiErr.BillingURL, BillingAction: apiErr.BillingAction, UpgradeBenefits: apiErr.UpgradeBenefits, Reported: apiErr.BillingReported}, true
+		return &BillingRefusal{Message: apiErr.Error(), BillingURL: apiErr.BillingURL, BillingAction: apiErr.BillingAction, UpgradeBenefits: apiErr.UpgradeBenefits, NoFreeMinutes: apiErr.NoFreeMinutes, Reported: apiErr.BillingReported}, true
 	}
 	return nil, false
 }
@@ -77,6 +89,7 @@ type billingResponseFields struct {
 	BillingAction   BillingAction    `json:"billing_action"`
 	UsageNotice     *UsageNotice     `json:"billing_notice"`
 	UpgradeBenefits *UpgradeBenefits `json:"upgrade_benefits"`
+	NoFreeMinutes
 }
 
 func readBillingResponseFields(body []byte) billingResponseFields {

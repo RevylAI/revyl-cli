@@ -65,7 +65,7 @@ func TestSSHUsesSharedRevylCredentials(t *testing.T) {
 			t.Setenv("REVYL_API_KEY", "")
 			if source == "environment" {
 				t.Setenv("REVYL_API_KEY", "test-api-key")
-			} else if err := auth.NewManager().SaveAPIKeyCredentials("test-api-key", "user@example.com", "test-org", "test-user"); err != nil {
+			} else if err := auth.NewManager().SaveAPIKeyCredentials("test-api-key", &api.ValidateAPIKeyResponse{Email: "user@example.com", OrgID: "test-org", UserID: "test-user"}); err != nil {
 				t.Fatal(err)
 			}
 

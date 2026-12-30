@@ -107,7 +107,7 @@ replaces them; for one, and for an ID no proof run has, the command exits 1.`,
 
 func isConflictResponse(err error) bool {
 	var apiErr *api.APIError
-	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict
+	return errors.As(err, &apiErr) && apiErr.IsConflict()
 }
 
 func isNotFoundResponse(err error) bool {
