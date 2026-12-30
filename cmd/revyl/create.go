@@ -19,7 +19,6 @@ import (
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/execution"
 	"github.com/revyl/cli/internal/interactive"
-	"github.com/revyl/cli/internal/orgguard"
 	syncpkg "github.com/revyl/cli/internal/sync"
 	"github.com/revyl/cli/internal/ui"
 	yamlPkg "gopkg.in/yaml.v3"
@@ -68,11 +67,6 @@ func createRemoteTest(
 		tasks = []interface{}{}
 	}
 
-	orgID, err := orgguard.ResolveCreateOrgID(ctx, client, nil)
-	if err != nil {
-		return nil, err
-	}
-
 	var saved *api.SavedBuildSelection
 	if len(selectors) > 0 {
 		saved = selectors[0]
@@ -83,7 +77,6 @@ func createRemoteTest(
 		Platform:            platform,
 		Tasks:               tasks,
 		AppID:               appID,
-		OrgID:               orgID,
 	})
 }
 

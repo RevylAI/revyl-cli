@@ -31,6 +31,7 @@ import (
 
 	"github.com/revyl/cli/internal/backendheaders"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/orgchoice"
 )
 
 // defaultVersion is the package-level CLI version applied to every new Client.
@@ -99,16 +100,18 @@ type Client struct {
 }
 
 func NewClient(apiKey string) *Client {
+	backendURL := config.GetBackendURL(false)
 	return &Client{
-		baseURL: config.GetBackendURL(false),
+		baseURL: backendURL,
 		apiKey:  apiKey,
 		version: defaultVersion,
 		httpClient: &http.Client{
 			Timeout:   DefaultTimeout,
-			Transport: timing.Transport(nil),
+			Transport: orgchoice.Transport(timing.Transport(nil), backendURL),
 		},
 		uploadClient: &http.Client{
-			Timeout: UploadTimeout,
+			Timeout:   UploadTimeout,
+			Transport: orgchoice.Transport(nil, backendURL),
 		},
 		maxRetries:     DefaultMaxRetries,
 		retryBaseDelay: DefaultRetryBaseDelay,
@@ -119,16 +122,18 @@ func NewClient(apiKey string) *Client {
 // NewClientWithDevMode creates a Client using config.GetBackendURL(devMode),
 // where explicit backend overrides take precedence over local dev discovery.
 func NewClientWithDevMode(apiKey string, devMode bool) *Client {
+	backendURL := config.GetBackendURL(devMode)
 	return &Client{
-		baseURL: config.GetBackendURL(devMode),
+		baseURL: backendURL,
 		apiKey:  apiKey,
 		version: defaultVersion,
 		httpClient: &http.Client{
 			Timeout:   DefaultTimeout,
-			Transport: timing.Transport(nil),
+			Transport: orgchoice.Transport(timing.Transport(nil), backendURL),
 		},
 		uploadClient: &http.Client{
-			Timeout: UploadTimeout,
+			Timeout:   UploadTimeout,
+			Transport: orgchoice.Transport(nil, backendURL),
 		},
 		maxRetries:     DefaultMaxRetries,
 		retryBaseDelay: DefaultRetryBaseDelay,
@@ -136,17 +141,18 @@ func NewClientWithDevMode(apiKey string, devMode bool) *Client {
 	}
 }
 
-func NewClientWithBaseURL(apiKey, baseURL string) *Client {
+func NewClientWithBaseURL(apiKey, backendURL string) *Client {
 	return &Client{
-		baseURL: baseURL,
+		baseURL: backendURL,
 		apiKey:  apiKey,
 		version: defaultVersion,
 		httpClient: &http.Client{
 			Timeout:   DefaultTimeout,
-			Transport: timing.Transport(nil),
+			Transport: orgchoice.Transport(timing.Transport(nil), backendURL),
 		},
 		uploadClient: &http.Client{
-			Timeout: UploadTimeout,
+			Timeout:   UploadTimeout,
+			Transport: orgchoice.Transport(nil, backendURL),
 		},
 		maxRetries:     DefaultMaxRetries,
 		retryBaseDelay: DefaultRetryBaseDelay,
@@ -183,7 +189,9 @@ func (c *Client) SetHTTPClient(client *http.Client) {
 	if client == nil {
 		return
 	}
-	c.httpClient = client
+	wrapped := *client
+	wrapped.Transport = orgchoice.Transport(client.Transport, c.baseURL)
+	c.httpClient = &wrapped
 }
 
 func (c *Client) BaseURL() string {
@@ -205,7 +213,8 @@ type APIError struct {
 	BillingURL       string
 	BillingAction    BillingAction
 	UpgradeBenefits  *UpgradeBenefits
-	UnlocksWithCard  bool
+	NoFreeMinutes
+	UnlocksWithCard bool
 	// EnterpriseURL is where an inference refusal for capacity says Enterprise gets more; it is no billing refusal.
 	EnterpriseURL string
 	// BillingReported marks that the caller took ownership of reporting this refusal's billing fields in --json output.
@@ -419,6 +428,9 @@ func edgeBlockedError(response *http.Response, body []byte) *APIError {
 
 func authHintForStatus(statusCode int, serverReason string) string {
 	if statusCode == 401 {
+		if hint := RejectedCredentialHint(); hint != "" {
+			return hint
+		}
 		return "Session may have expired. Run '" + signInCommand + "' to re-authenticate."
 	}
 	if statusCode == 402 {
@@ -428,6 +440,31 @@ func authHintForStatus(statusCode int, serverReason string) string {
 		return "Billing needs attention: " + BillingSettingsURL(false)
 	}
 	return ""
+}
+
+// RejectedCredentialHint is what to do about a rejected API key from the
+// environment, or a rejected saved login when others remain. It is empty for
+// someone's only login.
+func RejectedCredentialHint() string {
+	if orgchoice.IsEnvironmentKey() {
+		return "Revyl rejected REVYL_API_KEY. It was revoked, expired or mistyped, or its owner left the organization. Create a new key in Settings > API Keys and update the secret."
+	}
+	logins := orgchoice.SavedLogins()
+	rejected, isKnown := orgchoice.InUse()
+	if !isKnown {
+		return ""
+	}
+	switches := []string{}
+	for _, login := range logins {
+		if login.ID != "" && !strings.EqualFold(login.ID, rejected.ID) {
+			switches = append(switches, "You also have a login for "+login.DisplayName()+": revyl org switch "+login.Reference(logins))
+		}
+	}
+	if len(switches) == 0 {
+		return ""
+	}
+	return "Your login for " + rejected.DisplayName() + " no longer works. You may have left it, or the login was revoked.\n" +
+		strings.Join(switches, "\n") + "\nTo sign in to " + rejected.DisplayName() + " again: revyl auth login --org " + rejected.Reference(logins)
 }
 
 func extractHTMLError(html string) string {
@@ -603,12 +640,15 @@ func parseAPIErrorBody(statusCode int, body []byte) *APIError {
 	apiError.BillingURL = billing.BillingURL
 	apiError.BillingAction = billing.BillingAction
 	apiError.UpgradeBenefits = billing.UpgradeBenefits
+	apiError.NoFreeMinutes = billing.NoFreeMinutes
 	if statusCode == http.StatusPaymentRequired && apiError.BillingURL != "" {
 		apiError.Hint = ""
 		if !strings.Contains(serverReason, apiError.BillingURL) {
 			apiError.Hint = BillingNextStep(apiError.BillingAction, apiError.BillingURL)
 		}
 	}
+	explainOrganizationRefusal(apiError)
+	explainAppNotFound(apiError)
 	explainDevBuildUpgradeRequired(apiError)
 	if (statusCode == http.StatusTooManyRequests || statusCode == http.StatusConflict) &&
 		(isConcurrencyLimitMessage(message+" "+detail) || isConcurrencyLimitCode(apiError.Code) ||
@@ -617,6 +657,125 @@ func parseAPIErrorBody(statusCode int, body []byte) *APIError {
 	}
 	return apiError
 }
+
+// isOrganizationRefusal reports whether the backend refused which organization
+// a request named, or that it named none.
+func isOrganizationRefusal(apiError *APIError) bool {
+	switch apiError.DetailString("code") {
+	case "organization_required", "organization_not_member", "organization_mismatch":
+		return true
+	}
+	return isTooOldToChooseOrganization(apiError)
+}
+
+// IsOrganizationRefusal reports whether the backend refused the request's
+// organization, or that it named none, rather than what it asked for.
+func (e *APIError) IsOrganizationRefusal() bool { return e != nil && isOrganizationRefusal(e) }
+
+// IsOrganizationRefusal is APIError.IsOrganizationRefusal for any error.
+func IsOrganizationRefusal(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.IsOrganizationRefusal()
+}
+
+// IsConflict reports a 409 about the thing the request changes, which leaves
+// out a refusal to act without an organization.
+func (e *APIError) IsConflict() bool {
+	return e != nil && e.StatusCode == http.StatusConflict && !isOrganizationRefusal(e)
+}
+
+// isTooOldToChooseOrganization recognises a backend from before requests could
+// name an organization, which refuses a key that names even its own.
+func isTooOldToChooseOrganization(apiError *APIError) bool {
+	_, isChosen := orgchoice.Chosen()
+	return isChosen && orgchoice.IsRefusedByOldServer(apiError.DetailString("code"))
+}
+
+// explainAppNotFound says which organization was searched, since an app in
+// another of the person's organizations is not found either.
+func explainAppNotFound(apiError *APIError) {
+	if apiError.StatusCode != http.StatusNotFound || apiError.Hint != "" ||
+		!strings.Contains(strings.ToLower(apiError.Message+" "+apiError.Detail), "app not found") {
+		return
+	}
+	apiError.Hint = OtherOrganizationHint()
+}
+
+// OtherOrganizationHint names the organization in use, when this machine knows
+// it, and how to look in another.
+func OtherOrganizationHint() string {
+	if only, isLimited := orgchoice.EnvironmentKeyLimit(); isLimited {
+		return "This API key works only in " + only.DisplayName() + ", and the app isn't there. Use a key from the app's organization, or correct the app: app_id in .revyl/config.yaml, or --app."
+	}
+	searched := "Only the organization in use was searched."
+	if organization, isKnown := orgchoice.InUse(); isKnown {
+		searched = "Only " + organization.String() + " was searched."
+	}
+	return searched + " If it's in another of your organizations, add --org <name>; 'revyl org list' shows yours."
+}
+
+// explainOrganizationRefusal turns a refusal of the organization a request
+// named, or of naming none, into the commands that settle it here. The
+// backend's own wording also covers its other clients.
+func explainOrganizationRefusal(apiError *APIError) {
+	if isTooOldToChooseOrganization(apiError) {
+		apiError.Message, apiError.Detail, apiError.Hint = "", "This Revyl server is too old to choose an organization", orgchoice.ClearHint
+		return
+	}
+	switch apiError.DetailString("code") {
+	case "organization_required":
+		entries, _ := apiError.DetailObject["organizations"].([]interface{})
+		organizations := make([]orgchoice.Organization, 0, len(entries))
+		for _, entry := range entries {
+			fields, _ := entry.(map[string]interface{})
+			id, _ := fields["id"].(string)
+			name, _ := fields["name"].(string)
+			if id != "" {
+				organizations = append(organizations, orgchoice.Organization{ID: id, Name: name})
+			}
+		}
+		if len(organizations) == 0 {
+			apiError.Message, apiError.Detail = "", "You aren't in an organization yet"
+			apiError.Hint = "Create or join one at " + config.GetAppURL(false) + ", then run this again."
+			return
+		}
+		lines := []string{"You belong to several organizations, so choose the one to work in:"}
+		hint := "For one command only, add --org <organization> instead."
+		if orgchoice.IsEnvironmentKey() {
+			lines = []string{"This API key works in several organizations, so choose the one to work in, with --org on one command or " + orgchoice.EnvironmentVariable + " for all of them:"}
+			hint = "An API key from the environment doesn't follow 'revyl org switch'."
+		}
+		for _, organization := range organizations {
+			if orgchoice.IsEnvironmentKey() {
+				lines = append(lines, "  "+organization.EnvironmentKeyChoice(organizations))
+			} else {
+				lines = append(lines, "  revyl org switch "+organization.Reference(organizations))
+			}
+		}
+		apiError.Message, apiError.Detail, apiError.Hint = "", strings.Join(lines, "\n"), hint
+	case "organization_not_member":
+		apiError.Message, apiError.Detail = "", "You are not a member of the chosen organization"
+		if organization, isChosen := orgchoice.Chosen(); isChosen {
+			apiError.Detail = "You are not a member of organization " + organization.String()
+		}
+		apiError.Hint = "See yours with 'revyl org list', then name one with 'revyl org switch', --org or REVYL_ORG_ID, whichever chose this one."
+		if orgchoice.IsEnvironmentKey() {
+			apiError.Hint = environmentKeyOrganizationHint
+		}
+	case "organization_mismatch":
+		apiError.Message, apiError.Detail = "", "This credential works only in another organization"
+		if organization, isChosen := orgchoice.Chosen(); isChosen {
+			apiError.Detail = "This credential does not work in " + organization.String()
+			apiError.Hint = "Run 'revyl auth login --org " + organization.ID + "' to add a login for it, or 'revyl org list' to see where this one works."
+		}
+		if orgchoice.IsEnvironmentKey() {
+			apiError.Detail = strings.Replace(apiError.Detail, "This credential", "This API key", 1)
+			apiError.Hint = environmentKeyOrganizationHint
+		}
+	}
+}
+
+const environmentKeyOrganizationHint = "Remove or correct --org or " + orgchoice.EnvironmentVariable + ", whichever chose it. See where this API key works with 'revyl org list'."
 
 var releasedCLIVersion = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
 
@@ -709,7 +868,7 @@ func (c *Client) doRequestOnceWithClient(ctx context.Context, method, path strin
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("request failed: %w", err)
+		return requestOutcome(nil, err)
 	}
 	observeResponseHeaders(resp)
 	return resp, nil
@@ -717,7 +876,8 @@ func (c *Client) doRequestOnceWithClient(ctx context.Context, method, path strin
 
 func isRetryableError(err error, statusCode int) bool {
 	if err != nil {
-		return true
+		var mismatch *orgchoice.MismatchError
+		return !errors.As(err, &mismatch)
 	}
 
 	if statusCode >= 500 || statusCode == 429 {
@@ -851,6 +1011,10 @@ func (c *Client) doRequestWithRetryClientUntil(ctx context.Context, method, path
 }
 
 func requestOutcome(resp *http.Response, err error) (*http.Response, error) {
+	var mismatch *orgchoice.MismatchError
+	if errors.As(err, &mismatch) {
+		return nil, mismatch
+	}
 	if err != nil {
 		return nil, fmt.Errorf("request failed: %w", err)
 	}
@@ -2624,7 +2788,6 @@ type CreateTestRequest struct {
 	Platform        string                 `json:"platform"`
 	Tasks           interface{}            `json:"tasks"`
 	AppID           string                 `json:"app_id,omitempty"`
-	OrgID           string                 `json:"org_id,omitempty"`
 	RunConfig       map[string]interface{} `json:"run_config,omitempty"`
 	SessionProfile  *SessionProfilePick    `json:"session_profile,omitempty"`
 }
@@ -2655,7 +2818,6 @@ func (c *Client) CreateTest(ctx context.Context, req *CreateTestRequest) (*Creat
 		Platform:            normalizePlatform(req.Platform),
 		Tasks:               req.Tasks,
 		AppID:               req.AppID,
-		OrgID:               req.OrgID,
 		SessionProfile:      req.SessionProfile,
 	}
 
@@ -2799,6 +2961,19 @@ type RevokeCLIAPIKeyRequest struct {
 type RevokeCLIAPIKeyResponse struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
+}
+
+// ListOwnOrganizations lists the organizations this client's credential may act in.
+func (c *Client) ListOwnOrganizations(ctx context.Context) (*OwnOrganizationsResponse, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, "/api/v1/entity/users/organizations", nil)
+	if err != nil {
+		return nil, err
+	}
+	var result OwnOrganizationsResponse
+	if err := parseResponse(resp, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
 func (c *Client) ValidateAPIKey(ctx context.Context) (*ValidateAPIKeyResponse, error) {
@@ -4222,6 +4397,7 @@ func (c *Client) StartDevice(ctx context.Context, req *StartDeviceRequest) (*Sta
 	result.BillingURL = billing.BillingURL
 	result.BillingAction = billing.BillingAction
 	result.UpgradeBenefits = billing.UpgradeBenefits
+	result.NoFreeMinutes = billing.NoFreeMinutes
 	result.UsageNotice = billing.UsageNotice
 	if result.Error != nil {
 		message := withConcurrencyUpgradeHint(*result.Error, result.BillingURL)
@@ -4237,6 +4413,7 @@ type StartDeviceResult struct {
 	BillingURL      string           `json:"-"`
 	BillingAction   BillingAction    `json:"-"`
 	UpgradeBenefits *UpgradeBenefits `json:"-"`
+	NoFreeMinutes   NoFreeMinutes    `json:"-"`
 	UsageNotice     *UsageNotice     `json:"-"`
 }
 

@@ -105,9 +105,21 @@ var rootCmd = &cobra.Command{
 			api.SetComputerOperationsLeftWarner(printComputerOperationsLeftWarning)
 		}
 		finishPendingDeviceApproval(cmd)
+		if err := chooseOrganization(cmd); err != nil {
+			if cmd != mcpServeCmd {
+				fmt.Fprintf(os.Stderr, "Error: %s\n", ui.CleanTerminalText(err.Error()))
+				os.Exit(1)
+			}
+			organizationChoiceError = err
+		} else if cmd.HasParent() && cmd.Parent() != authCmd && cmd != mcpServeCmd {
+			announceOrganizationOfWrites(cmd)
+		}
 
 		if !shouldSkipVersionCheck(cmd) {
 			startVersionCheck(version)
+		}
+		if root := cmd.Root(); !root.SilenceErrors {
+			root.SilenceErrors, isErrorPrintedHere = true, true
 		}
 	},
 }
@@ -217,6 +229,11 @@ type commandExitError struct {
 func (e *commandExitError) Error() string { return e.err.Error() }
 func (e *commandExitError) Unwrap() error { return e.err }
 
+// isErrorPrintedHere means the command got as far as running, so
+// executeWithNotices prints its error instead of cobra, unless the command
+// already did.
+var isErrorPrintedHere bool
+
 func executeWithNotices(root *cobra.Command) error {
 	origOut := root.OutOrStdout()
 	origErr := root.ErrOrStderr()
@@ -228,7 +245,14 @@ func executeWithNotices(root *cobra.Command) error {
 		root.SetErr(origErr)
 	}()
 
+	isRootSilent := root.SilenceErrors
 	cmd, err := root.ExecuteC()
+	if isErrorPrintedHere {
+		root.SilenceErrors, isErrorPrintedHere = isRootSilent, false
+		if err != nil && !cmd.SilenceErrors && !ui.HasJustPrintedError(err.Error()) {
+			root.PrintErrln("Error:", err.Error())
+		}
+	}
 	writeBillingErrorJSON(origOut, cmd, err)
 	writeTargetNotFoundJSON(origOut, cmd, err)
 	printBillingRefusalGuidance(root.ErrOrStderr(), cmd, err)
@@ -296,6 +320,7 @@ func init() {
 	rootCmd.PersistentFlags().Bool("json", false, "Output results as JSON (where supported)")
 	rootCmd.PersistentFlags().BoolP("quiet", "q", false, "Suppress non-essential output")
 	rootCmd.PersistentFlags().StringP("chdir", "C", "", "Run as if started in this directory (the project dir containing .revyl/)")
+	rootCmd.PersistentFlags().String("org", "", "Act in this organization, by name or ID, for this command only; 'revyl org list' shows yours")
 	rootCmd.PersistentFlags().String("intent", "", "What you are trying to do with this command, in plain words; recommended for agents (max 500 chars). Recorded with the command's usage analytics")
 
 	_ = rootCmd.PersistentFlags().MarkHidden("dev")
@@ -303,6 +328,7 @@ func init() {
 	// Add subcommands
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(authCmd)
+	rootCmd.AddCommand(newOrgCommand())
 	rootCmd.AddCommand(billingCmd)
 	rootCmd.AddCommand(newFeatureFlagCommand())
 	rootCmd.AddCommand(initCmd)

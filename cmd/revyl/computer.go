@@ -54,13 +54,14 @@ func computerHostFlag(cmd *cobra.Command) (string, error) {
 const computerSessionProfileUnsupportedHint = "This Revyl backend doesn't support session profiles on computers yet; start the computer without --session-profile."
 
 type computerInvocation struct {
-	ComputerSessionID  string `json:"computer_session_id,omitempty"`
-	RequestID          string `json:"request_id,omitempty"`
-	OperationID        string `json:"operation_id,omitempty"`
-	Status             string `json:"status,omitempty"`
-	Error              string `json:"error,omitempty"`
-	BillingURL         string `json:"billing_url,omitempty"`
-	BillingAction      string `json:"billing_action,omitempty"`
+	ComputerSessionID string `json:"computer_session_id,omitempty"`
+	RequestID         string `json:"request_id,omitempty"`
+	OperationID       string `json:"operation_id,omitempty"`
+	Status            string `json:"status,omitempty"`
+	Error             string `json:"error,omitempty"`
+	BillingURL        string `json:"billing_url,omitempty"`
+	BillingAction     string `json:"billing_action,omitempty"`
+	api.NoFreeMinutes
 	NextStep           string `json:"next_step,omitempty"`
 	ErrorCode          string `json:"error_code,omitempty"`
 	waited             bool
@@ -108,7 +109,7 @@ Also: skus, extend, hosting, inference, sessions, report, export, files, process
 persistent computers start, delete, rename and snapshot; each has --help.
 --json prints machine-readable output; a failure prints error and, when Revyl named one, error_code.
 
-macOS computers come with Pro: revyl billing add-card unlocks them, and free minutes still cover macOS.
+macOS computers come with Pro: revyl billing add-card unlocks them.
 Agents running on the Mac itself read /opt/revyl/computer-guide.md there.`,
 		RunE: runComputerOverview,
 	}
@@ -1706,7 +1707,8 @@ func runComputerCommand(cmd *cobra.Command, run func(*computerInvocation) (any, 
 		if jsonOutput && !(isPerformance && performance.Watch) && !invocation.streamedJSON {
 			if errors.As(err, &refusal) && refusal.BillingURL != "" {
 				invocation.BillingURL, invocation.BillingAction = refusal.BillingURL, string(refusal.BillingAction)
-				invocation.NextStep = billingRefusalGuidance(cmd.Context(), refusal.BillingAction, refusal.UpgradeBenefits)
+				invocation.NextStep = billingRefusalGuidance(cmd.Context(), &api.BillingRefusal{BillingAction: refusal.BillingAction, UpgradeBenefits: refusal.UpgradeBenefits, NoFreeMinutes: refusal.NoFreeMinutes})
+				invocation.NoFreeMinutes = refusal.NoFreeMinutes
 				refusal.BillingReported = true
 			}
 			if errors.As(err, &refusal) && refusal.EnterpriseURL != "" {

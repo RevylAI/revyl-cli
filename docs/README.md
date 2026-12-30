@@ -9,6 +9,7 @@ See [docs.revyl.com](https://docs.revyl.com) for documentation on how to use the
 - [Use Revyl as device infrastructure](device-infrastructure.md)
 - [Run your app and verify a change](mobile-quickstart.md)
 - [View a device or computer screen in the terminal](terminal-viewer.md)
+- [Work in more than one organization](organizations.md)
 - [See usage and upgrade to Pro](billing.md)
 - [Manage your organization's experiments](experiments.md)
 - [Limit concurrent workflow tests](workflow-concurrency.md)

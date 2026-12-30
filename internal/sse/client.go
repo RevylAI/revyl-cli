@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/backendheaders"
 	"github.com/revyl/cli/internal/config"
+	"github.com/revyl/cli/internal/orgchoice"
 	statusutil "github.com/revyl/cli/internal/status"
 )
 
@@ -199,6 +201,15 @@ type completedTestEnrichedTask struct {
 	Success        *bool  `json:"success"`
 }
 
+func (m *Monitor) httpClient(timeout time.Duration) *http.Client {
+	return &http.Client{Timeout: timeout, Transport: orgchoice.Transport(nil, m.backendURL)}
+}
+
+func isOrganizationMismatch(err error) bool {
+	var mismatch *orgchoice.MismatchError
+	return errors.As(err, &mismatch)
+}
+
 // MonitorTest uses auto mode to monitor taskID, the test execution ID.
 func (m *Monitor) MonitorTest(ctx context.Context, taskID, testID string, onProgress func(*TestStatus)) (*TestStatus, error) {
 	return m.MonitorTestWithMode(ctx, taskID, testID, MonitoringModeAuto, onProgress)
@@ -214,6 +225,9 @@ func (m *Monitor) MonitorTestWithMode(ctx context.Context, taskID, testID string
 	}
 
 	status, err := m.monitorTestSSE(ctx, taskID, testID, onProgress)
+	if isOrganizationMismatch(err) {
+		return nil, err
+	}
 	if err != nil {
 		return m.pollTestStatus(ctx, taskID, testID, onProgress)
 	}
@@ -245,7 +259,7 @@ func (m *Monitor) monitorTestSSE(ctx context.Context, taskID, testID string, onP
 	backendheaders.SetCloudAgentConversationContext(req)
 
 	// Use a client with no timeout for streaming connections
-	client := &http.Client{Timeout: 0}
+	client := m.httpClient(0)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("SSE connection failed: %w", err)
@@ -427,7 +441,7 @@ func testMonitorItemToStatus(item *OrgTestMonitorItem) *TestStatus {
 }
 
 func (m *Monitor) pollTestStatus(ctx context.Context, taskID, testID string, onProgress func(*TestStatus)) (*TestStatus, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := m.httpClient(10 * time.Second)
 	statusURL := fmt.Sprintf("%s/api/v1/tests/get_test_execution_task?task_id=%s", m.backendURL, taskID)
 
 	ticker := time.NewTicker(defaultPollInterval)
@@ -463,6 +477,9 @@ func (m *Monitor) pollTestStatus(ctx context.Context, taskID, testID string, onP
 		backendheaders.SetCloudAgentConversationContext(req)
 
 		resp, err := client.Do(req)
+		if isOrganizationMismatch(err) {
+			return nil, err
+		}
 		if err != nil {
 			consecutiveErrors++
 			if consecutiveErrors >= maxConsecutiveErrors {
@@ -558,6 +575,9 @@ func (m *Monitor) MonitorWorkflowWithMode(ctx context.Context, taskID, workflowI
 	}
 
 	status, err := m.monitorWorkflowSSE(ctx, taskID, workflowID, onProgress)
+	if isOrganizationMismatch(err) {
+		return nil, err
+	}
 	if err != nil {
 		return m.pollWorkflowStatus(ctx, taskID, workflowID, onProgress)
 	}
@@ -607,7 +627,7 @@ func (m *Monitor) monitorWorkflowSSE(ctx context.Context, taskID, workflowID str
 	backendheaders.SetCloudAgentConversationContext(req)
 
 	// Use a client with no timeout for streaming connections
-	client := &http.Client{Timeout: 0}
+	client := m.httpClient(0)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("SSE connection failed: %w", err)
@@ -755,7 +775,7 @@ func workflowMonitorItemToStatus(item *OrgWorkflowMonitorItem) *WorkflowStatus {
 }
 
 func (m *Monitor) pollWorkflowStatus(ctx context.Context, taskID, workflowID string, onProgress func(*WorkflowStatus)) (*WorkflowStatus, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := m.httpClient(10 * time.Second)
 	statusURL := fmt.Sprintf("%s/api/v1/workflows/status/%s", m.backendURL, taskID)
 
 	ticker := time.NewTicker(defaultPollInterval)
@@ -796,6 +816,9 @@ func (m *Monitor) pollWorkflowStatus(ctx context.Context, taskID, workflowID str
 		backendheaders.SetCloudAgentConversationContext(req)
 
 		resp, err := client.Do(req)
+		if isOrganizationMismatch(err) {
+			return nil, err
+		}
 		if err != nil {
 			consecutiveErrors++
 			if consecutiveErrors >= maxConsecutiveErrors {

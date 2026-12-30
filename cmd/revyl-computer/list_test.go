@@ -129,7 +129,7 @@ func TestListOutputAndSharedCredentials(t *testing.T) {
 			t.Setenv("REVYL_API_KEY", "test-api-key")
 			if testCase.saved {
 				t.Setenv("REVYL_API_KEY", "")
-				if err := auth.NewManager().SaveAPIKeyCredentials("test-api-key", "user@example.com", "test-org", "test-user"); err != nil {
+				if err := auth.NewManager().SaveAPIKeyCredentials("test-api-key", &api.ValidateAPIKeyResponse{Email: "user@example.com", OrgID: "test-org", UserID: "test-user"}); err != nil {
 					t.Fatal(err)
 				}
 			}

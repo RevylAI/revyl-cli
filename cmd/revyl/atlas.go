@@ -386,7 +386,7 @@ func resolveAtlasApp(cmd *cobra.Command, client *api.Client, app string) (*api.A
 		return nil, fmt.Errorf("ambiguous app")
 	}
 	ui.PrintError("App %q not found", app)
-	ui.PrintInfo("Run 'revyl atlas apps' to list apps.")
+	ui.PrintInfo("Run 'revyl atlas apps' to list apps. %s", api.OtherOrganizationHint())
 	return nil, fmt.Errorf("app not found")
 }
 

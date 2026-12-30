@@ -10,6 +10,7 @@ import (
 
 	"github.com/revyl/cli/internal/agentinfo"
 	"github.com/revyl/cli/internal/auth"
+	"github.com/revyl/cli/internal/orgchoice"
 )
 
 const (
@@ -231,6 +232,9 @@ func loadIdentity() identityInfo {
 	}
 	info.UserID = strings.TrimSpace(creds.UserID)
 	info.OrgID = strings.TrimSpace(creds.OrgID)
+	if organization, isChosen := orgchoice.Chosen(); isChosen {
+		info.OrgID = organization.ID
+	}
 	info.AuthMethod = strings.TrimSpace(creds.AuthMethod)
 	info.HasValidAuth = creds.HasValidAuth()
 	return info

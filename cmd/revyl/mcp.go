@@ -21,6 +21,7 @@ import (
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/mcpproxy"
+	"github.com/revyl/cli/internal/orgchoice"
 )
 
 const mcpProxyAnalyticsDomain = "mcp_proxy"
@@ -48,6 +49,9 @@ MCP server, and each response is written to stdout as one line. The tools are
 the cloud server's tools; nothing runs locally.
 
 The relay uses REVYL_API_KEY, else the credential saved by "revyl auth login".
+If you belong to several organizations, set REVYL_ORG_ID in the host's entry to
+choose the one its tools act in. Without it, a saved login follows
+"revyl org switch"; REVYL_API_KEY doesn't.
 It never starts a browser sign-in. When it starts, it writes one line to
 stderr naming the backend and where the credential came from, never the
 credential itself. With no credential it answers the host's
@@ -104,24 +108,42 @@ func init() {
 // The telemetry helper sends the active credential to REVYL_BACKEND_URL, so a
 // backend the relay would not send that credential to gets no analytics.
 func withholdTelemetryFromARefusedBackend(cmd *cobra.Command, _ []string) {
-	credential, err := resolveMCPProxyCredential(auth.NewManager())
-	backendURL := config.GetBackendURL(commandDevMode(cmd))
-	refused := err != nil || mcpProxyDestinationRefusal(backendURL, credential, readMCPProxyTrustedBackendsOfThisAccount) != ""
-	if credential.skippedStoredLogin != nil {
-		refused = refused || mcpProxyDestinationRefusal(backendURL, *credential.skippedStoredLogin, readMCPProxyTrustedBackendsOfThisAccount) != ""
-	}
-	if refused {
+	if mcpProxyCredentialRefusal(cmd) != "" {
 		cmd.SetContext(analytics.ContextWithTelemetryWithheld(cmd.Context()))
 	}
 }
 
+// mcpProxyCredentialRefusal says why the backend may not receive a credential
+// this process would send it, or returns "" when it may receive each.
+func mcpProxyCredentialRefusal(cmd *cobra.Command) string {
+	credential, err := resolveMCPProxyCredential(auth.NewManager())
+	if err != nil {
+		return fmt.Sprintf("Could not read the saved Revyl credential: %v.", err)
+	}
+	backendURL := config.GetBackendURL(commandDevMode(cmd))
+	refusal := mcpProxyDestinationRefusal(backendURL, credential, readMCPProxyTrustedBackendsOfThisAccount)
+	if refusal == "" && credential.skippedStoredLogin != nil {
+		refusal = mcpProxyDestinationRefusal(backendURL, *credential.skippedStoredLogin, readMCPProxyTrustedBackendsOfThisAccount)
+	}
+	return refusal
+}
+
 func runMCPServe(cmd *cobra.Command, args []string) error {
 	credential, credentialErr := resolveMCPProxyCredential(auth.NewManager())
+	if credential.skippedStoredLogin != nil && os.Getenv(orgchoice.EnvironmentVariable) == "" {
+		orgchoice.Forget()
+	}
+	if organizationChoiceError != nil {
+		credential.organization = orgchoice.Organization{}
+	}
 	backendURL := config.GetBackendURL(commandDevMode(cmd))
 	fmt.Fprintln(os.Stderr, mcpProxyStartupLine(backendURL, credential))
 	endpoint, refusal := mcpProxyTarget(mcpProxyToolsFromFlags(cmd), backendURL, credential, readMCPProxyTrustedBackendsOfThisAccount)
 	if credentialErr != nil {
 		endpoint, refusal = "", fmt.Sprintf("Could not read the saved Revyl credential: %v. Run `revyl auth login`, or set REVYL_API_KEY.", credentialErr)
+	}
+	if organizationChoiceError != nil && (refusal == "" || credentialErr != nil) {
+		endpoint, refusal = "", fmt.Sprintf("Could not choose the organization: %v. Then restart this MCP server.", organizationChoiceError)
 	}
 	if refusal != "" {
 		fmt.Fprintln(os.Stderr, "revyl mcp serve: "+refusal)
@@ -147,6 +169,8 @@ type mcpProxyCredential struct {
 	// origin is the only backend origin a saved credential may be sent to;
 	// empty for REVYL_API_KEY, which may also go to a trusted backend.
 	origin string
+	// organization is the one a saved login recorded; empty for an API key.
+	organization orgchoice.Organization
 	// source is empty when there is no usable credential.
 	source auth.CredentialSource
 	// unexpandedEnvironmentKey means the host passed REVYL_API_KEY as literal
@@ -181,10 +205,10 @@ func resolveMCPProxyCredential(manager *auth.Manager) (mcpProxyCredential, error
 	}
 	credential.source = resolution.Source
 	if credential.source != auth.CredentialSourceEnvironment {
-		credential.origin = stored.Origin
-		if credential.origin == "" {
-			credential.origin = config.ProdBackendURL
-		}
+		credential.origin = stored.IssuedBy()
+	}
+	if credential.source == auth.CredentialSourceStoredLogin {
+		credential.organization = orgchoice.Organization{ID: stored.OrgID, Name: stored.OrgName}
 	}
 	if credential.shortLived && resolution.APIKeyEnvironment == auth.APIKeyEnvironmentPresent {
 		skipped := credential
@@ -361,6 +385,13 @@ func mcpProxyStartupLine(backendURL string, credential mcpProxyCredential) strin
 	line := "revyl mcp serve: relaying to " + backend + " " + from
 	if credential.unexpandedEnvironmentKey {
 		line += " (REVYL_API_KEY held unexpanded interpolation syntax and was ignored)"
+	}
+	organization, isChosen := orgchoice.Chosen()
+	if !isChosen {
+		organization = credential.organization
+	}
+	if organization.ID != "" {
+		line += ", in organization " + organization.String()
 	}
 	return line
 }
