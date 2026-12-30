@@ -1739,7 +1739,10 @@ authoritative. Operations accept
 lifetime. Exec accepts at most 64 arguments, 64 environment variables named
 `[A-Za-z_][A-Za-z0-9_]*`, and 16,384 total UTF-8 bytes of argv, stdin, working
 directory and environment names and values; a streamed exec sends stdin
-separately, up to 1,048,576 bytes. Buffered exec keeps the
+separately, up to 1,048,576 bytes. A program or `--cwd` that no file on the
+computer can have, with a name over 255 characters (255 bytes on Linux) or a
+path over 1,023 bytes (4,095 on Linux), is refused with `invalid_request` and runs nothing; pass
+a whole script to a shell instead, as in `-- /bin/sh -c SCRIPT`. Buffered exec keeps the
 first 1,048,576 bytes (1 MiB) of combined stdout/stderr, and streamed exec up to
 64 MiB; the command still runs to
 completion and reports its real exit code, and later output is dropped. A
