@@ -16,15 +16,13 @@ const pendingDeviceAuthorizationFilename = "pending-device-authorization.json"
 // approves. The device code is the secret that redeems the credential, so the
 // file is owner-only and never printed.
 type PendingDeviceAuthorization struct {
-	DeviceCode    string `json:"device_code"`
-	UserCode      string `json:"user_code"`
-	ApprovalURL   string `json:"approval_url"`
-	BackendOrigin string `json:"backend_origin"`
-	// Organization is what 'revyl auth login --org' named, when it was given.
-	Organization string    `json:"organization,omitempty"`
-	Interval     int       `json:"interval"`
-	CreatedAt    time.Time `json:"created_at"`
-	ExpiresAt    time.Time `json:"expires_at"`
+	DeviceCode    string    `json:"device_code"`
+	UserCode      string    `json:"user_code"`
+	ApprovalURL   string    `json:"approval_url"`
+	BackendOrigin string    `json:"backend_origin"`
+	Interval      int       `json:"interval"`
+	CreatedAt     time.Time `json:"created_at"`
+	ExpiresAt     time.Time `json:"expires_at"`
 }
 
 // RemainingAt returns how long the authorization stays redeemable after now.

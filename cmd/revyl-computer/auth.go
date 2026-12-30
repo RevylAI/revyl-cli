@@ -147,7 +147,8 @@ var authLogoutCmd = &cobra.Command{
 REVYL_AUTH_DIRECTORY) and revoke the key that 'auth login' created. The revyl
 CLI shares these credentials, so this signs it out too.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return auth.NewManager().LogOut()
+		devMode, _ := cmd.Flags().GetBool("dev")
+		return auth.NewManager().LogOut(devMode)
 	},
 }
 

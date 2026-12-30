@@ -320,11 +320,7 @@ func runWorkflowList(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(workflows) == 0 {
-		if organization := organizationToName(""); organization != "" {
-			ui.PrintInfo("No workflows found in %s", organization)
-		} else {
-			ui.PrintInfo("No workflows found")
-		}
+		ui.PrintInfo("No workflows found")
 		ui.Println()
 		ui.PrintNextSteps([]ui.NextStep{
 			{Label: "Create a workflow:", Command: "revyl workflow create <name>"},

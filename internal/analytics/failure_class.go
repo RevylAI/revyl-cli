@@ -11,7 +11,7 @@ import (
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
-	"github.com/revyl/cli/internal/orgchoice"
+	"github.com/revyl/cli/internal/orgguard"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -131,12 +131,10 @@ func classifyFailure(err error, completion CommandCompletion) FailureClass {
 			return FailureClassUsage
 		}
 	}
-	var orgMismatchErr *orgchoice.MismatchError
-	var noLoginErr *auth.NoLoginForOrganizationError
-	var notApprovedErr *auth.OrganizationNotApprovedError
+	var orgMismatchErr *orgguard.MismatchError
 	if errors.Is(err, agentstart.ErrNotAuthenticated) ||
 		errors.Is(err, auth.ErrDeviceAuthorizationDenied) || errors.Is(err, auth.ErrDeviceAuthorizationExpired) ||
-		errors.As(err, &orgMismatchErr) || errors.As(err, &noLoginErr) || errors.As(err, &notApprovedErr) {
+		errors.As(err, &orgMismatchErr) {
 		return FailureClassAuth
 	}
 	var (

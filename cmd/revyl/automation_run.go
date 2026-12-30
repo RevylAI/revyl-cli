@@ -625,11 +625,11 @@ func runAutomationRunCancel(cmd *cobra.Command, args []string) error {
 		return automationRunNotFound(runID)
 	}
 	var apiErr *api.APIError
-	if errors.As(err, &apiErr) && apiErr.IsConflict() && strings.Contains(apiErr.Detail, "starting") {
+	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict && strings.Contains(apiErr.Detail, "starting") {
 		recordAutomationOutcome(cmd, automationRunAnalyticsDomain, "starting", "")
 		return analytics.WithSafeDiagnostic(usageErrorf("run %s is starting its action right now, so it can't be cancelled yet: run 'revyl automation run cancel %s' again in a moment", runID, runID), "run starting")
 	}
-	if errors.As(err, &apiErr) && apiErr.IsConflict() {
+	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict {
 		recordAutomationOutcome(cmd, automationRunAnalyticsDomain, "already_ended", "")
 		return analytics.WithSafeDiagnostic(usageErrorf("run %s already ended, so there's nothing to cancel: %s", runID, apiErr.Detail), "run already ended")
 	}

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/charmbracelet/log"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/revyl/cli/internal/analytics"
 	"github.com/revyl/cli/internal/api"
-	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/commandanalytics"
 	"github.com/revyl/cli/internal/ui"
 )
@@ -36,13 +34,6 @@ var rootCmd = &cobra.Command{
 		api.SetDefaultVersion(version)
 		api.SetSignInCommand("revyl-computer auth login")
 		api.SetDebugLogger(ui.PrintDebug)
-		if cmd.Parent() == authCmd {
-			return
-		}
-		if err := auth.NewManager().ChooseDefaultOrganization(); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %s\n", ui.CleanTerminalText(err.Error()))
-			os.Exit(1)
-		}
 	},
 }
 

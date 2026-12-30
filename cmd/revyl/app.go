@@ -274,7 +274,7 @@ func runAppList(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(apps) == 0 {
-		ui.PrintInfo("No apps found in %s", organizationToName("your organization"))
+		ui.PrintInfo("No apps found in your organization")
 		ui.Println()
 		ui.PrintInfo("Create one with:")
 		ui.PrintDim("  revyl app create --name \"My App\" --platform <ios|android|web>")

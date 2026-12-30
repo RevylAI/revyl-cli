@@ -12,7 +12,7 @@ import (
 	"github.com/revyl/cli/internal/auth"
 	"github.com/revyl/cli/internal/build"
 	"github.com/revyl/cli/internal/config"
-	"github.com/revyl/cli/internal/orgchoice"
+	"github.com/revyl/cli/internal/orgguard"
 	"github.com/revyl/cli/internal/ui"
 )
 
@@ -37,7 +37,7 @@ func TestClassifyFailure(t *testing.T) {
 		{name: "rejected request", err: &api.APIError{StatusCode: 422}, want: FailureClassUsage},
 		{name: "device authorization denied", err: auth.ErrDeviceAuthorizationDenied, want: FailureClassAuth},
 		{name: "device authorization expired", err: auth.ErrDeviceAuthorizationExpired, want: FailureClassAuth},
-		{name: "org mismatch", err: &orgchoice.MismatchError{}, want: FailureClassAuth},
+		{name: "org mismatch", err: &orgguard.MismatchError{}, want: FailureClassAuth},
 		{name: "config error", err: &config.ConfigError{Stage: "read", Code: "config_not_found"}, want: FailureClassConfig},
 		{name: "missing project root", err: &config.MissingProjectRootError{}, want: FailureClassConfig},
 		{name: "ambiguous project roots", err: &config.AmbiguousProjectRootsError{}, want: FailureClassConfig},

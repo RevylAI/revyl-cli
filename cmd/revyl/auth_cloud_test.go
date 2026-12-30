@@ -13,7 +13,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/auth"
 )
 
@@ -151,7 +150,7 @@ func TestPersistCloudAuthenticationContext(t *testing.T) {
 	const apiKey = " cloud-runtime-secret-sentinel "
 	credentialDirectory := filepath.Join(t.TempDir(), ".revyl")
 	manager := auth.NewManagerWithDir(credentialDirectory)
-	if err := manager.SaveAPIKeyCredentials("existing-user-key", &api.ValidateAPIKeyResponse{Email: "user@example.com", OrgID: "org", UserID: "user"}); err != nil {
+	if err := manager.SaveAPIKeyCredentials("existing-user-key", "user@example.com", "org", "user"); err != nil {
 		t.Fatalf("SaveAPIKeyCredentials() error = %v", err)
 	}
 	t.Setenv("REVYL_API_KEY", apiKey)
@@ -353,7 +352,6 @@ func TestAuthLogoutClearsCloudAndUserCredentials(t *testing.T) {
 		APIKey:     "user-key",
 		AuthMethod: "browser_api_key",
 		APIKeyID:   "user-key-id",
-		Origin:     server.URL,
 	}); err != nil {
 		t.Fatalf("SaveCredentials() error = %v", err)
 	}

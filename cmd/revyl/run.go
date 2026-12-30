@@ -661,7 +661,7 @@ func runTestExec(cmd *cobra.Command, args []string) error {
 		if runOutputJSON || runGitHubActions {
 			outputTestResultJSON(cmd, result, false)
 		}
-		return runNotStartedError(result.ErrorMessage, &api.BillingRefusal{BillingURL: result.BillingURL, BillingAction: result.BillingAction, UpgradeBenefits: result.UpgradeBenefits, NoFreeMinutes: result.NoFreeMinutes})
+		return runNotStartedError(result.ErrorMessage, &api.BillingRefusal{BillingURL: result.BillingURL, BillingAction: result.BillingAction, UpgradeBenefits: result.UpgradeBenefits})
 	}
 	printBillingNotice(result.UsageNotice)
 
@@ -794,7 +794,7 @@ func outputTestResultJSON(cmd *cobra.Command, result *execution.RunTestResult, c
 		"duration":    result.Duration,
 		"error":       result.ErrorMessage,
 	}
-	addBillingFields(output, &api.BillingRefusal{BillingURL: result.BillingURL, BillingAction: result.BillingAction, UpgradeBenefits: result.UpgradeBenefits, NoFreeMinutes: result.NoFreeMinutes}, result.UsageNotice)
+	addBillingFields(output, result.BillingURL, result.BillingAction, result.UpgradeBenefits, result.UsageNotice)
 	if result.QueueNotice != nil {
 		output["queue_notice"] = result.QueueNotice
 	}
@@ -917,7 +917,7 @@ func workflowRunNotStarted(result *execution.RunWorkflowResult) error {
 	if runOutputJSON || runGitHubActions {
 		outputWorkflowResultJSON(result)
 	}
-	return runNotStartedError(result.ErrorMessage, &api.BillingRefusal{BillingURL: result.BillingURL, BillingAction: result.BillingAction, UpgradeBenefits: result.UpgradeBenefits, NoFreeMinutes: result.NoFreeMinutes})
+	return runNotStartedError(result.ErrorMessage, &api.BillingRefusal{BillingURL: result.BillingURL, BillingAction: result.BillingAction, UpgradeBenefits: result.UpgradeBenefits})
 }
 
 // runNotStartedError carries the server's refusal as the command error.
@@ -1538,7 +1538,7 @@ func outputWorkflowResultJSON(result *execution.RunWorkflowResult) {
 		"duration":        result.Duration,
 		"error":           result.ErrorMessage,
 	}
-	addBillingFields(output, &api.BillingRefusal{BillingURL: result.BillingURL, BillingAction: result.BillingAction, UpgradeBenefits: result.UpgradeBenefits, NoFreeMinutes: result.NoFreeMinutes}, result.UsageNotice)
+	addBillingFields(output, result.BillingURL, result.BillingAction, result.UpgradeBenefits, result.UsageNotice)
 	if result.Status == "queued" {
 		output["queued"] = true
 	}

@@ -16,8 +16,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-
-	"github.com/revyl/cli/internal/orgchoice"
 )
 
 const (
@@ -196,8 +194,7 @@ func ValidateComputerExec(command ComputerExec) error {
 
 func readComputerBody(response *http.Response, requestErr error) ([]byte, error) {
 	if requestErr != nil {
-		var mismatch *orgchoice.MismatchError
-		if errors.Is(requestErr, ErrComputerOutcomeUnconfirmed) || errors.As(requestErr, &mismatch) {
+		if errors.Is(requestErr, ErrComputerOutcomeUnconfirmed) {
 			return nil, requestErr
 		}
 		return nil, errComputerReadFailed
@@ -210,9 +207,6 @@ func readComputerBody(response *http.Response, requestErr error) ([]byte, error)
 	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusAccepted {
 		if edgeErr := edgeBlockedError(response, body); edgeErr != nil {
 			return nil, edgeErr
-		}
-		if refusal := parseAPIErrorBody(response.StatusCode, body); isOrganizationRefusal(refusal) || refusal.BillingReason == BillingReasonNoFreeMinutes {
-			return nil, refusal
 		}
 		if response.StatusCode == http.StatusUpgradeRequired {
 			var upgrade struct {

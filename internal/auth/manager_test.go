@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/revyl/cli/internal/api"
 )
 
 func TestGetOrCreateClientInstanceIDPersistsAcrossReads(t *testing.T) {
@@ -433,7 +431,7 @@ func TestSaveAPIKeyCredentials_ClearsOverride(t *testing.T) {
 		LocalAuthOverride: true,
 	})
 
-	_ = mgr.SaveAPIKeyCredentials("new-api-key", &api.ValidateAPIKeyResponse{Email: "user@test.com", OrgID: "org-1", UserID: "user-1"})
+	_ = mgr.SaveAPIKeyCredentials("new-api-key", "user@test.com", "org-1", "user-1")
 
 	creds, _ := mgr.GetFileCredentials()
 	if creds.LocalAuthOverride {
@@ -452,7 +450,7 @@ func TestSaveCredentialsAtomicallyRestrictsExistingFile(t *testing.T) {
 	}
 	manager := NewManagerWithDir(configDirectory)
 
-	if err := manager.SaveAPIKeyCredentials("replacement", &api.ValidateAPIKeyResponse{}); err != nil {
+	if err := manager.SaveAPIKeyCredentials("replacement", "", "", ""); err != nil {
 		t.Fatalf("SaveAPIKeyCredentials() error = %v", err)
 	}
 	info, err := os.Stat(credentialsPath)
@@ -478,7 +476,7 @@ func TestSaveCredentialsOnReadOnlyHomeSuggestsAuthDirectory(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(readOnlyHome, 0o700) })
 	manager := NewManagerWithDir(filepath.Join(readOnlyHome, ".revyl"))
 
-	err := manager.SaveAPIKeyCredentials("example-key", &api.ValidateAPIKeyResponse{})
+	err := manager.SaveAPIKeyCredentials("example-key", "", "", "")
 
 	if err == nil {
 		t.Fatal("SaveAPIKeyCredentials() succeeded in a read-only directory")
@@ -504,7 +502,7 @@ func TestSaveCredentialsRejectsSymlinkDestination(t *testing.T) {
 	}
 	manager := NewManagerWithDir(configDirectory)
 
-	if err := manager.SaveAPIKeyCredentials("must-not-write", &api.ValidateAPIKeyResponse{}); err == nil {
+	if err := manager.SaveAPIKeyCredentials("must-not-write", "", "", ""); err == nil {
 		t.Fatal("SaveAPIKeyCredentials() accepted a symlink destination")
 	}
 	content, err := os.ReadFile(outsidePath)
@@ -527,7 +525,7 @@ func TestSaveCredentialsRejectsSymlinkConfigDirectory(t *testing.T) {
 	}
 	manager := NewManagerWithDir(symlinkPath)
 
-	err := manager.SaveAPIKeyCredentials("must-not-write", &api.ValidateAPIKeyResponse{})
+	err := manager.SaveAPIKeyCredentials("must-not-write", "", "", "")
 	if err == nil {
 		t.Fatal("SaveAPIKeyCredentials() accepted a symlinked config directory")
 	}
@@ -549,7 +547,7 @@ func TestUserCredentialSavesClearCloudRuntimeContext(t *testing.T) {
 			name:          "manual API key",
 			expectedToken: "new-api-key",
 			save: func(manager *Manager) error {
-				return manager.SaveAPIKeyCredentials("new-api-key", &api.ValidateAPIKeyResponse{Email: "user@example.com", OrgID: "org", UserID: "user"})
+				return manager.SaveAPIKeyCredentials("new-api-key", "user@example.com", "org", "user")
 			},
 		},
 		{
@@ -619,7 +617,7 @@ func TestUserCredentialSaveReportsCloudContextCleanupFailure(t *testing.T) {
 	}
 	manager := NewManagerWithDir(configDirectory)
 
-	err := manager.SaveAPIKeyCredentials("new-api-key", &api.ValidateAPIKeyResponse{})
+	err := manager.SaveAPIKeyCredentials("new-api-key", "", "", "")
 	if err == nil {
 		t.Fatal("SaveAPIKeyCredentials() ignored Cloud-context cleanup failure")
 	}
@@ -769,7 +767,7 @@ func TestNewManagerKeepsSignInStateInAuthDirectoryWhenSet(t *testing.T) {
 	t.Setenv(AuthDirectoryEnvironmentVariableName, authDirectory)
 
 	mgr := NewManager()
-	if err := mgr.SaveAPIKeyCredentials("worktree-key", &api.ValidateAPIKeyResponse{Email: "dev@example.com", OrgID: "org-1", UserID: "user-1"}); err != nil {
+	if err := mgr.SaveAPIKeyCredentials("worktree-key", "dev@example.com", "org-1", "user-1"); err != nil {
 		t.Fatalf("SaveAPIKeyCredentials() error = %v, want nil", err)
 	}
 

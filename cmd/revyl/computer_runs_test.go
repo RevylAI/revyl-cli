@@ -766,7 +766,7 @@ func TestComputerCreateExplainsTheComputerLimitLikeTheUI(t *testing.T) {
 	}{
 		{"text", false, "macos", "computer_limit", http.StatusTooManyRequests, "", "Every device slot a computer can use is busy with other computers, phone sessions or builds. Stop one, then try again."},
 		{"json", true, "macos", "computer_limit", http.StatusTooManyRequests, "", ""},
-		{"not_enabled_unlocks_with_card_text", false, "macos", "computer_not_enabled", http.StatusForbidden, `,"unlocks_with_card":true`, "macOS computers come with Pro. Add a card to unlock them.\nAdd one with: revyl billing add-card"},
+		{"not_enabled_unlocks_with_card_text", false, "macos", "computer_not_enabled", http.StatusForbidden, `,"unlocks_with_card":true`, "macOS computers come with Pro. Add a card to unlock them; your free minutes still cover macOS.\nAdd one with: revyl billing add-card"},
 		{"not_enabled_needs_support_text", false, "macos", "computer_not_enabled", http.StatusForbidden, `,"unlocks_with_card":false`, "Contact support@revyl.ai to turn computers on for this organization."},
 		{"not_enabled_older_backend_text", false, "macos", "computer_not_enabled", http.StatusForbidden, "", "Contact support@revyl.ai to turn computers on for this organization."},
 		{"not_enabled_linux_text", false, "linux", "computer_not_enabled", http.StatusForbidden, "", "Linux computers are available on request: contact support@revyl.ai."},
