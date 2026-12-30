@@ -332,6 +332,19 @@ func TestRunPassesThroughAJSONRPCErrorBodyOnAnErrorStatus(t *testing.T) {
 }
 
 func TestRunAbortsTheHTTPRequestOnCancellationAndWritesNoResponse(t *testing.T) {
+	t.Run("number", func(t *testing.T) {
+		checkCancellation(t, "9", "9")
+	})
+	t.Run("escaped request", func(t *testing.T) {
+		checkCancellation(t, `"\u0061"`, `"a"`)
+	})
+	t.Run("escaped cancellation", func(t *testing.T) {
+		checkCancellation(t, `"a"`, `"\u0061"`)
+	})
+}
+
+func checkCancellation(t *testing.T, id, cancelID string) {
+	t.Helper()
 	aborted := make(chan struct{})
 	var forwardedCancels atomic.Int32
 	endpoint := &fakeEndpoint{handle: func(w http.ResponseWriter, r *http.Request, body []byte) {
@@ -344,22 +357,23 @@ func TestRunAbortsTheHTTPRequestOnCancellationAndWritesNoResponse(t *testing.T) 
 		case <-r.Context().Done():
 			close(aborted)
 		case <-time.After(10 * time.Second):
-			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":9,"result":{}}`))
+			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":` + id + `,"result":{}}`))
 		}
 	}}
 	server := endpoint.serve(t)
 	stdinReader, stdinWriter := io.Pipe()
 	var stdout, stderr bytes.Buffer
-	done := make(chan Outcome)
+	done := make(chan Outcome, 1)
+	t.Cleanup(func() { _ = stdinWriter.Close() })
 	go func() {
 		outcome, _ := Run(context.Background(), Config{Endpoint: server.URL, Token: personalAPIKey, Stdin: stdinReader, Stdout: &stdout, Stderr: &stderr})
 		done <- outcome
 	}()
-	_, _ = stdinWriter.Write([]byte(`{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"screenshot"}}` + "\n"))
+	_, _ = stdinWriter.Write([]byte(`{"jsonrpc":"2.0","id":` + id + `,"method":"tools/call","params":{"name":"screenshot"}}` + "\n"))
 	for len(endpoint.recorded()) == 0 {
 		time.Sleep(10 * time.Millisecond)
 	}
-	_, _ = stdinWriter.Write([]byte(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":9}}` + "\n"))
+	_, _ = stdinWriter.Write([]byte(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":` + cancelID + `}}` + "\n"))
 	select {
 	case <-aborted:
 	case <-time.After(5 * time.Second):

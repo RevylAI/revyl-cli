@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -175,13 +176,15 @@ read:
 			p.cancelRequest(message.Params)
 		}
 		requestCtx, cancel := context.WithCancel(ctx)
+		var key string
 		if message.isRequest() {
-			p.track(string(message.ID), cancel)
+			key = requestKey(message.ID)
+			p.track(key, cancel)
 		}
 		forwardOne := func() {
 			defer cancel()
 			if message.isRequest() {
-				defer p.untrack(string(message.ID))
+				defer p.untrack(key)
 			}
 			timedCtx, stopTimer := context.WithTimeout(requestCtx, cfg.RequestTimeout)
 			defer stopTimer()
@@ -278,6 +281,18 @@ func sanitizeRelayHost(name string) string {
 	return value
 }
 
+// A cancellation can spell the same string ID with different JSON escapes.
+// Keep strings quoted so "9" and 9 stay distinct, and never round numeric IDs.
+func requestKey(raw json.RawMessage) string {
+	if len(raw) > 0 && raw[0] == '"' {
+		var id string
+		if json.Unmarshal(raw, &id) == nil {
+			return strconv.Quote(id)
+		}
+	}
+	return string(raw)
+}
+
 func (p *pump) track(key string, cancel context.CancelFunc) {
 	p.stateMu.Lock()
 	defer p.stateMu.Unlock()
@@ -297,8 +312,9 @@ func (p *pump) cancelRequest(params json.RawMessage) {
 	if json.Unmarshal(params, &cancelled) != nil || len(cancelled.RequestID) == 0 {
 		return
 	}
+	key := requestKey(cancelled.RequestID)
 	p.stateMu.Lock()
-	cancel := p.inFlight[string(cancelled.RequestID)]
+	cancel := p.inFlight[key]
 	p.stateMu.Unlock()
 	if cancel != nil {
 		cancel()
