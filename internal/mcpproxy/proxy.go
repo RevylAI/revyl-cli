@@ -95,6 +95,11 @@ func (m incomingMessage) isRequest() bool {
 	return len(m.ID) > 0 && m.Method != ""
 }
 
+type trackedRequest struct {
+	key    string
+	cancel context.CancelFunc
+}
+
 type pump struct {
 	cfg Config
 
@@ -104,7 +109,7 @@ type pump struct {
 	protocolVersion    string
 	sessionID          string
 	relayHost          string
-	inFlight           map[string]context.CancelFunc
+	inFlight           map[string]*trackedRequest
 	outcome            Outcome
 	credentialRejected bool
 }
@@ -120,7 +125,7 @@ func Run(ctx context.Context, cfg Config) (Outcome, error) {
 	if cfg.RequestTimeout <= 0 {
 		cfg.RequestTimeout = defaultRequestTimeout
 	}
-	p := &pump{cfg: cfg, inFlight: map[string]context.CancelFunc{}, outcome: OutcomeCompleted}
+	p := &pump{cfg: cfg, inFlight: map[string]*trackedRequest{}, outcome: OutcomeCompleted}
 
 	readCtx, stopReading := context.WithCancel(ctx)
 	defer stopReading()
@@ -176,15 +181,14 @@ read:
 			p.cancelRequest(message.Params)
 		}
 		requestCtx, cancel := context.WithCancel(ctx)
-		var key string
+		var request *trackedRequest
 		if message.isRequest() {
-			key = requestKey(message.ID)
-			p.track(key, cancel)
+			request = p.track(requestKey(message.ID), cancel)
 		}
 		forwardOne := func() {
 			defer cancel()
-			if message.isRequest() {
-				defer p.untrack(key)
+			if request != nil {
+				defer p.untrack(request)
 			}
 			timedCtx, stopTimer := context.WithTimeout(requestCtx, cfg.RequestTimeout)
 			defer stopTimer()
@@ -293,16 +297,21 @@ func requestKey(raw json.RawMessage) string {
 	return string(raw)
 }
 
-func (p *pump) track(key string, cancel context.CancelFunc) {
+func (p *pump) track(key string, cancel context.CancelFunc) *trackedRequest {
+	request := &trackedRequest{key: key, cancel: cancel}
 	p.stateMu.Lock()
 	defer p.stateMu.Unlock()
-	p.inFlight[key] = cancel
+	p.inFlight[key] = request
+	return request
 }
 
-func (p *pump) untrack(key string) {
+func (p *pump) untrack(request *trackedRequest) {
 	p.stateMu.Lock()
 	defer p.stateMu.Unlock()
-	delete(p.inFlight, key)
+	// The client may have reused the ID after reading the response.
+	if p.inFlight[request.key] == request {
+		delete(p.inFlight, request.key)
+	}
 }
 
 func (p *pump) cancelRequest(params json.RawMessage) {
@@ -314,10 +323,10 @@ func (p *pump) cancelRequest(params json.RawMessage) {
 	}
 	key := requestKey(cancelled.RequestID)
 	p.stateMu.Lock()
-	cancel := p.inFlight[key]
+	request := p.inFlight[key]
 	p.stateMu.Unlock()
-	if cancel != nil {
-		cancel()
+	if request != nil {
+		request.cancel()
 	}
 }
 

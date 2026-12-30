@@ -776,3 +776,25 @@ func TestRunKeepsAtMostSixteenRequestsInFlight(t *testing.T) {
 		t.Fatalf("got %d responses, want 40", len(lines))
 	}
 }
+
+func TestCleanupKeepsCancellationForReusedID(t *testing.T) {
+	p := &pump{inFlight: make(map[string]*trackedRequest)}
+	first := requestKey(json.RawMessage(`"\u0061"`))
+	second := requestKey(json.RawMessage(`"a"`))
+	_, cancelFirst := context.WithCancel(context.Background())
+	defer cancelFirst()
+	ctx, cancelSecond := context.WithCancel(context.Background())
+	defer cancelSecond()
+
+	old := p.track(first, cancelFirst)
+	current := p.track(second, cancelSecond)
+	p.untrack(old)
+	p.cancelRequest(json.RawMessage(`{"requestId":"a"}`))
+	if ctx.Err() != context.Canceled {
+		t.Fatal("old request cleanup removed the new cancellation")
+	}
+	p.untrack(current)
+	if len(p.inFlight) != 0 {
+		t.Fatal("completed request was not removed")
+	}
+}
