@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/revyl/cli/internal/status"
@@ -99,8 +100,17 @@ func PrintSuccess(format string, args ...interface{}) {
 	fmt.Fprintln(stderrW, SuccessStyle.Render("✓ "+CleanTerminalText(raw)))
 }
 
+var lastPrintedError atomic.Value
+
+// HasJustPrintedError reports whether the last PrintError already said text.
+func HasJustPrintedError(text string) bool {
+	last, _ := lastPrintedError.Load().(string)
+	return text != "" && strings.Contains(last, text)
+}
+
 func PrintError(format string, args ...interface{}) {
 	raw := fmt.Sprintf(format, args...)
+	lastPrintedError.Store(raw)
 	observeOutput("error", raw)
 	fmt.Fprintln(stderrW, ErrorStyle.Render("✗ "+CleanTerminalText(raw)))
 }

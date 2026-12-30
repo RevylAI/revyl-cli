@@ -122,6 +122,11 @@ API KEY AUTHENTICATION (--api-key):
      the command line and the environment
   3. Credentials are saved to ~/.revyl/credentials.json (or REVYL_AUTH_DIRECTORY)
 
+SEVERAL ORGANIZATIONS (--org):
+  'revyl auth login --org <name-or-id>' signs in to one more organization while
+  you stay signed in to the others. 'revyl org list' shows them, and
+  'revyl org switch' chooses between them.
+
 LOOPBACK BROWSER (--browser):
   The previous flow, which opens a browser on this machine and listens on a
   local port. Kept as an escape hatch for one release.
@@ -136,6 +141,7 @@ EXAMPLES:
 	Example: `  revyl auth login
   revyl auth login --no-wait --json
   revyl auth login --resume
+  revyl auth login --org Acme
   revyl auth login --api-key=revyl_sk_xxx
   revyl auth login --api-key
   printf '%s\n' "$KEY" | revyl auth login --api-key
@@ -157,8 +163,60 @@ EXAMPLES:
 		}
 
 		mgr := auth.NewManager()
+		organizationReference := ""
+		if resume {
+			if pending, err := mgr.LoadPendingDeviceAuthorization(time.Now()); err == nil && pending != nil {
+				organizationReference = pending.Organization
+				if err := checkResumedOrganization(cmd, pending.Organization); err != nil {
+					return err
+				}
+			}
+		} else {
+			reference, err := loginOrganizationReference(cmd)
+			if err != nil {
+				return err
+			}
+			organizationReference = reference
+		}
+		var organization *organizationLogin
+		if organizationReference != "" {
+			if !resume && !useAPIKey {
+				loggedIn, err := findLoggedInOrganization(cmd, mgr, organizationReference)
+				if err != nil {
+					return err
+				}
+				if _, isGiven := organizationFlag(cmd); loggedIn != nil && !isGiven {
+					if jsonOutput {
+						return printAuthLoginOutput(authLoginOutput{Status: authLoginStatusAuthenticated, OrgID: loggedIn.ID})
+					}
+					ui.PrintSuccess("Already signed in to %s, which REVYL_ORG_ID chooses in this shell", loggedIn)
+					return nil
+				}
+				if loggedIn != nil {
+					if err := mgr.SwitchOrganization(*loggedIn); err != nil {
+						return err
+					}
+					if jsonOutput {
+						return printAuthLoginOutput(authLoginOutput{Status: authLoginStatusAuthenticated, OrgID: loggedIn.ID})
+					}
+					ui.PrintSuccess("Already signed in to %s; now working in it", loggedIn)
+					return nil
+				}
+			}
+			prepared, err := newOrganizationLogin(mgr, organizationReference)
+			if err != nil {
+				return err
+			}
+			organization = prepared
+		}
+
 		creds, err := mgr.GetCredentials()
-		if err == nil && creds != nil && creds.HasValidAuth() {
+		if organization == nil && err == nil && creds != nil && creds.HasValidAuth() {
+			if creds.AuthMethod != "env" && len(mgr.StoredOrganizations()) > 1 {
+				if err := checkActiveLoginOfSeveral(cmd, mgr); err != nil {
+					return err
+				}
+			}
 			if jsonOutput && creds.AuthMethod != "env" {
 				return printAuthLoginOutput(authLoginOutput{Status: authLoginStatusAuthenticated, Email: creds.Email, OrgID: creds.OrgID})
 			}
@@ -169,25 +227,32 @@ EXAMPLES:
 			} else {
 				displayName := creds.GetDisplayName()
 				ui.PrintWarning("Already authenticated as %s", displayName)
-				ui.PrintInfo("Run 'revyl auth logout' first to re-authenticate")
+				if len(mgr.StoredOrganizations()) > 1 {
+					ui.PrintInfo("To work in another of your organizations, run 'revyl org switch <name>'")
+				} else {
+					ui.PrintInfo("Run 'revyl auth logout' first to re-authenticate")
+				}
+				if creds.OrganizationPinned {
+					ui.PrintInfo("To add another organization, run 'revyl auth login --org <name>'")
+				}
 				return nil
 			}
 		}
 
 		if useAPIKey {
-			return loginWithAPIKey(cmd, mgr, devMode, apiKeyValue)
+			return loginWithAPIKey(cmd, mgr, devMode, apiKeyValue, organization)
 		}
 		if useLoopbackBrowser {
-			return loginWithBrowser(cmd, mgr, devMode)
+			return loginWithBrowser(cmd, mgr, devMode, organization)
 		}
 		if resume {
-			return resumeDeviceApproval(cmd, mgr, devMode, !noWait)
+			return resumeDeviceApproval(cmd, mgr, devMode, !noWait, organization)
 		}
 		if noWait {
-			return startDeviceApprovalWithoutWaiting(cmd, mgr, devMode)
+			return startDeviceApprovalWithoutWaiting(cmd, mgr, devMode, organization)
 		}
 		recordLoginMode(cmd, loginModeWait)
-		return loginWithDeviceApproval(cmd, mgr, devMode)
+		return loginWithDeviceApproval(cmd, mgr, devMode, organization)
 	},
 }
 
@@ -302,7 +367,7 @@ func persistCloudAuthenticationContext(manager *auth.Manager) (authPersistCloudE
 //
 // Returns:
 //   - error: Any error that occurred during authentication
-func loginWithBrowser(cmd *cobra.Command, mgr *auth.Manager, devMode bool) error {
+func loginWithBrowser(cmd *cobra.Command, mgr *auth.Manager, devMode bool, organization *organizationLogin) error {
 	ui.PrintInfo("Opening browser to authenticate...")
 	ui.Println()
 
@@ -324,6 +389,7 @@ func loginWithBrowser(cmd *cobra.Command, mgr *auth.Manager, devMode bool) error
 		Timeout:          5 * time.Minute,
 		ClientInstanceID: clientInstanceID,
 		DeviceLabel:      auth.CurrentDeviceLabel(),
+		OrganizationID:   organization.organizationID(),
 		Attribution:      auth.SignupAttribution{Command: auth.SignupCommandAuthLogin, Version: version},
 	})
 
@@ -332,6 +398,7 @@ func loginWithBrowser(cmd *cobra.Command, mgr *auth.Manager, devMode bool) error
 	defer cancel()
 
 	// Show waiting message
+	printOrganizationToApprove(organization)
 	ui.PrintInfo("Waiting for authentication (press Ctrl+C to cancel)...")
 
 	// Perform browser authentication
@@ -347,7 +414,7 @@ func loginWithBrowser(cmd *cobra.Command, mgr *auth.Manager, devMode bool) error
 		return err
 	}
 
-	return completeInteractiveLogin(cmd, mgr, devMode, result)
+	return completeInteractiveLogin(cmd, mgr, devMode, result, organization)
 }
 
 // loginWithDeviceApproval authenticates through a server-brokered approval.
@@ -365,7 +432,7 @@ func loginWithBrowser(cmd *cobra.Command, mgr *auth.Manager, devMode bool) error
 // Returns:
 //   - error: Any error during authorization, denial, or expiry. Cancellation is
 //     reported as a warning rather than an error.
-func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool) error {
+func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool, organization *organizationLogin) error {
 	backendURL := config.GetBackendURL(devMode)
 	if devMode {
 		ui.PrintInfo("Using local development server: %s", backendURL)
@@ -392,15 +459,12 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 		return err
 	}
 
-	approvalURL := auth.WithSignupAttribution(
-		authorization.VerificationUriComplete,
-		auth.SignupFlowDeviceApproval,
-		auth.SignupAttribution{Command: auth.SignupCommandAuthLogin, Version: version},
-	)
+	approvalURL := deviceApprovalURL(authorization, organization)
 	ui.PrintInfo("Open this URL to approve, then confirm the code below:")
 	ui.Println()
 	ui.PrintInfo("  %s", approvalURL)
 	ui.PrintInfo("  Code: %s", authorization.UserCode)
+	printOrganizationToApprove(organization)
 	ui.Println()
 	// Opening the browser is a convenience on a desktop and impossible
 	// elsewhere, so a failure here is not a failure of the login.
@@ -434,7 +498,7 @@ func loginWithDeviceApproval(cmd *cobra.Command, mgr *auth.Manager, devMode bool
 	}
 	approvalWaitSeconds := int(time.Since(waitStartedAt).Seconds())
 
-	if err := completeInteractiveLogin(cmd, mgr, devMode, result); err != nil {
+	if err := completeInteractiveLogin(cmd, mgr, devMode, result, organization); err != nil {
 		recordLoginOutcome(cmd, "error", nil)
 		return err
 	}
@@ -462,11 +526,16 @@ func completeInteractiveLogin(
 	mgr *auth.Manager,
 	devMode bool,
 	result *auth.BrowserAuthResult,
+	organization *organizationLogin,
 ) error {
 	// Validate the token by making a test request
 	ui.PrintInfo("Validating credentials...")
 
 	userInfo, err := mgr.StoreInteractiveLogin(devMode, result)
+	if err != nil {
+		return err
+	}
+	chosen, err := organization.finish(cmd, mgr)
 	if err != nil {
 		return err
 	}
@@ -477,18 +546,19 @@ func completeInteractiveLogin(
 	} else {
 		ui.PrintSuccess("Successfully authenticated!")
 	}
-	if userInfo.OrgID != "" {
-		ui.PrintInfo("Organization: %s", userInfo.OrgID)
-	}
-	if auth.EnvironmentAPIKeyValue() != "" {
-		ui.PrintDim("  Browser login is now active (overriding REVYL_API_KEY for local commands)")
-	}
+	printLoginOrganization(mgr, userInfo, chosen)
+	printEnvironmentKeyOverridden()
 	ui.PrintInfo("Credentials saved to %s", mgr.CredentialsDisplayPath())
-	warnIfOrgMismatchAfterLogin(cmd)
 
 	printAuthNextSteps(cmd)
 
 	return nil
+}
+
+func printEnvironmentKeyOverridden() {
+	if auth.EnvironmentAPIKeyValue() != "" {
+		ui.PrintDim("  Browser login is now active (overriding REVYL_API_KEY for local commands)")
+	}
 }
 
 // loginWithAPIKey performs API key-based authentication.
@@ -501,7 +571,7 @@ func completeInteractiveLogin(
 //
 // Returns:
 //   - error: Any error that occurred during authentication
-func loginWithAPIKey(cmd *cobra.Command, mgr *auth.Manager, devMode bool, providedKey string) error {
+func loginWithAPIKey(cmd *cobra.Command, mgr *auth.Manager, devMode bool, providedKey string, organization *organizationLogin) error {
 	ui.PrintInfo("Authenticate with API Key")
 	ui.Println()
 
@@ -543,11 +613,15 @@ func loginWithAPIKey(cmd *cobra.Command, mgr *auth.Manager, devMode bool, provid
 	}
 
 	// Save credentials
-	if err := mgr.SaveAPIKeyCredentials(apiKey, userInfo.Email, userInfo.OrgID, userInfo.UserID); err != nil {
+	if err := mgr.SaveAPIKeyCredentials(apiKey, userInfo); err != nil {
 		ui.PrintError("Failed to save credentials: %v", err)
 		return err
 	}
 	mgr.RecordLoginOrigin(devMode)
+	chosen, err := organization.finish(cmd, mgr)
+	if err != nil {
+		return err
+	}
 
 	ui.Println()
 	if userInfo.Email != "" {
@@ -555,11 +629,8 @@ func loginWithAPIKey(cmd *cobra.Command, mgr *auth.Manager, devMode bool, provid
 	} else {
 		ui.PrintSuccess("Successfully authenticated!")
 	}
-	if userInfo.OrgID != "" {
-		ui.PrintInfo("Organization: %s", userInfo.OrgID)
-	}
+	printLoginOrganization(mgr, userInfo, chosen)
 	ui.PrintInfo("Credentials saved to %s", mgr.CredentialsDisplayPath())
-	warnIfOrgMismatchAfterLogin(cmd)
 
 	printAuthNextSteps(cmd)
 
@@ -570,10 +641,20 @@ func loginWithAPIKey(cmd *cobra.Command, mgr *auth.Manager, devMode bool, provid
 var authLogoutCmd = &cobra.Command{
 	Use:   "logout",
 	Short: "Remove stored credentials",
-	Long:  `Remove stored credentials from ~/.revyl/credentials.json (or REVYL_AUTH_DIRECTORY)`,
+	Long: `Remove stored credentials from ~/.revyl/credentials.json (or REVYL_AUTH_DIRECTORY).
+
+Removes every saved login, for all your organizations. To remove only one and
+keep the others, name its organization with --org.`,
+	Example: `  revyl auth logout
+  revyl auth logout --org Acme`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		devMode, _ := cmd.Flags().GetBool("dev")
-		return auth.NewManager().LogOut(devMode)
+		if reference, isGiven := organizationFlag(cmd); isGiven {
+			if reference == "" {
+				return errors.New("--org needs an organization's name or ID; 'revyl org list' shows yours")
+			}
+			return auth.NewManager().LogOutOrganization(reference)
+		}
+		return auth.NewManager().LogOut()
 	},
 }
 
@@ -588,7 +669,8 @@ var authStatusCmd = &cobra.Command{
 
 		mgr := auth.NewManager()
 
-		creds, err := mgr.GetCredentials()
+		resolution, err := mgr.ResolveCredentials()
+		creds := resolution.Credentials
 		if err != nil || creds == nil || !creds.HasValidAuth() {
 			devMode, _ := cmd.Flags().GetBool("dev")
 			guidance := notSignedInGuidance(cmd.Context(), devMode, true)
@@ -597,6 +679,10 @@ var authStatusCmd = &cobra.Command{
 			}
 			fmt.Fprintln(cmd.ErrOrStderr(), guidance.Text())
 			return nil
+		}
+
+		if !jsonOutput && resolution.Source == auth.CredentialSourceStoredLogin && resolution.APIKeyEnvironment == auth.APIKeyEnvironmentPresent {
+			defer ui.PrintInfo("REVYL_API_KEY is set but not used, because you signed in after setting it. To use it: revyl auth logout")
 		}
 
 		email := creds.Email
@@ -634,7 +720,7 @@ var authStatusCmd = &cobra.Command{
 				return nil
 			}
 		case credentialStatusValid:
-			if info.OrgID != "" {
+			if info.OrgID != "" || info.OrganizationPinned != nil {
 				orgID = info.OrgID
 			}
 			if info.OrgName != "" {
@@ -733,6 +819,8 @@ var authStatusCmd = &cobra.Command{
 			ui.PrintInfo("Organization: %s (%s%s)", orgName, orgID, pinnedSuffix)
 		} else if orgID != "" {
 			ui.PrintInfo("Organization: %s%s", orgID, pinnedSuffix)
+		} else if credentialStatus == credentialStatusValid {
+			ui.PrintInfo("Organization: none chosen. See yours with: revyl org list")
 		}
 		if credentialKind != "" {
 			ui.PrintInfo("Credential: %s", credentialKindLabel(credentialKind))
@@ -862,6 +950,8 @@ func printRejectedAuthStatus(authMethod, credentialSource, failure string, devMo
 	ui.PrintWarning("Not authenticated: Revyl rejected %s (%s)", credentialSource, failure)
 	if authMethod == auth.AuthMethodEnvironment {
 		ui.PrintInfo("Set REVYL_API_KEY to a valid key, or unset it and run 'revyl auth login'")
+	} else if hint := api.RejectedCredentialHint(); hint != "" {
+		ui.PrintInfo("%s", hint)
 	} else {
 		ui.PrintInfo("Run 'revyl auth login' to sign in again")
 	}

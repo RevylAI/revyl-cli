@@ -149,9 +149,6 @@ func TestRunTestsPush_BootstrapsConfigWithoutProjectConfig(t *testing.T) {
 	if got := createReq["app_id"]; got != "app-ios" {
 		t.Fatalf("app_id = %v, want app-ios", got)
 	}
-	if got := createReq["org_id"]; got != "org-live" {
-		t.Fatalf("org_id = %v, want org-live", got)
-	}
 }
 
 func TestRunTestsPush_StopsWhenBackendYAMLValidationFails(t *testing.T) {

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/revyl/cli/internal/orgchoice"
 )
 
 // ClientHeaderValue identifies pump traffic to the hosted endpoint, so it can
@@ -63,6 +65,14 @@ var ErrNoCredential = errors.New("no Revyl credential found: run `revyl auth log
 // rejected the credential on any request.
 var ErrCredentialRejected = errors.New("Revyl rejected the credential: run `revyl auth login`, or set REVYL_API_KEY to a current personal Revyl API key")
 
+// ErrOrganizationRefused is returned by Run, once stdin has ended, when Revyl
+// refused the organization of any request rather than its credential.
+var ErrOrganizationRefused = errors.New("Revyl refused the organization, not the credential: fix it as the message above says, then restart this MCP server")
+
+// ErrOrganizationRefusedForEnvironmentKey is ErrOrganizationRefused when an API
+// key from the environment was sent with a chosen organization.
+var ErrOrganizationRefusedForEnvironmentKey = errors.New("Revyl refused the organization for this API key: remove or correct --org or REVYL_ORG_ID in this MCP entry, then restart this MCP server")
+
 // Config describes one pump run.
 type Config struct {
 	// Endpoint is the hosted MCP URL, such as https://backend.revyl.ai/api/v1/mcp.
@@ -99,13 +109,13 @@ type pump struct {
 
 	writeMu sync.Mutex
 
-	stateMu            sync.Mutex
-	protocolVersion    string
-	sessionID          string
-	relayHost          string
-	inFlight           map[string]context.CancelFunc
-	outcome            Outcome
-	credentialRejected bool
+	stateMu         sync.Mutex
+	protocolVersion string
+	sessionID       string
+	relayHost       string
+	inFlight        map[string]context.CancelFunc
+	outcome         Outcome
+	rejection       error
 }
 
 // Run pumps messages, at most maxInFlightRequests at a time, until stdin
@@ -116,6 +126,9 @@ func Run(ctx context.Context, cfg Config) (Outcome, error) {
 	if cfg.HTTPClient == nil {
 		cfg.HTTPClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
+	client := *cfg.HTTPClient
+	client.Transport = orgchoice.Transport(client.Transport, backendURL(cfg.Endpoint))
+	cfg.HTTPClient = &client
 	if cfg.RequestTimeout <= 0 {
 		cfg.RequestTimeout = defaultRequestTimeout
 	}
@@ -211,8 +224,8 @@ read:
 	if cfg.Token == "" {
 		return OutcomeNoCredential, ErrNoCredential
 	}
-	if p.rejectedCredential() {
-		return p.currentOutcome(), ErrCredentialRejected
+	if rejection := p.rejectionError(); rejection != nil {
+		return p.currentOutcome(), rejection
 	}
 	if ctx.Err() != nil {
 		return p.currentOutcome(), nil
@@ -311,10 +324,10 @@ func (p *pump) currentOutcome() Outcome {
 	return p.outcome
 }
 
-func (p *pump) rejectedCredential() bool {
+func (p *pump) rejectionError() error {
 	p.stateMu.Lock()
 	defer p.stateMu.Unlock()
-	return p.credentialRejected
+	return p.rejection
 }
 
 func (p *pump) recordOutcome(outcome Outcome) {
@@ -358,6 +371,12 @@ func (p *pump) forward(ctx context.Context, body []byte, message incomingMessage
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) {
 			err = urlErr.Err
+		}
+		var mismatch *orgchoice.MismatchError
+		if errors.As(err, &mismatch) {
+			fmt.Fprintln(p.cfg.Stderr, "revyl mcp serve: "+mismatch.Error())
+			p.replyUpstreamError(message, "Nothing was relayed: "+mismatch.Error()+".", nil)
+			return
 		}
 		p.replyUpstreamError(message, fmt.Sprintf("Could not reach the Revyl cloud MCP at %s: %v", p.endpointHost(), err), nil)
 		return
@@ -438,6 +457,14 @@ func sameID(a, b json.RawMessage) bool {
 		return valueA == valueB
 	}
 	return false
+}
+
+func backendURL(endpoint string) string {
+	parsed, err := url.Parse(endpoint)
+	if err != nil {
+		return ""
+	}
+	return parsed.Scheme + "://" + parsed.Host
 }
 
 func (p *pump) endpointHost() string {
@@ -538,15 +565,20 @@ func (p *pump) rememberProtocolVersion(result []byte) {
 }
 
 func (p *pump) rejectCredential(message incomingMessage, status int, payload []byte) {
-	outcome := OutcomeCredentialRejected
+	outcome, rejection := OutcomeCredentialRejected, ErrCredentialRejected
 	text := fmt.Sprintf("Revyl rejected this credential (HTTP %d). %s", status, loginHint)
-	if personalKeyRefused(payload) {
+	if message := organizationRefusal(payload); message != "" {
+		text, rejection = message, ErrOrganizationRefused
+		if _, isChosen := orgchoice.Chosen(); isChosen && orgchoice.IsEnvironmentKey() {
+			rejection = ErrOrganizationRefusedForEnvironmentKey
+		}
+	} else if personalKeyRefused(payload) {
 		outcome = OutcomeCredentialTypeRefused
 		text = "The Revyl cloud MCP does not accept this credential type yet: it needs a personal Revyl API key, and keys with no person behind them are refused. " + loginHint
 	}
 	p.recordOutcome(outcome)
 	p.stateMu.Lock()
-	p.credentialRejected = true
+	p.rejection = rejection
 	p.stateMu.Unlock()
 	if message.isRequest() {
 		fmt.Fprintln(p.cfg.Stderr, "revyl mcp serve: "+text)
@@ -573,6 +605,52 @@ func (p *pump) writeLine(line []byte) {
 	p.writeMu.Lock()
 	defer p.writeMu.Unlock()
 	_, _ = p.cfg.Stdout.Write(append(line, '\n'))
+}
+
+// organizationRefusal returns the hosted endpoint's own explanation when it
+// refused the organization the request named, or its absence, rather than the
+// credential.
+func organizationRefusal(payload []byte) string {
+	var body struct {
+		Detail struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+			// Organizations is absent from backends that name them only in Message.
+			Organizations []orgchoice.Organization `json:"organizations"`
+		} `json:"detail"`
+	}
+	if json.Unmarshal(payload, &body) != nil {
+		return ""
+	}
+	if _, isChosen := orgchoice.Chosen(); isChosen && orgchoice.IsRefusedByOldServer(body.Detail.Code) {
+		return "This Revyl server is too old to choose an organization. " + orgchoice.ClearHint + " Then restart this MCP server."
+	}
+	switch body.Detail.Code {
+	case "organization_required":
+		return organizationRequiredText(body.Detail.Organizations)
+	case "organization_not_member", "organization_mismatch":
+		return body.Detail.Message + " Then restart this MCP server."
+	}
+	return ""
+}
+
+// organizationRequiredText leads with the fix, since hosts cut long errors short.
+func organizationRequiredText(organizations []orgchoice.Organization) string {
+	text := "You belong to several organizations. Run `revyl org switch <name>`, or add --org <name> before `mcp serve` in this server's config, then restart it."
+	if orgchoice.IsEnvironmentKey() {
+		text = "This key works in several organizations. Add --org <name> before `mcp serve` in this server's config, or set REVYL_ORG_ID, then restart it."
+	}
+	if len(organizations) == 0 {
+		return text + " `revyl org list` shows their names and IDs."
+	}
+	listed := make([]string, len(organizations))
+	for index, organization := range organizations {
+		listed[index] = organization.ID
+		if organization.Name != "" {
+			listed[index] = fmt.Sprintf("%q (%s)", organization.Name, organization.ID)
+		}
+	}
+	return text + " Yours: " + strings.Join(listed, ", ") + "."
 }
 
 // personalKeyRefused reports the hosted endpoint's refusal of a key with no

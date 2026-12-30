@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,7 +17,6 @@ import (
 	"github.com/revyl/cli/internal/api"
 	"github.com/revyl/cli/internal/config"
 	"github.com/revyl/cli/internal/execution"
-	"github.com/revyl/cli/internal/orgguard"
 	"github.com/revyl/cli/internal/util"
 	"gopkg.in/yaml.v3"
 )
@@ -390,9 +388,6 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 	// Cache resolved build name → app ID to avoid redundant ListApps calls
 	// when multiple tests share the same build.name + platform.
 	appIDCache := make(map[string]string) // key: "buildName\x00platform"
-	createOrgID := ""
-	createOrgIDResolved := false
-	var createOrgIDErr error
 	var orgTests []api.SimpleTest
 	orgTestsListed := false
 
@@ -486,16 +481,6 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 		}
 
 		if remoteID == "" {
-			if !createOrgIDResolved {
-				createOrgID, createOrgIDErr = orgguard.ResolveCreateOrgID(ctx, r.client, nil)
-				createOrgIDResolved = true
-			}
-			if createOrgIDErr != nil {
-				result.Error = createOrgIDErr
-				results = append(results, result)
-				continue
-			}
-
 			resolvedBlocks := deepCopyBlocks(localTest.Test.Blocks)
 			if err := resolveBlockNamesForPush(resolvedBlocks, pushScriptNames, pushModuleNames); err != nil {
 				result.Error = err
@@ -516,12 +501,11 @@ func (r *Resolver) SyncToRemote(ctx context.Context, testName, testsDir string, 
 				Platform:            localTest.Test.Metadata.Platform,
 				Tasks:               resolvedBlocks,
 				AppID:               resolvedAppID,
-				OrgID:               createOrgID,
 				RunConfig:           runConfig,
 				SessionProfile:      filePick,
 			})
 			var apiErr *api.APIError
-			if !force && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict {
+			if !force && errors.As(err, &apiErr) && apiErr.IsConflict() {
 				result.Error = fmt.Errorf("%w\nThis file isn't linked to that test. To update the test from it, run: revyl test push %s --force", err, name)
 			} else if err != nil {
 				result.Error = err

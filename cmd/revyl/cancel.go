@@ -210,7 +210,7 @@ func runCancelBuild(cmd *cobra.Command, args []string) error {
 
 	if err := client.CancelRemoteBuild(ctx, buildJobID); err != nil {
 		var apiErr *api.APIError
-		if errors.As(err, &apiErr) && !apiErr.IsEdgeBlocked() {
+		if errors.As(err, &apiErr) && !apiErr.IsEdgeBlocked() && !apiErr.IsOrganizationRefusal() {
 			switch apiErr.StatusCode {
 			case 404:
 				ui.PrintError("Remote build not found: %s", buildJobID)

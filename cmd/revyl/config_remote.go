@@ -764,7 +764,7 @@ func actionableProjectConfigurationAPIError(
 		}
 		return fmt.Errorf("Revyl could not complete the repository-bound configuration request: %v; retry %q, then run %q if it still fails", err, retryCommand, doctor)
 	}
-	if apiErr.IsEdgeBlocked() {
+	if apiErr.IsEdgeBlocked() || apiErr.IsOrganizationRefusal() {
 		return err
 	}
 	switch apiErr.Code {
