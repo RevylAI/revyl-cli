@@ -12,7 +12,7 @@ var deviceSetFoldStateCmd = newDeviceSetFoldStateCommand()
 func newDeviceSetFoldStateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set-fold-state <folded|unfolded>",
-		Short: "Fold or unfold a running multi-display iOS device (currently iPhone Duo)",
+		Short: "Fold or unfold a running foldable device, such as iPhone Duo",
 		Example: `  revyl device set-fold-state folded -s 0
   revyl device set-fold-state unfolded --session-id <session-id> --json`,
 		Args:      cobra.ExactArgs(1),

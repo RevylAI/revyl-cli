@@ -157,7 +157,7 @@ Execute a system-level action.
   step_type: set_orientation
   step_description: "landscape"  # portrait or landscape
 
-# Fold or unfold a multi-display iOS device
+# Fold or unfold a foldable device, such as iPhone Duo
 - type: manual
   step_type: set_fold_state
   step_description: "unfolded"  # folded or unfolded
@@ -266,7 +266,7 @@ manual step types:
 Device steps (open_app, kill_app, go_home, shake, set_location, set_appearance,
 set_orientation, set_fold_state, set_font_size, pinch, download_file, play_audio)
 are mobile-only, and a Web test that uses them is rejected. set_fold_state runs
-only on a multi-display iOS device; any other device fails the step.
+only on a foldable device, such as iPhone Duo; any other device fails the step.
 
 ## Variable System
 
@@ -490,7 +490,7 @@ func YAMLTestSchemaJSON() map[string]interface{} {
 					"set_location":    "Latitude,Longitude (e.g., '37.7749,-122.4194')",
 					"set_orientation": "portrait or landscape",
 					"set_appearance":  "light or dark",
-					"set_fold_state":  "folded or unfolded (multi-display iOS devices only)",
+					"set_fold_state":  "folded or unfolded (foldable devices only)",
 					"download_file":   "URL or revyl-file:// URI, or use 'file' field with org file name",
 					"play_audio":      "Not used; use 'file' field with org audio file name, or 'file_uri' with a revyl-file:// URI",
 					"end":             "Not used",
