@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -104,6 +105,11 @@ func (m incomingMessage) isRequest() bool {
 	return len(m.ID) > 0 && m.Method != ""
 }
 
+type trackedRequest struct {
+	key    string
+	cancel context.CancelFunc
+}
+
 type pump struct {
 	cfg Config
 
@@ -113,7 +119,7 @@ type pump struct {
 	protocolVersion string
 	sessionID       string
 	relayHost       string
-	inFlight        map[string]context.CancelFunc
+	inFlight        map[string]*trackedRequest
 	outcome         Outcome
 	rejection       error
 }
@@ -132,7 +138,7 @@ func Run(ctx context.Context, cfg Config) (Outcome, error) {
 	if cfg.RequestTimeout <= 0 {
 		cfg.RequestTimeout = defaultRequestTimeout
 	}
-	p := &pump{cfg: cfg, inFlight: map[string]context.CancelFunc{}, outcome: OutcomeCompleted}
+	p := &pump{cfg: cfg, inFlight: map[string]*trackedRequest{}, outcome: OutcomeCompleted}
 
 	readCtx, stopReading := context.WithCancel(ctx)
 	defer stopReading()
@@ -188,13 +194,14 @@ read:
 			p.cancelRequest(message.Params)
 		}
 		requestCtx, cancel := context.WithCancel(ctx)
+		var request *trackedRequest
 		if message.isRequest() {
-			p.track(string(message.ID), cancel)
+			request = p.track(requestKey(message.ID), cancel)
 		}
 		forwardOne := func() {
 			defer cancel()
-			if message.isRequest() {
-				defer p.untrack(string(message.ID))
+			if request != nil {
+				defer p.untrack(request)
 			}
 			timedCtx, stopTimer := context.WithTimeout(requestCtx, cfg.RequestTimeout)
 			defer stopTimer()
@@ -291,16 +298,33 @@ func sanitizeRelayHost(name string) string {
 	return value
 }
 
-func (p *pump) track(key string, cancel context.CancelFunc) {
-	p.stateMu.Lock()
-	defer p.stateMu.Unlock()
-	p.inFlight[key] = cancel
+// A cancellation can spell the same string ID with different JSON escapes.
+// Keep strings quoted so "9" and 9 stay distinct, and never round numeric IDs.
+func requestKey(raw json.RawMessage) string {
+	if len(raw) > 0 && raw[0] == '"' {
+		var id string
+		if json.Unmarshal(raw, &id) == nil {
+			return strconv.Quote(id)
+		}
+	}
+	return string(raw)
 }
 
-func (p *pump) untrack(key string) {
+func (p *pump) track(key string, cancel context.CancelFunc) *trackedRequest {
+	request := &trackedRequest{key: key, cancel: cancel}
 	p.stateMu.Lock()
 	defer p.stateMu.Unlock()
-	delete(p.inFlight, key)
+	p.inFlight[key] = request
+	return request
+}
+
+func (p *pump) untrack(request *trackedRequest) {
+	p.stateMu.Lock()
+	defer p.stateMu.Unlock()
+	// The client may have reused the ID after reading the response.
+	if p.inFlight[request.key] == request {
+		delete(p.inFlight, request.key)
+	}
 }
 
 func (p *pump) cancelRequest(params json.RawMessage) {
@@ -310,11 +334,12 @@ func (p *pump) cancelRequest(params json.RawMessage) {
 	if json.Unmarshal(params, &cancelled) != nil || len(cancelled.RequestID) == 0 {
 		return
 	}
+	key := requestKey(cancelled.RequestID)
 	p.stateMu.Lock()
-	cancel := p.inFlight[string(cancelled.RequestID)]
+	request := p.inFlight[key]
 	p.stateMu.Unlock()
-	if cancel != nil {
-		cancel()
+	if request != nil {
+		request.cancel()
 	}
 }
 
