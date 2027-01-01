@@ -1495,7 +1495,11 @@ managed Web bundle. Hosted Web runs in Chrome by default; `--browser safari`
 runs it in Safari when the computer is a Mac whose hosting capability lists
 `safari` in `browsers` (omitted `browsers` means Chrome only). Otherwise the
 start is refused with `409 computer_cannot_host_browser`, and Safari outside a
-computer is refused locally and with `422 web_browser_unsupported`. Select an
+computer is refused locally and with `422 web_browser_unsupported`. Safari asks
+before it takes a click on its window on the computer's own screen:
+**Stop Session** and **Turn Off All Automation** both end the app session, and so
+does leaving the question open for about 30 seconds. Use the page through the app
+session instead, with `revyl device` or in its own view. Select an
 app and one of its builds (`--app`, optionally
 `--build-version-id`; an iOS app alone runs its default simulator build); the computer chooses
 the device, so `--app-url`, most run options and test-backed starts are refused.
