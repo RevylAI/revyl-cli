@@ -1,4 +1,4 @@
-global --chdir= --debug --intent= --json --quiet
+global --chdir= --debug --intent= --json --org= --quiet
 feedback-type Feedback type: bug, friction, feature, or other
 command version
 command auth
@@ -8,6 +8,9 @@ command auth status
 command auth token
 command auth billing
 command auth persist-cloud-env
+command org
+command org list
+command org switch --clear
 command billing
 command billing plans
 command billing status
